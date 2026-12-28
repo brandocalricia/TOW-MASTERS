@@ -46,7 +46,7 @@ export type State = 'boot' | 'menu' | 'run' | 'wipeout' | 'replay' | 'results' |
 export interface RunKind { free?: boolean; trick?: string; tutorial?: boolean }
 type Make = (a: App) => Screen;
 /** The recordings under the old name serve until Randy's own are in. */
-const voiceOf = (d: string) => (d in DRIVERS ? d : 'roxy') as keyof typeof DRIVERS;
+const voiceOf = (d: string) => (d in DRIVERS ? d : 'earl') as keyof typeof DRIVERS;
 const DRIVER_NAME = { earl: 'Earl', randy: 'Randy', nigel: 'Captain Nigel' };
 
 export class App {
