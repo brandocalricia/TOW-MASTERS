@@ -1,0 +1,28 @@
+# Feel tuning log
+
+Measured with `node tools/bots/feel.ts` and `node tools/bots/run-bots.ts`, and looked at with `tools/strip.ts`.
+
+## Round 1: 10 weakest points
+| # | Weak point | Fix |
+|---|---|---|
+| 1 | Crossing the wake threw the rider into the air by accident (1.5 s on endgame gear) | Knees absorb it unless Space is held |
+| 2 | Pop timing made no difference | Release within about 75 ms of the crest: 14 % more height and a "perfect pop" cue |
+| 3 | A late pop on endgame gear skipped the height limit (24 m) | One shared soft ceiling, about 4 s of air at most |
+| 4 | Steering on starter gear was slow to bite | Edge starts at 30 % on the first step; 1 m sideways in 0.33 s (was 0.38) |
+| 5 | Flat pop on starter gear was limp | Base pop raised |
+| 6 | Rails could not be caught at all (search stopped too early) | Fixed; generous catch window |
+| 7 | "Perfect" on nearly every landing | Needs a turn finished late, or landing on the back slope of the wake |
+| 8 | Holding a spin too long by a hair meant a crash | Spins finish themselves; every spin has a 240-440 ms clean release window |
+| 9 | Hazards never crossed the calm lane, so parking in the middle was safe | Drifting hazards cross it after the boat has passed |
+| 10 | Bots jumped blindly into hazards, so difficulty numbers lied | Better riders check the landing first |
+
+## Round 2: watched frame by frame
+Camera let the rider slide to the edge of the picture on wide cuts: it now follows more closely. Replay camera looked at empty sky: raised so the water and landing are in frame.
+
+## Round 3: every ride, every map, real keys
+- `node tools/latency.ts`: 12 real key presses in Chrome, each visible on the very next frame (median 16 ms, worst 18 ms).
+- Average bot, starter gear, median run: Pine 169-221 s, Coral 204 s, Redrock 131 s, Neon 204 s, Glacier 100 s, Sunken 232 s, Storm 179 s. Glacier was short, so its hazards are slightly less dense now.
+- Couch, piano and bathtub scored low for their tier: slow to steer and killed by small things. Heavy rides now plough through small obstacles for points.
+
+## Camera drama
+`node tools/camprobe.ts`, 45 s per run: boat speed changes by under 1 m/s while the view goes from 62 to 78 degrees, the horizon tilts up to 6.7 degrees and the camera drops to 1 m above the water. Rider out of the picture: 0 frames. Water below a jump hidden: 0 frames.

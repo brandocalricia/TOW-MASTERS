@@ -33,6 +33,8 @@ export type SimEvent =
   | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
   | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string };
+/** Soft ceiling on take-off speed: huge, never silly. */
+const softCap = (v: number) => (v > 9 ? 9 + (v - 9) * 0.32 : v);
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
 
 export interface SimOptions {
@@ -61,7 +63,7 @@ export class Sim {
   rail: Feature | null = null; railB = 0; railBV = 0; railT = 0;
   flow = 0; power: PowerId | null = null; powerT = 0; shield = false; invuln = 0; slow = 0;
   foilH = 0.45; fallT = 0; fallV = { x: 0, y: 0, d: 0 }; crouch = 0; landImpact = 0;
-  latePop = 0; popBuf = 0; spunAt = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
+  latePop = 0; popBuf = 0; spunAt = 0; launchRaw = 0; popTiming = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
   distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
   private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
   private predicted = 1;
@@ -210,12 +212,13 @@ export class Sim {
     if (this.popBuf > 0) {
       this.popBuf -= dt;
       const rising = this.surfV > 0.9 && this.surfV >= prevV - 0.02;
-      if (!rising || this.popBuf <= 0) { this.launch(Math.max(this.surfV, 0), this.popPower(), !!rp, rp?.spot ?? ''); return; }
+      if (!rising || this.popBuf <= 0) { const sweet = this.surfV > 1.4 && this.popBuf > 0.055; this.popTiming = sweet ? 1 : 0; this.launch(Math.max(this.surfV, 0), this.popPower() * (sweet ? 1.14 : 1), !!rp, rp?.spot ?? ''); return; }
     } else if (!inp.jump) this.load = 0;
     // Riding off the end of a ramp, or fast over the wake crest, throws you even with no pop.
     const nextRamp = this.rampUnder(this.u, this.d + this.speed * dt * 1.5);
     if (rp && !nextRamp && this.d > rp.d) { this.launch(Math.max(this.surfV, this.speed * rp.h / rp.len * 0.95), 0, true, rp.spot); return; }
-    if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp) this.launch(prevV, 0, false, '');
+    // Knees soak up the wake unless the rider is loading a jump, so crossing it is a choice, never an accident.
+    if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp && this.loading && this.load > 0.3) this.launch(prevV, 0, false, '');
   }
 
   private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
@@ -223,14 +226,15 @@ export class Sim {
   private launch(surfV: number, pop: number, ramp: boolean, spot: string) {
     this.endSurface(null);
     const raw = surfV * this.tun.launchGain + pop + (this.foil ? this.foilH * 1.6 : 0);
-    const v = raw > 9 ? 9 + (raw - 9) * 0.32 : raw; // soft ceiling: huge, never silly
+    const v = softCap(raw);
+    this.launchRaw = raw;
     if (v < 1.2) { this.popBuf = 0; this.load = 0; return; }
     this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
     this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
     this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
     this.yaw = 0; this.yawV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabs = []; this.passes = 0; this.sig = null; this.sigT = 0;
     this.stretch = 0; this.spunAt = 0;
-    if (pop > 0) { this.emit({ t: 'pop', v, perfect: surfV > 2 && this.load > 0.8 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
+    if (pop > 0) { this.emit({ t: 'pop', v, perfect: this.popTiming > 0 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
   }
 
   gravity() { return G * this.tun.glideG * this.tun.ropeG * (this.power === 'slowmo' ? 0.86 : 1); }
@@ -246,7 +250,7 @@ export class Sim {
     this.vy -= this.gravity() * dt;
     if (this.latePop > 0) {
       this.latePop -= dt;
-      if (this.wasJump && !inp.jump) { const p = this.popPower(); this.vy += p; this.latePop = 0; this.load = 0; this.loading = false; this.emit({ t: 'pop', v: this.vy, perfect: false }); }
+      if (this.wasJump && !inp.jump) { const sweet = this.airT < 0.075, p = this.popPower() * (sweet ? 1.14 : 1); this.vy += softCap(this.launchRaw + p) - softCap(this.launchRaw); this.launchRaw += p; this.latePop = 0; this.load = 0; this.loading = false; this.emit({ t: 'pop', v: this.vy, perfect: sweet && this.airTop > 0 }); }
       else if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
     } else { this.loading = false; this.load = 0; }
     this.y += this.vy * dt;
@@ -409,7 +413,7 @@ export class Sim {
         if (gap < 0 && !over && !hover) {
           if (this.invuln > 0 || this.mode === 'rail') continue;
           f.done = true;
-          if (this.cls === 'shark' && f.r < 1.2) { this.emit({ t: 'smash', skin: f.skin }); continue; }
+          if ((this.cls === 'shark' && f.r < 1.2) || (this.cls === 'heavy' && f.r <= 1.35 && f.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; continue; }
           if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); continue; }
           this.fall('solid', f.skin); return;
         }

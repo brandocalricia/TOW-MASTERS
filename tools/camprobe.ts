@@ -1,0 +1,9 @@
+// Plays a run in Chrome and prints how much the camera moves while the boat's speed hardly changes.
+import { chromium } from 'playwright';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal'] }), p = await b.newPage({ viewport: { width: 960, height: 600 } });
+for (const gear of ['', '&gear=end']) { await p.goto(`http://localhost:${process.argv[2] ?? 5173}/?map=pine&bot=strong&grey=1&seed=4${gear}`); await p.waitForFunction(() => (window as any).__tm?.ready);
+  console.log(gear || 'starter', JSON.stringify(await p.evaluate(() => { const t = (window as any).__tm, g = t.game, c = g.ctx.camera; t.hold(true); g.modules.length = 0; const m: Record<string, number[]> = {}; const see = (k: string, x: number) => { const q = (m[k] ??= [1e9, -1e9]); q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); }; let out = 0, land = 0, airs = 0, slow = 0; const v = g.view.rider.pos.clone();
+    for (let i = 0; i < 60 * 45; i++) { g.frame(1 / 60); if (g.sim.mode === 'fall') break; if (i < 120) continue; const w = g.ctx.waterY(c.position.x, c.position.z); see('speed', g.sim.speed); see('fov', c.fov); see('bankDeg', g.cam.roll * 57.3); see('camHeight', c.position.y - w); see('distance', c.position.distanceTo(g.view.rider.pos)); see('time', g.cam.timeScale); if (g.cam.timeScale < 0.95) slow++;
+      v.copy(g.view.rider.pos); v.y += 0.9; v.project(c); if (Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.95) out++; if (g.sim.mode === 'air') { airs++; v.set(g.view.rider.pos.x, g.view.rider.waterY, g.view.rider.pos.z).project(c); if (Math.abs(v.x) > 0.98 || v.y < -1) land++; } }
+    const r: Record<string, unknown> = {}; for (const k in m) r[k] = m[k].map((x) => +x.toFixed(2)); return { ...r, framesRiderOutOfPicture: out, airFramesWaterBelowHidden: `${land}/${airs}`, slowSeconds: +(slow / 60).toFixed(1) }; }))); }
+await b.close();
