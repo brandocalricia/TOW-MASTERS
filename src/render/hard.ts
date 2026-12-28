@@ -106,7 +106,7 @@ export function materialSet(look: Look = {}): MatSet {
       case 'glass': { const m = new THREE.MeshPhysicalNodeMaterial(); m.colorNode = alb.mul(0.6); m.roughnessNode = float(0.04); m.metalnessNode = float(0); m.transparent = true; m.depthWrite = false; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.opacityNode = mix(float(0.34), float(0.92), fres().pow(3)); return m; }
       case 'lens': { const m = new THREE.MeshStandardNodeMaterial(); m.colorNode = alb.mul(0.5); m.roughnessNode = float(0.18); m.emissiveNode = alb.mul(glow); return m; }
       default: return build(GROUP[s]![0]);
-      case 'graphic': { const m = new THREE.MeshPhysicalNodeMaterial(); grime(m, (look.graphic ? tx(look.graphic, U).rgb : vec3(0.5) as N).mul(alb), float(0.4)); m.clearcoatNode = float(1); m.clearcoatRoughnessNode = float(0.05).add(tx(T.grunge, U.mul(3)).a.mul(0.15)) as N; return m; }
+      case 'graphic': { const m = new THREE.MeshPhysicalNodeMaterial(); grime(m, (look.graphic ? tx(look.graphic, U).rgb : vec3(0.5) as N).mul(alb), float(0.4)); /* satin top sheet: under a full varnish the bright sky turned every dark print grey */ m.specularIntensityNode = float(0.45); m.clearcoatNode = float(0.35); m.clearcoatRoughnessNode = float(0.12).add(tx(T.grunge, U.mul(3)).a.mul(0.15)) as N; return m; }
     }
   };
   // Lettering, stripes and pads lie 3 mm above the surface below. Simpler hulls and coarse depth far away would swallow that, so the gap grows a little with distance.
