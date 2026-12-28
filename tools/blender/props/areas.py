@@ -43,7 +43,7 @@ def pine():
     for k in range(20): m.add(plank(.62, 1.2, .05, .01, 2), 'wood', (.2, .15, .1), m=Rot(x=k * pi / 10) @ T(0, 0, 2.05) @ Rot(z=pi / 2) @ Rot(y=pi / 2))
     m.add(cyl(.16, 2.6, 12, .02), 'wood', DARK, m=T(-1.3, 0, 0) @ Rot(y=pi / 2)); done(P, m)
     R.seed(6); m = Model('area1')  # Lantern Cove
-    def rim(u, v): a = -2.2 + 4.4 * u; r = 7.5 + 5 * v + 1.0 * fbm((a * 2, v * 2, 0), 1, 4, 2); return (math.cos(a) * r - 1, math.sin(a) * r, -2 + 9 * min(1, v * 2.4) ** .7 * (1 - .75 * (abs(u - .5) * 2) ** 3) + fbm((a * 3, v * 5, 1), 1, 4, 5) * .9)
+    def rim(u, v): a = -1.9 + 3.8 * u; r = 7.5 + 5 * v + 1.0 * fbm((a * 2, v * 2, 0), 1, 4, 2); return (math.cos(a) * r - 1, math.sin(a) * r, -2.4 + 9.4 * min(1, v * 2.4) ** .7 * (1 - (abs(u - .5) * 2) ** 3) + fbm((a * 3, v * 5, 1), 1, 4, 5) * .9)
     m.add(surf(lambda u, v: rim(1 - u, v), 70, 30), 'rock', (.2, .19, .18), jit=0); moss(m, .5, 20, (.08, .13, .035), 1.1, 1, .5)
     for k in range(7): a = -1.5 + k * .5; pinetree(m, math.cos(a) * 11, math.sin(a) * 11, 5.5, 6)
     for k in range(6): a = -1.7 + k * .56; b = a + 1.3; strings(m, (math.cos(a) * 7 - 1, math.sin(a) * 7, 5 + k % 2), (math.cos(b) * 6.5 - 1, math.sin(b) * 6.5, 5.4 - k % 2), 6, ((1, .55, .16), (1, .3, .1), (.95, .75, .3)), 2.2)
@@ -71,7 +71,10 @@ def coral():
 def redrock():
     P = Pack('areas_redrock.bin'); R.seed(3); col = strata(B, 8); GL = ((1, .55, .15), (.95, .85, .6), (.3, .9, .8)); m = Model('area0')  # Painted Cave
     def cave(u, v): a = -1.9 + 3.8 * u; r = 8.5 - 3.6 * v ** 1.5; return (math.cos(a) * r, math.sin(a) * r * 1.1, -2 + 11.5 * math.sin(v * pi / 2) + .6 * fbm((a * 2, v * 3, 0), 1, 4, 3))
-    m.add(surf(lambda u, v: cave(u, v), 90, 50, thick=.0), 'redrock', B[1], paint=lambda c: col(c * .5), jit=0); m.add(surf(lambda u, v: Vector(cave(1 - u, v)) * 1.5 + Vector((0, 0, .8)), 60, 34), 'redrock', B[0], paint=lambda c: col(c * .5), jit=0); isle(m, 'redrock', B[3], 8, .5, 2)
+    m.add(surf(lambda u, v: cave(u, v), 90, 50, thick=.0), 'redrock', B[1], paint=lambda c: col(c * .5), jit=0); big = lambda c: col(Vector((c.x * .25, c.y * .12, c.z * .36)))
+    def crag(u, v): p = Vector(cave(u, v)); b = p.z * 1.5 * .8 + fbm(p, .2, 3, 3) * 2; q = p * (1.46 + .16 * fbm(p, .22, 4, 5) + .05 * n3((math.floor(b) * 5.3, p.y * .1, 1), 1) + .03 * (b % 1) ** 3); return (q.x, q.y, q.z + .8 + 1.2 * fbm(p, .3, 3, 8) * v)
+    m.add(surf(lambda u, v: crag(1 - u, v), 110, 60), 'redrock', B[1], paint=big, jit=0)
+    for e in (0, 1): m.add(surf(lambda u, v, e=e: Vector(cave(e, v)).lerp(Vector(crag(e, v)), u if e else 1 - u) + Vector((-.9 * math.sin(u * pi), .25 * fbm((u * 3, v * 6, e), 1, 3, 2), 0)), 10, 40), 'redrock', B[1], paint=big, jit=0)  # the thick lip of the mouth; isle(m, 'redrock', B[3], 8, .5, 2)
     def mark(a, h, pts, g, s=1.0, w=.07):  # paintings on the wall
         q = []; [q.append(Vector(cave((a + 1.9 + x * s / 8) / 3.8, max(.02, h + y * s / 16))) * .965) for x, y in pts]; m.add(tube(q, w, 6), 'plain', g, emis=.75, jit=0)
     for k in range(5): a = -1.2 + k * .55; mark(a, .3, [(0, 0), (.1, 1), (0, 2)], GL[1]); mark(a, .3, [(-.6, 1.8), (0, 1.3), (.6, 1.9)], GL[1]); mark(a, .3, [(-.4, -.9), (0, 0), (.4, -.9)], GL[1]); mark(a, .3, [(.28 * math.cos(t), 2.4 + .3 * math.sin(t)) for t in [i * .7 for i in range(10)]], GL[1])
@@ -102,9 +105,9 @@ def neon():
     for x, y in ((-1, -8), (7, 1), (-1, 0), (7.5, -7), (-1.2, 8), (3, 2)): m.add(tube([(x, y, .9), (x, y, 5.5)], .06, 6), 'steel', IRON)
     m.add(box(.3, 5, 2.4, .08), 'paintrust', ST, at=(8, -1, 6.5)); m.add(tube([(7.8, -3 + k * .2, 6.5 + .75 * math.sin(k * .63)) for k in range(21)], .08, 7), 'plain', CY, emis=1, jit=0); m.add(tube([(7.8, -3 + k * .2, 6.1 + .75 * math.sin(k * .63 + .8)) for k in range(21)], .08, 7), 'plain', MA, emis=1, jit=0); done(P, m); guide(P, 'neon'); P.save()
 def glacier():
-    P = Pack('areas_glacier.bin'); ICE, DEEP, SNOW = (.42, .68, .8), (.06, .32, .46), (.86, .9, .94); ic = lambda c: (tuple(a * k + b * (1 - k) for k in [min(1, max(0, .5 + 1.3 * fbm(c, .5, 4, 3)))] for a, b in zip(ICE, DEEP)),); R.seed(2); m = Model('area0')  # Crystal Cavern
+    P = Pack('areas_glacier.bin'); ICE, DEEP, SNOW = (.12, .5, .86), (.02, .22, .55), (.86, .9, .94); ic = lambda c: (tuple(a * k + b * (1 - k) for k in [min(1, max(0, .5 + 1.3 * fbm(c, .5, 4, 3)))] for a, b in zip(ICE, DEEP)),); R.seed(2); m = Model('area0')  # Crystal Cavern
     def arch(u, v): a = u * pi; r = 6.5 + 1.2 * math.sin(v * 5) - 1.5 * v; return (-7 + 15 * v, math.cos(a) * r, -1.5 + math.sin(a) * r * 1.35 + .5 * fbm((u * 5, v * 5, 0), 1, 4, 2))
-    m.add(surf(arch, 60, 40), 'snow', ICE, paint=ic, rough=.35, jit=0); m.add(surf(lambda u, v: Vector((arch(1 - u, v)[0], arch(1 - u, v)[1] * 1.45, arch(1 - u, v)[2] * 1.4 + .6)), 60, 34), 'snow', SNOW, jit=0); m.add(surf(lambda u, v: (8 - 1.5 * v, math.cos(u * pi) * 6 * (1 - v), -1.5 + math.sin(u * pi) * 8 * (1 - v)), 24, 10), 'snow', DEEP, jit=0); m.add(box(14, 11, 1, .2), 'snow', ICE, at=(1, 0, -.2), rough=.3)
+    m.add(surf(arch, 60, 40), 'snow', ICE, paint=ic, rough=.35, jit=0); m.add(surf(lambda u, v: Vector((arch(1 - u, v)[0], arch(1 - u, v)[1] * 1.45, arch(1 - u, v)[2] * 1.4 + .6 + .7 * fbm((u * 6, v * 5, 3), 1, 4, 4))), 70, 40), 'snow', ICE, paint=lambda c: (SNOW,) if c.z > 6.5 + 2 * fbm(c, .4, 3, 1) else ic(c), jit=0); m.add(surf(lambda u, v: Vector(arch(u, 0)).lerp(Vector((arch(u, 0)[0], arch(u, 0)[1] * 1.45, arch(u, 0)[2] * 1.4 + .6)), v) + Vector((-.8 * math.sin(v * pi), 0, 0)), 50, 8), 'snow', ICE, paint=ic, rough=.3, jit=0); m.add(surf(lambda u, v: (8 - 1.5 * v, math.cos(u * pi) * 6 * (1 - v), -1.5 + math.sin(u * pi) * 8 * (1 - v)), 24, 10), 'snow', DEEP, jit=0); m.add(box(14, 11, 1, .2), 'snow', ICE, at=(1, 0, -.2), rough=.3)
     for k in range(15): s = R.choice((-1, 1)); crystals(m, R.uniform(-5, 6.5), s * R.uniform(2.6, 4.8), .2, 5, R.uniform(1.5, 3.6), R.choice(((.15, .7, 1), (.45, .3, 1), (.1, .95, .85))), .65)
     for k in range(26): x, y = R.uniform(-6.5, 5), R.uniform(-3.4, 3.4); m.add(cyl(.13, R.uniform(.7, 2.2), 7, 0, r1=.01), 'snow', (.6, .82, .9), m=T(x, y, 6.4 - .22 * y * y) @ Rot(x=pi), rough=.25)
     crystals(m, 5, 0, .2, 12, 5, (.3, .75, 1), .75, .35); done(P, m, True)

@@ -48,8 +48,8 @@ export class Land {
       case 'islets': {
         const w = 26 * noise(d / 70, X / 70, S), a = Math.max(noise((d + w) / 215, X / 150 + 3, S + 1) * 1.25, noise(d / 520 + 7, X / 420, S + 2) * 1.35 - 0.05) - 0.34 * (1 - sstep(0, 70, q)), far = sstep(260, 700, q);
         const isle0 = a - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), isle = pk > 0 ? isle0 + pk * Math.max(0, 0.24 * sstep(-2, 9, q) - 0.12 - 0.5 * sstep(45, 110, q) + 0.08 * noise(d / 31, X / 31, S + 21) - isle0) : isle0, k = sstep(-0.26, 0.05, isle);
-        const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5));
-        o.B = bed * (1 - 0.42 * sstep(-60, 10, q)) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) * sstep(-60, -30, q - 25) + 0.1 * noise(d / 4, X / 4, S);
+        const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5)) * sstep(3, 16, shore + q); // nothing at mid-river, where the two sides meet
+        o.B = bed * (1 - 0.42 * sstep(-60, 10, q) * sstep(3, 16, shore + q)) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) * sstep(-60, -30, q - 25) + 0.1 * noise(d / 4, X / 4, S);
         if (q < 0) o.B = Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2);
         o.veg = sstep(0.05, 0.16, isle); o.wet = reef * (1 - k); break;
       }

@@ -23,6 +23,8 @@ const W = typeof self !== 'undefined' && typeof (self as any).postMessage === 'f
 let land: Land, specs: BlockSpec[] = []; const sp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 export function setLand(l: Land) { land = l; specs = [0, 1, 2, 3, 4].map((k) => blockSpec(l.biome.land, k as BlockKind)); }
 
+/** Metres inland for the shader. Both sides agree at mid-river even where one shore is much nearer. */
+const midBlend = (x: number, shore: number) => { const t = x - shore, k = Math.min(1, x / 20); return t < 0 ? t * k - 40 * (1 - k) : t; };
 export function buildBlock(kind: BlockKind, d0: number) {
   const s = specs[kind], R = s.rows, C = s.cols.length, n = blockVerts(s), pos = new Float32Array(n * 3), mor = new Float32Array(n * 3), nrm = new Int16Array(n * 4), aux = new Uint8Array(n * 4);
   const gR = R + 3, gC = C + 2, row = s.len / R, X = new Float64Array(gR * gC), Y = new Float64Array(gR * gC), B = new Float64Array(gR * gC), A = new Float64Array(gR * gC), T = new Float64Array(gR * gC), D = new Float64Array(gR), V = new Float32Array(gR * gC), Q = new Float32Array(gR * gC); let lo = 1e9, hi = -1e9;
@@ -47,7 +49,7 @@ export function buildBlock(kind: BlockKind, d0: number) {
       if (oi && oj) { const a = at(ci - 1, cj + 1), b = at(ci + 1, cj - 1); mx = (X[a] + X[b]) / 2; my = (Y[a] + Y[b]) / 2; } else if (oi) { mx = (X[u] + X[w]) / 2; my = (Y[u] + Y[w]) / 2; } else if (oj) { mx = (X[l] + X[r]) / 2; my = (Y[l] + Y[r]) / 2; }
       mor[v * 3] = mx; mor[v * 3 + 1] = my - skirt; mor[v * 3 + 2] = -D[ci];
       nrm[v * 4] = nx * 32767; nrm[v * 4 + 1] = ny * 32767; nrm[v * 4 + 2] = nz * 32767; nrm[v * 4 + 3] = (A[k] / A_MAX) * 32767;
-      aux[v * 4] = V[k] * 255; aux[v * 4 + 1] = Math.max(0, Math.min(1, Q[k])) * 255; aux[v * 4 + 2] = Math.max(0, Math.min(1, (Math.abs(X[k] - land.path.centre(D[ci])) - land.shore(D[ci], side)) / 80 + 0.25)) * 255; aux[v * 4 + 3] = 255;
+      aux[v * 4] = V[k] * 255; aux[v * 4 + 1] = Math.max(0, Math.min(1, Q[k])) * 255; aux[v * 4 + 2] = Math.max(0, Math.min(1, midBlend(Math.abs(X[k] - land.path.centre(D[ci])), land.shore(D[ci], side)) / 80 + 0.25)) * 255; aux[v * 4 + 3] = 255;
     }
   }
   return { pos, mor, nrm, aux, lo, hi };

@@ -127,7 +127,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
     em = em.add(deep.mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
   }
-  if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.075).mul(causticHook.fn(positionWorld)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
+  if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
   if (o.glow) { const v = (areaLight.at as N).xyz.sub(positionWorld) as N, d = v.length(), k = float(1).sub(d.div((areaLight.at as N).w)).max(0), nl = dot(normalWorld as N, v.div(d.max(0.1))).mul(0.6).add(0.4).max(0); em = em.add(colour.mul(areaLight.color as N).mul(k.mul(k)).mul(nl).mul(tint.a)); }
   m.emissiveNode = em;
   return m;

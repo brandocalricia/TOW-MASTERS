@@ -45,10 +45,10 @@ function meteors(): Show {
 }
 /** Three leaps, each timed so the whale hangs in the air just ahead of the rider and falls back beside them. */
 function breach(w: Map<string, PropModel>): Show {
-  const root = new THREE.Group(), mesh = new THREE.Mesh(w.get('whale')!.lods[0], swimMaterial(13.4)), sp = new Puffs(320, { density: 0.95 }), Z = 1.5; mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(Z); mesh.userData.flex = [0, 0.35]; root.add(mesh, sp.mesh); let d = 0, last = -1, wet = false, up = false;
+  const root = new THREE.Group(), mesh = new THREE.Mesh(w.get('whale')!.lods[0], swimMaterial(13.4)), sp = new Puffs(320, { density: 0.95, tint: 0xdcefff }), Z = 1.5; mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(Z); mesh.userData.flex = [0, 0.35]; root.add(mesh, sp.mesh); let d = 0, last = -1, wet = false, up = false;
   return { root, begin() { last = -1; }, step(k, _e, v, ctx, side) {
-    const c = Math.floor(k / 8.5), t = k - c * 8.5, T = 3.3; if (c !== last) { last = c; d = v.rider.d + v.speed * 3.1 + 15; wet = up = true; }
-    const sd = side * (c === 1 ? -1 : 1), a = (t - 1.6) / T, x = ctx.sim.path.centre(d) + sd * (21.5 + Math.max(0, a) * 3), z = -d - a * 8, w0 = ctx.waterY(x, -d); mesh.visible = a > -0.4 && a < 1.3 && c < 3;
+    const c = Math.floor(k / 8.5), t = k - c * 8.5, T = 3.3; if (c !== last) { last = c; d = v.rider.d + v.speed * 3.1 + 33; wet = up = true; }
+    const sd = side * (c === 1 ? -1 : 1), a = (t - 1.6) / T, x = ctx.sim.path.centre(d) + sd * (18.5 + Math.max(0, a) * 4), z = -d - a * 8, w0 = ctx.waterY(x, -d); mesh.visible = a > -0.4 && a < 1.3 && c < 3;
     const y = -12 + 4 * 20.5 * a * (1 - a), th = 1.3 - 1.75 * Math.max(0, Math.min(1.1, a)); mesh.position.set(x, w0 + y, z); mesh.rotation.set(th, -ctx.sim.heading(d) + sd * 0.35, sd * Math.max(0, a) * 1.9, 'YXZ'); (mesh.userData.flex as number[])[0] = k * 2;
     if (c > 2) { sp.update(v.dt, 9, 1.1); return; }
     // the water domes, tears open, streams off the body, and the fall throws up a wall of white
@@ -74,7 +74,7 @@ function ghost(w: Map<string, PropModel>): Show {
 function glowtide(p: Plankton): Show {
   const L = new Lights(170, 0, 2.2); let base = 0, on = false, init = false; const root = L.mesh as THREE.Object3D;
   return { root, begin() { if (!on) base = p.get(); on = true; init = false; }, end() { if (on) p.set(base); on = false; }, step(_k, e, v, ctx) {
-    p.set(base + (4.5 - base) * e); const A = L.a.array as Float32Array;
+    p.set(base + (3.2 - base) * e); const A = L.a.array as Float32Array;
     for (let i = 0; i < L.n; i++) { const k = i * 4; let d = -A[k + 2]; if (!init || d < v.rider.d - 14 || d > v.rider.d + 120) { d = v.rider.d + (init ? 90 + hash(i + v.time) * 28 : -10 + hash(i) * 125); A[k] = ctx.sim.path.centre(d) + (hash(i * 3.1 + v.time) - 0.5) * 46; A[k + 2] = -d; A[k + 3] = 0.03 + hash(i * 7) * 0.05; } if (((i + Math.floor(v.time * 60)) & 3) === 0 || !init) A[k + 1] = ctx.waterY(A[k], A[k + 2]) + 0.06; const q = (0.45 + 0.4 * Math.sin(v.time * 1.1 + i * 2)) * e; L.c.setXYZW(i, 0.08 * q, 0.7 * q, q, 0); } init = true; L.flush(); L.mesh.visible = e > 0; } };
 }
 function lanterns(): Show {
