@@ -1,6 +1,6 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, getViewPosition, int, ivec2, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp, exp2, float, fract, getViewPosition, int, ivec2, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
@@ -23,6 +23,14 @@ class MotionNode extends BaseVelocity {
   }
 }
 
+/** ACES filmic, with bright light rolled off as a whole first. Channel by channel the curve would turn a sunset yellow-green, a noon sky navy and the sun's reflection into a flat patch. */
+const filmic = Fn(([c]: N[]) => {
+  const top = max(c.r, max(c.g, c.b)).max(1e-4).toVar(), A = 0.55, B = 5, soft = top.greaterThan(A).select(float(A).add(float(B - A).mul(float(1).sub((exp as N)(top.sub(A).div(-(B - A)))))), top), kept = c.mul(soft.div(top)).toVar();
+  const pale = smoothstep(1.2, 9, top).mul(0.55), blue = smoothstep(0, 0.6, kept.b.sub(kept.r).div(kept.b.max(1e-4))).mul(0.12); // hot light goes white like on film; blue keeps some green, so sky stays sky
+  kept.assign(mix(kept, vec3(luminance(kept)), pale)); kept.g.addAssign(kept.b.sub(kept.g).max(0).mul(blue));
+  return (acesFilmicToneMapping as N)(kept, float(1));
+});
+
 /** Water on the lens: beads that sit, a few that run down. Returns uv offset (xy) and how much drop is here (z). */
 const lensDrops = Fn(([at, aspect, wet]: N[]) => {
   const out = vec3(0).toVar(), h2 = (p: N) => fract((sin as N)(vec2(p.dot(vec2(127.1, 311.7)), p.dot(vec2(269.5, 183.3)))).mul(43758.5453));
@@ -38,7 +46,7 @@ export class Post {
   pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
-  /** 0 AgX, 1 ACES. Only for comparing. */
+  /** 0 ACES (the game's look), 1 AgX. Only for comparing. */
   tone = uniform(0); private snap = 3;
 
   constructor(renderer: THREE.WebGPURenderer) {
@@ -91,8 +99,9 @@ export class Post {
       }
       col.assign(fromWork(col).mul(e)); if (this.bloomNode) col.addAssign(this.bloomNode.getTextureNode().sample(at).rgb);
       if (q.lensDrops) col.mulAssign(float(1).add(drop.z.mul(0.12))); const v = uv().sub(0.5).mul(vec2(this.aspect, 1)), vig = float(1).sub(v.dot(v).mul(0.2)); col.mulAssign(vig);
-      col.mulAssign(this.gain); const grey = luminance(col); col.assign(mix(vec3(grey), col, this.sat).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con)).mul(0.18));
-      const mapped = mix((agxToneMapping as N)(col, float(1.25)), (acesFilmicToneMapping as N)(col, float(1)), this.tone).add(this.lift).clamp(0, 1);
+      col.mulAssign(this.gain); const grey = luminance(col), old = this.tone.greaterThan(0.5).toVar(); // ACES brings its own punch, so it needs less of the lift
+      col.assign(mix(vec3(grey), col, this.sat.mul(old.select(float(1), float(0.86)))).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con.mul(old.select(float(1), float(0.82))))).mul(0.18));
+      const mapped = vec3(0).toVar(); If(old, () => { mapped.assign((agxToneMapping as N)(col, float(1.25))); }).Else(() => { mapped.assign((filmic as N)(col)); }); mapped.assign(mapped.add(this.lift).clamp(0, 1));
       const noise = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(7.13))).sub(0.5).div(255);
       return vec4((sRGBTransferOETF as N)(mapped).add(noise), 1);
     })();
