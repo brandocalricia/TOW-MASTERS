@@ -32,7 +32,7 @@ function erode(h: Float32Array, N: number, drops: number, scale: number, wash: F
       dx = dx * 0.1 - gx * 0.9; dy = dy * 0.1 - gy * 0.9; const l = Math.hypot(dx, dy); if (l < 1e-7) break; dx /= l; dy /= l; x += dx; y += dy;
       const jx = Math.floor(x), jy = Math.floor(y), s = x - jx, k = y - jy, h2 = (h[(jy & M) * N + (jx & M)] * (1 - s) + h[(jy & M) * N + ((jx + 1) & M)] * s) * (1 - k) + (h[((jy + 1) & M) * N + (jx & M)] * (1 - s) + h[((jy + 1) & M) * N + ((jx + 1) & M)] * s) * k;
       const dh = (h2 - hh) * scale, cap = Math.max(-dh, 0.012) * sp * wa * 3.2;
-      if (sed > cap || dh > 0) { const dep = (dh > 0 ? Math.min(dh, sed) : (sed - cap) * 0.28) / scale; sed -= dep * scale; h[a] += dep * (1 - u) * (1 - v); h[b] += dep * u * (1 - v); h[c] += dep * (1 - u) * v; h[d] += dep * u * v; wash[a] += dep * scale * 6; }
+      if (sed > cap || dh > 0) { const dep = (dh > 0 ? Math.min(dh, sed) : (sed - cap) * 0.18) / scale; sed -= dep * scale; h[a] += dep * (1 - u) * (1 - v); h[b] += dep * u * (1 - v); h[c] += dep * (1 - u) * v; h[d] += dep * u * v; wash[a] += dep * scale * 6; }
       else { const er = Math.min((cap - sed) * 0.3, -dh) / scale; for (let i = 0; i < bw.length; i++) h[((iy + by[i]) & M) * N + ((ix + bx[i]) & M)] -= er * bw[i]; sed += er * scale; }
       wash[a] += wa * 0.012; sp = Math.sqrt(Math.max(0, sp * sp - dh * 4)); wa *= 0.985; if (wa < 0.02) break;
     }
@@ -43,7 +43,7 @@ function talus(h: Float32Array, N: number, it: number, max: number) {
 }
 const up = (h: Float32Array, N: number) => { const R = N * 2, o = new Float32Array(R * R), M = N - 1; for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const x = i / 2, y = j / 2, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b; o[j * R + i] = (h[b * N + a] * (1 - u) + h[b * N + ((a + 1) & M)] * u) * (1 - v) + (h[((b + 1) & M) * N + a] * (1 - u) + h[((b + 1) & M) * N + ((a + 1) & M)] * u) * v; } return o; };
 /** River incision against uplift (stream power law, solved implicitly down the drainage tree). Gives branching ridges and valleys. */
-function rivers(h: Float32Array, N: number, steps: number, uplift: Float32Array, fixed: Uint8Array, K: number, dx: number, maxSlope: number) {
+function rivers(h: Float32Array, N: number, steps: number, uplift: Float32Array, fixed: Uint8Array, K: Float32Array, dx: number, maxSlope: number) {
   const M = N - 1, n = N * N, rec = new Int32Array(n), area = new Float32Array(n), order = new Int32Array(n), nd = new Int32Array(n), first = new Int32Array(n + 1), kids = new Int32Array(n), len = new Float32Array(n);
   const ox = [1, -1, 0, 0, 1, 1, -1, -1], oy = [0, 0, 1, -1, 1, -1, 1, -1];
   for (let st = 0; st < steps; st++) {
@@ -52,19 +52,19 @@ function rivers(h: Float32Array, N: number, steps: number, uplift: Float32Array,
     first[0] = 0; for (let i = 0; i < n; i++) first[i + 1] = first[i] + nd[i]; nd.fill(0); for (let i = 0; i < n; i++) { const r = rec[i]; if (r !== i) kids[first[r] + nd[r]++] = i; }
     let c = 0; for (let i = 0; i < n; i++) if (rec[i] === i) { let s = c; order[c++] = i; while (s < c) { const a = order[s++]; for (let k = first[a]; k < first[a + 1]; k++) order[c++] = kids[k]; } }
     area.fill(dx * dx); for (let i = n - 1; i >= 0; i--) { const a = order[i], r = rec[a]; if (r !== a) area[r] += area[a]; }
-    for (let i = 0; i < n; i++) { const a = order[i], r = rec[a]; if (fixed[a]) continue; h[a] += uplift[a]; if (r === a) continue; const F = (K * Math.sqrt(area[a])) / len[a]; h[a] = (h[a] + F * h[r]) / (1 + F); if (h[a] - h[r] > maxSlope * len[a]) h[a] = h[r] + maxSlope * len[a]; }
+    for (let i = 0; i < n; i++) { const a = order[i], r = rec[a]; if (fixed[a]) continue; h[a] += uplift[a]; if (r === a) continue; const F = (K[a] * Math.sqrt(area[a])) / len[a]; h[a] = (h[a] + F * h[r]) / (1 + F); if (h[a] - h[r] > maxSlope * len[a]) h[a] = h[r] + maxSlope * len[a]; }
   }
   return area;
 }
 let N = 512; const SIZE = 4096, dx = SIZE / N; let h = new Float32Array(N * N), wash = new Float32Array(N * N); console.time('erode');
-const upl = new Float32Array(N * N), fixed = new Uint8Array(N * N);
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i / N + n(i / N, j / N, 5, 21).v * 0.05, y = j / N + n(i / N, j / N, 5, 22).v * 0.05, v = n(x, y, 2, 3).v * 0.6 + n(x, y, 4, 4).v * 0.45 + n(x, y, 8, 6).v * 0.15, a = j * N + i; fixed[a] = v < -0.34 ? 1 : 0; upl[a] = 5.2 * (0.35 + 0.9 * sstep(-0.34, 0.5, v) + 0.35 * n(x, y, 7, 9).v); h[a] = (n(i / N, j / N, 64, 1).v + n(i / N, j / N, 128, 2).v) * 3; }
-let ar = rivers(h, N, 260, upl, fixed, 0.013, dx, 1.35);
+const hard = new Float32Array(N * N), upl = new Float32Array(N * N), fixed = new Uint8Array(N * N);
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i / N + n(i / N, j / N, 5, 21).v * 0.05, y = j / N + n(i / N, j / N, 5, 22).v * 0.05, v = n(x, y, 2, 3).v * 0.6 + n(x, y, 4, 4).v * 0.45 + n(x, y, 8, 6).v * 0.15, a = j * N + i; fixed[a] = v < -0.34 ? 1 : 0; upl[a] = 5.2 * (0.35 + 0.9 * sstep(-0.34, 0.5, v) + 0.5 * n(x, y, 7, 9).v + 0.25 * n(x, y, 17, 10).v); hard[a] = 0.0105 * Math.exp(0.75 * n(x, y, 12, 71).v + 0.55 * n(x, y, 27, 72).v); h[a] = (n(i / N, j / N, 64, 1).v + n(i / N, j / N, 128, 2).v) * 3; }
+let ar = rivers(h, N, 260, upl, fixed, hard, dx, 1.75);
 for (let i = 0; i < ar.length; i++) wash[i] = Math.max(0, Math.log10(ar[i] / 900)) * 0.55;
 h = up(h, N); wash = up(wash, N); N *= 2;
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * N + i, x = i / N, y = j / N; h[a] += (n(x, y, 64, 41).v * 9 + n(x, y, 128, 42).v * 6 + n(x, y, 256, 43).v * 3) * sstep(5, 160, h[a]); }
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * N + i, x = i / N, y = j / N; h[a] += (n(x, y, 64, 41).v * 14 + n(x, y, 128, 42).v * 9 + n(x, y, 256, 43).v * 4) * sstep(5, 160, h[a]); }
 let H = 0; for (const v of h) H = Math.max(H, v); for (let i = 0; i < h.length; i++) h[i] /= H; const REL = H / SIZE;
-erode(h, N, 420000, N * REL, wash, 6, 2); talus(h, N, 2, 1.7 / (N * REL)); norm(h); console.timeEnd('erode'); console.log('relief m', H | 0);
+erode(h, N, 260000, N * REL, wash, 6, 2); talus(h, N, 2, 1.7 / (N * REL)); norm(h); console.timeEnd('erode'); console.log('relief m', H | 0);
 if (kind === 'mesa') for (let i = 0; i < h.length; i++) { const v = h[i] * 5, k = Math.floor(v), f = v - k; h[i] = (k + sstep(0.55, 0.9, f) * 0.86 + f * 0.14) / 5; }
 const u = new Uint16Array(N * N), w8 = new Uint8Array(N * N); for (let i = 0; i < h.length; i++) { u[i] = Math.round(h[i] * 65535); w8[i] = Math.min(255, 255 * (1 - Math.exp(-wash[i] * 0.55))); }
 const delta = new Uint16Array(u.length); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) delta[j * N + i] = u[j * N + i] - (i ? u[j * N + i - 1] : 0);
