@@ -30,12 +30,12 @@ class Lights {
 interface Show { root: THREE.Object3D; begin(v: View, ctx: Ctx, side: number): void; step(k: number, e: number, v: View, ctx: Ctx, side: number): void }
 
 function meteors(): Show {
-  const n = 46, q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const s = new Float32Array(n * 4);
+  const n = 110, q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const s = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { s[i * 4] = hash(i * 3) * 0.95 + 0.02; s[i * 4 + 1] = hash(i * 7); s[i * 4 + 2] = hash(i * 11); s[i * 4 + 3] = 0.45 + hash(i * 13) ** 3 * 1.5; } g.setAttribute('is', new THREE.InstancedBufferAttribute(s, 4));
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), is = attribute('is', 'vec4') as N, t = (G.time as N).mul(0.17).add(is.x).fract().mul(5.8) as N, life = varying(t) as N;
   m.positionNode = still(() => { const az = is.y.sub(0.5).mul(2.6), el = is.z.mul(0.55).add(0.3), dir = normalize(vec3(sin(az), el, (cos(az) as N).negate())) as N, vel = normalize(vec3(is.y.sub(0.5).mul(1.3).add(0.75), -0.55, 0.12)) as N, head = dir.mul(3200).add(vel.mul(t.mul(1100))), side = normalize(dir.cross(vel)) as N, p = positionGeometry as N, len = smoothstep(0, 0.35, t).mul(620).mul(is.w); return (cameraPosition as N).add(head).add(vel.mul(p.x.sub(0.5).mul(len))).add(side.mul(p.y.mul(is.w.mul(20)))); });
   const u = uv() as N, core = float(1).sub(abs(u.y.sub(0.5)).mul(2)).max(0).pow(2.5), tail = u.x.pow(2.6), fade = float(1).sub(smoothstep(0.7, 1.7, life)).mul(smoothstep(0, 0.08, life));
-  m.colorNode = mix(vec3(0.25, 0.7, 1), vec3(1, 0.95, 0.85), tail).mul(core).mul(tail).mul(fade).mul(14) as N; m.fog = false;
+  m.colorNode = mix(vec3(0.25, 0.7, 1), vec3(1, 0.95, 0.85), tail).mul(core).mul(tail).mul(fade).mul(22) as N; m.fog = false;
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; return { root: mesh, begin() {}, step(_k, e) { g.instanceCount = Math.round(n * e); mesh.visible = g.instanceCount > 0; } };
 }
 function breach(w: Map<string, PropModel>): Show {

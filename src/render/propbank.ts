@@ -78,6 +78,8 @@ const bendNormal = (grad: N[], coords: N[]): N => {
 export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean }
 /** Colour of the rim light on each object: hazards warm, ramps and rails cool. Set mesh.userData.rim (Color). */
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
+/** mesh.userData.lit scales the lamps of one object (hidden areas wake up this way). */
+const litU = uniform(1).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.lit ?? 1; }) as N;
 const BLACK = new THREE.Color(0, 0, 0);
 export const lampBoost = uniform(1);
 /** Hook for water caustics on hulls and undersides: set by the integrator to `caustics` from water.ts. */
@@ -112,7 +114,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
   const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
-  const lamp = base.mul(e.x).mul((G.night as N).mul(9).add(0.35)).mul(lampBoost);
+  const lamp = base.mul(e.x).mul((G.night as N).mul(9).add(0.35)).mul(lampBoost).mul(litU);
   let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.1)).mul(tint.a));
   if (o.ice) {
     const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
