@@ -48,14 +48,19 @@ export const nextTrick = (id: string) => TRICK_BOOK[(TRICK_BOOK.findIndex((t) =>
 export class Course {
   mine: Feature[] = []; private last = -1; private n = 0; /** pieces passed without the step being done */ passed = 0;
   reset() { this.mine = []; this.last = -1; this.passed = 0; }
-  /** Keeps one coming: a rail on the side the rider is on, or three buoys to steer around. */
+  /** Keeps one coming: a long, low rail straight ahead of where the rider is, or three buoys to steer around. */
   bring(k: 'rail' | 'solid', s: Sim) {
     if (s.mode === 'rail' || s.d < this.last + 2) return; if (this.last > 0) this.passed++;
-    const d = s.bd + (k === 'rail' ? 38 : 40), side = s.u >= 0 ? 1 : -1, f = (kind: Feature['kind'], skin: string, o: Partial<Feature>): Feature => ({ id: 900000 + this.n++, kind, skin, d, u: side * 6, y: 0, len: 0, w: 0, h: 0, r: 0, rate: 0, variant: 1, spot: '', done: false, ...o });
-    const add: Feature[] = k === 'rail' ? [f('rail', s.map.rail, { len: 34, w: 0.9, h: 1.05 }), ...[0, 1, 2, 3, 4].map((i) => f('coin', 'coin', { d: d - 17 - 20 + i * 3.6, y: i > 2 ? 0.9 + (i - 2) * 0.6 : 0.9, r: 0.9 }))] : [0, 1, 2].map((i) => f('solid', 'buoy', { d: d + i * 26, u: (i % 2 ? -side : side) * 4, r: 0.55, h: 1.5 }));
+    const d = s.bd + (k === 'rail' ? 46 : 40), side = s.u >= 0 ? 1 : -1, line = side * Math.min(7, Math.max(4.5, Math.abs(s.u))), f = (kind: Feature['kind'], skin: string, o: Partial<Feature>): Feature => ({ id: 900000 + this.n++, kind, skin, d, u: side * 6, y: 0, len: 0, w: 0, h: 0, r: 0, rate: 0, variant: 1, spot: '', done: false, ...o });
+    const add: Feature[] = k === 'rail' ? [f('rail', s.map.rail, { u: line, len: 48, w: 0.9, h: 0.55 }), ...[0, 1, 2, 3, 4].map((i) => f('coin', 'coin', { u: line, d: d - 24 - 20 + i * 3.6, y: i > 2 ? 0.9 + (i - 2) * 0.6 : 0.9, r: 0.9 }))] : [0, 1, 2].map((i) => f('solid', 'buoy', { d: d + i * 26, u: (i % 2 ? -side : side) * 4, r: 0.55, h: 1.5 }));
     const lo = Math.min(...add.map((x) => x.d - x.len / 2)) - 12, hi = Math.max(...add.map((x) => x.d + x.len / 2)) + 30, keep: Feature[] = [];
     for (const x of s.world.features) { if (x.d + x.len / 2 < lo || x.d - x.len / 2 > hi) keep.push(x); else if (x.d > s.d - 5) x.hidden = true; }
     s.world.features = keep.concat(add).sort((a, b) => a.d - b.d); for (const x of add) s.fresh.push(x); this.mine = add; this.last = add.reduce((m, x) => Math.max(m, x.d + x.len / 2), 0);
+  }
+  /** Close in front of the rail a lesson lends a hand: whoever is nearly in line drifts onto it, at most 1.6 m a second. */
+  guide(s: Sim, dt: number) {
+    const f = this.mine.find((x) => x.kind === 'rail'); if (!f || (s.mode !== 'water' && s.mode !== 'air')) return; const to = f.d - f.len / 2 - s.d, du = f.u - s.u;
+    if (to > 0 && to < 22 && Math.abs(du) < 2.5) s.u += Math.sign(du) * Math.min(Math.abs(du), 1.6 * dt);
   }
   /** Where the next rail is, as the rider sees it now. */
   where(s: Sim): string {

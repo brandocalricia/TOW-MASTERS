@@ -9,6 +9,7 @@ import { Scorer } from '../src/sim/score.ts';
 import { RIDES, RIDE_WORD, type RideId } from '../src/data/gear.ts';
 import { TRICK_BOOK, type BookTrick } from '../src/data/tricks.ts';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
+import { mulberry32 } from '../src/core/rng.ts';
 
 type K = keyof Input;
 interface Do { key: K; from: number; to: number }
@@ -28,7 +29,7 @@ function follow(t: BookTrick, id: RideId, want: number): string[] {
   for (let seed = 1; got.length < want && seed < 9; seed++) {
     const s = new Sim({ ...gear(id, seed), map: MAPS.pine }), steps = lessonSteps(t, s.tun), plan = read(steps), water = new DemoBot('fs180'), bal = new DemoBot('rail'), c = new Course(), i = noInput(); let jump = -1, hop = -1, press = 0;
     for (let n = 0; n < 70 / DT && got.length < want; n++) {
-      steady(s, !!m.sig); if (t.group === 'Rails') c.bring('rail', s); for (const k in i) i[k as K] = false;
+      steady(s, !!m.sig); if (t.group === 'Rails') { c.bring('rail', s); c.guide(s, DT); } for (const k in i) i[k as K] = false;
       if (m.surface) { const x = steps[0].match(/hold \{(\w+)\} for ([\d.]+)/)!; press += DT; if (press > 1 && press < 1 + +x[2]) i[x[1] as K] = true; if (press > 2.5) press = 0; }
       else if (t.group === 'Rails') {
         const f = c.mine.find((x) => x.kind === 'rail'), r = bal.step(s);
@@ -82,3 +83,18 @@ function tutorial(skipAll: boolean, seed: number) {
 test('the tutorial can be done by doing what the cards say, in under three minutes, and the rail hint is always true', () => { for (const seed of [1, 2, 3, 4]) { const r = tutorial(false, seed); assert.ok(r.over, 'stuck at ' + r.log.at(-1)); assert.ok(r.sec < 180, `${r.sec.toFixed(0)} s: ${r.log.join(', ')}`); assert.deepEqual([...new Set(r.wrong)], [], `seed ${seed}`); } });
 test('every step can be skipped with the key on the card, also Flow, the flip and the signature trick', () => { const r = tutorial(true, 1); assert.ok(r.over); assert.ok(r.sec < 15); assert.ok(r.cards.every((c) => c.foot.enter)); for (const t of ['Flow', 'Flip', 'Signature trick']) assert.ok(r.cards.some((c) => c.title === t)); });
 test('nobody told to look for a rail waits long: one is always near', () => { const s = new Sim({ ...gear('woodskis', 2), map: MAPS.pine }), c = new Course(), i = noInput(); let gap = 0, worst = 0; for (let n = 0; n < 90 / DT; n++) { c.bring('rail', s); s.step(i); s.events.length = 0; s.fresh.length = 0; const f = c.mine.find((x) => x.kind === 'rail'); gap = f && f.d + f.len / 2 > s.d && f.d - f.len / 2 - s.d < 70 ? 0 : gap + DT; if (s.t > 4) worst = Math.max(worst, gap); } assert.ok(worst < 2, `${worst.toFixed(1)} s without a rail`); assert.ok(c.passed >= 2); });
+test('a clumsy player gets onto the lesson rail: nine of ten within two rails', () => {
+  let two = 0; const N = 60, rides = ['woodskis', 'proboard', 'kneeboard', 'hydrofoil', 'couch'] as const;
+  for (let seed = 1; seed <= N; seed++) {
+    const R = mulberry32(seed), s = new Sim({ ...lessonRun({ map: 'pine', seed } as never, 'clear'), ...tutorialGear(rides[seed % 5]), map: MAPS.pine }), c = new Course(), i = noInput(); let look = 0, key = 0, until = 0, rel = 0, got = false;
+    for (let k = 0; k < 40 / DT && !got && c.passed < 2; k++) {
+      steady(s, false); c.bring('rail', s); c.guide(s, DT); const f = c.mine.find((x) => x.kind === 'rail'), to = f ? f.d - f.len / 2 - s.d : 99, sec = to / s.speed;
+      // sees things a quarter to 0.7 s late, steers in short taps, lets go of the jump anywhere from 0.2 to 1 s before the rail
+      if (f && s.t > look && s.mode === 'water') { const e = f.u - s.u; look = s.t + 0.25 + R() * 0.45; key = 0; if (to > 0 && Math.abs(e) > 0.5) { key = Math.sign(e); until = s.t + Math.min(0.7, 0.12 + Math.abs(e) * 0.11); } rel ||= 0.2 + R() * 0.8; }
+      if (s.t > until) key = 0; if (s.mode === 'rail') key = s.railB > 0.25 ? -1 : s.railB < -0.25 ? 1 : 0; i.left = key < 0; i.right = key > 0; i.jump = s.mode === 'water' && sec < 1.6 && sec > rel; if (sec < -0.5) rel = 0;
+      s.step(i); for (const e of s.events) if (e.t === 'railoff' && !e.fell && e.time > 0.25) got = true; s.events.length = 0; s.fresh.length = 0;
+    }
+    if (got) two++;
+  }
+  assert.ok(two >= N * 0.9, `${two} of ${N}`);
+});
