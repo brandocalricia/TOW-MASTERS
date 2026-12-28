@@ -14,7 +14,7 @@ export const PAY = {
   fresh: 0.25,
   /** same map and same ride again and again */
   repeat: [1, 1, 0.9, 0.8, 0.7],
-  newRide: 60, newMap: 120, record: 50, secretFirst: 400, secretAgain: 40, show: 30, event: 200,
+  newRide: 60, newMap: 120, record: 50, secretFirst: 400, secretAgain: 40, show: 30, event: 200, monster: 1000, monsterAgain: 200,
 };
 export const MAX_LEVEL = 5;
 /** Boat upgrade price: the boat's own base cost, rising with the level being bought (1 to 5). */

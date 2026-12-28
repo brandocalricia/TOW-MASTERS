@@ -116,7 +116,7 @@ export const repeatsOf = (s: Save, map: MapId, ride: RideId) => { let n = 0; for
 export const isNight = (h: number) => h < 5.5 || h > 20.5;
 
 /** Ends a run: pays it, updates records, book, collectibles and unlocks. `paidGoals` were already claimed live. */
-export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtStart: MapId[] = MAP_ORDER.filter((m) => mapOpen(s, m))): Payout {
+export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtStart: MapId[] = MAP_ORDER.filter((m) => mapOpen(s, m)), /** already paid during the run: rare sights, the monster */ extras: { note: string; amount: number }[] = []): Payout {
   const st = f.stats, lines: PayLine[] = [], first: string[] = [], trick = (id: string) => TRICK_BOOK.find((b) => b.id === id);
   const out: Payout = { lines, total: 0, goals: paidGoals.slice(), unlocks: [], firstTricks: first, record: { score: false, combo: false, air: false }, items: '' };
   const t = s.totals; t.time += st.time; t.distance += st.distance; t.tricks += st.tricks; t.sigs += st.sigs; t.saves += st.saves;
@@ -156,17 +156,17 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   if (all.length > had) out.items = `${all.length} of ${ITEMS_PER_MAP} ${COLLECT[f.map].many}`;
   const runPay = Math.max(0, lines.reduce((a, l) => a + l.amount, 0)); earn(s, runPay);
   for (const g of out.goals) lines.push({ label: 'Goal', note: g.name, amount: g.pay, kind: 'goal' });
-  out.total = runPay + out.goals.reduce((a, g) => a + g.pay, 0);
+  for (const x of extras) lines.push({ label: 'Rare sight', note: x.note, amount: x.amount, kind: 'goal' });
+  out.total = runPay + out.goals.reduce((a, g) => a + g.pay, 0) + extras.reduce((a, x) => a + x.amount, 0);
   s.recent.unshift({ map: f.map, ride: f.ride }); s.recent.length = Math.min(s.recent.length, 6);
   for (const m of MAP_ORDER) if (mapOpen(s, m) && !openAtStart.includes(m)) out.unlocks.push({ kind: 'map', id: m, name: MAPS[m].name, why: MAPS[m].tagline });
   out.unlocks.push(...claimFeats(s));
   return out;
 }
-/** Something rare was seen (ufo, monster, whale...). Pays once per kind and may unlock a secret. */
+/** Something rare was seen, or the monster was survived ('leviathan'). The first time pays well and may unlock a secret; surviving the monster again still pays a little. */
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
-  if (s.seen.includes(id)) return { first: false, pay: 0, unlocks: [] };
-  const n = id === 'leviathan' ? PAY.event * 5 : PAY.event;
-  s.seen.push(id); earn(s, n); return { first: true, pay: n, unlocks: claimFeats(s) };
+  const first = !s.seen.includes(id), n = id === 'leviathan' ? (first ? PAY.monster : PAY.monsterAgain) : first ? PAY.event : 0;
+  if (first) s.seen.push(id); if (n) earn(s, n); return { first, pay: n, unlocks: first ? claimFeats(s) : [] };
 }
 /** Share of everything there is to own or finish. */
 export function completion(s: Save): number {
