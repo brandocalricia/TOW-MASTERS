@@ -5,7 +5,7 @@ from common import *
 from redrock_pal import B
 def isle(m, layer, col, r=9, h=1.1, seed=1, paint=None, n=48, squash=.9, hole=0):
     def f(u, v):
-        x, y = (u - .5) * 2.6 * r, (v - .5) * 2.6 * r; d = math.hypot(x, y / squash) / r * (1 + .14 * fbm((x * .15, y * .15, seed), 1, 3, seed)); z = h * (1 - max(0, d - .25) ** 2 * 1.9) + .22 * fbm((x * .4, y * .4, 0), 1, 4, seed) - (hole * math.exp(-(d * 2.4) ** 4) if hole else 0); return (x, y, max(z, -2.5) if d < .8 else max(z * (3.2 if z < 0 else 1) - 6 * smooth(1.05, 1.25, d), -9))  # dives under the bed all round, so its square edge never shows
+        x, y = (u - .5) * 2.6 * r, (v - .5) * 2.6 * r; d = math.hypot(x, y / squash) / r * (1 + .14 * fbm((x * .15, y * .15, seed), 1, 3, seed)); z = h * (1 - max(0, d - .25) ** 2 * 1.9) + .22 * fbm((x * .4, y * .4, 0), 1, 4, seed) - (hole * math.exp(-(d * 2.4) ** 4) if hole else 0); return (x, y, max(z, -2.5) if d < .8 else max(z * (1.6 if z < 0 else 1) - 6 * smooth(1.05, 1.25, d), -9))  # dives under the bed all round, so its square edge never shows
     m.add(surf(f, n, n), layer, col, paint=paint, jit=0); return lambda x, y: f(x / 2.6 / r + .5, y / 2.6 / r + .5)[2]
 def cabin(m, M, w=3.4, l=4.4, h=2.4, wall=(.2, .13, .08), roof=(.1, .1, .1), glow=(1, .6, .2)):
     for z in range(int(h / .28)): [m.add(tube([(sx * w / 2, -l / 2 - .2, .14 + z * .28), (sx * w / 2, l / 2 + .2, .14 + z * .28)], .145, 8), 'bark', wall, m=M) for sx in (-1, 1)]; [m.add(tube([(-w / 2 - .2, sy * l / 2, .14 + z * .28 + .02), (w / 2 + .2, sy * l / 2, .14 + z * .28 + .02)], .145, 8), 'bark', wall, m=M) for sy in (-1, 1)]

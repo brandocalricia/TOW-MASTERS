@@ -17,7 +17,7 @@ export const BOARD_GRAPHICS: BoardGraphic[] = [
     const { c, h } = p; bg(p, '#14151a'); for (let l = 0; l < 4; l++) { c.fillStyle = [p.dark, p.a, '#ffb02e', '#fff3c4'][l]; c.beginPath(); c.moveTo(0, 0); const r = 640 - l * 150; for (let i = 0; i <= 9; i++) { const y = (i / 9) * h, tip = r * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3 + l))); c.bezierCurveTo(tip * 0.4, y - h * 0.05, tip * 0.6, y + h * 0.03, tip, y - h * 0.02); c.bezierCurveTo(tip * 0.7, y + h * 0.05, tip * 0.45, y + h * 0.02, tip * 0.36, y + h * 0.055); } c.lineTo(0, h); c.fill(); } p.word('EMBER', 790, h / 2, h * 0.3, p.top ? '#f4f0e8' : p.a);
   } },
   { id: 'tidal', name: 'Tidal', color: '#1f8fb8', draw(p) {
-    const { c, h } = p; bg(p, '#f0e8d4'); for (let r = 0; r < 11; r++) for (let i = -1; i < 30; i++) { const s = h * 0.17, x = i * s * 2 + (r % 2) * s - s, y = h - (10 - r) * s * 0.62 + s; for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f0e8d4' : k ? p.a : p.dark; c.beginPath(); c.arc(x, y, s * (1 - k * 0.24), 0, 7); c.fill(); } } c.fillStyle = '#e2452e'; c.beginPath(); c.arc(720, h * 0.42, h * 0.3, 0, 7); c.fill(); if (!p.top) p.word('TIDAL', 300, h / 2, h * 0.4, '#f0e8d4');
+    const { c, h } = p; bg(p, '#f0e8d4'); for (let r = 0; r < 11; r++) for (let i = -1; i < 30; i++) { const s = h * 0.17, x = i * s * 2 + (r % 2) * s - s, y = h - (10 - r) * s * 0.62 + s; for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f0e8d4' : k ? p.a : p.dark; c.beginPath(); c.arc(x, y, s * (1 - k * 0.24), 0, 7); c.fill(); } } c.fillStyle = '#e2452e'; c.beginPath(); c.arc(720, h * 0.42, h * 0.3, 0, 7); c.fill(); if (!p.top) { c.fillStyle = p.dark; c.beginPath(); c.roundRect(110, h * 0.24, 380, h * 0.52, h * 0.1); c.fill(); p.word('TIDAL', 300, h * 0.52, h * 0.4, '#f0e8d4'); }
   } },
   { id: 'camo', name: 'Marsh Camo', color: '#6f8f4a', draw(p) {
     const { c, h } = p; bg(p, p.a); for (const k of [p.dark, '#22261c', p.light]) for (let i = 0; i < 26; i++) { c.fillStyle = k; c.beginPath(); const x = p.rnd() * 1000, y = p.rnd() * h, r = 30 + p.rnd() * 50; for (let a = 0; a < 9; a++) { const q = (a / 9) * 6.28, m = r * (0.5 + p.rnd() * 0.8); c.lineTo(x + Math.cos(q) * m * 1.7, y + Math.sin(q) * m * 0.7); } c.fill(); } p.word('MUDLARK', 500, h / 2, h * 0.3, '#ff6a1a', 'italic 900');
@@ -69,14 +69,14 @@ export function graphicTexture(id: string, color?: string, aspect = 3.3): THREE.
   t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; prints.set(key, t); return t;
 }
 
-export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation }
+export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation; /** without boots: the rider brings fitted ones (rider/boots.ts) */ bare?: boolean }
 const WEAR: Partial<Record<RideId, number>> = { woodskis: 0.75, trolley: 0.45, shark: 0.3, bathtub: 0.12, couch: 0.2, barefoot: 0.6 };
 const TINT: Partial<Record<RideId, number>> = { couch: 0xa8402c, shark: 0x5b7f92, bathtub: 0xb01f3c, trolley: 0xe0342a, saucer: 0x9aa7b4, piano: 0x7a1424 };
 /** A fresh group each call. Geometry comes from one cached file; call userData.dispose() when done. */
 export async function loadRide(id: RideId, o: RideOptions = {}): Promise<THREE.Group> {
   const src = await loadKit(`rides/${id}`), col = o.color === undefined ? undefined : new THREE.Color(o.color);
   const mats = materialSet({ tint: col ?? new THREE.Color(TINT[id] ?? 0xff5a1f), wear: WEAR[id] ?? 0.06, graphic: ASPECT[id] ? graphicTexture(o.graphic ?? DEFAULT[id] ?? 'ember', col ? '#' + col.getHexString() : undefined, ASPECT[id]) : undefined });
-  const a = assemble(src, mats), keys = id === 'piano' ? pianoKeys(a.group) : null;
+  const a = assemble(src, mats, o.bare ? (n) => !n.startsWith('boot') : undefined), keys = id === 'piano' ? pianoKeys(a.group) : null;
   a.group.name = `ride-${id}`; Object.assign(a.group.userData, { rideId: id, /** flip-flops for the garage: hide them on the water */ displayOnly: id === 'barefoot', dispose() { keys?.(); a.dispose(); mats.dispose(); } }); return a.group;
 }
 /** 24 key objects stay free to move, but draw as one mesh: each vertex knows its key and follows that key's rotation.x. */

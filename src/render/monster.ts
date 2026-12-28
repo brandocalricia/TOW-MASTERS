@@ -11,44 +11,56 @@ import { G, skyIrradiance } from './shared.ts';
 import { Puffs, hash, pack, still } from './fx.ts';
 type N = any;
 
-function hide(): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4') as N) as N, k = varying(attribute('matl', 'vec4') as N) as N, base = t.rgb.mul(t.rgb) as N, lum = dot(base, vec3(0.3, 0.6, 0.1)) as N;
-  const q = (uv() as N).mul(vec2(2.9, 2.5)), aa = float(1).sub(smoothstep(0.18, 0.6, fwidth(q.y))), on = float(1).sub(smoothstep(0.16, 0.3, lum)).mul(aa).mul(float(1).sub(smoothstep(0.03, 0.09, base.r.sub(base.g))));
-  const h = (Fn as N)(() => { // overlapping scales: three staggered rows can cover a point, the nearest one on top wins
-    const cell = (o: number) => { const r = floor(q.y).add(o), x = fract(q.x.add(r.mul(0.5))).sub(0.5), y = q.y.sub(r), d = length(vec2(x.mul(1.12), y.sub(0.15))) as N; return smoothstep(0.98, 0.7, d).mul(float(0.55).add(y.mul(0.35)).sub(x.mul(x).mul(1.2))) as N; };
-    return cell(0).max(cell(-1).mul(0.62));
-  })() as N;
-  const big = mx_noise_float((positionWorld as N).mul(0.35) as N) as N, rim = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(3) as N, sheen = mix(vec3(0.02, 0.5, 0.45), vec3(0.42, 0.12, 0.6), big.mul(0.7).add(rim).clamp(0, 1));
-  m.colorNode = base.mul(mix(float(1), h.mul(1.7).add(0.25), on)).mul(big.mul(0.35).add(1)).add(sheen.mul(on).mul(rim.mul(0.35).add(0.012))) as N;
-  m.normalNode = bumpMap(h.mul(0.055).mul(on).add(big.mul(0.03)) as N) as N; m.roughnessNode = mix(float(0.2), float(0.42), h.mul(on)) as N; m.metalnessNode = float(0) as N; m.aoNode = t.a as N;
-  const pulse = (sin as N)((uv() as N).y.mul(0.8).sub((G.time as N).mul(3.6))).mul(0.45).add(0.65);
-  m.emissiveNode = base.mul(k.y).mul((G.night as N).mul(6).add(2.6)).mul(pulse).add(vec3(0.02, 0.09, 0.08).mul(rim).mul((skyIrradiance(vec3(0, 1, 0)) as N).add(0.05))) as N; return m;
+/** Overlapping scales, n across the body: three staggered rows can cover a point, the nearest one on top wins. */
+const scales = (q: N) => { const cell = (o: number) => { const r = floor(q.y).add(o), x = fract(q.x.add(r.mul(0.5))).sub(0.5), y = q.y.sub(r), d = length(vec2(x.mul(1.12), y.sub(0.15))) as N; return smoothstep(0.98, 0.7, d).mul(float(0.55).add(y.mul(0.35)).sub(x.mul(x).mul(1.2))) as N; }; return cell(0).max(cell(-1).mul(0.62)) as N; };
+/** How far apart scales of this size still are on the screen: 1 near, 0 where they would only shimmer. */
+const near = (q: N) => float(1).sub(smoothstep(0.2, 0.65, fwidth(q.y))) as N;
+const ROUND = 6.283 * 1.6; // uv.x once round the body; whole numbers of scales have to fit in it, or a seam runs down the ridge
+/** The skin. body: the coils and neck, which wear saddles, big back plates and lather at the waterline; the head brings its own colours. */
+function hide(body: boolean): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4') as N) as N, k = varying(attribute('matl', 'vec4') as N) as N, base = t.rgb.mul(t.rgb) as N, lum = dot(base, vec3(0.3, 0.6, 0.1)) as N, U = uv() as N;
+  const flesh = float(1).sub(smoothstep(0.03, 0.09, base.r.sub(base.g))), q = U.mul(body ? vec2(20 / ROUND, 1.75) : vec2(2.9, 2.5)), Q = U.mul(vec2(8 / ROUND, 0.62)), skin = body ? k.z : float(1).sub(smoothstep(0.16, 0.3, lum)).mul(flesh) as N, on = skin.mul(near(q)) as N;
+  const h = (Fn as N)(() => scales(q))() as N, big = mx_noise_float((positionWorld as N).mul(0.35) as N) as N, rim = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(3) as N, sheen = mix(vec3(0.02, 0.5, 0.45), vec3(0.42, 0.12, 0.6), big.mul(0.7).add(rim).clamp(0, 1));
+  let col = base.mul(mix(float(1), h.mul(1.7).add(0.25), on)) as N, bump = h.mul(0.055).mul(on) as N, foam = float(0) as N, deep = float(1) as N, rough = mix(float(0.34), float(0.52), h) as N;
+  if (body) {
+    const ac = U.x.min(float(ROUND).sub(U.x)).div(ROUND / 2) as N, H = (Fn as N)(() => scales(Q))() as N, plate = smoothstep(0.62, 0.42, ac).mul(near(Q)).mul(k.z) as N; // 0 on the ridge, 1 under the belly
+    const wob = mx_noise_float(vec3(U.x.mul(0.9), U.y.mul(0.8), 3)) as N, saddle = smoothstep(-0.25, 0.35, (sin as N)(U.y.mul(2.05).add(ac.mul(5.5)).add(wob.mul(0.9)))) as N;
+    const back = mix(vec3(0.007, 0.026, 0.03), vec3(0.022, 0.1, 0.092), saddle).mul(wob.mul(0.5).add(1)) as N, belly = vec3(0.4, 0.42, 0.32).mul(saddle.mul(0.25).add(0.75)) as N, paint = mix(back, belly, smoothstep(0.56, 0.74, ac.add(wob.mul(0.06)))) as N;
+    col = mix(base, paint.mul(mix(float(1), h.mul(1.7).add(0.25), near(q))).mul(mix(float(1), H.mul(1.5).add(0.35), plate)), k.z) as N; bump = bump.add(H.mul(0.16).mul(plate)) as N; rough = mix(rough, float(0.6), saddle.mul(0.5)) as N;
+    const P = positionWorld as N, l1 = mx_noise_float(vec3(P.x.mul(1.7), P.y.mul(1.1).sub((G.time as N).mul(0.9)), P.z.mul(1.7))) as N; foam = smoothstep(0.42, 0.05, P.y.add(l1.mul(0.4))).mul(smoothstep(-0.55, -0.1, P.y)).mul(smoothstep(-0.55, 0.1, l1.add(smoothstep(0.35, -0.1, P.y).mul(0.6)))) as N; // lather where it leaves the water
+    deep = (P.y as N).min(0).mul(0.75).exp() as N; // the water swallows what dives, so no end of a coil shows
+  }
+  m.colorNode = mix(col.mul(big.mul(0.35).add(1)).add(sheen.mul(on).mul(rim.mul(0.3).add(0.012))), vec3(0.78, 0.84, 0.84), foam).mul(deep) as N;
+  m.normalNode = bumpMap(bump.add(big.mul(0.03)) as N) as N; m.roughnessNode = mix(rough, float(0.9), foam) as N; m.metalnessNode = float(0) as N; m.aoNode = t.a as N;
+  if (body) m.specularIntensityNode = mix(float(0.12), float(0.42), h.mul(near(q)).add(big.mul(0.4)).clamp(0, 1)).mul(float(1).sub(foam)) as N; // wet glints on the scales; a full mirror at a flat angle turned the back into a silver cup
+  const pulse = (sin as N)(U.y.mul(0.8).sub((G.time as N).mul(3.6))).mul(0.45).add(0.65);
+  m.emissiveNode = base.mul(k.y).mul((G.night as N).mul(6).add(2.6)).mul(pulse).add(vec3(0.02, 0.09, 0.08).mul(rim).mul((skyIrradiance(vec3(0, 1, 0)) as N).add(0.05))).mul(float(1).sub(foam)).mul(deep) as N; return m;
 }
 
 const A = 30, p0 = new THREE.Vector3(), T = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), n = new THREE.Vector3(), c0 = new THREE.Vector3();
 /** One stretch of body. shape() is asked for the spine's top line, half width and up direction. */
 class Coil {
   mesh: THREE.Mesh; g = new THREE.BufferGeometry(); f: Feature | null = null; rise = 0; d = 0; wet = false; private pos: Float32Array; private nor: Float32Array; private uvs: Float32Array; private tint: Uint8Array; readonly seg: number;
-  pts: THREE.Vector3[]; ups: THREE.Vector3[]; rad: Float32Array; flat = 0.55; fin = 0.8;
+  pts: THREE.Vector3[]; ups: THREE.Vector3[]; rad: Float32Array; flat = 0.55; fin = 0.8; box: Float32Array;
   constructor(mat: THREE.Material, seg: number) {
     this.seg = seg; const nv = (seg + 1) * (A + 1) + (seg + 1) * 4, I: number[] = [], w = A + 1; this.pos = new Float32Array(nv * 3); this.nor = new Float32Array(nv * 3); this.uvs = new Float32Array(nv * 2); this.tint = new Uint8Array(nv * 4); const matl = new Uint8Array(nv * 4);
     for (let j = 0; j < seg; j++) for (let i = 0; i < A; i++) { const a = j * w + i; I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
     const o = (seg + 1) * w; for (let j = 0; j < seg; j++) for (const s of [0, 2]) { const a = o + j * 4 + s; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
-    const put = (v: number, r: number, g: number, b: number, ao: number, e: number) => { this.tint[v * 4] = Math.sqrt(r) * 255; this.tint[v * 4 + 1] = Math.sqrt(g) * 255; this.tint[v * 4 + 2] = Math.sqrt(b) * 255; this.tint[v * 4 + 3] = ao * 255; matl[v * 4 + 1] = e * 255; };
+    const put = (v: number, r: number, g: number, b: number, ao: number, e: number) => { this.tint[v * 4] = Math.sqrt(r) * 255; this.tint[v * 4 + 1] = Math.sqrt(g) * 255; this.tint[v * 4 + 2] = Math.sqrt(b) * 255; this.tint[v * 4 + 3] = ao * 255; matl[v * 4 + 1] = e * 255; matl[v * 4 + 2] = v < o && !e ? 255 : 0; };
     for (let j = 0; j <= seg; j++) for (let i = 0; i <= A; i++) { const th = (i / A) * Math.PI * 2, up = Math.cos(th), side = Math.abs(Math.sin(th)), k = ss(-0.1, -0.75, up), band = 0.75 + 0.25 * Math.sin(j * 0.9) * side, spot = (i === Math.round(A * 0.27) || i === Math.round(A * 0.73)) && j % 4 === 1; if (spot) put(j * w + i, 0.12, 1, 0.75, 1, 0.9); else put(j * w + i, (0.03 + 0.03 * side) * band + 0.38 * k, (0.062 + 0.08 * side) * band + 0.4 * k, (0.066 + 0.07 * side) * band + 0.3 * k, 0.55 + 0.45 * ss(-1, 0.4, up), 0); }
     for (let j = 0; j <= seg; j++) for (let s = 0; s < 4; s++) { const tip = s & 1; put(o + j * 4 + s, tip ? 0.05 : 0.02, tip ? 0.42 : 0.09, tip ? 0.36 : 0.085, 1, tip ? 0.16 : 0.02); }
     const B = (a: ArrayLike<number> & ArrayBufferView, k: number, nrm = false) => new THREE.BufferAttribute(a as any, k, nrm); this.g.setAttribute('position', B(this.pos, 3)); this.g.setAttribute('normal', B(this.nor, 3)); this.g.setAttribute('uv', B(this.uvs, 2)); this.g.setAttribute('tint', B(this.tint, 4, true)); this.g.setAttribute('matl', B(matl, 4, true)); this.g.setIndex(I);
-    this.mesh = new THREE.Mesh(this.g, mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false; this.pts = Array.from({ length: seg + 1 }, () => new THREE.Vector3()); this.ups = Array.from({ length: seg + 1 }, () => new THREE.Vector3(0, 1, 0)); this.rad = new Float32Array(seg + 1);
+    this.mesh = new THREE.Mesh(this.g, mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false; this.pts = Array.from({ length: seg + 1 }, () => new THREE.Vector3()); this.ups = Array.from({ length: seg + 1 }, () => new THREE.Vector3(0, 1, 0)); this.rad = new Float32Array(seg + 1); this.box = new Float32Array(seg + 1).fill(1);
   }
   /** Rebuilds the skin from pts / ups / rad. Cheap enough for the neck to do it every frame. */
   skin() {
     const { pts, ups, rad, seg, pos, nor, uvs } = this, w = A + 1, o = (seg + 1) * w; let L = 0;
     for (let j = 0; j <= seg; j++) {
       const p = pts[j], R = rad[j]; T.subVectors(pts[Math.min(j + 1, seg)], pts[Math.max(j - 1, 0)]).normalize(); U.copy(ups[j]).addScaledVector(T, -ups[j].dot(T)).normalize(); S.crossVectors(T, U); if (j) L += p.distanceTo(pts[j - 1]); c0.copy(p).addScaledVector(U, -R);
-      const ez = 1 - this.flat;
+      const ez = 1 - this.flat * this.box[j];
       for (let i = 0; i <= A; i++) {
         const th = (i / A) * Math.PI * 2, s = Math.sin(th), c = Math.cos(th), as = Math.abs(s), ac = Math.abs(c), ex = c > 0 ? ez : 1, x = Math.sign(s) * as ** 0.86 * R * 1.02, y = Math.sign(c) * ac ** ex * R, v = (j * w + i) * 3;
-        pos[v] = c0.x + S.x * x + U.x * y; pos[v + 1] = c0.y + S.y * x + U.y * y; pos[v + 2] = c0.z + S.z * x + U.z * y; n.set(0, 0, 0).addScaledVector(S, Math.sign(s) * as ** 1.14).addScaledVector(U, Math.sign(c) * ac ** (2 - ex)).normalize(); nor[v] = n.x; nor[v + 1] = n.y; nor[v + 2] = n.z; uvs[(j * w + i) * 2] = (i / A) * 6.283 * 1.6; uvs[(j * w + i) * 2 + 1] = L;
+        pos[v] = c0.x + S.x * x + U.x * y; pos[v + 1] = c0.y + S.y * x + U.y * y; pos[v + 2] = c0.z + S.z * x + U.z * y; n.set(0, 0, 0).addScaledVector(S, Math.sign(s) * as ** 1.14).addScaledVector(U, Math.sign(c) * ac ** (2 - ex)).normalize(); nor[v] = n.x; nor[v + 1] = n.y; nor[v + 2] = n.z; uvs[(j * w + i) * 2] = (i / A) * ROUND; uvs[(j * w + i) * 2 + 1] = L;
       }
       const jag = (L * 0.72) % 1, h = this.fin * (0.25 + 0.75 * jag ** 1.4) * Math.min(1, R);
       for (let q = 0; q < 2; q++) { const sg = q ? -1 : 1, v = (o + j * 4 + q * 2) * 3; p0.copy(c0).addScaledVector(S, sg * R * 0.97).addScaledVector(U, R * 0.5); pos[v] = p0.x; pos[v + 1] = p0.y; pos[v + 2] = p0.z; p0.addScaledVector(S, sg * h * 0.75).addScaledVector(U, h * 0.7).addScaledVector(T, -h * 0.55); pos[v + 3] = p0.x; pos[v + 4] = p0.y; pos[v + 5] = p0.z; n.copy(U).addScaledVector(S, -sg * 0.7).normalize(); for (const k of [0, 3]) { nor[v + k] = n.x; nor[v + k + 1] = n.y; nor[v + k + 2] = n.z; } const x = (o + j * 4 + q * 2) * 2; uvs[x] = 0; uvs[x + 1] = L; uvs[x + 2] = 0.4; uvs[x + 3] = L; }
@@ -66,22 +78,22 @@ function shadowMesh(): THREE.Mesh {
 }
 
 export class SeaMonster implements RenderModule {
-  g = new THREE.Group(); private mat!: THREE.MeshStandardNodeMaterial; private pool: Coil[] = []; private gate!: Coil; private neck!: Coil; private head = new THREE.Group(); private jaw!: THREE.Mesh; private shadow!: THREE.Mesh; private spray = new Puffs(260, { density: 0.9 });
+  g = new THREE.Group(); private mat!: THREE.MeshStandardNodeMaterial; private headMat!: THREE.MeshStandardNodeMaterial; private pool: Coil[] = []; private gate!: Coil; private neck!: Coil; private head = new THREE.Group(); private jaw!: THREE.Mesh; private shadow!: THREE.Mesh; private spray = new Puffs(260, { density: 0.9 });
   private seen: unknown = null; private todo: Feature[] = []; private t = 0; private k = 0; private open = 0; private warm = 0; private gateUp = 0; private hp = new THREE.Vector3(); private look = new THREE.Vector3(); private base = new THREE.Vector3(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
   /** 0..1, how loud and close it is. For sound, camera shake and the driver's lines. */
   menace = 0; roaring = false; private land!: Land; private river!: River; private gateD = -1; private span = 0; private acts: Act[] = []; private act: Act | null = null; private plan: Leap | null = null; private leapT = 0; private last = false; private up = 0; private rnd: () => number = Math.random; private lane = { foot: 0, head: 0 }; private pt: Spot3 = { d: 0, u: 0, y: 0 }; private wet = false; private from = 1; private sideA = 1; private footU = 0; private headU = 20; private duck = 0;
   async init(ctx: Ctx) {
-    this.land = new Land(ctx.map.id, ctx.seed); this.river = new River(this.land); const w = await pack('monster.bin'); this.mat = hide(); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
-    const h = new THREE.Mesh(w.get('head')!.lods[0], this.mat); this.jaw = new THREE.Mesh(w.get('jaw')!.lods[0], this.mat); h.castShadow = this.jaw.castShadow = true; this.jaw.position.set(0, -0.25, 0.7); this.head.add(h, this.jaw); this.head.scale.setScalar(1.55); this.head.visible = false; this.shadow = shadowMesh(); this.g.add(this.head, this.shadow, this.spray.mesh); ctx.scene.add(this.g);
+    this.land = new Land(ctx.map.id, ctx.seed); this.river = new River(this.land); const w = await pack('monster.bin'); this.mat = hide(true); this.headMat = hide(false); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
+    const h = new THREE.Mesh(w.get('head')!.lods[0], this.headMat); this.jaw = new THREE.Mesh(w.get('jaw')!.lods[0], this.headMat); h.castShadow = this.jaw.castShadow = true; this.jaw.position.set(0, -0.25, 0.7); this.head.add(h, this.jaw); this.head.scale.setScalar(1.55); this.head.visible = false; this.shadow = shadowMesh(); this.g.add(this.head, this.shadow, this.spray.mesh); ctx.scene.add(this.g);
   }
   reset(ctx?: Ctx) { if (ctx && ctx.seed !== this.land.seed) { this.land = new Land(ctx.map.id, ctx.seed); this.river = new River(this.land); } this.act = null; this.plan = null; this.last = false; this.up = 0; this.seen = null; this.todo.length = 0; for (const c of this.pool) { c.f = null; c.mesh.visible = false; } this.gate.mesh.visible = this.neck.mesh.visible = this.head.visible = this.shadow.visible = false; this.menace = 0; }
 
   private shape(c: Coil, f: Feature, ctx: Ctx) {
-    c.f = f; c.rise = 0; c.wet = false; c.d = f.d; const S_ = c.seg, X = (d: number) => ctx.sim.path.centre(d) + f.u;
+    c.f = f; c.rise = 0; c.box.fill(1); c.wet = false; c.d = f.d; const S_ = c.seg, X = (d: number) => ctx.sim.path.centre(d) + f.u;
     for (let j = 0; j <= S_; j++) {
       const s = j / S_, p = c.pts[j], up = c.ups[j].set(0, 1, 0);
-      if (f.kind === 'ramp') { const d = f.d - f.len / 2 - 6 + s * (f.len + 16), a = d - (f.d - f.len / 2), t = a / f.len; let y: number; if (t < 0) y = 0.095 * a - 0.055 * a * a; else if (t <= 1) y = f.h * (0.35 * t + 0.65 * t * t); else { const e = a - f.len; y = f.h + ((f.h * 1.65) / f.len) * e - 0.135 * e * e; } p.set(X(d), y, -(d - f.d)); c.rad[j] = 2.3; }
-      else if (f.kind === 'rail') { const L = f.len + 18, a = (s - 0.5) * L, e = Math.max(0, Math.abs(a) - f.len / 2); p.set(X(f.d + a) + (e > 0 ? Math.sin(e * 0.2) * 0.6 : 0), f.h - 0.075 * e * e, -a); c.rad[j] = 1.35 + 0.25 * Math.sin(s * Math.PI); }
+      if (f.kind === 'ramp') { const d = f.d - f.len / 2 - 9 + s * (f.len + 19), a = d - (f.d - f.len / 2), t = a / f.len; let y: number; if (t < 0) y = 0.095 * a - 0.055 * a * a; else if (t <= 1) y = f.h * (0.35 * t + 0.65 * t * t); else { const e = a - f.len; y = f.h + ((f.h * 1.65) / f.len) * e - 0.135 * e * e; } p.set(X(d), y, -(d - f.d)); const e = Math.max(0, -a / 9, (a - f.len) / 10); c.rad[j] = 2.3 * (1 - 0.35 * e) * Math.sqrt(Math.max(0.0004, 1 - e ** 6)); c.box[j] = 1 - ss(0.05, 0.6, e); }
+      else if (f.kind === 'rail') { const L = f.len + 18, a = (s - 0.5) * L, e = Math.max(0, Math.abs(a) - f.len / 2); p.set(X(f.d + a) + (e > 0 ? Math.sin(e * 0.2) * 0.6 : 0), f.h - 0.075 * e * e, -a); c.rad[j] = (1.35 + 0.25 * Math.sin(s * Math.PI)) * Math.sqrt(Math.max(0.0004, 1 - (e / 9) ** 6)); }
       else { const y = -4 + s * 11.4, b = Math.max(0, y) / 7.4; p.set(X(f.d) + Math.sin(b * 2.6) * 0.7, y, -b * b * 1.6 + 0.9); up.set(0, 0.3, 1).normalize(); c.rad[j] = 1.25 * (1 - b * 0.82) + 0.05; }
     }
     c.flat = f.kind === 'ramp' ? 0.72 : f.kind === 'rail' ? 0.42 : 0.1; c.fin = f.kind === 'solid' ? 2.4 : f.kind === 'ramp' ? 1.0 : 0.85; c.skin(); c.mesh.position.set(0, -9, -f.d); c.mesh.visible = true;
@@ -143,5 +155,5 @@ export class SeaMonster implements RenderModule {
     for (let j = 0; j <= nk.seg; j++) { const q = Math.min(1, j / nk.seg); nk.pts[j].addScaledVector(nk.ups[j], nk.rad[j] * (0.4 + 0.6 * q)); } nk.fin = 1.25; nk.skin();
     if (hash(this.t * 37) < 0.55) { const q = hash(this.t * 11); this.spray.spawn(bx + (q - 0.5) * 6, 0.3, bz + (hash(this.t * 29) - 0.5) * 6, (q - 0.5) * 3, 2.5 + 2 * q, -2, 3 + 2 * q, 1.4, 0.65); this.spray.spawn(this.hp.x + (q - 0.5) * 3, y - 1, this.hp.z, 0, -1, 0, 1.2, 1.2, 0.3); }
   }
-  dispose() { this.g.removeFromParent(); for (const c of [...this.pool, this.gate, this.neck]) c.g.dispose(); this.mat.dispose(); this.spray.dispose(); this.shadow.geometry.dispose(); (this.shadow.material as THREE.Material).dispose(); }
+  dispose() { this.g.removeFromParent(); for (const c of [...this.pool, this.gate, this.neck]) c.g.dispose(); this.mat.dispose(); this.headMat.dispose(); this.spray.dispose(); this.shadow.geometry.dispose(); (this.shadow.material as THREE.Material).dispose(); }
 }

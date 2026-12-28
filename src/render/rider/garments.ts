@@ -133,7 +133,7 @@ const flowerless = (o: Tex, p: Pt, c: RGB[]) => { blend(o, shade(c[0], 0.9), 0.5
 
 // ---------- the list
 type Make = (c: RGB[]) => Shell[];
-const loose = (a: number, b: number, y0: number, y1: number) => (x: number, y: number, z = 1) => a + (b - a) * ss(y0, y1, y) + (z < 0 ? 0.022 * Math.exp(-((x / 0.4) ** 2) - (((y - 0.4) / 1.1) ** 2)) : 0); // cloth spans the seat
+const loose = (a: number, b: number, y0: number, y1: number) => (_x: number, y: number) => a + (b - a) * ss(y0, y1, y);
 const SHORTS = (hem: number, kind: string, flare = 0.03): Make => (c) => [{ field: bottoms(1.5, hem), off: loose(0.007, flare, 1.2, hem), smooth: 22, hide: 0.7, rim: 0.004, weave: 1, paint: shortsPaint(c, kind) }];
 const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.36), (0.28 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.78, 0.55 + 0.65 * ss(-0.15, 0.75, z)) * 0.7); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - 1.35); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.14, rim: 0.004, paint: vestPaint(id, c) }];
 const SUIT = (id: string, sl: number, hem: number, off = 0.0035, nk = 6.15): Make => (c) => [{ field: sl > 0 ? all(sl, hem, nk) : (x, y, z, arm) => Math.min(tank(hem)(x, y, z, arm)), off, smooth: 7, hide: 0.12, rim: 0.003, paint: suitPaint(id, c) }];
@@ -146,6 +146,13 @@ export const SHELLS: Record<string, Make> = {
   tank: (c) => [{ field: tank(1.15), off: loose(0.006, 0.02, 3.6, 1.2), smooth: 20, hide: 0.5, rim: 0.003, weave: 1, paint: topPaint('tank', c) }],
   rashshort: (c) => [{ field: top(0.72, 1.05, 6.05), off: 0.0035, smooth: 6, rim: 0.002, paint: topPaint('rashshort', c) }], rashlong: (c) => [{ field: top(1.93, 1.05, 6.15), off: 0.0035, smooth: 6, rim: 0.002, paint: topPaint('rashlong', c) }],
   stripetee: (c) => [{ field: top(0.62, 1.0), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.01 + arm * 0.022 : 0.007 + 0.016 * ss(3.6, 1.2, y)), smooth: 24, hide: 0.5, rim: 0.003, weave: 1, paint: topPaint('stripetee', c) }],
+  /** Randy's own: a neon ski jacket from 1987, worn open. Not in the shop. */
+  skijacket: (c) => [{ field: (x, y, z, arm) => Math.min(top(1.72, 0.7, 6.05)(x, y, z, arm), z > 0.1 && arm < 0 ? Math.abs(x) - 0.42 - 0.1 * ss(1.5, 5, y) : 9), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.03 + 0.012 * Math.abs(Math.sin(arm * 7)) - 0.02 * ss(1.55, 1.72, arm) : 0.026 + 0.012 * ss(3.6, 1.6, y) - 0.02 * ss(1.1, 0.75, y)), smooth: 14, hide: 0.7, rim: 0.012, weave: 1, paint: solid(c[0], 0.42, 0, (p, o) => {
+    const zig = (u: number) => Math.abs((((u % 1) + 1) % 1) - 0.5) * 2, A = p.arm >= 0, K = [0.03, 0.03, 0.04] as RGB; o.h = folds(p, 0.9); const l = A ? (p.arm - 0.95) * 2.2 : p.y - 3.5 + 0.55 * zig(angle(p) * 1.9) - 0.28, w = A ? 0.42 * zig(Math.atan2(p.z, p.y - 5) * 1.1) - 0.2 : 0;
+    if (l + w > 0) blend(o, c[1], 1); if (l + w > (A ? 0.75 : 1.0)) blend(o, c[2], 1); if (Math.abs(l + w) < 0.07 || Math.abs(l + w - (A ? 0.75 : 1.0)) < 0.07) set(o, K);
+    if (!A && l < -0.5) { const u = p.x * 1.7 + 0.5, v = p.y * 1.5, d = Math.abs(v - Math.floor(v) - 0.5 - 0.17 * Math.sin(u * 9)); if (d < 0.07 && Math.sin(Math.floor(v) * 7 + Math.floor(u) * 5) > 0.1) set(o, K); }
+    if ((A && p.arm > 1.6) || (!A && p.y < 0.98)) { set(o, K); o.h = 0.9 * Math.sin((A ? Math.atan2(p.z, p.y - 5) : angle(p)) * 60); } if (p.f < 0.1 && !A && p.y > 1) { set(o, [0.85, 0.85, 0.8]); o.h += 1; o.ro = 0.3; }
+  }) }],
   hawaiian: (c) => [{ field: (x, y, z, arm) => Math.min(top(0.7, 0.75, 6.0)(x, y, z, arm), z > 0.3 && y > 4.4 && arm < 0 ? Math.abs(x) - (y - 4.6) * 0.42 : 9), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.012 + arm * 0.03 : 0.009 + 0.024 * ss(3.6, 1, y)), smooth: 26, hide: 0.6, rim: 0.004, weave: 1, paint: topPaint('hawaiian', c) }],
   croptop: (c) => [{ field: (x, y, z, arm) => Math.min(tank(2.75)(x, y, z, arm)), off: 0.0035, smooth: 9, rim: 0.002, paint: topPaint('croptop', c) }],
   bikinitop: (c) => [{ field: (x, y, z, arm) => { const cup = z > 0.3 ? Math.min(4.75 - Math.abs(Math.abs(x) - 0.62) * 0.55 - y, 9) : 3.12 - y, strap = 0.09 - Math.abs(Math.abs(x) - 0.78 + (y - 5) * 0.12); return Math.min(Math.max(cup, y > 3.4 && y < 6.05 ? strap : -1), arm >= 0 && Math.abs(x) > 1.4 ? -1 : 9, y - 2.86); }, off: 0.0035, smooth: 8, rim: 0.002, paint: topPaint('bikinitop', c) }],

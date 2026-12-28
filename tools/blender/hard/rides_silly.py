@@ -68,7 +68,7 @@ def shark():
     for i in range(13): t = i / 12 * 2 - 1; a = t * 1.35; m.add('jaw', tooth((sin(a) * .228, 1.15 + cos(a) ** .8 * .465, .25), (sin(a) * .25, .12, 1), .95))
     for sx in (-1, 1):
         m.add('jaw', box(.03, .2, .055, .01, 2, 'steel', '#8f979c', (sx * .235, 1.2, .265)).rot(x=0)); m.add('base', cyl(.05, .05, 'x', .008, 20, mat='steel', col='#aeb6bb', at=(sx * .305, 1.16, .3)), bolt(.018, (sx * .33, 1.16, .3), (sx, 0, 0), 'steel', '#6d7478'))
-        m.add('base', tube([(sx * .25, .95, .17), (sx * .225, 1.22, .2)], .016, 10, mat='steel', col='#6d7478'), tube([(sx * .238, 1.08, .186), (sx * .222, 1.26, .206)], .009, 10, mat='chrome', col='#e4e8ea'))
+        m.add('base', tube([(sx * .25, .95, .17), (sx * .225, 1.22, .2)], .016, 10, mat='steel', col='#6d7478'), tube([(sx * .238, 1.08, .186), (sx * .222, 1.245, .2045)], .009, 10, mat='chrome', col='#e4e8ea'))
         # eyes: riveted ring, glass, angry lid
         h = on(1.33, .485, sx); p, nn = h[0], h[1]; e = pipe(.05, .036, .022, seg=22, mat='steel', col='#c9ced2').add(ball(.04, 16, 8, 'lens', '#ff3b1e', (0, 0, -.012), (1, 1, .5)), ball(.017, 10, 6, 'plast', '#050506', (0, 0, .004), (1, 1, .6)), [bolt(.0045, (.043 * cos(k), .043 * sin(k), .011), kind='dome') for k in [tau * j / 8 for j in range(8)]]).aim(nn).move(*p); m.add('base', e)
         m.add('base', box(.03, .14, .016, .005, 2, 'tint', B).rot(x=-14, z=sx * -8).move(p.x + sx * .012, p.y - .005, p.z + .043))
