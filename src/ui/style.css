@@ -180,3 +180,4 @@ body { background: var(--ink); }
 .hud .ahead .list { flex-direction: column; align-items: stretch; gap: .3rem; } .hud .ahead .list p { display: flex; justify-content: space-between; gap: 1.6rem; align-items: baseline; } .hud .ahead .list b { font-size: 1.1rem; margin: 0; }
 #ui .results .btns { flex-wrap: nowrap; gap: .5rem; } #ui .results .btns .tm-btn { white-space: nowrap; padding-left: .8rem; padding-right: .8rem; } [data-big] .results .btns { flex-wrap: wrap !important; }
 #ui[data-big] .play .opts .row, [data-big] #ui .play .opts .row { padding: .4rem .8rem .5rem; } .play .opts > p.dim { margin-bottom: .5rem; padding-top: .5rem; } [data-big] .play .opts > .scroll { border-bottom: 2px dashed rgba(21, 25, 61, .25); }
+.pause .card .row .lab { width: 7.4rem; } .pause .card .stepper { flex: 1; } .pause .card .stepper .v { flex: 1; }

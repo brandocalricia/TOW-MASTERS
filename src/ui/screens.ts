@@ -73,9 +73,8 @@ export const play = (free: boolean) => (a: App): Screen => {
 
 // ---------- during and after a run
 /** The volume the driver had before being muted from the pause menu. */
-let driverWas = 0.95;
 export function pause(a: App): Screen {
-  const mute = stepRow('Driver voice', () => (Number(a.v['v.driver']) > 0 ? 'On' : 'Muted'), () => { const v = Number(a.v['v.driver']); if (v > 0) driverWas = v; a.set('v.driver', v > 0 ? 0 : driverWas); }, { 'data-id': 'mute-driver' }), subs = stepRow('Subtitles', () => (a.v.subtitles ? 'On' : 'Off'), () => a.set('subtitles', !a.v.subtitles), { 'data-id': 'subs' });
+  const mute = stepRow('Driver voice', () => (Number(a.v['v.driver']) > 0 ? 'On' : 'Muted'), () => { const v = Number(a.v['v.driver']); if (v > 0) a.save.voice = v; a.set('v.driver', v > 0 ? 0 : a.save.voice); }, { 'data-id': 'mute-driver' }), subs = stepRow('Subtitles', () => (a.v.subtitles ? 'On' : 'Off'), () => a.set('subtitles', !a.v.subtitles), { 'data-id': 'subs' });
   const row = (id: string, t: string, f: () => void) => h('button', { class: 'row', 'data-go': id, onclick: f }, h('b', null, t)), free = !!a.run.free, m = a.game.opts.map, f = a.tracker.f;
   const time = clockRow(() => a.game.hour, (v) => a.setTime(v)); let i = -1; const jump = stepRow('Time', () => (i < 0 ? 'Jump to' : TIMES[i][0]), (by) => { i = (i + by + TIMES.length) % TIMES.length; a.setTime(TIMES[i][1]); time.refresh(); });
   const list = goalsOf(m).filter((g) => !a.save.goals.includes(g.id) && !g.hidden).sort((x, y) => x.diff - y.diff).slice(0, 4);

@@ -27,6 +27,8 @@ export interface Save {
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
   music: MusicSave;
+  /** Driver volume before he was muted in the pause menu. */
+  voice: number;
   flags: { tutorial: boolean; intro: boolean; /** said once to be 18 or older, for the Unhinged driver */ adult?: boolean };
   /** The last graphics test on this computer. `use`: Automatic follows it. */
   bench: Bench | null;
@@ -40,7 +42,7 @@ export function newSave(): Save {
     pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', boatskin: 'boatskin-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
-    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), flags: { tutorial: false, intro: false }, bench: null,
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, flags: { tutorial: false, intro: false }, bench: null,
   };
 }
 
@@ -101,7 +103,7 @@ export function repair(raw: any): Save {
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
-  n.music = repairMusic(s.music);
+  n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95;
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
   if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) n.bench = { rung: s.bench.rung, name: LADDER[s.bench.rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use };
   return n;

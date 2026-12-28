@@ -213,7 +213,7 @@ export class App {
   muted = false;
   mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
   /** Clean language passes over songs with swearing. One that is on right now stops too, and a paused one does not come back. */
-  private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
+  private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (on !== was) p.respread(); if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
   private masterVolume() { audio.setVolume('master', this.muted ? 0 : Number(this.v['v.master'])); }
   /** The music keys work while riding and in every menu. */
   private songKey(a: string) {
