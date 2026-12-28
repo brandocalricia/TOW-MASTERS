@@ -1,0 +1,114 @@
+// The clock's effect on the world: where sun and moon stand, how bright and how warm, weather and each map's own look.
+import * as THREE from 'three/webgpu';
+import type { MapDef, MapId } from '../data/maps.ts';
+import { smoothstep } from '../core/rng.ts';
+import { G } from './shared.ts';
+import { sunThrough } from './atmos.ts';
+
+/** lat, decl: degrees. noon: clock time of the highest sun. face: where the sun stands at the map's signature hour, degrees right of straight ahead. */
+export interface SkyDef {
+  lat: number; decl: number; noon: number; face: number; faceHour?: number; haze: number; fog: number; fogH: number; ground: [number, number, number];
+  city: number; aurora: number; moonLag: number;
+  /** grade: gain per channel, shadow tint, saturation, contrast */
+  gain: [number, number, number]; lift: [number, number, number]; sat: number; con: number;
+}
+export const SKY: Record<MapId, SkyDef> = {
+  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
+  coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04 },
+  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
+  neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08 },
+  glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06 },
+  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
+  storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1 },
+};
+
+/** cover 0..1 share of the sky, base and thick in km, dense: how solid, cirrus 0..1, gloom 0..1 grey closed sky, sun: share of direct light left on average. */
+export interface Weather { cover: number; base: number; thick: number; dense: number; cirrus: number; gloom: number; sun: number; fog: number; haze: number; rain: number; wet: number; wind: number; tint: [number, number, number]; sat: number; bolts: number; bow: number }
+const W = (o: Partial<Weather>): Weather => ({ cover: 0.3, base: 1.55, thick: 1.5, dense: 1, cirrus: 0.5, gloom: 0, sun: 1, fog: 1, haze: 1, rain: 0, wet: 0, wind: 1, tint: [1, 1, 1], sat: 1, bolts: 0, bow: 0, ...o });
+export const WEATHER: Record<string, Weather> = {
+  clear: W({}),
+  mist: W({ cover: 0.52, base: 0.9, thick: 0.7, dense: 0.7, cirrus: 0.3, gloom: 0.25, sun: 0.75, fog: 8, haze: 2, wet: 0.35, wind: 0.4, tint: [1.02, 1.01, 1], sat: 0.94 }),
+  rain: W({ cover: 0.93, base: 0.85, thick: 1.8, dense: 1.2, cirrus: 0, gloom: 0.85, sun: 0.1, fog: 5, haze: 1.6, rain: 0.6, wet: 1, wind: 1.6, tint: [0.96, 0.99, 1.02], sat: 0.88 }),
+  sunshower: W({ cover: 0.56, base: 0.9, thick: 2.2, dense: 1.1, cirrus: 0.2, gloom: 0.12, sun: 0.85, fog: 2.2, rain: 0.4, wet: 0.8, wind: 1.4, bow: 1 }),
+  swell: W({ cover: 0.34, base: 0.9, thick: 1.4, cirrus: 0.8, wind: 1.8 }),
+  dust: W({ cover: 0.25, cirrus: 0.6, gloom: 0.3, sun: 0.6, fog: 11, haze: 6, wind: 2.4, tint: [1.12, 0.92, 0.7], sat: 0.95 }),
+  drylightning: W({ cover: 0.72, base: 1.9, thick: 3, dense: 1.3, cirrus: 0.4, gloom: 0.45, sun: 0.45, fog: 1.6, haze: 1.4, wind: 1.9, tint: [1.02, 0.98, 0.98], bolts: 0.5 }),
+  fog: W({ cover: 0.8, base: 0.35, thick: 0.5, dense: 0.7, cirrus: 0, gloom: 0.6, sun: 0.35, fog: 13, haze: 2.5, wet: 0.7, wind: 0.3, sat: 0.92 }),
+  snow: W({ cover: 0.9, base: 0.7, thick: 1.2, dense: 0.8, cirrus: 0, gloom: 0.7, sun: 0.22, fog: 9, haze: 1.5, wind: 1, tint: [1, 1, 1.02], sat: 0.9 }),
+  whiteout: W({ cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 34, haze: 2, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
+  haze: W({ cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
+  downpour: W({ cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 8, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.85 }),
+  storm: W({ cover: 0.88, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 5, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
+  squall: W({ cover: 0.95, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 11, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.82, bolts: 0.6 }),
+  eye: W({ cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
+};
+const KEYS = (Object.keys(WEATHER.clear) as (keyof Weather)[]).filter((k) => k !== 'tint');
+
+const R = Math.PI / 180, SUN = 5.6, Y = new THREE.Vector3(0, 1, 0);
+/** Height and compass direction of the sun, then turned so the map's signature hour has the light where the picture wants it. */
+function solar(out: THREE.Vector3, lat: number, decl: number, hourAngle: number, turn: number) {
+  const sl = Math.sin(lat * R), cl = Math.cos(lat * R), sd = Math.sin(decl * R), cd = Math.cos(decl * R), H = hourAngle * R, sy = sl * sd + cl * cd * Math.cos(H);
+  const az = Math.atan2(Math.sin(H) * cd, Math.cos(H) * sl * cd - sd * cl) + turn, ch = Math.sqrt(Math.max(0, 1 - sy * sy));
+  return out.set(Math.sin(az) * ch, sy, -Math.cos(az) * ch);
+}
+
+/** Everything the sky, clouds and post passes read. All values move continuously with the clock. */
+export class DayNight {
+  /** clock shown on screen; follows the game clock, or glides to it in 1.5 s after a jump */
+  hour = 12; sun = new THREE.Vector3(); moon = new THREE.Vector3(); stars = new THREE.Quaternion(); w: Weather = W({}); private to: Weather = WEATHER.clear; private from = W({}); private mix = 1;
+  sunTop = new THREE.Color(); moonTop = new THREE.Color(); cloudDir = new THREE.Vector3(0, 1, 0); cloudLight = new THREE.Color(); cirrusLight = new THREE.Color(); cirrusDir = new THREE.Vector3(0, 1, 0); private lit = [this.cloudLight, this.cirrusLight];
+  night = 0; starsOn = 0; key = 0.18; evMin = 0.3; evMax = 6; haze = 1; def: SkyDef = SKY.pine; fading = 0;
+  gain = new THREE.Vector3(1, 1, 1); lift = new THREE.Vector3(); sat = 1; con = 1;
+  private a = 12; private turn = 0; private c = new THREE.Color(); private q = new THREE.Quaternion(); private pole = new THREE.Vector3(); private boltIn = 6; private boltT = 9; private ready = false;
+
+  setMap(m: MapDef) {
+    const s = this.def = SKY[m.id], v = this.pole, at = s.faceHour ?? m.startHour; solar(v, s.lat, s.decl, (at - s.noon) * 15, 0); this.turn = s.face * R - Math.atan2(v.x, -v.z); this.ready = false;
+  }
+  setWeather(id: string, instant = false) {
+    const t = WEATHER[id] ?? WEATHER.clear; if (t === this.to && !instant) return;
+    const w = this.w as any, f = this.from as any; for (const k of KEYS) f[k] = w[k]; for (let i = 0; i < 3; i++) this.from.tint[i] = this.w.tint[i];
+    this.to = t; this.mix = instant ? 1 : 0; this.blend();
+  }
+  private blend() {
+    const k = this.mix * this.mix * (3 - 2 * this.mix), o = this.w as any, f = this.from as any, t = this.to as any;
+    for (const n of KEYS) o[n] = f[n] + (t[n] - f[n]) * k; for (let i = 0; i < 3; i++) o.tint[i] = f.tint[i] + (t.tint[i] - f.tint[i]) * k;
+  }
+  setHour(h: number, instant = false) { if (instant) { this.hour = this.a = h; this.fading = 0; } else { this.a = this.hour; this.fading = 1; } }
+  /** Lightning flash now. */
+  strike() { this.boltT = 0; }
+
+  update(dt: number, clock: number) {
+    if (!this.ready) { this.setHour(clock, true); this.ready = true; }
+    let gap = clock - this.hour; gap -= Math.round(gap / 24) * 24;
+    if (this.fading <= 0 && Math.abs(gap) > 0.12) this.setHour(clock);
+    if (this.fading > 0) { this.fading = Math.max(0, this.fading - dt / 1.5); let d = clock - this.a; d -= Math.round(d / 24) * 24; const k = 1 - this.fading; this.hour = (this.a + d * k * k * (3 - 2 * k) + 24) % 24; } else this.hour = clock;
+    if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 5); this.blend(); }
+    const w = this.w, s = this.def, H = (this.hour - s.noon) * 15, sun = solar(this.sun, s.lat, s.decl, H, this.turn), moon = solar(this.moon, s.lat, Math.max(6, -s.decl + 8), H + 180 - s.moonLag * 15, this.turn), y = sun.y, c = this.c;
+    this.pole.set(-Math.sin(this.turn) * Math.cos(s.lat * R), Math.sin(s.lat * R), Math.cos(this.turn) * Math.cos(s.lat * R));
+    this.stars.setFromAxisAngle(this.pole, -H * R).multiply(this.q.setFromUnitVectors(Y, this.pole));
+    
+    const night = this.night = smoothstep(0.02, -0.16, y); this.starsOn = smoothstep(-0.07, -0.2, y); this.haze = s.haze * w.haze * (1 - 0.35 * night);
+    // sun: physical until it sets, then the twilight glow is lifted so dusk stays a show before night takes over
+    const dip = Math.max(0, -y), lift = Math.min(14, 1 + 540 * dip * dip) * smoothstep(-0.33, -0.2, y); this.sunTop.setRGB(SUN, SUN * 0.985, SUN * 0.95).multiplyScalar(lift * (1 - 0.35 * w.gloom));
+    const moonUp = smoothstep(-0.02, 0.1, moon.y), moonIn = smoothstep(-0.09, -0.17, y); this.moonTop.setRGB(0.6, 0.78, 1).multiplyScalar(0.17 * moonUp * smoothstep(0, -0.17, y));
+    // the one light: the sun fades out under the horizon before the moon fades in
+    const L = G.sunDir.value, C = G.sunColor.value;
+    if (y > -0.07) { L.copy(sun); sunThrough(C, 0.02, y, this.haze).multiplyScalar(SUN); } else { L.copy(moon); C.setRGB(0.6, 0.76, 1).multiplyScalar(0.36 * moonUp * moonIn); }
+    C.multiplyScalar(w.sun); if (L.y < 0.035) { L.y = 0.035; L.normalize(); } // shadows never run to infinity
+    // clouds stand higher, so they are lit longer
+    if (y > -0.1) {
+      const k = SUN * (1 + 12 * dip) * smoothstep(-0.1, -0.05, y), kl = k * smoothstep(-0.075, 0, y);
+      this.cloudDir.copy(sun); sunThrough(this.cloudLight, 2, y, this.haze * 0.7).multiplyScalar(kl); this.cirrusDir.copy(sun); sunThrough(this.cirrusLight, 9, y, 1).multiplyScalar(k);
+    } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.19 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
+    for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
+    // lightning: a double flash
+    this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.boltT = 0; }
+    this.boltT += dt; const bt = this.boltT; G.flash.value = bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0;
+    c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
+    G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
+    G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
+    // camera and grade
+    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk;
+    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con;
+  }
+}
