@@ -11,10 +11,10 @@ import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seafor
 type N = any;
 export type HazardMarkers = 'off' | 'shape' | 'high';
 const NEAR = 78, MAX = 640;
-const RIM = { solid: new THREE.Color(1.9, 0.8, 0.22), ride: new THREE.Color(0.08, 0.22, 0.3), pick: new THREE.Color(0.5, 0.45, 0.3) };
+const RIM = { solid: new THREE.Color(1.9, 0.8, 0.22), ride: new THREE.Color(0.3, 0.27, 0.2), pick: new THREE.Color(0.5, 0.45, 0.3) };
 const NONE = new THREE.Color(0, 0, 0);
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
-const TINT: Record<string, [number, number, number]> = { glacier_iceberg: [0.22, 0.42, 0.72], glacier_icefloe: [0.28, 0.5, 0.8], sunken_column: [0.92, 0.34, 0.2], sunken_statue: [0.72, 0.3, 0.16], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34] };
+const TINT: Record<string, [number, number, number]> = { glacier_iceberg: [0.22, 0.42, 0.72], glacier_icefloe: [0.28, 0.5, 0.8], sunken_column: [0.92, 0.34, 0.2], sunken_statue: [0.72, 0.3, 0.16], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
 const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout']);
 const TURNED = new Set(['log', 'rock', 'boulder', 'iceberg', 'icefloe', 'wreck', 'canoe', 'mine', 'buoy', 'sandbar', 'tree']);

@@ -9,9 +9,9 @@ import { LADDER } from '../data/ladder.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
-export type DriverId = 'earl' | 'roxy' | 'nigel';
+export type DriverId = 'earl' | 'randy' | 'nigel';
 export type Levels = Record<BoatStat, number>;
 export interface MapRecord { score: number; combo: number; air: number; runs: number }
 export interface Save {
@@ -26,7 +26,7 @@ export interface Save {
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
   music: MusicSave;
-  flags: { tutorial: boolean; intro: boolean };
+  flags: { tutorial: boolean; intro: boolean; /** said once to be 18 or older, for the Unhinged driver */ adult?: boolean };
   /** The last graphics test on this computer. `use`: Automatic follows it. */
   bench: Bench | null;
 }
@@ -46,6 +46,11 @@ export function newSave(): Save {
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever SAVE_VERSION goes up. */
 export type Migration = (old: any) => any;
 export const MIGRATIONS: Record<number, Migration> = {
+  // 3: Randy took over Roxy's boat, and the on/off for clean language became three levels.
+  2: (o) => {
+    const swap = (x: unknown) => (x === 'roxy' ? 'randy' : x), n = { ...o }; if (Array.isArray(o.drivers)) n.drivers = o.drivers.map(swap); if (o.pick && typeof o.pick === 'object') n.pick = { ...o.pick, driver: swap(o.pick.driver) };
+    if (o.settings && typeof o.settings === 'object') { const { clean, ...rest } = o.settings; n.settings = clean === true ? { ...rest, lang: 'clean' } : rest; } return n;
+  },
   // 2: one rider, the player's own. Found riders became suits to wear, and ready-made riders are gone: whoever still rode one makes their own on the next start.
   1: (o) => {
     const s = structuredClone(o), suit = (id: unknown) => 'secret_' + id, found = Array.isArray(s.riders) ? s.riders.filter((x: unknown) => ['yeti', 'diver', 'skeleton'].includes(x as string)) : [];
@@ -77,7 +82,7 @@ export function repair(raw: any): Save {
   n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
   if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
   n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x))])];
-  n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[];
+  n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'randy', 'nigel'].includes(x))])] as DriverId[];
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;
     if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver;
@@ -96,7 +101,7 @@ export function repair(raw: any): Save {
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
   n.music = repairMusic(s.music);
-  if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; }
+  if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
   if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) n.bench = { rung: s.bench.rung, name: LADDER[s.bench.rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use };
   return n;
 }
