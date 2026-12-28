@@ -1,0 +1,15 @@
+// Board art, boat paint, ropes and spray: what the shop sells must exist in the game, once each.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GRAPHICS, LOOK_PRIZES, SHOP, shopItem } from '../src/data/cosmetics-shop.ts';
+
+test('every board graphic in the shop points at its own drawing', () => {
+  const ids = ['src/render/rides.ts', 'src/render/graphics.ts'].flatMap((f) => [...readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').matchAll(/^ {2}\{ id: '(\w+)', name: '/gm)].map((m) => m[1])); ids.push(ids[0]);
+  assert.equal(new Set(GRAPHICS.map((g) => g.index)).size, GRAPHICS.length); assert.ok(GRAPHICS.length >= 36); for (const g of GRAPHICS) assert.ok(ids[g.index!], `${g.name} has no drawing`);
+  for (const g of GRAPHICS.filter((x) => (x.index ?? 0) >= 12)) assert.equal('graphic-' + ids[g.index!], g.id, `${g.name} shows the wrong drawing`);
+});
+test('looks that are not sold can be earned, and have no price', () => {
+  for (const i of SHOP) if (i.slot !== 'outfit' && i.earn) { assert.equal(i.price, 0); assert.ok(LOOK_PRIZES.some((p) => p.id === i.id && p.need > 0), `${i.name} can never be earned`); } for (const p of LOOK_PRIZES) assert.ok(shopItem(p.id)?.earn, p.id);
+  for (const i of SHOP) if (i.slot !== 'outfit') assert.ok(i.blurb && i.name, i.id);
+});
