@@ -71,7 +71,7 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     const pm = (perMap[map] ??= { pay: 0, min: 0, n: 0 }); pm.pay += p.lines.filter((l) => l.kind === 'base' || l.kind === 'cut' || l.label === 'Mixed it up').reduce((a, l) => a + l.amount, 0); pm.min += f.stats.time / 60 + MENU_MIN; pm.n++;
     for (const u of p.unlocks) { fresh(`${u.kind} ${u.name}`); if (u.kind === 'map') mapsAt[u.id] = min; }
     // Rare events: one about every 4 runs, from a pool of 9 kinds. The monster is rarer.
-    if (runsN > 12 && r() < 0.25) { const ids = ['meteor', 'whale', 'ghostship', 'tide', 'e5', 'e6', 'e7', 'ufo', 'monster'], id = ids[Math.floor(r() ** 2.6 * 9)]; const d = discover(s, id); if (d.first) fresh(`saw ${id}`, false); for (const u of d.unlocks) fresh(`${u.kind} ${u.name}`); }
+    if (runsN > 12 && r() < 0.25) { const ids = ['meteors', 'breach', 'ghostship', 'tide', 'e5', 'e6', 'e7', 'saucer', 'leviathan'], id = ids[Math.floor(r() ** 2.6 * 9)]; const d = discover(s, id); if (d.first) fresh(`saw ${id}`, false); for (const u of d.unlocks) fresh(`${u.kind} ${u.name}`); }
     claimFeats(s);
     for (let k = 0; k < 6; k++) {
       const o = choose(s, r); if (!o) break; if (buy(s, o) !== 'ok') break;

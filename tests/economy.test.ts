@@ -45,4 +45,4 @@ test('shopping: too poor, buying, owning, secrets stay locked, upgrades stop at 
   for (let i = 0; i < 5; i++) assert.equal(buy(s, { kind: 'upgrade', id: 'x', boat: 'skiff', stat: 'engine' }), 'ok'); assert.equal(buy(s, { kind: 'upgrade', id: 'x', boat: 'skiff', stat: 'engine' }), 'owned'); assert.equal(s.bucks + s.spent, 1e6);
   assert.ok(upgradePrice(100, 5) > upgradePrice(100, 1)); assert.ok(bestNextBuy(s)); for (let i = 0; i < 500; i++) { const o = offers(s)[0]; if (!o) break; s.bucks = 1e6; buy(s, o); } assert.equal(offers(s).length, 0);
 });
-test('discoveries unlock the secret ride and boat once', () => { const s = newSave(); assert.deepEqual(discover(s, 'ufo').unlocks.map((u) => u.id), ['saucer']); assert.equal(discover(s, 'ufo').first, false); assert.deepEqual(discover(s, 'monster').unlocks.map((u) => u.id), ['duckboat']); });
+test('discoveries unlock the secret ride and boat once', () => { const s = newSave(); assert.deepEqual(discover(s, 'saucer').unlocks.map((u) => u.id), ['saucer']); assert.equal(discover(s, 'saucer').first, false); assert.deepEqual(discover(s, 'leviathan').unlocks.map((u) => u.id), ['duckboat']); });

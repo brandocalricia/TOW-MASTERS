@@ -60,7 +60,7 @@ export class App {
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: 3 + Math.floor(Math.random() * 500), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
   private async loadMap(o: RunOptions, progress: (share: number) => void = () => {}) {
     const g = this.game, total = Math.max(1, g.set.length + 1), t = setInterval(() => progress(g.modules.length / total), 60);
-    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onDiscover' in m) (m as any).onDiscover = (id: string) => this.discover(id); this.moduleOptions(); progress(1); } finally { clearInterval(t); }
+    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => this.discover(id); this.moduleOptions(); progress(1); } finally { clearInterval(t); }
   }
 
   // ---------- screens. Never more than two deep under the main menu.
@@ -106,7 +106,7 @@ export class App {
   private startRun() {
     const g = this.game, p = this.save.pick; this.payout = null; this.paid = []; this.ending = false; this.recordSaid = false; this.openAt = MAP_ORDER.filter((m) => mapOpen(this.save, m)); this.tracker = new FactTracker(g.score, { map: g.opts.map, ride: p.ride, boat: p.boat, hour: g.hour, free: !!this.run.free });
     g.paused = false; g.timeScale = Number(this.v.speed); this.hud.reset(); this.hud.teach(); this.hud.root.style.display = ''; this.keys.clear(); this.keys.enabled = true; this.nav.close(); this.state = 'run';
-    audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: loadout.look?.voice ?? 'v3', best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
+    audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: VOICE[loadout.look?.voice ?? 'v3'] ?? 'chill', ...{ sim: g.sim }, best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
     this.tut = null; if (this.run.tutorial) { const t = (this.tut = new Tutorial(this.hud, this.binds)); t.mult = () => g.score.mult; t.onStep = () => audio.ui('unlock'); t.done = () => { this.save.flags.tutorial = true; this.persist(); this.tut = null; this.hud.message('You are ready', 'Now ride for real.'); this.play({}); }; t.start(); }
     if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, t.tip)); }
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
@@ -146,7 +146,7 @@ export class App {
     if (this.run.trick && ids.includes(this.run.trick)) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, 'You landed it'), h('div', null, `${t.name} for ${num(f.f.book[t.id].best)} points. Keep going, or press ${this.binds.pause === 'Escape' ? 'Esc' : 'pause'} to go back.`)); audio.ui('unlock'); }
     for (const g of claimGoals(this.save, f.f)) { this.paid.push(g); this.hud.goal(g); audio.ui('unlock'); audio.say('goal'); this.persist(); }
   }
-  discover(id: string) { if (this.state !== 'run' || this.run.free) return; const d = discover(this.save, id); if (!d.first) return; audio.say(id === 'monster' ? 'monster' : 'rareevent'); this.hud.message(id === 'monster' ? 'You survived it' : 'Rare sight', `+${num(d.pay)} Tow Bucks`, 'pink'); for (const u of d.unlocks) this.hud.message('Unlocked', u.name, 'pink'); this.persist(); }
+  discover(id: string) { if (this.state !== 'run' || this.run.free) return; const d = discover(this.save, id); if (!d.first) return; audio.say(id === 'leviathan' ? 'monster' : 'rareevent'); this.hud.message(id === 'leviathan' ? 'You survived it' : 'Rare sight', `+${num(d.pay)} Tow Bucks`, 'pink'); for (const u of d.unlocks) this.hud.message('Unlocked', u.name, 'pink'); this.persist(); }
 
   // ---------- every frame
   /** Tests switch this off to skip ahead quickly. */
@@ -186,7 +186,7 @@ export class App {
     if (this.frame.setBrightness) this.frame.setBrightness(Number(v.brightness)); else this.renderer.domElement.style.filter = v.brightness === 1 ? '' : `brightness(${v.brightness})`;
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }
-  private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { x.markers = this.v.markers; x.setMarkers?.(this.v.markers); } } }
+  private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {
     const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
@@ -202,6 +202,8 @@ export class App {
   sound(s: UiSound) { audio.ui(s); }
   get night() { return isNight(this.game.hour); }
 }
+/** The creator offers six voices, the recordings have four. */
+const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'bright', v6: 'bold' };
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
 function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }

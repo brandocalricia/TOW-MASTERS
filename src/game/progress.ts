@@ -28,8 +28,8 @@ export const FEATS: Feat[] = [
   feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 24),
   feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 150),
   feat('ride', 'bathtub', 'Royal Bathtub', 'Every corner of every map hides a place to soak.', (s) => s.areas.length, 14),
-  feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('ufo') ? 1 : 0), 1),
-  feat('boat', 'duckboat', 'Sir Quacksalot', 'Outlast the biggest thing in the water.', (s) => (s.seen.includes('monster') ? 1 : 0), 1),
+  feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('saucer') ? 1 : 0), 1),
+  feat('boat', 'duckboat', 'Sir Quacksalot', 'Outlast the biggest thing in the water.', (s) => (s.seen.includes('leviathan') ? 1 : 0), 1),
   feat('rider', 'yeti', 'A Tall Cold Stranger', 'Footprints on the fjord. Big ones.', (s) => goalsDone(s, 'glacier'), 7),
   feat('rider', 'diver', 'Somebody From 1926', 'He is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
   feat('rider', 'skeleton', 'The Last Dancer', 'He only comes out after dark, and he stays out late.', (s) => Math.floor(s.totals.night / 60), 150),
@@ -165,7 +165,7 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
 /** Something rare was seen (ufo, monster, whale...). Pays once per kind and may unlock a secret. */
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
   if (s.seen.includes(id)) return { first: false, pay: 0, unlocks: [] };
-  const n = id === 'monster' ? PAY.event * 5 : PAY.event;
+  const n = id === 'leviathan' ? PAY.event * 5 : PAY.event;
   s.seen.push(id); earn(s, n); return { first: true, pay: n, unlocks: claimFeats(s) };
 }
 /** Share of everything there is to own or finish. */
