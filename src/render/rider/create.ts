@@ -25,13 +25,13 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const wear = JSON.stringify(worn), head = JSON.stringify([look.hair, look.beard]), prev = opt.reuse?.cache, old = prev && prev.wear === wear && !opt.lod ? prev : undefined; // same clothes: only move what is already there
   const shells: Shell[] = [], slots: SlotId[] = [], items: Worn[] = []; for (const k of order) { const w = worn[k]; if (w) { items.push(w); for (const q of shellsFor(w)) { shells.push(q); slots.push(k); if (k !== 'gloves' && k !== 'feet') trunk.push(q); } } } for (const k of ['head', 'back', 'eyes', 'neck'] as SlotId[]) if (worn[k]) items.push(worn[k]!);
   const m = old?.m ?? new Mesher(base), hidden = new Uint8Array(base.nv), costume = !!worn.full || !!old?.gm.bone.some((q) => q !== id.head) /* sits on the exact trunk */, stamps: Stamp[] = old && !costume ? old.ctx.stamps : []; const gm = old && !costume ? old.gm : new Mesher(base), mr: number[] = old && !costume ? old.mr : [];
-  const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null, worn, lift: (x, y, z) => { let h = 0; for (const q of trunk) { const f = q.field(x, y, z, -1); if (f > 0) h = Math.max(h + 0.004, typeof q.off === 'number' ? q.off : q.off(x, y, z, -1, f)); } return h * 10; } };
+  const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null, worn, pins: [], lift: (x, y, z) => { let h = 0; for (const q of trunk) { const f = q.field(x, y, z, -1); if (f > 0) h = Math.max(h + 0.004, typeof q.off === 'number' ? q.off : q.off(x, y, z, -1, f)); } return h * 10; } };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) await put(ctx, w); /* hoods first: collars and chains go around them */
   const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
   if (!old) skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id, opt.run || opt.lod ? 8 : 13); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
-  const pos = m.positions(s); relax(m, pos, s); await breathe();
+  const pos = m.positions(s); const high = relax(m, pos, s); for (const [i, d] of ctx.pins!) { let h = 0; for (let t = 0; t < 3; t++) h += high[gm.b[i * 3 + t]] * gm.w[i * 3 + t]; gm.off[i] = d + h; } await breathe();
   const geo = m.geometry(s, pos, true);
   const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
   if (!keepHair && ctx.fur) { // clothes on top lie on bare cloth, not on fur
@@ -130,7 +130,7 @@ function over(m: Mesher, pos: Float32Array, ids: number[], start: number, end: n
   for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; if (!here(a) || !here(b) || !here(c)) continue; for (let u = 0; u <= 4; u++) for (let w = 0; w <= 4 - u; w++) { const p = u / 4, q = w / 4, o = 1 - p - q, at = (k: number) => pos[a * 3 + k] * o + pos[b * 3 + k] * p + pos[c * 3 + k] * q, x = Math.round(at(0) / C) + N / 2, y = Math.round((at(1) - y0) / C); if (x >= 0 && x < N && y >= 0 && y < N) B[y * N + x] = Math.max(B[y * N + x], at(2)); } }
 }
 /** Cloth does not follow every muscle: smooth each garment, then keep it outside the skin. */
-function relax(m: Mesher, pos: Float32Array, s: Shaped) {
+function relax(m: Mesher, pos: Float32Array, s: Shaped): Float32Array {
   const high = new Float32Array(m.base.nv), GAP = 0.0035, chest = new Set(m.base.chest.map(([i]) => i)), side = m.smooth.length ? sideways(m.base, s) : high; // how far the clothes below already stand off, per skin point
   const BACK = new Float32Array(48 * 48).fill(-9); let first = true, floor = 9; for (let i = 0; i < 13380; i++) if (m.base.armT[i] < 0 && m.base.v[i * 3 + 1] > -0.7 && m.base.v[i * 3 + 1] < 2.3) floor = Math.min(floor, s.p[i * 3 + 1]);
   for (const { start, end, it, min, span, stiff, thick, slim, edge: EDGE } of m.smooth) {
@@ -154,6 +154,7 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
     if (span) { seat(m, pos, ids, EDGE, 1); seat(m, pos, ids, EDGE, -1); keepOut(m, pos, s, ids, need, 0.0025); crease(m, pos, ids, lists, edge, EDGE); const low = need.map((_, k) => +(m.base.v[m.b[ids[k] * 3] * 3 + 1] < -0.7)); keepOut(m, pos, s, ids.filter((_, k) => low[k]), need.filter((_, k) => low[k] > 0), 0.0025); } over(m, pos, ids, start, end, BACK, floor, first); first = false; stack(m, pos, s, ids, high); copyWelds(m, pos, start, end);
   }
   for (const [q, [i, th]] of m.rim) for (let a = 0; a < 3; a++) { const src = m.weld[i] * 3 + a; if (!th) pos[q * 3 + a] = pos[src]; else { const j = i * 3, skin = s.p[m.b[j] * 3 + a] * m.w[j] + s.p[m.b[j + 1] * 3 + a] * m.w[j + 1] + s.p[m.b[j + 2] * 3 + a] * m.w[j + 2], v = pos[src]; pos[q * 3 + a] = v + (skin - v) * 0.8; } }
+  return high;
 }
 /** Armour bridges the whole chest: its points spread out evenly there and lie on a taut surface. */
 function bridge(m: Mesher, pos: Float32Array, ids: number[], lists: number[][], flat: Uint8Array, edge: Uint8Array) {
