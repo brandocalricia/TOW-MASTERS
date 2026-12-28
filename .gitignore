@@ -8,3 +8,4 @@ dist
 .vite-cache
 docs/shots/check
 .last-build
+__pycache__/
