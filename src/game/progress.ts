@@ -47,7 +47,7 @@ export const FEATS: Feat[] = [
   feat('outfit', 'secret_yeti', 'Yeti Suit', 'Footprints on the fjord. Big ones.', (s) => goalsDone(s, 'glacier'), 7),
   feat('outfit', 'secret_diver', 'Old Diving Suit', 'Somebody is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
   feat('outfit', 'secret_skeleton', 'Skeleton Suit', 'It only comes out after dark, and it stays out late.', (s) => Math.floor(s.totals.night / 60), 260),
-  feat('outfit', 'astronaut', outfit('astronaut')!.name, outfit('astronaut')!.earn!, (s) => Math.floor(s.totals.night / 60), 340),
+  feat('outfit', 'astronaut', outfit('astronaut')!.name, outfit('astronaut')!.earn!, (s) => Math.floor(s.totals.night / 60), 320),
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
   ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
