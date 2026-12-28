@@ -5,7 +5,7 @@ A free wakeboarding game that runs in your browser. Hang on behind a boat, jump 
 **Play:** https://tow-masters.brandocalricia.workers.dev
 Backup: https://brandocalricia.github.io/TOW-MASTERS/
 
-Best in Chrome on a computer with a keyboard. Nothing to install, no account, no ads. Your progress is saved in your browser, and Settings can export it to a file.
+Best in Chrome on a computer with a keyboard. Nothing to install, no account, no ads. Your progress is saved in your browser, and Settings can turn it into a code to keep or move to another computer.
 
 ## What is in it
 - 7 maps, from a mountain lake to a neon city at night, each with its own weather, dangers and one big set piece
