@@ -1,10 +1,17 @@
 // Which module draws what. Finished modules replace the grey ones here; ?grey=1 forces the plain shapes.
-import { Water } from '../render/water.ts';
 import type { ModuleSet } from './game.ts';
+import { loadout } from './loadout.ts';
+import { Water } from '../render/water.ts';
+import { Boat } from '../render/boat.ts';
 import { GreyBoat, GreyProps, GreyRider, GreyWater } from '../render/greybox.ts';
 
 export const greyModules: ModuleSet = [
   { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new GreyProps() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];
-export const modules: ModuleSet = greyModules.map((g) => g.name === 'water' ? { name: 'water', make: () => new Water() } : g);
+/** Boat and rider are made again whenever `loadout` changes, the rest stays for the whole map. */
+export const modules: ModuleSet = [
+  { name: 'water', make: () => new Water() }, { name: 'props', make: () => new GreyProps() },
+  { name: 'boat', make: () => new Boat({ id: loadout.boat, levels: loadout.levels }) },
+  { name: 'rider', make: () => new GreyRider() },
+];
