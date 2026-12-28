@@ -10,7 +10,7 @@ import { Music } from './music.ts';
 import { Director, RULES } from './director.ts';
 import { makeShots, pianoNote, PIANO_ROOTS } from './synth.ts';
 export type Bus = 'master' | 'music' | 'effects' | 'ambience' | 'driver' | 'rider' | 'menu';
-export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick' | 'stamp';
+export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick' | 'stamp' | 'toggle' | 'slider' | 'tab' | 'open' | 'close' | 'equip' | 'type' | 'paint' | 'pin' | 'error';
 export type DriverId = 'earl' | 'roxy' | 'nigel';
 export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
 export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
