@@ -39,17 +39,18 @@ export class Aside {
   }
 }
 
-export interface WarmOptions { /** Pictures without a missing part before it is done. */ clean?: number; /** Milliseconds of building per picture. */ slice?: number; /** Shaders under way at once. */ wide?: number; /** Milliseconds without any progress after which the rest is built on the spot. */ patience?: number; /** What the first picture cannot do without; all else is left out. */ first?: (o: THREE.Object3D) => boolean; /** Something else is still on its way (land from the workers). */ busy?: () => boolean; /** Milliseconds after which it goes on whatever is missing. */ limit?: number }
+export interface WarmOptions { /** Pictures without a missing part before it is done. */ clean?: number; /** Milliseconds of building per picture. */ slice?: number; /** Shaders under way at once. */ wide?: number; /** Milliseconds without any progress after which the rest is built on the spot. */ patience?: number; /** What the first picture cannot do without; all else is left out. */ first?: (o: THREE.Object3D) => boolean; /** Something else is still on its way (land from the workers). */ busy?: () => boolean; /** Called at the first picture without a missing part: what is remembered from then on is right. */ whole?: () => void; /** Only the land of that: it needs pictures to be put in place. */ land?: () => boolean; /** The mirror's own builder. */ other?: () => Aside | null; /** Milliseconds after which it goes on whatever is missing. */ limit?: number }
 /** Draws whole pictures until nothing is missing any more. */
-export async function warm(renderer: THREE.WebGPURenderer, draw: () => void, { clean = CLEAN, slice = 24, wide = 400, patience = 15000, first, busy, limit = 30000 }: WarmOptions = {}): Promise<number> {
+export async function warm(renderer: THREE.WebGPURenderer, draw: () => void, { clean = CLEAN, slice = 24, wide = 400, patience = 15000, first, busy, land, other, whole, limit = 30000 }: WarmOptions = {}): Promise<number> {
   const w = new Aside(renderer), r = renderer as N, from = performance.now(), frames = (r._nodes ?? r._nodeManager).nodeFrame; let pics = 0; w.moved = from; if (!r.backend.isWebGPUBackend) patience = Math.min(patience, 4000); // WebGL never answers for a shader that was replaced while it was built; passes are, so they are built on the spot there
   // Never endless: long only while shaders are really being built, a while for land on its way, and hardly at all when nothing moves any more.
-  const waits = (t: number) => t - from < limit && (t - w.moved < (w.open > 0 ? patience : 2500) || (t - from < 8000 && !!busy?.())); let good = 0;
+  const waits = (t: number) => t - from < limit && (t - w.moved < (w.open + (other?.()?.open ?? 0) > 0 ? patience : 2500) || (t - from < 8000 && !!busy?.())); let good = 0;
   for (; good < clean && waits(performance.now());) {
     // Hand over everything there is, then leave the computer to the browser's compiler: pictures drawn while waiting doubled the time.
-    if (w.open > 0 && !w.held && !busy?.()) { await new Promise<void>((ok) => setTimeout(ok, 12)); continue; }
+    const o = other?.(), building = w.open + (o?.open ?? 0); if (o && o.moved > w.moved) w.moved = o.moved;
+    if (building > 0 && !w.held && !o?.held && !land?.()) { await new Promise<void>((ok) => setTimeout(ok, 12)); continue; }
     pics++; const waited = w.open > 0, n = w.built; frames.update(); w.budget(draw, slice, wide, first);
-    if (w.missing && w.built === n && w.open === 0) slice *= 1.5; /* a busy computer: known things alone fill the slice */ good = w.missing || waited || busy?.() ? 0 : good + 1;
+    if (w.missing && w.built === n && w.open === 0) slice *= 1.5; /* a busy computer: known things alone fill the slice */ good = w.missing || waited || busy?.() ? 0 : good + 1; if (good === 1) whole?.();
     await new Promise<void>((ok) => { if (document.hidden) setTimeout(ok, 4); else requestAnimationFrame(() => ok()); });
   }
   if (good < clean) console.info(`not ready after ${Math.round(performance.now() - from)} ms, the game goes on: ${w.open > 0 ? w.names() : busy?.() ? 'land or mirror' : `last left out ${w.last}`}`);

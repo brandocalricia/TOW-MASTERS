@@ -59,7 +59,7 @@ export class Frame {
   }
   /** Every shader of the next picture. What is out of view, the mirror and hidden things follow while the game runs. */
   private async warmUp(ctx: Ctx, draw: () => void, first: (o: THREE.Object3D) => boolean, more: WarmOptions = {}) {
-    this.warming = true; try { await warm(ctx.renderer, draw, { first, ...more }); } finally { this.warming = false; this.calm = this.whole ? 0 : 30; this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
+    this.warming = true; try { await warm(ctx.renderer, draw, { first, ...more }); } finally { this.warming = false; this.calm = this.whole ? 0 : 30; if (!this.whole) this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
     const seen = new Set<THREE.Material>(); this.later.length = 0; ctx.scene.traverseVisible((o) => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && m.frustumCulled && !seen.has(a)) { seen.add(a); this.later.push(m); } });
   }
   /** Land with its buildings, water, sky, the boat with its driver, and the rider. People, grass, loose rocks, animals, flies, props and showpieces come one after the other during the title. */
@@ -90,7 +90,7 @@ export class Frame {
   async settle(ctx: Ctx, view: View, step: () => void, busy: () => boolean): Promise<number> {
     const from = performance.now(); if (this.holding) await this.holding; step(); this.sky.dn.setWeather(view.weather, true); this.sky.dn.setHour(view.hour, true); this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); // a new run starts in its own weather instead of gliding there
     this.whole = this.mirror.hurry = true; this.stepping = step; const wait = () => busy() || (ctx.quality.ssr && !this.mirror.whole && ctx.camera.position.y >= 0.2);
-    try { await this.ready(ctx, view, () => true, { clean: 4, busy: wait, limit: 20000 }); } finally { this.whole = this.mirror.hurry = false; this.stepping = null; } return performance.now() - from;
+    try { await this.ready(ctx, view, () => true, { clean: 8, whole: () => this.post.fresh(), busy: wait, land: busy, other: () => this.mirror.aside, limit: 25000 }); } finally { this.whole = this.mirror.hurry = false; this.stepping = null; } return performance.now() - from;
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }

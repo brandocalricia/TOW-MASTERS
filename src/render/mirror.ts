@@ -48,7 +48,7 @@ export class Mirror {
   }
   // Its shaders are built while the game already runs, a few milliseconds per picture; until all are there the water shows the sky picture, then the mirror fades in.
   /** Behind a cover: all at once, and no fading in. */
-  hurry = false; private aside: Aside | null = null; whole = false; private clean = 0; private fade = 0; private drawn = { r: null as THREE.WebGPURenderer | null, scene: null as THREE.Scene | null }; private draw = () => this.drawn.r!.render(this.drawn.scene!, this.cam);
+  hurry = false; aside: Aside | null = null; whole = false; private clean = 0; private fade = 0; private drawn = { r: null as THREE.WebGPURenderer | null, scene: null as THREE.Scene | null }; private draw = () => this.drawn.r!.render(this.drawn.scene!, this.cam);
   /** New map: forget the old one's materials. */
   reset() { for (const m of this.plain.values()) m.dispose(); this.plain.clear(); this.list.length = this.kept.length = 0; this.n = this.clean = this.fade = 0; this.whole = false; U.on.value = 0; }
 }
