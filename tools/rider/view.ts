@@ -56,4 +56,11 @@ async function drivers(list: [DriverId, any, Reaction | null, number, number, nu
   }
   return log;
 }
-Object.assign(window as any, { sheet, drivers, portraits, NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });
+/** one rider standing for a while: a picture every `every` seconds. { look, rideId, yaw, dist, aim, from, every, n, act: [start, seconds], gaze } */
+async function standing(list: any[], cols: number) {
+  const n = list.reduce((k, x) => k + (x.n ?? 8), 0), rows = Math.ceil(n / cols), w = Math.floor(W / cols), h = Math.floor(H / rows), log: string[] = []; sun.visible = false; r.setSize(w, h); const st = studio(scene, r); scene.background = new THREE.Color(0x6f8a88); let i = 0;
+  for (const x of list) { const b = await createRider(x.look); scene.add(b.group); const y = ((x.yaw ?? 20) * Math.PI) / 180, d = x.dist ?? 5.2, ay = b.parts.shaped.height * (x.aim ?? 0.5); let t = 0; const run = (to: number) => { while (t < to) { t += 1 / 60; const c = x.act ? Math.max(0, x.act[0] + x.act[1] - t) * (t > x.act[0] ? 1 : 0) : 0; b.idle(t, c, x.gaze ? { yaw: y, pitch: 0 } : null, 0.25); } };
+    for (let k = 0; k < (x.n ?? 8); k++, i++) { run((x.from ?? 1) + k * (x.every ?? 1)); st.aim(ay + 0.5, d * 0.45); cam.fov = 24; cam.aspect = w / h; cam.position.set(Math.sin(y) * d, ay + 0.15, -Math.cos(y) * d); cam.lookAt(0, ay, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); for (let q = 0; q < 2; q++) { r.render(scene, cam); if (!q) await new Promise((f) => requestAnimationFrame(f)); } o2.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h); } b.dispose(); }
+  st.restore(); st.dispose(); scene.background = null; sun.visible = true; return log;
+}
+Object.assign(window as any, { standing, sheet, drivers, portraits, NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });

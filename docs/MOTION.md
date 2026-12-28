@@ -12,7 +12,7 @@ Times in seconds, 0 = the board leaves the water, T = it touches down again. Rea
 | [Heelside back roll](https://www.youtube.com/watch?v=QtqfWlFh_u8) (slow motion) | Body stays long while the board passes the head, knees come in when upside down, opens for the last quarter, spots the landing before the board is down, then absorbs. |
 | [Heel edge](https://www.youtube.com/watch?v=ZYjwrrqrFok), [toe edge](https://www.youtube.com/watch?v=MtJew4Ivn4o) lessons | Heel edge: sit over the heels, upper body quiet and upright. Toe edge: tall, hips over the toes, bar at the front hip. Movement starts at the board, the upper body follows. |
 
-Still to study: hard falls, getting up from the water, presses, rails.
+Still to study: presses, rails, handle passes.
 
 ## How the code does it
 `src/render/rider/pose.ts` runs three layers every frame:
@@ -27,8 +27,17 @@ Still to study: hard falls, getting up from the water, presses, rails.
 
 The simulation changes its frame of reference when the board leaves or meets the water. `fixQ`/`fixP` carry that difference over and let it fade in about 0.2 s. The board angle after an edge change shows 35 % on the first frame and the rest within 0.1 s.
 
+Moments with their own logic:
+- **Take-off**: `takeoffIn` in `motion.ts` works out the seconds to the wake crest or ramp lip from the view, only while Space is held. The legs start to push before the crest. Let go early and the push blends back out. The simulation is only read.
+- **Grabs**: hips stay above the board, and `miss` folds the body further until the hand has the edge. On skis the hand takes the edge beside the boot, because nobody reaches the tips.
+- **Limits**: `keepBar` keeps the bar within arm's reach, `limitHand` caps the wrist, `softHand` and `softWrist` cap how fast a hand turns. Every hard limit drifts a little (`lively`), otherwise a joint resting on it looks frozen.
+- **Falls** (`ragdoll.ts`): startle, then the wipeout style, then arms out or over the head before the hit, then limp, then up to the surface, treading water and waving. Muscles pull weighted points and push back on the trunk.
+- **Getting up**: `Animator.getUp()` plays a deep-water start for 2.2 s after a respawn in Free Ride.
+- **Standing** (`idle.ts`): weight on one leg, changed about every 6 s, breathing, looking around, hand on the hip; eight whole-body celebrations with a dip first.
+
 ## Tools
 - `node tools/rider/lab.ts film out.png "do=jump360&from=air:-0.4&view=side,chase&gear=start"`: stick film without a browser, with the real simulation, skeleton and pose code.
 - `node tools/rider/lab.ts measure "gear=end&seconds=120"`: speed and stillness per joint.
 - `node tools/rider/pops.ts`, `node tools/rider/still.ts`: list every jump and every freeze with its moment.
+- Falls: add `fall=1.5&style=flail&why=solid` to the film. `node tools/rider/latency.ts 5209`: degrees the drawn board turned on the first frame after a key press.
 - `tests/motion.test.ts` keeps the limits. "Still" means slower than 3 degrees per second.

@@ -10,8 +10,9 @@ import { loadRide } from '../rides.ts';
 import { BOARD_GRAPHICS } from '../rides.ts';
 import { buildRider, type RiderParts } from './create.ts';
 import { Animator, type AnimState } from './pose.ts';
-import { Flyer, Ragdoll } from './ragdoll.ts';
+import { Flyer, Ragdoll, fallStart } from './ragdoll.ts';
 import { Rig } from './rig.ts';
+import { takeoffIn } from './motion.ts';
 import { rideDims } from './board.ts';
 
 type N = any;
@@ -71,20 +72,21 @@ export class Rider implements RenderModule {
   private getUp() { this.falling = false; this.fly.on = this.hatFly.on = false; if (this.parts.gear) this.parts.gear.visible = true; this.hat?.matrix.makeScale(0, 0, 0); for (const c of this.chains) c.reset(); }
   onEvent(e: SimEvent, v: View, ctx: Ctx) {
     void v; if (e.t === 'land') { const big = e.trick.grade === 'perfect' || !!e.trick.sig || Math.abs(e.trick.flip) > 1; this.anim.landed(e.trick.grade !== 'sketchy' && (Math.abs(e.trick.spin) >= 180 || e.trick.flip !== 0 || big), big && (Math.abs(e.trick.spin) > 180 || e.trick.flip !== 0 || !!e.trick.sig)); this.wet = Math.min(1, this.wet + 0.25); }
-    if (e.t === 'near' || e.t === 'saved') this.anim.landed(true, false); if (e.t === 'item' || e.t === 'secret') this.anim.celebrate(1.3); if (e.t === 'fall') this.fall(ctx); if (e.t === 'respawn') { this.getUp(); this.anim.reset(); }
+    if (e.t === 'near' || e.t === 'saved') this.anim.landed(true, false); if (e.t === 'item' || e.t === 'secret') this.anim.celebrate(1.3); if (e.t === 'fall') this.fall(ctx, e.why); if (e.t === 'respawn') { this.getUp(); this.anim.getUp(); }
   }
-  private fall(ctx: Ctx) {
-    const f = ctx.sim.fallV, sd = (this.seed * 7919 + Math.floor(ctx.sim.distance * 13)) >>> 0, r = (k: number) => ((Math.imul(sd ^ (k * 0x9e3779b1), 0x85ebca6b) >>> 8) & 0xffff) / 65535; this.falling = true; this.wet = 1; this.a.set(f.x, f.y + 0.6, -f.d * 0.78); this.b.set(-3.5 - 5 * r(1) * (r(2) < 0.75 ? 1 : -1), (r(3) - 0.5) * 9, (r(4) - 0.5) * 7);
-    this.doll.start(this.rig, this.parts.group, this.a, this.b, sd, this.look.wipeout); this.board.matrix.decompose(this.c, this.q, this.s); this.b.copy(this.a).multiplyScalar(0.8); this.b.x += (r(5) - 0.5) * 7; this.b.y += 2.4 + r(6) * 2.5; if (!this.ride.userData.displayOnly) this.fly.launch(this.c, this.q, this.b, this.a.set((r(7) - 0.5) * 16, (r(8) - 0.5) * 12, (r(9) - 0.5) * 16)); this.s.set(1, 1, 1);
+  private fall(ctx: Ctx, why: string) {
+    const f = ctx.sim.fallV, sd = (this.seed * 7919 + Math.floor(ctx.sim.distance * 13)) >>> 0, r = (k: number) => ((Math.imul(sd ^ (k * 0x9e3779b1), 0x85ebca6b) >>> 8) & 0xffff) / 65535; this.falling = true; this.wet = 1; fallStart(sd, why, ctx.sim, this.a, this.b, this.cause);
+    this.doll.start(this.rig, this.parts.group, this.a, this.b, sd, this.look.wipeout, this.cause); this.board.matrix.decompose(this.c, this.q, this.s); this.b.copy(this.a).multiplyScalar(0.8); this.b.x += (r(5) - 0.5) * 7; this.b.y += 2.4 + r(6) * 2.5; if (!this.ride.userData.displayOnly) this.fly.launch(this.c, this.q, this.b, this.a.set((r(7) - 0.5) * 16, (r(8) - 0.5) * 12, (r(9) - 0.5) * 16)); this.s.set(1, 1, 1);
     if (this.hat && this.parts.gear) { const g = this.parts.group, h = this.rig.id.head; this.q.copy(g.quaternion).multiply(this.rig.q[h]); this.a.set(0, 0.12, 0).applyQuaternion(this.rig.q[h]).add(this.rig.pos[h]).applyQuaternion(g.quaternion).add(g.position); this.hatFly.launch(this.a, this.q, this.c.set(f.x + (r(10) - 0.5) * 5, f.y + 4 + r(11) * 3, -f.d * 0.55), this.b.set((r(12) - 0.5) * 20, (r(13) - 0.5) * 14, (r(14) - 0.5) * 20)); this.parts.gear.visible = false; }
   }
+  private cause = { trip: 0, yaw: 0, flip: 0 };
   /** Moves a body or a face influence onto the meshes. */
   private faces: THREE.SkinnedMesh[] = [];
   private face(x: readonly number[]) { if (!this.faces.length) this.faces.push(this.parts.body, this.parts.hair); for (const o of this.faces) { const m = o.morphTargetInfluences; if (m) for (let i = 0; i < 5; i++) m[i] = x[i]; } }
   update(v: View, ctx: Ctx) {
-    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { speed: v.speed, r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.speed = v.speed; this.st.time = v.time;
+    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { speed: v.speed, popIn: 9, r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.speed = v.speed; this.st.popIn = r.mode === 'water' ? takeoffIn(r.u, r.vu, r.d, v.boat.d - 3.2 - r.d, v.speed, r.load > 0.15, ctx.sim.world.features) : 9; this.st.time = v.time;
     if (this.falling) {
-      this.doll.step(dt, ctx.waterY); this.doll.apply(this.rig, g); this.fly.step(dt, ctx.waterY, 0.02); this.hatFly.step(dt, ctx.waterY, 0.02); if (this.fly.on) this.board.matrix.compose(this.fly.p, this.fly.q, this.s); if (this.hat && this.hatFly.on) { this.hat.matrix.compose(this.hatFly.p, this.hatFly.q, this.s).multiply(this.m.makeTranslation(-this.hatC.x, -this.hatC.y, -this.hatC.z)); }
+      this.doll.boat.copy(v.boat.pos); this.doll.step(dt, ctx.waterY); this.doll.apply(this.rig, g); this.fly.step(dt, ctx.waterY, 0.02); this.hatFly.step(dt, ctx.waterY, 0.02); if (this.fly.on) this.board.matrix.compose(this.fly.p, this.fly.q, this.s); if (this.hat && this.hatFly.on) { this.hat.matrix.compose(this.hatFly.p, this.hatFly.q, this.s).multiply(this.m.makeTranslation(-this.hatC.x, -this.hatC.y, -this.hatC.z)); }
       const x = A.expr, calm = Math.min(1, this.doll.settled); x[0] = damp(x[0], 0, 9, dt); x[1] = damp(x[1], 0, 9, dt); x[3] = damp(x[3], 1 - calm, 12, dt); x[2] = damp(x[2], calm * 0.8, 6, dt); x[4] = 0; this.face(x);
       this.b.set(v.boat.stern.x - v.boat.tow.x, 0, 0); this.shift = Math.min(18, this.shift + dt * 14); const hz = v.boat.stern.z + 15.5; this.a.set(v.boat.stern.x + (this.handle.position.x - v.boat.stern.x) * Math.exp(-dt * 0.7), 0, hz); this.a.y = ctx.waterY(this.a.x, this.a.z) + 0.05 + 0.12 * Math.abs(Math.sin(v.time * 6)); this.handle.position.lerp(this.a, 1 - Math.exp(-dt * 5)); this.handle.quaternion.slerp(this.q.setFromAxisAngle(this.b.set(0, 0, 1), Math.sin(v.time * 5) * 0.5), 1 - Math.exp(-dt * 6)); this.where.copy(g.position);
     } else {
