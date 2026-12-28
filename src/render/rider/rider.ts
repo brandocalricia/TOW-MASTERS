@@ -62,13 +62,13 @@ export class Rider implements RenderModule {
   async init(ctx: Ctx) {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
     const [parts, ride] = await Promise.all([this.opts.secret ? buildSecret(this.opts.secret, { hash: ctx.quality.taa }) : buildRider(this.look, { hash: ctx.quality.taa }), loadRide(id, { graphic: this.opts.graphic ?? BOARD_GRAPHICS[LOADOUT?.graphic ?? -1]?.id })]);
-    this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
+    this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.anim.seed = ctx.seed; this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
     this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2); this.rope = new Rope(rope.color, rope.color2); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
     const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130)]; if (parts.look.outfit.full || this.opts.secret) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
     this.extra = (parts as any).tick ?? null;
     if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
   }
-  reset(ctx: Ctx) { this.seed = ctx.seed; this.getUp(); this.anim.reset(); for (const c of this.chains) c.reset(); this.wet = 0.35; }
+  reset(ctx: Ctx) { this.seed = this.anim.seed = ctx.seed; this.getUp(); this.anim.reset(); for (const c of this.chains) c.reset(); this.wet = 0.35; }
   private getUp() { this.falling = false; this.fly.on = this.hatFly.on = false; if (this.parts.gear) this.parts.gear.visible = true; this.hat?.matrix.makeScale(0, 0, 0); for (const c of this.chains) c.reset(); }
   onEvent(e: SimEvent, v: View, ctx: Ctx) {
     void v; if (e.t === 'land') { const big = e.trick.grade === 'perfect' || !!e.trick.sig || Math.abs(e.trick.flip) > 1; this.anim.landed(e.trick.grade !== 'sketchy' && (Math.abs(e.trick.spin) >= 180 || e.trick.flip !== 0 || big), big && (Math.abs(e.trick.spin) > 180 || e.trick.flip !== 0 || !!e.trick.sig)); this.wet = Math.min(1, this.wet + 0.25); }
@@ -89,7 +89,7 @@ export class Rider implements RenderModule {
       const x = A.expr, calm = Math.min(1, this.doll.settled); x[0] = damp(x[0], 0, 9, dt); x[1] = damp(x[1], 0, 9, dt); x[3] = damp(x[3], 1 - calm, 12, dt); x[2] = damp(x[2], calm * 0.8, 6, dt); x[4] = 0; this.face(x);
       this.b.set(v.boat.stern.x - v.boat.tow.x, 0, 0); this.shift = Math.min(18, this.shift + dt * 14); const hz = v.boat.stern.z + 15.5; this.a.set(v.boat.stern.x + (this.handle.position.x - v.boat.stern.x) * Math.exp(-dt * 0.7), 0, hz); this.a.y = ctx.waterY(this.a.x, this.a.z) + 0.05 + 0.12 * Math.abs(Math.sin(v.time * 6)); this.handle.position.lerp(this.a, 1 - Math.exp(-dt * 5)); this.handle.quaternion.slerp(this.q.setFromAxisAngle(this.b.set(0, 0, 1), Math.sin(v.time * 5) * 0.5), 1 - Math.exp(-dt * 6)); this.where.copy(g.position);
     } else {
-      this.shift = 0; A.update(this.st); g.position.copy(r.pos); g.quaternion.copy(A.groupQ); this.face(A.expr); this.m.compose(g.position, g.quaternion, this.s); this.board.matrix.multiplyMatrices(this.m, A.rideM);
+      this.shift = 0; A.update(this.st); g.position.copy(A.groupP); g.quaternion.copy(A.groupQ); this.face(A.expr); this.m.compose(g.position, g.quaternion, this.s); this.board.matrix.multiplyMatrices(this.m, A.rideM);
       this.hq.copy(g.quaternion).multiply(A.handleQ); this.a.copy(A.handle).applyQuaternion(g.quaternion).add(g.position); this.handle.position.copy(this.a); this.handle.quaternion.copy(this.hq); this.where.copy(this.a.set(0, 1, 0).applyQuaternion(g.quaternion)).add(g.position);
     }
     const wind = v.speed * v.speed * 0.045 * (this.falling ? 0.1 : 1); for (const c of this.chains) c.update(this.rig, g, dt, wind, v.time); this.extra?.(v, this); this.rig.write();
