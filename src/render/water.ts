@@ -271,7 +271,7 @@ export class Water implements RenderModule {
   private shadows(v: View, ox: number, oz: number) {
     const L = G.sunDir.value as THREE.Vector3, r = v.rider, k = -1 / Math.max(L.y, 0.14), sx = L.x * k, sz = L.z * k, p = this.tip, w = r.waterY; U.throwBy.value.set(sx, sz);
     U.shipAt.value.set(v.boat.pos.x - ox, v.boat.pos.z - oz, Math.cos(v.boat.yaw), Math.sin(v.boat.yaw));
-    this.cast(r, 0, 0.1, 0, w, sx, sz, ox, oz); const ax = p.x, az = p.z; this.cast(r, 0, 1.7, 0, w, sx, sz, ox, oz); U.bodyShade.value.set(ax, az, p.x, p.z);
+    this.cast(r, 0, 0.1, 0, w, sx, sz, ox, oz); const ax = p.x, az = p.z; this.cast(r, 0, 1.72 - 0.45 * r.crouch, 0, w, sx, sz, ox, oz); U.bodyShade.value.set(ax, az, p.x, p.z);
     this.cast(r, 0, 0, 0.62, w, sx, sz, ox, oz); const bx = p.x, bz = p.z; this.cast(r, 0, 0, -0.62, w, sx, sz, ox, oz); U.boardShade.value.set(bx, bz, p.x, p.z); U.shadeSoft.value = 0.06 + Math.min(0.3, Math.max(0, r.pos.y - w) * 0.05);
   }
   /** Where a point of the rider throws its shadow. */

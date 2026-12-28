@@ -68,8 +68,9 @@ export class FoamMap {
     const tr = smoothstep(tw.x, tw.x.mul(0.35), dist.add(na.sub(0.5).mul(0.1))).toVar(); put(tr.mul(tw.y).mul(na.mul(0.5).add(0.5)), tr.mul(tw.z));
     // Landings: a white burst that opens into a ring
     for (let i = 0; i < SPLATS; i++) { const s = this.splats.element(i), d = L.sub(s.xy).length().add(nb.sub(0.5).mul(s.z).mul(0.5)); const k = smoothstep(s.z, s.z.mul(0.45), d).mul(s.w).toVar(); put(k.mul(na.mul(0.5).add(0.45)), k); }
-    // Collars around buoys, rocks, ramps
-    for (let i = 0; i < RINGS; i++) { const s = this.rings.element(i), d = L.sub(s.xy).length().sub(s.z).toVar(), lap = (G.time as N).mul(1.7).add(i * 1.9).sin().mul(0.1); const k = smoothstep(lap.add(0.55), 0.02, d.add(nb.sub(0.5).mul(0.5))).mul(smoothstep(-0.6, -0.1, d)).mul(s.w).toVar(); put(k.mul(na.mul(0.6).add(0.2)), k.mul(0.35)); }
+    // Collars around buoys and rocks (round) and ramps (square: w holds minus the half length)
+    const rf = forward(c.bend).toVar();
+    for (let i = 0; i < RINGS; i++) { const s = this.rings.element(i), o = L.sub(s.xy).toVar(), bx = (abs as N)(vec2(o.x.mul(rf.y).sub(o.y.mul(rf.x)), o.x.mul(rf.x).add(o.y.mul(rf.y)))).sub(vec2(s.z, s.w.negate())).toVar(), d = s.w.lessThan(0).select(bx.max(0).length().add(max(bx.x, bx.y).min(0)), o.length().sub(s.z)).toVar(), lap = (G.time as N).mul(1.7).add(i * 1.9).sin().mul(0.1); const k = smoothstep(lap.add(0.55), 0.02, d.add(nb.sub(0.5).mul(0.5))).mul(smoothstep(-0.6, -0.1, d)).mul(s.w.lessThan(0).select(0.6, s.w)).toVar(); put(k.mul(na.mul(0.6).add(0.2)), k.mul(0.35)); }
     if (this.flow) {
       // White water where the river breaks: V arms and cushions round rocks, rapids. The current then carries it off.
       const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(na.mul(0.55).add(0.5)), smoothstep(0.3, 0.8, boil.add(nb.sub(0.5).mul(0.5))).mul(0.8));
@@ -110,7 +111,8 @@ export class FoamMap {
       const fu = World.offsetAt(f, sim.bd);
       if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.r, 1);
       if (f.kind === 'solid') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.r * 0.92, 0.75);
-      else for (let e = -1; e <= 1 && n < RINGS; e += 2) { const d = f.d + e * f.len * 0.4; this.rings.array[n++].set(sim.path.centre(d) + fu - this.cx, -d - this.cz, f.kind === 'ramp' ? f.w * 0.3 : 0.3, 0.6); }
+      else if (f.kind === 'ramp') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.w * 0.5, -f.len * 0.5);
+      else for (let e = -1; e <= 1 && n < RINGS; e += 2) { const d = f.d + e * f.len * 0.4; this.rings.array[n++].set(sim.path.centre(d) + fu - this.cx, -d - this.cz, 0.3, 0.6); }
     }
     for (; n < RINGS; n++) this.rings.array[n].w = 0; if (rocks) for (; m < ROCKS; m++) rocks[m].w = 0;
     const R = ctx.renderer, target = R.getRenderTarget(), mrt = R.getMRT(); this.flip ^= 1; this.prev.value = this.rt[this.flip ^ 1].texture;
