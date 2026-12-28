@@ -22,6 +22,7 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 
 ## Extra wishes from the owner (all must be in the finished game)
 - The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
+- Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
 - Custom characters only: the player builds a rider in the creator, no ready-made templates anywhere: in progress (ui, rider).
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
