@@ -23,8 +23,9 @@ const MR: Record<string, [number, number, number]> = { gel: [0.3, 0, 0], rubber:
 export const hasBoots = (id: RideId) => id in PLACE;
 
 interface Leg { side: 'L' | 'R'; /** foot target on the deck, and the toe's turn */ at: THREE.Vector3; yaw: number; /** middle of the rest foot */ x: number; z: number; /** body height, fore middle, half depth, side middle, half width */ T: number[][]; len: number; wide: number; mid: number; midS: number; pivot: THREE.Vector3; /** undoes the toe's turn */ back: THREE.Quaternion; foot: number; shin: number; /** top of the shaft in body height */ edge: number; uq: N; up: N; uo: N }
+/** Two skis: one for each foot. */ type Pair<T> = { readonly L: T; readonly R: T };
 export class Boots {
-  readonly mesh: THREE.Mesh; private legs: Leg[]; private full: { m: THREE.SkinnedMesh; whole: THREE.BufferGeometry; in: THREE.BufferGeometry }[] = []; private feet: number[][]; private inside = false;
+  readonly mesh: THREE.Mesh; private legs: Leg[]; private full: { m: THREE.SkinnedMesh; whole: THREE.BufferGeometry; in: THREE.BufferGeometry; /** what differs between the two looks: positions, skin joints, and which part of the index is drawn */ pos: [ArrayLike<number>, ArrayLike<number>]; si: [ArrayLike<number>, ArrayLike<number>]; draw: [number, number] }[] = []; private feet: number[][]; private inside = false;
   private q = new THREE.Quaternion(); private turn = new THREE.Quaternion(); private v = new THREE.Vector3(); /** how far the last ankle is from its boot (m) */ slip = 0;
   static async make(P: RiderParts, rig: Rig, def: RideDef, goofy: boolean): Promise<Boots> { return new Boots(P, rig, def, goofy, await loadKit(`rides/${def.id}`)); }
   private constructor(P: RiderParts, rig: Rig, def: RideDef, goofy: boolean, src: THREE.Group) {
@@ -57,7 +58,7 @@ export class Boots {
     this.mesh = new THREE.Mesh(g, this.material()); this.mesh.name = 'boots'; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     // --- the leg inside
     this.feet = this.legs.map((L) => { const foot = rig.id['foot.' + L.side], out: number[] = []; for (let i = 0; i < rig.p.parent.length; i++) for (let q = i; q >= 0; q = rig.p.parent[q]) if (q === foot) { out.push(i); break; } return out; });
-    for (const m of [P.body, P.hair, P.gear]) if (m) { const t = this.press(m, rig, P); if (t) this.full.push({ m, whole: m.geometry, in: t }); }
+    for (const m of [P.body, P.hair, P.gear]) if (m) { const t = this.press(m, rig, P); if (t) this.full.push({ m, whole: m.geometry, in: t.g, pos: [m.geometry.attributes.position.array, t.g.attributes.position.array.slice()], si: [m.geometry.attributes.skinIndex.array, t.g.attributes.skinIndex.array.slice()], draw: [m.geometry.index!.count, t.n] }); }
     this.wear(true);
   }
   private material(): THREE.Material {
@@ -69,7 +70,7 @@ export class Boots {
     m.normalNode = normalMap(mix((texture(T.vinyl, U.mul(9)) as N).rgb, (texture(T.cloth, U.mul(22)) as N).rgb, cl) as N, vec2(k.z.mul(0.7).add(0.06), k.z.mul(0.7).add(0.06)) as N) as N; m.side = THREE.DoubleSide; return m;
   }
   /** The same mesh with the leg fitting its boot: no foot, and cloth, fur and costume gathered into the opening. */
-  private press(m: THREE.SkinnedMesh, rig: Rig, P0: RiderParts): THREE.BufferGeometry | null {
+  private press(m: THREE.SkinnedMesh, rig: Rig, P0: RiderParts): { g: THREE.BufferGeometry; n: number } | null {
     const g = m.geometry, P = g.attributes.position.array as Float32Array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = P.length / 3, pos = P.slice(), SI = si.slice() as Uint16Array, low = new Uint8Array(n), LEG = this.legs.map((L) => new Set(['lowerleg01.', 'lowerleg02.'].map((k) => rig.id[k + L.side]))), FOOT = this.feet.map((f) => new Set(f)), A = P0.atlas.col.image.width as number, orm = P0.atlas.orm.image.data as Uint8Array, uvA = m === P0.body ? (g.attributes.uv.array as Float32Array) : null; let any = 0;
     const skin = (i: number) => !!uvA && orm[(Math.min(A - 1, Math.floor(uvA[i * 2 + 1] * A)) * A + Math.min(A - 1, Math.floor(uvA[i * 2] * A))) * 4] > 180, clad = this.legs.map(() => 0), high = this.legs.map(() => 0), sideOf = (i: number) => this.legs.findIndex((_, j) => { let on = 0; for (let a = 0; a < 4; a++) if (LEG[j].has(si[i * 4 + a]) || FOOT[j].has(si[i * 4 + a])) on += sw[i * 4 + a]; return on >= 0.5; });
     for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (uvA && y < 0.35 && !skin(i)) { const j = sideOf(i); if (j >= 0 && y > this.legs[j].edge - 0.04 && y < this.legs[j].edge + 0.01) clad[j]++; if (j >= 0 && y > this.legs[j].edge + 0.05 && y < this.legs[j].edge + 0.09) high[j]++; } }
@@ -79,15 +80,15 @@ export class Boots {
       const cf = row(L.T, y, 1), cs = row(L.T, y, 3), rf = row(L.T, y, 2), rs = row(L.T, y, 4), f = L.z - P[i * 3 + 2] - cf, s = P[i * 3] - L.x - cs, r = Math.hypot(f / rf, s / rs), tight = 0.95 + 0.05 * ss(edge, edge + 0.02, y); if (clad[j] > 6 && skin(i)) { const u = 1 - 0.13 * ss(edge + 0.08, edge + 0.03, y); pos[i * 3 + 2] = L.z - (cf + f * u); pos[i * 3] = L.x + cs + s * u; /* skin under cloth stays under it */ } else if (r > tight) { const e = r - tight, u = (tight + e / (1 + 6 * e * (1 - ss(edge + 0.002, edge + 0.07, y)))) / r; /* layers keep their order */ pos[i * 3 + 2] = L.z - (cf + f * u); pos[i * 3] = L.x + cs + s * u; any++; } break;
     }
     if (!any) return null; const t = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) t.setAttribute(k, g.attributes[k]); t.setAttribute('position', new THREE.BufferAttribute(pos, 3)); t.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); t.morphAttributes = g.morphAttributes; t.morphTargetsRelative = g.morphTargetsRelative;
-    const ix = g.index!.array, keep: number[] = []; for (let i = 0; i < ix.length; i += 3) if (!(low[ix[i]] && low[ix[i + 1]] && low[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]); t.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1)); return t;
+    const ix = g.index!.array, keep: number[] = []; for (let i = 0; i < ix.length; i += 3) if (!(low[ix[i]] && low[ix[i + 1]] && low[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]); const inside = keep.length; for (let i = 0; i < ix.length; i++) keep.push(ix[i]); /* first the leg in its boot, then the whole leg */ t.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1)); t.setDrawRange(0, inside); return { g: t, n: inside };
   }
   /** Feet in the boots, or out of them after a fall. */
-  wear(on: boolean) { if (on === this.inside) return; this.inside = on; for (const f of this.full) f.m.geometry = on ? f.in : f.whole; if (!on) for (const L of this.legs) { (L.uq.value as THREE.Vector4).set(0, 0, 0, 1); (L.uo.value as THREE.Vector3).set(0, 0, 0); } }
+  wear(on: boolean) { if (on === this.inside) return; this.inside = on; for (const f of this.full) { f.m.geometry = f.in; const k = on ? 1 : 0; for (const [name, a] of [['position', f.pos[k]], ['skinIndex', f.si[k]]] as const) { const t = f.in.attributes[name] as THREE.BufferAttribute; t.array.set(a); t.needsUpdate = true; } f.in.setDrawRange(on ? 0 : f.draw[1], on ? f.draw[1] : f.draw[0]); } /* one mesh for both, so nothing has to be prepared again in the middle of a trick */ if (!on) for (const L of this.legs) { (L.uq.value as THREE.Vector4).set(0, 0, 0, 1); (L.uo.value as THREE.Vector3).set(0, 0, 0); } }
   /** After the pose: turns the shafts. Call after rig.write(); ride = where the board stands in rider space. */
-  follow(rig: Rig, ride: THREE.Quaternion, at: THREE.Vector3) {
-    this.q.copy(ride).invert(); for (const L of this.legs) {
+  follow(rig: Rig, ride: THREE.Quaternion | Pair<THREE.Quaternion>, at: THREE.Vector3 | Pair<THREE.Vector3>) {
+    if (!this.inside) return; for (const L of this.legs) { const p = 'L' in at ? at[L.side] : at; this.q.copy('L' in ride ? ride[L.side] : ride).invert();
       this.turn.copy(this.q).multiply(rig.q[L.shin]).multiply(L.back); if (this.turn.w < 0) this.turn.set(-this.turn.x, -this.turn.y, -this.turn.z, -this.turn.w); (L.uq.value as THREE.Vector4).set(this.turn.x, this.turn.y, this.turn.z, this.turn.w);
-      this.v.copy(rig.pos[L.foot]).sub(at).applyQuaternion(this.q).sub(L.pivot); this.slip = this.v.length(); (L.uo.value as THREE.Vector3).copy(this.v.clampLength(0, 0.04));
+      this.v.copy(rig.pos[L.foot]).sub(p).applyQuaternion(this.q).sub(L.pivot); this.slip = this.v.length(); (L.uo.value as THREE.Vector3).copy(this.v.clampLength(0, 0.04));
     }
   }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); for (const f of this.full) { f.m.geometry = f.whole; f.in.dispose(); } }

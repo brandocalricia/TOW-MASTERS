@@ -239,6 +239,8 @@ export class Animator {
     const g = this.rig; for (let it = 0; it < 3; it++) for (const k of SIDES) { const L = k === 'L', pull = L ? this.pullL : this.pullR; if (pull < 0.5) continue; const S = g.pos[g.arm[k].up1]; this.a.copy(this.handle).addScaledVector(rail, L ? -0.085 : 0.085).sub(S); const over = (this.a.length() - arm * (0.93 + 0.05 * this.lively(L ? 43 : 47, t))) * smoothstep(0.5, 0.95, pull); if (over > 0) this.handle.addScaledVector(this.a.normalize(), -over);
       const near = arm * (0.68 + 0.05 * this.lively(L ? 53 : 59, t)) - this.a.copy(this.handle).sub(S).length(); if (near > 0) { const w = near * smoothstep(0.5, 0.95, pull); this.handle.addScaledVector(this.F, w * 0.8).addScaledVector(this.U, -w * 0.5); } }
   }
+  /** The feet are out of the bindings: the boots stay on the board, the feet are whole. */
+  get barefooted() { const P = this.pose; return Math.max(P.fl, P.fr) > 0.03 && P.att < 0.5; }
   /** How one ski is turned: with the ride, plus its own scissor, tip and roll. */
   private skiTurn(k: 'L' | 'R') { const P = this.pose, s = k === 'L' ? -1 : 1, q = this.skiQ[k]; q.copy(this.rideQ); if (P.ky) q.multiply(this.invR.setFromAxisAngle(this.U, s * P.ky)); if (P.kp) q.multiply(this.invR.setFromAxisAngle(this.axis.set(1, 0, 0), s * P.kp)); if (P.kw) q.multiply(this.invR.setFromAxisAngle(this.axis.set(0, 0, 1), -s * P.kw)); return q; }
   /** Puts each ski under its foothold, or keeps it strapped to a foot that swings free. */
