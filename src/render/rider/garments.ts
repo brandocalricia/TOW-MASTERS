@@ -10,7 +10,7 @@ export type Paint = (p: Pt, o: Tex) => void;
 export interface Shell {
   field: Field; paint: Paint; /** metres off the skin */ off: number | ((x: number, y: number, z: number, arm: number, f: number) => number);
   /** smoothing passes: irons out anatomy, higher = looser cloth */ smooth: number; /** 0 = main cloth area of the atlas, 1 = second layer (torso only) */ layer?: 0 | 1;
-  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number; /** wide at the bottom: hangs over any boot instead of going inside */ flare?: boolean;
+  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number; /** wide at the bottom: hangs over any boot instead of going inside */ flare?: boolean; /** hard: the chest is one smooth curve that ignores the body below */ stiff?: boolean; /** one plain colour, for cloth that only shows in the gap of an open jacket */ flat?: RGB;
 }
 export type RGB = [number, number, number];
 export const rgb = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
@@ -209,7 +209,7 @@ const LAPEL = (p: Pt) => { const ax = Math.abs(p.x), V = 0.1 + (p.y - 2.75) * 0.
 Object.assign(SHELLS, {
   sharktop: TRUNK(Q.sharksuit), sharktail: LEGS(Q.sharksuit), sharkmitts: PART(Q.sharksuit, 1),
   moontop: TRUNK(Q.astronaut), moonlegs: LEGS(Q.astronaut), moongloves: PART(Q.astronaut, 1), dinotop: TRUNK(Q.dinosaur), dinolegs: LEGS(Q.dinosaur), dinofeet: PART(Q.dinosaur, 1),
-  breastplate: TRUNK(Q.knight, 1.0), legplates: LEGS(Q.knight), gauntlets: (c) => Q.knight([c[0], c[0], c[1]]).slice(1), bananapeel: PART(Q.banana, 0), bananalegs: PART(Q.banana, 1), lobstershell: TRUNK(Q.lobster), lobstertail: LEGS(Q.lobster),
+  breastplate: (c) => [{ ...above(Q.knight(c)[0], 1.0), stiff: true }], legplates: LEGS(Q.knight), gauntlets: (c) => Q.knight([c[0], c[0], c[1]]).slice(1), bananapeel: PART(Q.banana, 0), bananalegs: PART(Q.banana, 1), lobstershell: TRUNK(Q.lobster), lobstertail: LEGS(Q.lobster),
   discojacket: PART(Q.discosuit, 0), discoflares: (c) => [{ ...Q.discosuit(c)[1], flare: true }], luchatights: PART(Q.wrestler, 0), luchaboots: (c) => [Q.wrestler([c[0], c[1], c[0]])[1]], penguintop: (c) => { const [a, b] = Q.penguin(c); return [above(a), b]; }, penguinlegs: LEGS(Q.penguin),
   yeticoat: TRUNK(Q.secret_yeti), yetilegs: LEGS(Q.secret_yeti), yetipaws: PART(Q.secret_yeti, 1), bonetop: TRUNK(Q.secret_skeleton), boneleggings: LEGS(Q.secret_skeleton), bonegloves: PART(Q.secret_skeleton, 1), divertop: TRUNK(Q.secret_diver), diverlegs: LEGS(Q.secret_diver), divergloves: PART(Q.secret_diver, 1), diverboots: PART(Q.secret_diver, 2),
   tuxjacket: (c) => [{ field: (x, y, z, arm) => Math.min(top(1.8, 0.35, 6.1)(x, y, z, arm), z > 0.4 && y < 1.6 && arm < 0 ? Math.abs(x) - (1.6 - y) * 0.45 : 9), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.013 : 0.011 + 0.012 * ss(2.4, 0.6, y)), smooth: 24, hide: 0.6, rim: 0.005, weave: 1, paint: solid(c[0], 0.72, 0, (p, o) => {
