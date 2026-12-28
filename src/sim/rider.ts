@@ -194,7 +194,7 @@ export class Sim {
 
   private stepWater(inp: Input, dt: number) {
     const T = this.tun, heavy = this.cls === 'heavy' ? 0.72 : 1;
-    const steer = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    const steer = this.t - this.knockT < 0.12 ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0); // a knock costs an instant of control
     // Edge: jumps a third of the way on the very first step so the response is visible on the next frame.
     if (steer !== 0 && Math.sign(this.edge) !== steer) this.edge = steer * 0.3;
     this.edge = damp(this.edge, steer * (this.surface ? 0.35 : 1), steer ? 10 : 7, dt);
@@ -274,9 +274,9 @@ export class Sim {
   /** Against the side of a ramp or rail: pushed off with a stumble, or down when the hit is hard. True when it ended the ride. */
   private hitSide(f: Feature, half: number): boolean {
     const side = Math.sign(this.u - f.u) || 1, vn = -this.vu * side, out = f.u + side * (half + 0.01);
-    if (vn > (KNOCK[this.cls] ?? 3.2) * 2 && this.invuln <= 0) {
+    if (f.kind === 'ramp' && vn > 6 + (KNOCK[this.cls] ?? 3.2) && this.invuln <= 0) { // a rail is low and gives: it trips, a ramp is a building
       if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); }
-      else { this.fall('solid', f.skin); return true; }
+      else { this.hitU = side; this.hitD = 0; this.fall('solid', f.skin); return true; }
     }
     this.u += clamp(out - this.u, -0.08, 0.08); if (Math.abs(this.u - out) < 0.02) this.u = out;
     if (vn > 0) this.vu = side * (0.6 + 0.35 * vn);
@@ -294,13 +294,14 @@ export class Sim {
   private railSkip: Feature | null = null;
   /** On the water a rail is a wall: its side turns the rider away, its front end trips him or, met squarely at speed, stops him. True when it ended the ride. */
   private railOnWater(): boolean {
-    const half = 0.28 + BODY[this.cls] * 0.6, f = this.railAt(this.speed * 0.12, half); if (!f) return false;
+    const half = 0.28 + BODY[this.cls] * 0.6, f = this.railAt(this.speed * 0.12, half + 1); if (!f) return false;
     if (f.h + this.liftOf(f, this.d) < this.y - this.under() + STEP) return false; // a big swell lifts him over
-    const du = this.u - f.u, ahead = f.d - f.len / 2 - this.d, side = Math.sign(du || this.vu) || 1;
-    if (ahead <= 0) return this.endOn === f.id && this.invuln <= 0 && !this.shield ? (this.fall('solid', f.skin), true) : this.hitSide(f, half);
-    if (this.speed > 17 && Math.abs(du) < 0.15 && this.invuln <= 0) { this.endOn = f.id; return false; }
-    this.endOn = -1; this.knock(f.skin, 1 + this.speed * 0.2 * (1 - Math.abs(du) / half), side);
-    this.vu = side * Math.max(this.vu * side, (half - Math.abs(du)) / 0.1 + 0.6); return false;
+    const du = this.u - f.u, ahead = f.d - f.len / 2 - this.d;
+    if (ahead <= 0) return Math.abs(du) >= half ? false : this.endOn === f.id && this.invuln <= 0 && !this.shield ? ((this.hitU = 0), (this.hitD = -1), this.fall('solid', f.skin), true) : this.hitSide(f, half);
+    const t = Math.max(ahead / this.speed, DT * 2), at = du + this.vu * t; if (Math.abs(at) >= half) return false; // crosses in front of it
+    if (this.speed > 17 && Math.abs(at) < 0.15 && this.invuln <= 0) { this.endOn = f.id; return false; }
+    const to = Math.sign(at || du) || 1; this.endOn = -1; this.knock(f.skin, 1 + this.speed * 0.2 * (1 - Math.abs(at) / half), to);
+    this.vu += to * Math.min(6, (half - Math.abs(at)) / t + 0.3); return false;
   }
   private endOn = -1;
   /** In the air: a hop that is nearly high enough gets there, the way down is steered onto the middle, contact from above locks on, contact from the side does not. */
@@ -319,8 +320,8 @@ export class Sim {
   }
   /** A glancing touch: balance suffers with the strength of it. */
   private knock(skin: string, v: number, side: number) {
-    this.edge *= 0.4; if (this.t - this.knockT < 0.4) { this.knockT = this.t; return; } this.knockT = this.t;
-    if (this.mode === 'water') { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, 0.2 + 0.08 * Math.max(0, v)); this.wobbleDir = side; }
+    if (this.t - this.knockT < 0.4) { this.knockT = this.t; return; } this.knockT = this.t;
+    if (this.mode === 'water') { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, Math.min(0.62, 0.2 + 0.06 * Math.max(0, v))); this.wobbleDir = side; }
     this.emit({ t: 'bump', skin, v, side: -side });
   }
   private knockT = -9;
@@ -529,20 +530,26 @@ export class Sim {
     const across = this.vu - f.rate * this.speed, vn = -(across * touch.nu + this.speed * touch.nd), knock = KNOCK[this.cls] ?? 3.2;
     if (vn < knock && Math.abs(touch.nu) > 0.5) {
       const out = Math.sign(touch.nu); this.u += out * Math.min(0.08, -g / Math.abs(touch.nu));
-      if (vn > 0.2) { this.vu = f.rate * this.speed + out * (0.8 + 0.4 * vn); this.knock(f.skin, vn, out); }
+      if (vn > 0.2) { this.vu += touch.nu * (1.4 * vn + 0.3); this.knock(f.skin, vn, out); }
       f.gap = -1; this.place(); return false;
     }
     f.done = true; const shape = SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE] ?? f;
     if ((this.cls === 'shark' && shape.r < 1.2) || (this.cls === 'heavy' && shape.r <= 1.35 && shape.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; return false; }
     if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); return false; }
-    this.fall('solid', f.skin); return true;
+    this.hitU = touch.nu; this.hitD = touch.nd; this.fall('solid', f.skin); return true;
   }
 
+  /** Way out of whatever stopped the rider: across, and along the river. */
+  private hitU = 0; private hitD = -1;
   fall(why: FallWhy, skin: string) {
     if (this.mode === 'fall') return;
     this.endSurface(null);
     const h = this.heading(this.d);
     this.fallV = { x: this.vu * 0.7 + Math.sin(h) * this.speed, y: why === 'solid' ? 4.6 : 3.2 + Math.min(3, Math.abs(this.vy) * 0.25), d: this.speed * (why === 'solid' ? 0.55 : 0.95) };
+    if (why === 'solid') { // the speed into the thing is lost but for a small bounce, the rest scrapes on along it; a heavy ride bounces less
+      const nu = this.hitU, nd = this.hitD, vn = Math.max(0, -(this.vu * nu + this.speed * nd)), back = this.cls === 'heavy' ? 1.08 : 1.2;
+      const x = (this.vu + nu * vn * back) * 0.8, d = (this.speed + nd * vn * back) * 0.8; this.fallV.x = x + Math.sin(h) * d; this.fallV.d = d; this.fallV.y = 2.4 + Math.min(3.2, vn * 0.17);
+    }
     this.mode = 'fall'; this.fallT = 0; this.wobble = 0; this.rail = null; this.loading = false; this.sig = null; this.grab = null;
     this.emit({ t: 'fall', why, skin });
   }
