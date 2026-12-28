@@ -1,7 +1,7 @@
 // What a falling body and its loose board bump into: the same outlines the simulation uses, in world space.
 import { FLOATS, driftYaw, probe, solidYaw, touch } from '../../sim/solid.ts';
 import { World, type Feature } from '../../sim/world.ts';
-import type { Sim } from '../../sim/rider.ts';
+import { railHalf, type Sim } from '../../sim/rider.ts';
 
 const SKIN = 0.09, MOST = 10;
 export class Bumpers {
@@ -20,8 +20,8 @@ export class Bumpers {
         const h = y - this.base[i]; if (h > f.h) continue; const g = probe(f, this.yaw[i], x - this.x[i], dd, Math.max(0, h)); if (g >= SKIN) continue;
         const up = f.h - h; if (up < SKIN - g && up < 0.4) { out[0] = 0; out[1] = up; out[2] = 0; } else { out[0] = touch.nu * (SKIN - g); out[1] = 0; out[2] = -touch.nd * (SKIN - g); } return true;
       }
-      const d = f.d + dd, du = x - s.path.centre(d) - f.u, ramp = f.kind === 'ramp', half = (ramp ? f.w / 2 : 0.26) + SKIN, end = f.len / 2 - Math.abs(dd) + SKIN, side = half - Math.abs(du); if (end <= 0 || side <= 0) continue;
-      const top = (ramp ? s.rampTop(f, d) : f.h + s.liftOf(f, d)) + SKIN, up = top - y; if (up <= 0 || (!ramp && up > 0.45)) continue; // under a rail there is room
+      const d = f.d + dd, du = x - s.path.centre(d) - f.u, ramp = f.kind === 'ramp', top = (ramp ? s.rampTop(f, d) : f.h + s.liftOf(f, d)) + SKIN, half = (ramp ? f.w / 2 : railHalf(f.skin, top - y)) + SKIN, end = f.len / 2 - Math.abs(dd) + SKIN, side = half - Math.abs(du); if (end <= 0 || side <= 0) continue;
+      const up = top - y; if (up <= 0) continue; // a rail stands on posts and floats, down to the water: nobody slides through under it
       out[0] = out[1] = out[2] = 0; if (up < side && (up < end || dd < 0)) out[1] = up; else if (side < end || dd < 0) out[0] = Math.sign(du || 1) * side; else out[2] = -end; return true;
     }
     return false;
