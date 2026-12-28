@@ -11,6 +11,8 @@ export interface Feature {
   /** sideways metres per metre of boat travel (movers only) */
   rate: number;
   variant: number; spot: string; done: boolean;
+  /** taken out of play by an event; the picture sinks away */
+  hidden?: boolean;
 }
 
 /** How far behind the boat the rider usually is. Movers are timed around this. */
@@ -113,6 +115,7 @@ export class World {
       out.push(this.f('show', this.map.showpiece.id, d0 + 50, 0, { len: 90, w: 24 }));
       out.push(this.f('ramp', this.map.ramp, d0 + 46, side * 6.2, { len: 9, w: 6, h: 2.6, spot: this.map.showpiece.name }));
       this.coins(out, d0 + 55, side * 6.2, side * 6.2, 7, 3.6, 2.2);
+      if (this.map.id === 'neon') out.push(this.f('rail', 'cable', d0 + 66, -side * 6.2, { len: 34, w: 0.9, h: 1.35, spot: this.map.showpiece.name }));
       return out.sort((a, b) => a.d - b.d);
     }
     // two half-sections per chunk
