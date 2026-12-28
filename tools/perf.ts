@@ -1,5 +1,5 @@
 // The 60 fps test. Plays the real game in a visible Chrome window at the screen's real resolution, with display, sound and music, and logs every late frame.
-//   node tools/perf.ts <map,map|all> <seconds> [port] [preset]      (run it on a built version: npm run build, npx vite preview --port 4173)
+//   node tools/perf.ts <map,map|all> <seconds> [port] [preset, auto = what a new player gets]      (run it on a built version: npm run build, npx vite preview --port 4173)
 // The clock is sped up so each map gets a full day and night, and every weather of the map comes in turn. Results are merged into docs/perf.json.
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { newLevels, newSave, SAVE_KEY } from '../src/game/save.ts';
 import { NEUTRAL } from '../src/data/look.ts';
 import { RIDES } from '../src/data/gear.ts';
 import { sourceHash } from './checks/source-hash.ts';
-const [which = 'pine', secs = '60', port = '4173', preset = 'high'] = process.argv.slice(2);
+const [which = 'pine', secs = '60', port = '4173', preset = 'auto'] = process.argv.slice(2);
 const S = Number(secs), file = 'docs/perf.json', src = sourceHash();
 const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 const power = execSync('pmset -g batt').toString().includes('AC Power') ? 'plugged in' : 'battery';
