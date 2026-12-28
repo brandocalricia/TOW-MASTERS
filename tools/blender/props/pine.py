@@ -7,7 +7,7 @@ def ramp(size, var):
     def paint(co):
         t = co.y / L + .5; worn = fbm(co, 2.3, 4, var) + fbm(co, 11, 2, 5) * .5
         if t > .93 and worn > -.42: return ((.74, .72, .66) if int((co.x + W / 2) / (W / 8)) % 2 else (.62, .06, .03),)
-        if .16 < t < .86 and abs(co.x) < W * .33 and (t * L - abs(co.x) * .9) % 2.05 < .34 and worn > -.12: return ((.72, .7, .62),)  # arrows up the ramp
+        if .16 < t < .86 and abs(co.x) < W * .33 and (t * L - abs(co.x) * .9) % 2.05 < .42 and worn > -.3: return ((.85, .33, .04),)  # arrows up the ramp
         return (None,)
     for i in range(n):  # running boards, butt-jointed over a cross beam
         x = -W / 2 + (i + .5) * pw; j = R.choice((-.18, 0, .16)) * L
@@ -124,10 +124,10 @@ def rocks():
         if i != 1: m.add(rock(s + 40, .62, .5, .5, 4), 'rock', (.27, .26, .25), at=(.95 - 1.9 * (i == 2), -.75, .02))
         if i == 1: m.add(rock(s + 41, .75, .6, .62, 4), 'rock', (.31, .29, .27), at=(-.7, .7, .3))
         moss(m, .12, 2, amt=.85, seed=i * 5 + 1, f=1.3); waterline(m, .02, (.045, .045, .03), .3); P.add(m, (1, .12), tri=True, ao=1.5)
-def hull(m, L, B, D, layer, tint, inner, n=26, k=14, rocker=.28, thick=.03, M=Matrix(), gunnel=WOOD):
+def hull(m, L, B, D, layer, tint, inner, n=26, k=14, rocker=.28, thick=.03, M=Matrix(), gunnel=WOOD, lift=.94):
     def f(u, v):
         t = v * 2 - 1; b = B * max(0, 1 - abs(t) ** 2.6) ** .75 + .006; a = (u - .5) * pi; dep = D * (1 - .12 * abs(t) ** 3); c = max(math.cos(a), 0)
-        return (math.sin(a) * b, t * L / 2 * (1 - .03 * c), -(c ** .8) * dep + rocker * abs(t) ** 3 + D * .62)
+        return (math.sin(a) * b, t * L / 2 * (1 - .03 * c), -(c ** .8) * dep + rocker * abs(t) ** 3 + D * lift)
     def g(u, v): x, y, z = f(1 - u, v); a = (.5 - u) * pi; return (x - math.sin(a) * thick, y, z + thick * max(math.cos(a), 0))
     m.add(surf(f, k, n), layer, tint, m=M); m.add(surf(g, k, n), 'wood', inner, m=M)
     for s in (0, 1): m.add(tube([Vector(f(s, j / n)) + Vector((0, 0, .008)) for j in range(n + 1)], .024, 8), 'wood', gunnel, m=M)
@@ -138,7 +138,7 @@ def canoes():
     for y in (-.85, .75): m.add(plank(.24, .8, .025, .004, 3), 'wood', WOOD, m=M @ T(0, y, .22) @ Rot(z=pi / 2))
     m.add(tube([(.12, -1.0, .32), (-.2, .3, .36)], .017, 8), 'wood', (.55, .36, .2), m=M); m.add(box(.16, .46, .022, .01, 2), 'wood', (.6, .38, .2), m=M @ T(-.26, .52, .365) @ Rot(z=.24)); m.add(box(.4, .34, .22, .05, 3), 'plain', (.1, .16, .06), m=M @ T(.02, -.2, .13)); lantern(m, tuple(M @ Vector((0, 1.38, .46))), 1.0)
     m.add(rope([tuple(M @ Vector((.05 * math.sin(i), 1.55 + i * .02, .5 - i * .035))) for i in range(18)], .014), 'plain', ROPE); P.add(m)
-    m = Model('solid_canoe_1'); hull(m, 3.2, .5, .44, 'plain', (.04, .17, .13), (.4, .25, .13), M=T(0, 0, .42) @ Rot(z=-.5) @ Rot(y=pi + .12), gunnel=(.5, .32, .17))  # capsized
+    m = Model('solid_canoe_1'); hull(m, 3.2, .5, .44, 'plain', (.04, .17, .13), (.4, .25, .13), lift=.62, M=T(0, 0, .42) @ Rot(z=-.5) @ Rot(y=pi + .12), gunnel=(.5, .32, .17))  # capsized
     m.add(tube([Rot(z=-.5) @ Vector((0, -1.45 + 2.9 * i / 12, .6 - .22 * abs(i / 6 - 1) ** 3)) for i in range(13)], .022, 6), 'wood', WOOD); m.add(tube([(-1, .6, .03), (.35, 1.05, .05)], .018, 8), 'wood', (.55, .36, .2)); m.add(box(.17, .48, .022, .01, 2), 'wood', (.6, .38, .2), m=T(-1.2, .53, .03) @ Rot(z=1.25)); waterline(m, 0); P.add(m)
     m = Model('solid_canoe_2'); M = Rot(z=1.0); f = hull(m, 2.9, .68, .46, 'wood', (.62, .6, .54), (.33, .24, .16), rocker=.16, M=M, gunnel=(.08, .22, .3))  # rowing boat
     for j in range(4):

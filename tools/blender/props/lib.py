@@ -211,7 +211,7 @@ class Pack:
             A2 = np.stack([A[:, 0], np.clip(A[:, 1], 0, 1) * 255, A[:, 2] * 255, np.clip(A[:, 3] * .5, 0, 1) * 255], 1)
             lod.append(dict(nv=len(P), ni=len(I), lo=[round(float(x), 5) for x in lo], ext=[round(float(x), 5) for x in ext], um=um,
                 p=s.put(np.round((P - lo) / ext * 65535).astype('<u2').tobytes()), n=s.put(np.round(N * 127).astype('i1').tobytes()), u=s.put(np.round(U / um * 65535).astype('<u2').tobytes()),
-                c=s.put(np.round(np.dstack([np.sqrt(np.clip(C[:, :3], 0, 1))])[0].__mul__(255)).astype('u1').tobytes()), o=s.put(np.round(C[:, 3] * 255).astype('u1').tobytes()), a=s.put(np.round(A2).astype('u1').tobytes()),
+                c=s.put(np.round(np.sqrt(np.clip(C[:, :3], 0, 1)) * 255).astype('u1').tobytes()), o=s.put(np.round(C[:, 3] * 255).astype('u1').tobytes()), a=s.put(np.round(A2).astype('u1').tobytes()),
                 i=s.put(I.astype('<u4' if len(P) > 65535 else '<u2').tobytes())))
         used = sorted({int(v[m.mat][0] + .5) for v in m.bm.verts})
         s.head.append(dict(name=m.name, tri=tri, layers=[LAYERS[i] for i in used], lod=lod)); bpy.data.meshes.remove(base); m.bm.free()

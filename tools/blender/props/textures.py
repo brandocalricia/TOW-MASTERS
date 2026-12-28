@@ -8,7 +8,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/
 L = {
  'plain': ('white_plaster_rough_01', .3, 1, .35, 'mean'), 'wood': ('rough_wood', 1.15, 0, 1.2, 'mean'), 'bark': ('pine_bark', 1.1, .15, 1.2, 'mean'),
  'rock': ('rock_boulder_dry', 1, .2, 1.2, 'mean'), 'lichen': ('mossy_rock', 1, .1, 1.1, 'lum'), 'paintrust': ('rusty_metal_02', 1, 0, 1, 'paint'),
- 'rust': ('rust_coarse_01', 1.2, 0, 1, 'mean'), 'steel': ('blue_metal_plate', .7, 1, .8, 'mean'), 'stone': ('worn_mossy_plasterwall', .9, .2, 1.3, 'mean'),
+ 'rust': ('rust_coarse_01', 1.0, .55, 1, 'lum'), 'steel': ('blue_metal_plate', .7, 1, .8, 'mean'), 'stone': ('worn_mossy_plasterwall', .9, .2, 1.3, 'mean'),
  'snow': ('snow_02', .6, 1, 1, 'mean'), 'sand': ('coast_sand_01', 1, .2, 1, 'mean'), 'redrock': ('sandstone_cracks', 1.3, 0, 1.3, 'mean'),
  'barnacle': ('coral_gravel', 1.2, .3, 1.5, 'mean'), 'tread': ('metal_plate', 1, .6, 1.4, 'mean'), 'wreck': ('rusty_metal_04', 1, 0, 1.2, 'lum'),
 }
@@ -31,7 +31,7 @@ for name, (asset, con, desat, ns, mode) in L.items():
     else: c = c / np.array([np.percentile(c[..., i], 82) for i in range(3)])
     l = (c @ np.array([.2126, .7152, .0722]))[..., None]; c = l + (c - l) * (1 - desat); c = np.maximum(1 + (c - 1) * con, .02)
     save(srgb(np.clip(c * .5, 0, 1)), name + '_c', 1024, 78)
-    n = load(f'{SRC}/{asset}_nor.jpg') * 2 - 1; r = load(f'{SRC}/{asset}_arm.jpg')[..., 1]
+    n = load(f'{SRC}/{asset}_nor.jpg') * 2 - 1; r = load(f'{SRC}/{asset}_arm.jpg')[..., 1] ** (.42 if name == 'wood' else 1)  # weathered timber is matt
     n = np.dstack([np.clip(n[..., 0] * ns, -1, 1) * .5 + .5, np.clip(n[..., 1] * ns, -1, 1) * .5 + .5, r])
     save(n, name + '_n', 512, 86)
     print('LAYER', name, 'rough', round(float(r.mean()), 2))
