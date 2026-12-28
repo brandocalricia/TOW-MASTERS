@@ -49,7 +49,7 @@ export const MAPS: Record<MapId, MapDef> = {
     path: { amp: 38, len: 860 }, shore: { half: 50, vary: 22, bed: -14 },
     sea: { swell: 0.22, swellLen: 32, chop: 0.2, dir: 0.9, steep: 0.72 },
     solids: [['iceberg', 4], ['icefloe', 4], ['rock', 1]], movers: ['icefloe', 'iceberg'], ramp: 'ice', rail: 'icerail',
-    density: 1.1, startHour: 15.6, weather: ['clear', 'snow', 'whiteout'], showpiece: { id: 'calving', name: 'The Calving', every: 1500 }, areas: ['Crystal Cavern', 'Aurora Bay'],
+    density: 1.0, startHour: 15.6, weather: ['clear', 'snow', 'whiteout'], showpiece: { id: 'calving', name: 'The Calving', every: 1500 }, areas: ['Crystal Cavern', 'Aurora Bay'],
   },
   sunken: {
     id: 'sunken', name: 'Sunken City', tagline: 'Somebody left the tap on.', needGoals: 6,
