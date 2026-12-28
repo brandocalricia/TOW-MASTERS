@@ -10,7 +10,7 @@ export type Paint = (p: Pt, o: Tex) => void;
 export interface Shell {
   field: Field; paint: Paint; /** metres off the skin */ off: number | ((x: number, y: number, z: number, arm: number, f: number) => number);
   /** smoothing passes: irons out anatomy, higher = looser cloth */ smooth: number; /** 0 = main cloth area of the atlas, 1 = second layer (torso only) */ layer?: 0 | 1;
-  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number; /** wide at the bottom: hangs over any boot instead of going inside */ flare?: boolean;
+  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number; /** wide at the bottom: hangs over any boot instead of going inside */ flare?: boolean; /** hard: the chest is one smooth curve that ignores the body below */ stiff?: boolean; /** one plain colour, for cloth that only shows in the gap of an open jacket */ flat?: RGB;
 }
 export type RGB = [number, number, number];
 export const rgb = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
@@ -37,10 +37,10 @@ export const sleeve = (x: number, y: number, arm: number, s: number, cut = 1.62)
 export const scoop = (x: number, y: number, z: number, w: number, d: number) => (y < 4 || z < -0.6 && d < 0 ? 1 : Math.hypot(x / w, (Math.min(y, 6.1) - 6.1) / d) - 1); // >0 outside the opening
 export const sm = (a: number, b: number, k = 0.12) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
-export const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, cut), arm >= 0 ? 9 : y - hem);
+export const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk) + 0.6 * ss(0.75, 1.25, Math.abs(x)), sleeve(x, y, arm, sl, cut), arm >= 0 ? 9 : y - hem);
 export const tank = (hem: number): Field => (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.45) + 6 * ss(1.3, 0.3, y), (0.3 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.86, 0.8 + 0.55 * ss(-0.15, 0.75, z)) * 0.8); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - hem); };
 export const bottoms = (waist: number, hem: number): Field => (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(waist + 0.12 * (0.3 - z) - y, y - hem - (hem > -7 ? 0.1 * Math.abs(x) : 0)));
-const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
+const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk) + 0.6 * ss(0.75, 1.25, Math.abs(x)), sleeve(x, y, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
 export const brief: Field = (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(0.95 + 0.1 * (0.3 - z) - y, y + 0.95 - Math.max(0, Math.abs(x) - 0.25) * (z > 0.2 ? 1.05 : 0.62)));
 
 // ---------- paint kit
@@ -121,7 +121,7 @@ function topPaint(id: string, c: RGB[]): Paint {
     const rash = id.startsWith('rash') || id === 'croptop' || id === 'bikinitop'; if (rash) NEO(o, c[0]); else CLOTH(o, c[0], p, 1.1); const a = angle(p);
     if (id === 'rashshort' || id === 'rashlong') { if (p.arm > 0.02) { blend(o, c[1], 1); } if (p.arm >= 0) blend(o, c[2], band((p.arm - 0.03) * ARM_L, 0.05)); const s = Math.abs(Math.abs(a) - 1.57) - 0.35; if (p.arm < 0) { blend(o, c[1], 1 - ss(-0.01, 0.01, s)); blend(o, c[2], band(s, 0.03)); } chestBadge(o, p, c[2]); backBadge(o, p, c[2], 4.5, 0.6); o.h += folds(p, 0.25); if (p.arm > 1) blend(o, c[2], band((p.arm - 1.72) * 1.2, 0.05)); }
     if (id === 'tank') { chestBadge(o, p, c[1], 0, 4.2, 0.62); }
-    if (id === 'stripetee') { const y = p.arm >= 0 ? p.arm * 1.95 : p.y; blend(o, c[1], (p.arm >= 0 || p.y < 5.15 ? 1 : 0) * band((((y / 0.42) % 1) + 1) % 1 - 0.5, 0.2, 0.02)); }
+    if (id === 'stripetee') { const y = p.arm >= 0 ? p.arm * 1.95 : p.y; blend(o, c[1], (p.arm > 0.12 || (p.arm < 0 && p.y < 5.15) ? 1 : 0) * band((((y / 0.42) % 1) + 1) % 1 - 0.5, 0.2, 0.02)); }
     if (id === 'hawaiian') { flower(p, o, c, 1.0); if (p.z > 0.3 && p.arm < 0) { seam(o, p.x - 0.12, p.y, null); if (Math.abs(p.x) < 0.05) { const d = Math.abs((((p.y - 1.3) / 0.75) % 1) - 0.5) * 0.75; if (d < 0.05) { set(o, [0.95, 0.93, 0.86]); o.h += 1; o.ro = 0.3; } } const col = Math.abs(p.x) - (p.y - 4.55) * 0.55; if (p.y > 4.5) { seam(o, col - 0.42, p.y, null); if (col > 0 && col < 0.42) o.h += 1.1; } } }
     if (id === 'croptop') { blend(o, c[1], band(Math.abs(Math.abs(a) - 1.57), 0.14)); chestBadge(o, p, c[1], 0, 3.9, 0.3); if (p.y < 2.95) blend(o, shade(c[0], 0.6), 1); blend(o, c[1], band(p.y - 2.97, 0.03)); }
     if (id === 'bikinitop') { flowerless(o, p, c); if (p.y < 3.05) { blend(o, c[1], 1); o.h += 0.5; } }
@@ -209,7 +209,7 @@ const LAPEL = (p: Pt) => { const ax = Math.abs(p.x), V = 0.1 + (p.y - 2.75) * 0.
 Object.assign(SHELLS, {
   sharktop: TRUNK(Q.sharksuit), sharktail: LEGS(Q.sharksuit), sharkmitts: PART(Q.sharksuit, 1),
   moontop: TRUNK(Q.astronaut), moonlegs: LEGS(Q.astronaut), moongloves: PART(Q.astronaut, 1), dinotop: TRUNK(Q.dinosaur), dinolegs: LEGS(Q.dinosaur), dinofeet: PART(Q.dinosaur, 1),
-  breastplate: TRUNK(Q.knight, 1.0), legplates: LEGS(Q.knight), gauntlets: (c) => Q.knight([c[0], c[0], c[1]]).slice(1), bananapeel: PART(Q.banana, 0), bananalegs: PART(Q.banana, 1), lobstershell: TRUNK(Q.lobster), lobstertail: LEGS(Q.lobster),
+  breastplate: (c) => [{ ...above(Q.knight(c)[0], 1.0), stiff: true }], legplates: LEGS(Q.knight), gauntlets: (c) => Q.knight([c[0], c[0], c[1]]).slice(1), bananapeel: PART(Q.banana, 0), bananalegs: PART(Q.banana, 1), lobstershell: TRUNK(Q.lobster), lobstertail: LEGS(Q.lobster),
   discojacket: PART(Q.discosuit, 0), discoflares: (c) => [{ ...Q.discosuit(c)[1], flare: true }], luchatights: PART(Q.wrestler, 0), luchaboots: (c) => [Q.wrestler([c[0], c[1], c[0]])[1]], penguintop: (c) => { const [a, b] = Q.penguin(c); return [above(a), b]; }, penguinlegs: LEGS(Q.penguin),
   yeticoat: TRUNK(Q.secret_yeti), yetilegs: LEGS(Q.secret_yeti), yetipaws: PART(Q.secret_yeti, 1), bonetop: TRUNK(Q.secret_skeleton), boneleggings: LEGS(Q.secret_skeleton), bonegloves: PART(Q.secret_skeleton, 1), divertop: TRUNK(Q.secret_diver), diverlegs: LEGS(Q.secret_diver), divergloves: PART(Q.secret_diver, 1), diverboots: PART(Q.secret_diver, 2),
   tuxjacket: (c) => [{ field: (x, y, z, arm) => Math.min(top(1.8, 0.35, 6.1)(x, y, z, arm), z > 0.4 && y < 1.6 && arm < 0 ? Math.abs(x) - (1.6 - y) * 0.45 : 9), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.013 : 0.011 + 0.012 * ss(2.4, 0.6, y)), smooth: 24, hide: 0.6, rim: 0.005, weave: 1, paint: solid(c[0], 0.72, 0, (p, o) => {

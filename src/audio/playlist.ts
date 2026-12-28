@@ -13,15 +13,18 @@ export interface MusicSave {
   from: string; fromName: string; order: string[]; pos: number; after: string[];
   now: Played | null; at: number; past: Played[]; heard: Record<string, string[]>;
 }
-export type ListKind = 'all' | 'liked' | 'own' | 'genre' | 'mood';
+export type ListKind = 'all' | 'liked' | 'own' | 'genre' | 'mood' | 'artist';
 export interface ListInfo { id: string; name: string; kind: ListKind }
+export interface ArtistInfo { name: string; songs: string[] }
 /** A song that comes after the queue. `n` is its place in the play order, for `jump`. */
 export interface Coming { id: string; n: number }
 
 export const newMusic = (): MusicSave => ({ shuffle: true, repeat: 'all', playing: true, liked: [], lists: [], queue: [], from: 'all', fromName: 'All songs', order: [], pos: -1, after: [], now: null, at: 0, past: [], heard: {} });
-const GENRES: Record<string, string> = { house: 'House and electronic', surf: 'Surf rock', punk: 'Skate punk' };
+/** Every genre: the folder in public/music, the name on screen, and its place in the lists. One without songs is not shown. */
+export const GENRES: Record<string, string> = { house: 'House and electronic', hiphop: 'Hip-hop', reggae: 'Reggae', rock: 'Rock', punk: 'Skate punk', surf: 'Surf rock' };
 const MOODS: Record<string, string> = { chill: 'Chill', sunny: 'Sunny', fast: 'Fast', heavy: 'Heavy', night: 'Night', funny: 'Funny', epic: 'Epic' };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), MAX_QUEUE = 500, MAX_LISTS = 100;
+const flat = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/-/g, ' ');
 export const cleanName = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 40);
 
 /** Keeps every good field of a saved one. The first version of the game only had `off` and `shuffle`. */
@@ -43,50 +46,68 @@ export class Player {
   /** Songs that would not load since the page was opened. */
   readonly dead = new Set<string>();
   /** Clean language: songs with swearing are passed over. */
-  clean = false;
+  clean = false; private people: ArtistInfo[] | null = null;
   constructor(s: MusicSave = newMusic(), rnd: () => number = Math.random) { this.s = s; this.rnd = rnd; }
 
   // ---------- the library
   setLibrary(t: Track[]) {
-    this.tracks = t; this.byId = new Map(t.map((x) => [x.id, x])); const s = this.s, has = (id: string) => this.byId.has(id);
+    this.tracks = t; this.people = null; this.byId = new Map(t.map((x) => [x.id, x])); const s = this.s, has = (id: string) => this.byId.has(id);
     s.queue = s.queue.filter(has); s.past = s.past.filter((x) => has(x.id)); if (s.now && !has(s.now.id)) { s.now = null; s.at = 0; } this.sync();
   }
   track(id: string | undefined | null): Track | null { return (id && this.byId.get(id)) || null; }
   get now(): Track | null { return this.track(this.s.now?.id); }
+  /** The playlist has begun. False while it only waits for the playing song to end. */
+  get begun(): boolean { const s = this.s; return !!s.now && (!s.now.q || s.pos >= 0); }
   /** Can this song be played? */
   ok(id: string): boolean { const t = this.byId.get(id); return !!t && !(this.clean && t.explicit) && !this.dead.has(id); }
   lists(): ListInfo[] {
-    const genres = [...new Set(this.tracks.map((t) => t.genre))], moods = [...new Set(this.tracks.flatMap((t) => t.mood ?? []))], order = Object.keys(MOODS), at = (m: string) => (order.indexOf(m) + order.length + 1) % (order.length + 1);
+    const has = new Set(this.tracks.map((t) => t.genre)), genres = [...Object.keys(GENRES).filter((g) => has.has(g)), ...[...has].filter((g) => !(g in GENRES))], moods = [...new Set(this.tracks.flatMap((t) => t.mood ?? []))], order = Object.keys(MOODS), at = (m: string) => (order.indexOf(m) + order.length + 1) % (order.length + 1);
     return [{ id: 'all', name: 'All songs', kind: 'all' }, { id: 'liked', name: 'Liked songs', kind: 'liked' }, ...this.s.lists.map((l): ListInfo => ({ id: l.id, name: l.name, kind: 'own' })), ...genres.map((g): ListInfo => ({ id: 'genre:' + g, name: GENRES[g] ?? cap(g), kind: 'genre' })), ...moods.sort((a, b) => at(a) - at(b)).map((m): ListInfo => ({ id: 'mood:' + m, name: MOODS[m] ?? cap(m), kind: 'mood' }))];
   }
-  info(id: string): ListInfo | null { return this.lists().find((l) => l.id === id) ?? null; }
+  info(id: string): ListInfo | null { if (id.startsWith('artist:')) { const name = id.slice(7); return this.tracks.some((t) => t.artist === name) ? { id, name, kind: 'artist' } : null; } return this.lists().find((l) => l.id === id) ?? null; }
   own(id: string): OwnList | undefined { return this.s.lists.find((l) => l.id === id); }
   songs(id: string): string[] {
     const T = this.tracks, k = id.slice(id.indexOf(':') + 1), ids = (t: Track[]) => t.map((x) => x.id);
-    return id === 'all' ? ids(T) : id === 'liked' ? this.s.liked.filter((x) => this.byId.has(x)) : id.startsWith('genre:') ? ids(T.filter((t) => t.genre === k)) : id.startsWith('mood:') ? ids(T.filter((t) => t.mood?.includes(k))) : (this.own(id)?.songs.filter((x) => this.byId.has(x)) ?? []);
+    return id === 'all' ? ids(T) : id === 'liked' ? this.s.liked.filter((x) => this.byId.has(x)) : id.startsWith('genre:') ? ids(T.filter((t) => t.genre === k)) : id.startsWith('artist:') ? ids(T.filter((t) => t.artist === k)) : id.startsWith('mood:') ? ids(T.filter((t) => t.mood?.includes(k))) : (this.own(id)?.songs.filter((x) => this.byId.has(x)) ?? []);
   }
-  /** Every word has to be found somewhere in the title, the artist or the album. */
+  /** Everybody in the library, from A to Z. A leading "The" does not count. */
+  artists(): ArtistInfo[] {
+    if (this.people) return this.people; const m = new Map<string, string[]>(), key = (s: string) => s.replace(/^the\s+/i, ''); for (const t of this.tracks) { const l = m.get(t.artist); if (l) l.push(t.id); else m.set(t.artist, [t.id]); }
+    return (this.people = [...m].map(([name, songs]) => ({ name, songs })).sort((a, b) => key(a.name).localeCompare(key(b.name), 'en', { sensitivity: 'base', numeric: true })));
+  }
+  /** Playlists a search text points at: genres, moods, own playlists and artists. */
+  searchLists(text: string): ListInfo[] {
+    const w = flat(text).split(/\s+/).filter(Boolean); if (!w.length) return []; const fits = (n: string) => { const f = flat(n), tight = f.replace(/ /g, ''); return w.every((x) => f.startsWith(x) || f.includes(' ' + x)) || (w.length === 1 && w[0].length > 2 && tight.startsWith(w[0])); };
+    return [...this.lists().filter((l) => l.kind !== 'all' && l.kind !== 'liked' && fits(l.name)), ...this.artists().filter((a) => fits(a.name)).map((a): ListInfo => ({ id: 'artist:' + a.name, name: a.name, kind: 'artist' }))];
+  }
+  /** Every word has to be found somewhere in the title, the artist or the album. The name of a genre brings its songs, after all others. */
   search(text: string, ids = this.tracks.map((t) => t.id)): string[] {
-    const flat = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, ''), w = flat(text).split(/\s+/).filter(Boolean);
-    const hit = ids.map((id, i) => { const t = this.byId.get(id)!, title = flat(t.title), all = `${title} ${flat(t.artist)} ${flat(t.album ?? '')}`; return { id, i, p: w.every((x) => all.includes(x)) ? (title.startsWith(w[0] ?? '') ? 0 : title.includes(w[0] ?? '') ? 1 : 2) : 9 }; });
+    const w = flat(text).split(/\s+/).filter(Boolean);
+    const hit = ids.map((id, i) => { const t = this.byId.get(id)!, title = flat(t.title), all = `${title} ${flat(t.artist)} ${flat(t.album ?? '')}`, g = flat(GENRES[t.genre] ?? t.genre), kind = `${g} ${g.replace(/ /g, '')}`; return { id, i, p: w.every((x) => all.includes(x)) ? (title.startsWith(w[0] ?? '') ? 0 : title.includes(w[0] ?? '') ? 1 : 2) : w.every((x) => x.length > 2 && kind.includes(x)) ? 3 : 9 }; });
     return hit.filter((x) => x.p < 9).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.id);
   }
 
   // ---------- the play order of a playlist
   private mix(a: string[]): string[] { const l = a.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
+  /** Changes a mixed order as little as possible so that no artist plays twice in a row, as long as that can be done. `last`: the song before it. Songs that are passed over keep their place and do not count. */
+  private spread(l: string[], last?: string | null): string[] {
+    const by = (id: string) => this.byId.get(id)?.artist ?? id, use = l.filter((x) => this.ok(x)), left = new Map<string, number>(), out: string[] = []; let was = last ? by(last) : ''; for (const x of use) left.set(by(x), (left.get(by(x)) ?? 0) + 1);
+    while (use.length) { let must = ''; for (const [a, n] of left) if (n * 2 > use.length && a !== was) must = a; let i = must ? use.findIndex((x) => by(x) === must) : use.findIndex((x) => by(x) !== was); if (i < 0) i = 0; const [x] = use.splice(i, 1); was = by(x); left.set(was, left.get(was)! - 1); out.push(x); }
+    let k = 0; return l.map((x) => (this.ok(x) ? out[k++] : x));
+  }
   /** The songs of the playlist being played. A deleted playlist plays on from its last order. */
   private base(): string[] { const l = this.songs(this.s.from); return l.length || this.info(this.s.from) ? l : [...new Set([...this.s.order, ...this.s.after])].filter((x) => this.byId.has(x)); }
   /** One full round: every song once. With shuffle, songs heard a moment ago do not come first. */
   private round(l: string[], last: string[]): string[] {
     if (!this.s.shuffle) return l.slice(); const k = Math.floor(l.length / 3), late = new Set(last.slice(-k || last.length)), out = this.mix(l.filter((x) => !late.has(x)));
-    for (const x of this.mix(l.filter((y) => late.has(y)))) out.splice(Math.min(out.length, k + Math.floor(this.rnd() * (out.length - k + 1))), 0, x); return out;
+    for (const x of this.mix(l.filter((y) => late.has(y)))) out.splice(Math.min(out.length, k + Math.floor(this.rnd() * (out.length - k + 1))), 0, x); return this.spread(out, last[last.length - 1]);
   }
   private heardOf(id: string): string[] { return (this.s.heard[id] ??= []); }
   /** The songs of this round that were not heard yet. Without repeat the others follow, longest ago first, so the whole playlist still plays. */
   private fresh(l: string[]): string[] { const h = this.heardOf(this.s.from), old = h.filter((x) => l.includes(x)); if (!old.length) return this.round(l, this.s.past.map((x) => x.id)); return [...this.mix(l.filter((x) => !h.includes(x))), ...(this.s.repeat === 'off' ? old : [])]; }
   private plan(first: string | null) {
     const s = this.s, l = this.base();
-    if (!s.shuffle) { s.order = l; s.pos = first ? l.indexOf(first) : -1; } else { const f = this.fresh(l.filter((x) => x !== first)); s.order = first ? [first, ...f] : f; s.pos = first ? 0 : -1; }
+    if (!s.shuffle) { s.order = l; s.pos = first ? l.indexOf(first) : -1; } else { const f = this.spread(this.fresh(l.filter((x) => x !== first)), first ?? s.now?.id); s.order = first ? [first, ...f] : f; s.pos = first ? 0 : -1; }
     s.after = this.round(l, s.order);
   }
   /** After the library, a playlist or the likes changed: keeps the place and only adds or drops what changed. */
@@ -97,7 +118,10 @@ export class Player {
     const has = new Set(l), had = new Set([...s.order, ...s.after]), add = l.filter((x) => !had.has(x)), gone = s.order.slice(0, s.pos + 1).filter((x) => !has.has(x)).length;
     s.order = s.order.filter((x) => has.has(x)); s.pos -= gone; s.after = s.after.filter((x) => has.has(x));
     for (const x of add) for (const [o, from] of [[s.order, s.pos + 1], [s.after, 0]] as [string[], number][]) o.splice(from + Math.floor(this.rnd() * (o.length - from + 1)), 0, x);
+    this.respread();
   }
+  /** After songs came, went, or are passed over from now on. */
+  respread() { const s = this.s; if (!s.shuffle) return; s.order = [...s.order.slice(0, s.pos + 1), ...this.spread(s.order.slice(s.pos + 1), s.now?.id ?? s.order[s.pos])]; s.after = this.spread(s.after, s.pos >= s.order.length - 1 && s.now ? s.now.id : s.order[s.order.length - 1]); }
   private note(id: string) {
     const s = this.s, l = this.base().filter((x) => x === id || this.ok(x)); if (!l.includes(id)) return; const h = this.heardOf(s.from).filter((x) => x !== id && l.includes(x)); h.push(id); s.heard[s.from] = h.length >= l.length ? [] : h;
   }
@@ -113,6 +137,11 @@ export class Player {
     const s = this.s, l = this.songs(list); if (o.shuffle !== undefined) s.shuffle = o.shuffle; if (!l.some((x) => this.ok(x)) || (o.song && !this.ok(o.song))) return null;
     s.from = list; s.fromName = this.info(list)?.name ?? s.fromName; this.plan(o.song && l.includes(o.song) ? o.song : null);
     return o.song ? this.set(o.song, false) : this.step();
+  }
+  /** This playlist takes over once the playing song and the queue are done. Returns false when nothing in it can be played. */
+  startNext(list: string): boolean {
+    const s = this.s, l = this.songs(list); if (!l.some((x) => this.ok(x))) return false; s.from = list; s.fromName = this.info(list)?.name ?? s.fromName;
+    const id = s.now && l.includes(s.now.id) ? s.now.id : null; this.plan(id); if (s.now) s.now = { id: s.now.id, q: !id }; return true;
   }
   /** The next song of the playlist, without looking at the queue. */
   private step(): string | null {

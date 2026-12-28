@@ -10,6 +10,9 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export const HEAD: Rect = { x: 0, y: 0, w: 1400, h: 736 }, BODY: Rect = { x: 0, y: 738, w: 1024, h: 1310 }, CLOTH: Rect = { x: 1024, y: 738, w: 1024, h: 1310 }, LAYER2: Rect = { x: 1412, y: 268, w: 632, h: 464 };
 /** part of the body area that the second cloth layer shows: the torso */
 const L2SRC: Rect = { x: 136, y: 0, w: 744, h: 650 };
+/** One plain colour for the T-shirt under an open jacket. */
+const PLAIN: Rect = { x: 1440, y: 10, w: 40, h: 40 };
+export const plainUV = (x: number, y: number): [number, number] => [(PLAIN.x + 20 + x * 2.5) / A, (PLAIN.y + 20 - y * 1.8) / A];
 export const IRIS: Rect = { x: 1786, y: 4, w: 258, h: 258 }, TEETH: Rect = { x: 1600, y: 104, w: 128, h: 128 };
 /** Body-area uv -> cloth-area uv. */
 export function clothUV(u: number, v: number, layer: 0 | 1): [number, number] {
@@ -158,6 +161,7 @@ async function stamp(o: Buffers, name: string, r: Rect, ro: number, tint?: (px: 
 }
 export interface Stamp { /** drawn by code instead of a picture: x, y in 0..1 */ draw?: (x: number, y: number, o: Tex) => void; tex: string; rect: Rect; rough: number; tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void }
 function bakeShell(b: Base, s: Shell, o: Buffers, done: Uint8Array) {
+  if (s.flat) { fill(o, PLAIN, s.flat.map((x) => x * 255) as [number, number, number], 0.85, 0.23); for (let y = PLAIN.y; y < PLAIN.y + PLAIN.h; y++) for (let x = PLAIN.x; x < PLAIN.x + PLAIN.w; x++) { const q = (y * A + x) * 4; o.nrm[q] = o.nrm[q + 1] = 128; o.nrm[q + 2] = 255; } return; }
   const M = restMaps(b).body, L = s.layer ?? 0, pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 }, t: Tex = { r: 0, g: 0, b: 0, h: 0, ro: 0.6, me: 0 }, W = L ? LAYER2.w : M.w, H = L ? LAYER2.h : M.h, R = L ? LAYER2 : CLOTH;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const mx = L ? Math.floor(((x + 0.5) / W) * L2SRC.w + L2SRC.x) : x, my = L ? Math.floor(((y + 0.5) / H) * L2SRC.h + L2SRC.y) : y, i = my * M.w + mx; if (!M.hit[i]) continue;

@@ -1,12 +1,13 @@
 // Everything in the shop that only changes looks. Colours here; clothes come from src/data/outfits.ts.
 import { OUTFITS } from './outfits.ts';
 import type { SlotId } from './look.ts';
-export type Slot = 'rope' | 'spray' | 'graphic' | 'outfit';
+import { lookPrice } from './economy.ts';
+export type Slot = 'rope' | 'spray' | 'graphic' | 'boatskin' | 'outfit';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
+export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; /** how a rope or spray behaves: src/render/rider/ropefx.ts, paint() in src/game/app.ts */ style?: string; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
 
-const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price, color, color2, blurb });
-const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price, color, color2, blurb });
+const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string, style?: string, rarity: Rarity = style ? 'epic' : 'common'): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price: lookPrice(price), color, color2, blurb, rarity, style, moves: ['rainbow', 'pulse', 'bulbs', 'zap', 'fuse'].includes(style ?? '') || undefined });
+const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color, style?: string, rarity: Rarity = style ? 'epic' : 'common'): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price: lookPrice(price), color, color2, blurb, rarity, style, moves: color2 !== color || style === 'cycle' || undefined });
 export const ROPES: ShopItem[] = [
   rope('yellow', 'Marina Yellow', 0, 0xffe14a, 0x222222, 'Came with the boat.'),
   rope('red', 'Lifeguard Red', 620, 0xe8323c, 0xffffff, 'Easy to spot. Easy to grab.'),
@@ -15,7 +16,14 @@ export const ROPES: ShopItem[] = [
   rope('pink', 'Bubblegum', 720, 0xff5fa8, 0xffffff, 'Does not taste of bubblegum.'),
   rope('stripe', 'Barber Shop', 900, 0xffffff, 0xd3202c, 'Hypnotic at full speed.'),
   rope('gold', 'Show-Off Gold', 2560, 0xd8a63a, 0x5a3d0a, 'Heavier than it looks. Or is it?'),
-  rope('lights', 'Party Lights', 3040, 0xffb347, 0x37d5ff, 'Powered by pure optimism.'),
+  rope('lights', 'Party Lights', 3040, 0xffb347, 0x37d5ff, 'Powered by pure optimism.', 'bulbs'),
+  rope('hose', 'Garden Hose', 640, 0x2f9e44, 0xf2d43a, 'Turn off the tap first.'),
+  rope('glow', 'Glow Stick', 2200, 0x8dff3a, 0x2affc0, 'Bend, shake, hold on.', 'glow'),
+  rope('runway', 'Runway Lights', 2700, 0x4fb4ff, 0x10131a, 'You are cleared for takeoff.', 'pulse'),
+  rope('chain', 'Gold Chain', 3400, 0xffc94a, 0x4a2c06, 'Goes with every outfit.', 'chain'),
+  rope('fuse', 'Short Fuse', 3600, 0xff5a14, 0xcfc3a8, 'Whatever you do, do it quickly.', 'fuse'),
+  rope('zap', 'Extension Lead', 3900, 0x59a8ff, 0x0c1024, 'Plugged in at the marina.', 'zap'),
+  rope('rainbow', 'Double Rainbow', 4400, 0xff5fa8, 0x37d5ff, 'All the way across the lake.', 'rainbow', 'legendary'),
 ];
 export const SPRAYS: ShopItem[] = [
   spray('white', 'Plain Water', 0, 0xffffff, 'Wet. Classic.'),
@@ -25,10 +33,16 @@ export const SPRAYS: ShopItem[] = [
   spray('violet', 'Grape Soda', 1050, 0xb58bff, 'Stains nothing. Probably.'),
   spray('ember', 'Campfire', 1550, 0xff7a33, 'Not actually hot.'),
   spray('cash', 'Liquid Assets', 2800, 0xffd75a, 'Money well spent, literally.'),
-  spray('rainbow', 'Full Rainbow', 3200, 0xff5fa8, 'Every colour at once.', 0x37d5ff),
+  spray('rainbow', 'Full Rainbow', 3200, 0xff5fa8, 'Every colour, one after the other.', 0x37d5ff, 'cycle', 'legendary'),
+  spray('raspberry', 'Blue Raspberry', 820, 0x4a86ff, 'Your tongue will know.'),
+  spray('ink', 'Squid Ink', 1300, 0x4a22b8, 'The squid said it was fine.'),
+  spray('cotton', 'Cotton Candy', 1700, 0xff9ad2, 'Two flavours, no calories.', 0x8fd4ff),
+  spray('toxic', 'Do Not Drink', 2100, 0xa6ff2e, 'Shines in the dark, which is worrying.', undefined, 'glow'),
+  spray('plankton', 'Night Swim', 2400, 0x35ffd8, 'Lights up after sunset.', 0x3a8dff, 'glow'),
+  spray('lava', 'Volcano Day', 2600, 0xff3a12, 'Boat insurance does not cover this.', 0xffb020, 'glow'),
 ];
 /** `index` is the place in BOARD_GRAPHICS (src/render/rides.ts): the art fits all 18 rides, printed on boards and wrapped around everything else. */
-const G = (i: number, id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'graphic-' + id, name, slot: 'graphic', rarity, price, blurb, index: i, ...more });
+const G = (i: number, id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'graphic-' + id, name, slot: 'graphic', rarity, price: lookPrice(price), blurb, index: i, ...more });
 const MOVES = { moves: true };
 export const GRAPHICS: ShopItem[] = [
   G(0, 'stock', 'Factory Fresh', 'common', 0, 'How it left the shed.'),
@@ -43,14 +57,22 @@ export const GRAPHICS: ShopItem[] = [
   G(28, 'lava', 'Floor Is Lava', 'legendary', 0, 'Keep both feet on the board.', { ...MOVES, earn: 'Finish 30 goals.' }), G(34, 'aurora', 'Northern Lights', 'legendary', 0, 'Bring a warm hat.', { ...MOVES, earn: 'Ride for two hours at night.' }),
   G(30, 'galaxy', 'Deep Space', 'legendary', 0, 'In space nobody hears you fall.', { ...MOVES, earn: 'Land 1500 tricks.' }), G(31, 'mercury', 'Liquid Chrome', 'legendary', 0, 'It never quite sits still.', { ...MOVES, earn: 'Land 150 tricks perfectly.' }),
 ];
+const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', rarity, price: lookPrice(price), blurb, ...more });
+/** Paint for the boat, bought once and good for all seven. The id after "boatskin-" is the one in src/render/boatskins.ts. */
+export const BOATSKINS: ShopItem[] = [
+  B('stock', 'Dealer Paint', 'common', 0, 'The colours it was sold in.'), B('racing', 'Sunday Racer', 'common', 1400, 'Two stripes, twice the opinion.'), B('jungle', 'Where Did I Park', 'common', 1500, 'Works a little too well.'),
+  B('rustbucket', 'Barn Find', 'common', 1200, 'Costs extra to look this bad.'), B('tiger', 'House Cat', 'rare', 2100, 'Hates water. Loves speed.'), B('retro', 'Neon Summer', 'rare', 2300, 'Smells of hairspray.'), B('woody', 'Grandpa Varnish', 'rare', 2500, 'Forty coats. Do not touch.'),
+  B('flames', 'Hot Rod', 'rare', 2700, 'Paint cannot burn on a lake. Probably.'), B('shark', 'Friendly Bite', 'epic', 3300, 'Swimmers get out much faster now.'), B('candy', 'Candy Flake', 'epic', 3600, 'Glitter all the way down.', { moves: true }), B('midnight', 'Black Tie', 'epic', 4200, 'Matte black, gold trim, no smiling.'),
+  B('chrome', 'Rolling Mirror', 'legendary', 5600, 'Every fingerprint counts.'), B('nebula', 'Star Hauler', 'legendary', 6400, 'Towing at the speed of light, roughly.', { moves: true }), B('gold', 'Solid Gold', 'legendary', 0, 'Floats. Nobody knows why.', { earn: 'Finish 40 goals.' }),
+];
 /** What the unsold looks take: a counter in save.totals, or the number of finished goals. progress.ts turns these into feats. */
 export const LOOK_PRIZES: { id: string; count: 'goals' | 'night' | 'tricks' | 'perfects' | 'rails'; need: number }[] = [
-  { id: 'graphic-lava', count: 'goals', need: 30 }, { id: 'graphic-aurora', count: 'night', need: 7200 }, { id: 'graphic-galaxy', count: 'tricks', need: 1500 }, { id: 'graphic-mercury', count: 'perfects', need: 150 },
+  { id: 'boatskin-gold', count: 'goals', need: 40 }, { id: 'graphic-lava', count: 'goals', need: 30 }, { id: 'graphic-aurora', count: 'night', need: 7200 }, { id: 'graphic-galaxy', count: 'tricks', need: 1500 }, { id: 'graphic-mercury', count: 'perfects', need: 150 },
 ];
 /** Clothes come straight from the wardrobe the character creator uses, so both always agree on names and prices. */
 export const CLOTHES: ShopItem[] = OUTFITS.map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot, earn: o.earn, secret: o.secret }));
 export const forSale = (i: ShopItem) => !i.earn && !i.secret;
-export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...CLOTHES];
+export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...BOATSKINS, ...CLOTHES];
 const byId = new Map(SHOP.map((i) => [i.id, i]));
 export const shopItem = (id: string) => byId.get(id);
 /** Owned from the first minute. */

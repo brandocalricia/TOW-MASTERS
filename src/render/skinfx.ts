@@ -1,8 +1,8 @@
 // Moving looks for boards, rides and boats. Each takes a place on the surface and gives colour, light and gloss.
 // All of them read the noise picture every machine already uses, so a moving skin costs a few texture reads on its own small area and no extra pass.
 import * as THREE from 'three/webgpu';
-import { abs, dot, exp, float, floor, fract, max, mix, normalView, positionViewDirection, pow, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl';
-import { G } from './shared.ts';
+import { abs, dot, exp, float, floor, fract, max, mix, normalView, positionViewDirection, pow, reflectVector, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { G, skyIrradiance } from './shared.ts';
 type N = any;
 export interface FxOut { col: N; glow?: N; rough?: N; metal?: N; /** slope of the surface, for liquid looks */ bump?: N }
 const T = 6.2832, wheel = (h: N) => vec3(h, h.add(0.33), h.add(0.67)).mul(T).cos().mul(0.5).add(0.5) as N;
@@ -37,6 +37,13 @@ export function skinFx(id: string, q: N, u: N, noise: THREE.Texture, art: (off?:
       const k = mix(vec3(0.08, 1, 0.42), mix(vec3(0.1, 0.7, 0.9), vec3(0.72, 0.16, 0.95), smoothstep(0.2, 0.5, d)), smoothstep(0.02, 0.22, d)); return { col: art(), glow: k.mul(env).mul(ray).mul(fold.mul(1.5).add(0.2)).mul(lamp()).mul(0.8), rough: float(0.35) };
     }
     case 'jelly': { const sway = vec2((sin(t.mul(1.1).add(q.y.mul(7)).add(q.x.mul(2))) as N).mul(0.022).mul(q.y), (sin(t.mul(0.9).add(q.x)) as N).mul(0.02)), c = art(sway), beat = sin(t.mul(1.6).sub(q.x.mul(2.2))).mul(0.3).add(0.7); return { col: c, glow: c.mul(c).mul(beat).mul(lamp()).mul(0.75), rough: float(0.3) }; }
+    /** Polished metal: a drawn sky, shoreline and lake in the reflection, lit like the real ones. The game's own reflections are too soft for a mirror. The shoreline runs along the middle of the side, as sign painters do it, so flat hulls get one too; round ones (mirrorball) need no help. */
+    case 'mirror': case 'mirrorball': {
+      const flat = id === 'mirror';
+      const w = soft(q.mul(vec2(0.13, 0.4))).rg.sub(0.5) as N, r = (reflectVector as N).normalize(), y = (flat ? r.y.mul(0.5).add(float(0.52).sub(q.y).mul(0.95)).add(w.x.mul(0.9)) : r.y.add(w.x.mul(0.5))).add(sin(q.x.mul(2.6).add(q.y.mul(5)).add(w.y.mul(16))).mul(0.11)).toVar() as N, sky = (skyIrradiance as N)(vec3(0, 1, 0)).mul(0.32) as N, sun = (G.sunColor as N).mul(0.09) as N;
+      const up = mix(sky.mul(1.8).add(sun.mul(1.4)), sky.mul(vec3(0.42, 0.62, 0.9)).add(sun.mul(0.08)), smoothstep(0.06, 0.55, y)) as N, down = mix(sky.mul(0.75).add(sun.mul(0.35)), sky.mul(vec3(0.1, 0.13, 0.16)), smoothstep(-0.08, -0.45, y)) as N, shore = smoothstep(-0.1, -0.05, y).mul(smoothstep(0.1, 0.05, y)) as N;
+      return { col: art().mul(0.3), glow: mix(mix(down, up, smoothstep(-0.02, 0.02, y)), sky.mul(0.07), shore.mul(0.85)).mul(art()), rough: float(0.16), metal: float(1) };
+    }
     /** glitter lacquer for boats */
     case 'candy': { const c = art(), p = q.mul(46), i = floor(p), h = hash(i) as N, tilt = vec3(h.sub(0.5), hash(i.add(9)).sub(0.5), 1).normalize(), spark = pow(abs(tilt.dot(positionViewDirection)), 90).mul(smoothstep(0.35, 0.05, fract(p).sub(0.5).length())) as N; return { col: c.mul(h.mul(0.35).add(0.8)).add(c.mul(spark)), glow: c.add(0.25).mul(spark).mul(0.5), rough: float(0.24), metal: float(0.5) }; }
   }
