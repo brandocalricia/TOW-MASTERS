@@ -6,9 +6,8 @@ import { Fn, cameraPosition, float, fract, interleavedGradientNoise, materialCol
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import { Aside } from './warm.ts';
-import { trial } from './trial.ts';
 type N = any;
-/** size of the mirror picture against the screen */ const SHARE = trial('mirror') ? 0.25 : 0.33;
+/** size of the mirror picture against the screen */ const SHARE = 0.33;
 
 const LAYER = 7, SKIP = /^(water|deep|spray|Sky|Stars|tufts|steam)/, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
 const U = { tex: texture(blank) as N, vp: uniform(new THREE.Matrix4()) as N, on: uniform(0) as N };
