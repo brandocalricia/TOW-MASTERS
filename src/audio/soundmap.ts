@@ -25,7 +25,7 @@ export const EVENTS: Record<SimEvent['t'], Moment> = {
   pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.45, { k: 0.5, r: 0.85, j: 0.1, rk: 0.12 }), L(THUD, 0.15, { k: 0.35, r: 1.1, j: 0.1 }), L(SMALL, 0.4, { k: 0.3, j: 0.12, d: 0.02 }), L(MID, 0, { k: 0.65, j: 0.12, r: 1.15, min: 0.3 })),
   takeoff: M('Rider leaves the water without a jump, or off a ramp', 'soft air', L('whAir1 whAir2', 0.3, { k: 0.6, j: 0.1 })),
   land: M('Rider comes down', 'depends on the ride, see "Rides"; the grade adds its own layer', L(SLAP, 0.35, { k: 0.65, r: 0.95, rk: 0.2, j: 0.08 }), L(BIG, 0, { k: 0.85, j: 0.1, min: 0.5 })),
-  surface: M('A press or butter ends', 'small splash', L(SMALL, 0.35, { j: 0.15 })),
+  surface: M('A press or butter ends', 'small splash', L(SMALL, 0.75, { j: 0.15 })),
   railon: M('Rider gets onto a rail', 'depends on the material, see "Rails"', ...[]),
   railoff: M('Rider leaves a rail', 'a lighter knock of the same material', ...[]),
   grab: M('A hand grabs the board', 'glove on board', L('grab1 grab2 grab3', 0.6, { r: 1.1, j: 0.12, echo: 0.1 })),
