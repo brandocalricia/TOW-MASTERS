@@ -42,7 +42,7 @@ def topside(m, h, S, coam, crown=.05, deck=('gel', WHITE), lip=('gel', WHITE), l
     def inside(q): # pull a ring inside the hull: shorten it where the bow is too narrow, then narrow it. Corners keep their order, so it cannot fold
         def wide(y, z): h = bv.ray_cast(V((4, y, z)), V((-1, 0, 0))); return h[0].x if h[0] else 0
         top, y1 = q[-1].y, q[-1].y
-        while y1 > cy + .2 and wide(y1, q[-1].z) < .075: y1 -= .01
+        while y1 > cy + .2 and wide(y1, q[-1].z) < .17: y1 -= .01
         k_ = (y1 - cy) / max(1e-6, top - cy); r = [V((p.x, cy + (p.y - cy) * k_ if p.y > cy else p.y, p.z)) for p in q]; return [V((min(p.x, max(0, (wide(p.y, p.z) or 9) - .035)), p.y, p.z)) for p in r]
     dn = [[V((max(0, p.x - .025 - slope * t), lerp(p.y, cy, .015 + .04 * t), lerp(p.z, zf, t))) for p in C] for t in (.02, .3, .6, .9, 1)]; dn = dn[:1] + [inside(q) for q in dn[1:]]
     m.add('base', rings([ring(C), ring(l1), ring(l2)] + [ring(q) for q in dn], [lip, lip] + [liner] * 5, 'in', c=(0, cy, zf + .5)), floor(dn[-1], 10, mat=floormat[0], col=floormat[1]))
@@ -87,7 +87,7 @@ def lights(m, S, wl=((-.5, .5),), yb=None, ystern=-3.1, zl=.06):
     for x in wl[0]: m.add('base', cyl(.045, .02, 'y', .005, 20, mat='chrome', col=SS, at=(x, ystern - .008, zl)), cyl(.034, .008, 'y', .002, 18, mat='lens', col='#5fe4ff', at=(x, ystern - .02, zl)))
 def towtop(m, y=-.4, z=2.12, mat='steel', col=SS):
     """Tow eye and all-round light; sits on top of the arch and moves up with it."""
-    m.add('towerTop', cyl(.032, .09, 'z', .008, 16, mat=mat, col=col, at=(0, y, z)), cyl(.045, .016, 'z', .005, 18, mat=mat, col=col, at=(0, y, z + .045)), ball(.026, 14, 8, mat, col, (0, y, z + .062)), rev([(0, .075), (.022, .07), (.028, .04), (.028, 0), (0, 0)], 14, 'z', 'lens', '#fff4dc').move(.14, y, z - .0), cyl(.02, .02, 'z', .004, 12, mat='plast', col=BLK, at=(.14, y, z - .005)))
+    m.add('towerTop', cyl(.032, .09, 'z', .008, 16, mat=mat, col=col, at=(0, y, z)), cyl(.045, .016, 'z', .005, 18, mat=mat, col=col, at=(0, y, z + .045)), ball(.026, 14, 8, mat, col, (0, y, z + .062)), rev([(0, .075), (.022, .07), (.028, .04), (.028, 0), (0, 0)], 14, 'z', 'lens', '#fff4dc').move(.14, y, z - .0), cyl(.02, .02, 'z', .004, 12, mat='plast', col=BLK, at=(.14, y, z - .005)), box(.17, .016, .012, .004, 1, mat, col, (.075, y, z - .018)))
 def speaker(node, m, x, y, z, r=.11, col=BLK, ring=SS, L=.26, mat='gel'):
     m.add(node, rev([(0, .5), (.5, .47), (.82, .36), (1, .1), (1.02, -.4), (.98, -.44), (.8, -.4), (0, -.36)], 26, 'y', mat, col).scale(r, L, r).move(x, y, z), torus(r * .92, .007, 26, 7, 'y', mat='chrome', col=ring).move(x, y - L * .44, z), cyl(r * .82, .006, 'y', .002, 24, mat='rubber', col='#33383e', at=(x, y - L * .4, z)), ball(r * .3, 14, 8, 'chrome', ring, (x, y - L * .4, z), (1, .5, 1)), torus(r * .55, .004, 22, 5, 'y', mat='lens', col='#25e0ff').move(x, y - L * .415, z), box(.03, .06, .09, .008, 2, 'steel', '#8f979c', (x, y, z + r + .03)))
 def rack(node, m, x, y, z, sx, col=('gel', BLK)):

@@ -47,7 +47,7 @@ def settle(p):
     r = math.hypot(p.x, p.y)
     if r < .77: return p
     u = (math.atan2(p.y, p.x) % tau) / tau * 88; f = lerp(FT[int(u) % 88], FT[(int(u) + 1) % 88], u % 1); k_ = (.765 + (r - .765) * (f - .765) / (1.45 - .765)) / r; return V((p.x * k_, p.y * k_, p.z))
-neck = neck.warp(settle).move(0, 1.55, 1.3); m.add('base', neck)
+neck = neck.warp(settle).warp(lambda p: (p.x, p.y + .19 * smooth(.3, .84, p.z), p.z)).move(0, 1.55, 1.3); m.add('base', neck)
 head = ball(R_, 44, 26, 'tint', Y, tuple(hd), (1, 1.04, .97)); m.add('base', head)
 bh = BVHTree.FromBMesh(head.bm)
 # bill: upper and lower halves, open in a polite smile
