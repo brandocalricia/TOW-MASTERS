@@ -20,5 +20,16 @@ Merge order: sky, water, land, machines, props, rider, audio, ui. After each mer
 ## Next
 Feel rounds, replay, merges, 60 fps pass on every map, fresh-eyes review, `verify:release`, PLAYTEST.md, final report.
 
-## Known issues
-None logged yet.
+## Merged into main so far
+- water (with sky up to 4484afb), machines.
+
+## Known issues, to fix while putting it together
+- Night: the boat spotlight burns the board to pure white; balance the lights with the real rider.
+- Jagged fringe around moving things from the upscaler (sky helper is fixing it).
+- GPU cost not measured yet; water may be too expensive. Cheapest cuts: reflection march steps, grid size, foam map size. Measure only when no helper uses the GPU.
+- Landing splash can hide the rider's lower half for a moment; check against the 2.5 s hazard visibility rule.
+- Boat and rider cast no shadow on the water.
+- Offshore, duck, bowrider and wakeboat are slightly over 60k triangles when fully upgraded; no simpler versions for distance.
+- Ballast upgrades do not lower the stern; hull upgrades are hard to see from behind.
+- Check the licence of the font used for lettering on the boats (Blender's built-in font).
+- The chosen boat and ride reach the models through `src/game/loadout.ts` once the ui branch is merged.

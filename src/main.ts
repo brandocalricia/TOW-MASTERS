@@ -6,6 +6,8 @@ import { Keys } from './game/input.ts';
 import { QUALITY, type QualityName } from './render/types.ts';
 import { MAPS, type MapId } from './data/maps.ts';
 import { App } from './game/app.ts';
+import { loadout } from './game/loadout.ts';
+import type { BoatId, RideId } from './data/gear.ts';
 import { makeTextures } from './ui/art.ts';
 import { phone } from './ui/screens.ts';
 import { debugBox } from './ui/debug.ts';
@@ -37,6 +39,9 @@ async function direct(renderer: any) {
     map, seed: Number(P.get('seed') ?? 7), cls: (P.get('cls') ?? 'board') as RunOptions['cls'], rideBonus: 1, weather: P.get('weather') ?? 'clear', hour: P.has('hour') ? Number(P.get('hour')) : MAPS[map].startHour,
     ride: strong ? { edge: 9, pop: 10, spin: 10, stability: 7, glide: 10 } : { edge: 2, pop: 2, spin: 2, stability: 5, glide: 2 }, boat: strong ? { engine: 9, ballast: 10, tower: 10, hull: 9 } : { engine: 1, ballast: 1, tower: 1, hull: 1 },
   });
+  // ?boat=offshore&lv=3&ride=couch pick the gear that is drawn
+  const lv = Number(P.get('lv') ?? 0), byClass: Record<string, RideId> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' };
+  loadout.boat = (P.get('boat') ?? 'skiff') as BoatId; loadout.levels = { engine: lv, ballast: lv, tower: lv, hull: lv }; loadout.ride = (P.get('ride') ?? byClass[P.get('cls') ?? 'board']) as RideId;
   await game.load(opts(), QUALITY[(P.get('q') ?? 'high') as QualityName]); await frame.setup(game.ctx, game.view);
   const keys = new Keys(game.input); keys.onAction = (a) => { if (a === 'restart') game.restart(opts()); if (a === 'pause') game.paused = !game.paused; }; if (P.get('bot')) game.autopilot(true, P.get('bot') as 'strong');
   window.addEventListener('resize', () => frame.resize(game.ctx)); const setTime = (h: number) => { game.hour = h; frame.setHour?.(h); }, dbg = P.get('debug') === '1' ? debugBox({ game, frame, map: (m) => { P.set('map', m); location.search = P.toString(); }, time: setTime }) : null;
