@@ -55,22 +55,9 @@ export class Puffs {
 export function fallMaterial(density = 1): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), u = uv() as N, e = varying(attribute('edge', 'float') as N) as N, t = G.time as N;
   const fall = u.y.sub(t.mul(7.5).add(u.y.mul(-0.12).mul(0))), a = mx_fractal_noise_float(vec3(u.x.mul(2.1), fall.mul(0.23), t.mul(0.3)) as N, 4) as N, b = mx_noise_float(vec3(u.x.mul(9), fall.mul(0.6), 3) as N) as N;
-  const torn = mx_noise_float(vec3(u.x.mul(1.4), fall.mul(0.55), 9) as N).mul(smoothstep(1, 12, u.y)).mul(0.55) as N; // the sheet breaks up on its way down
-  const d = a.mul(0.95).add(b.mul(0.35)).add(0.42).clamp(0, 1), thin = smoothstep(0, 14, u.y).mul(0.35), k = smoothstep(0.05, 0.55, d.sub(thin.mul(0.5)).add(torn));
-  m.opacityNode = k.mul(e).mul(density).mul(smoothstep(0.8, 4, length((cameraPosition as N).sub(positionWorld)))) as N; const back = dot(normalize((cameraPosition as N).sub(positionWorld)), (G.sunDir as N).negate()).max(0).pow(4);
+  const d = a.mul(0.95).add(b.mul(0.35)).add(0.42).clamp(0, 1), thin = smoothstep(0, 14, u.y).mul(0.35), k = smoothstep(0.05, 0.55, d.sub(thin.mul(0.5)));
+  m.opacityNode = k.mul(e).mul(density) as N; const back = dot(normalize((cameraPosition as N).sub(positionWorld)), (G.sunDir as N).negate()).max(0).pow(4);
   m.colorNode = mix(vec3(0.42, 0.6, 0.66), vec3(1, 1, 1), d).mul(skyLight(1.1)).add((G.sunColor as N).mul(back.mul(0.09))) as N; return m;
-}
-/** Churned water where a fall hits: a low, ragged bank of white along a line, thick at the water and torn at the top. uv.x = metres along, uv.y = 0 at the water, 1 at the top. */
-export function boilMaterial(): THREE.MeshBasicNodeMaterial {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), u = uv() as N, e = varying(attribute('edge', 'float') as N) as N, t = G.time as N;
-  const n = mx_fractal_noise_float(vec3(u.x.mul(1.3), u.y.mul(2.2).sub(t.mul(1.9)), t.mul(0.6)) as N, 4) as N, k = float(1).sub(u.y).add(n.mul(0.75)).sub(0.15);
-  m.opacityNode = smoothstep(0.1, 0.65, k).mul(e).mul(0.85).mul(smoothstep(0.8, 3.5, length((cameraPosition as N).sub(positionWorld)))) as N; m.colorNode = mix(vec3(0.62, 0.76, 0.8), vec3(1, 1, 1), k.clamp(0, 1)).mul(skyLight(1.05)) as N; return m;
-}
-/** Two banks leaning away from each other along the line a to b, each `h` high. */
-export function boilGeometry(a: THREE.Vector3, b: THREE.Vector3, h = 1.1): THREE.BufferGeometry {
-  const P: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], w = a.distanceTo(b), nx = Math.max(6, Math.round(w)), dx = (b.x - a.x) / w, dz = (b.z - a.z) / w; let o = 0;
-  for (const s of [-1, 1]) { for (let j = 0; j <= 4; j++) for (let i = 0; i <= nx; i++) { const q = i / nx, v = j / 4, out = s * (0.15 + v * 0.9 + 0.2 * Math.sin(q * 9 + s)); P.push(a.x + (b.x - a.x) * q - dz * out, -0.7 + v * (h + 0.7) * (0.8 + 0.2 * Math.sin(q * 13 + s * 2)), a.z + (b.z - a.z) * q + dx * out); U.push(q * w + s * 7, v); E.push(Math.min(1, Math.min(q, 1 - q) * 7)); } for (let j = 0; j < 4; j++) for (let i = 0; i < nx; i++) { const k = o + j * (nx + 1) + i; I.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); } o += 5 * (nx + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('edge', new THREE.Float32BufferAttribute(E, 1)); g.setIndex(I); return g;
 }
 /** Water sheet leaving a lip and arcing outward. lip(s) and foot(s) give both ends for s in 0..1 along the lip. */
 export function fallGeometry(lip: (s: number, o: THREE.Vector3) => void, foot: (s: number, o: THREE.Vector3) => void, nx = 14, ny = 22): THREE.BufferGeometry {

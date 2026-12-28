@@ -14,10 +14,6 @@ export type HazardMarkers = 'off' | 'shape' | 'high';
 const NEAR = 78, MAX = 640;
 const RIM = { solid: new THREE.Color(1.9, 0.8, 0.22), ride: new THREE.Color(0.3, 0.27, 0.2), pick: new THREE.Color(0.5, 0.45, 0.3) };
 const NONE = new THREE.Color(0, 0, 0);
-/** Line of light along ramps and rails after dark, in the colour of the lamps people use on that map. */
-const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.0385], coral: [0.0275, 0.165, 0.176], redrock: [0.198, 0.0935, 0.0275], neon: [0.198, 0.033, 0.165], glacier: [0.066, 0.149, 0.22], sunken: [0.044, 0.187, 0.11], storm: [0.198, 0.121, 0.044] };
-/** Share of the soft night light (shared.ts nightFill). Coins shine by themselves. */
-const FILL = { solid: 1.05, ride: 0.95, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
 const TINT: Record<string, [number, number, number]> = { glacier_iceberg: [0.22, 0.42, 0.72], glacier_icefloe: [0.28, 0.5, 0.8], sunken_column: [0.92, 0.34, 0.2], sunken_statue: [0.72, 0.3, 0.16], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
@@ -41,11 +37,10 @@ const K = { solid: 0, ramp: 1, rail: 2, coin: 3, pick: 4, secret: 5 };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s3 = new THREE.Vector3();
 
 export class Props implements RenderModule {
-  group = new THREE.Group(); private bat = new Map<string, Batch>(); private items: Item[] = []; private n = 0; private frame = 0; private dark = 0; private packs = new Map<string, Map<string, PropModel>>();
+  group = new THREE.Group(); private bat = new Map<string, Batch>(); private items: Item[] = []; private n = 0; private frame = 0; private packs = new Map<string, Map<string, PropModel>>();
   private uvMat!: THREE.Material; private extra: THREE.Material[] = []; private triMat!: THREE.Material; private marks!: Markers; private glow!: Glow; private uni = 0;
-  markers: HazardMarkers = 'shape'; private map = '';
+  markers: HazardMarkers = 'shape';
   async init(ctx: Ctx) {
-    this.map = ctx.map.id;
     const need = new Set<string>([ctx.map.id]); for (const [s] of ctx.map.solids) if (PACK[s]) need.add(PACK[s]); for (const s of ctx.map.movers) if (PACK[s]) need.add(PACK[s]);
     const names = [...need]; const got = await Promise.all([...names.map((f) => loadPack(f + '.bin')), loadPack('pickups.bin')]); names.forEach((f, i) => this.packs.set(f, got[i])); this.packs.set('pickups', got[got.length - 1]);
     this.uvMat = makePropMaterial(); this.triMat = makePropMaterial({ tri: true, ice: ctx.map.id === 'glacier' });
@@ -53,14 +48,14 @@ export class Props implements RenderModule {
     const skins = [...new Set([...ctx.map.solids.map((s) => s[0]), ...ctx.map.movers])];
     for (const s of skins) for (let v = 0; v < 3; v++) this.make(this.packs.get(ctx.map.id)!.has(`solid_${s}_${v}`) ? ctx.map.id : PACK[s] ?? ctx.map.id, `solid_${s}_${v}`, 32, RIM.solid, true, TINT[`${ctx.map.id}_${s}`]);
     if (ctx.map.ramp === 'wave') { this.extra.push(waveMaterial()); for (const [s, l, w, h] of [['s', 6.5, 4.4, 1.6], ['b', 8.5, 4.4, 2.3], ['x', 9, 6, 2.6]] as const) for (let v = 0; v < 2; v++) this.bat.set(`ramp_wave_${s}${v}`, new Batch(waveRampModel(l, w, h, v), this.extra[0], 32, NONE, this.group, false)); }
-    if (skins.includes('spout')) { const m = spoutMaterial(), g = spoutModel(); this.extra.push(m); for (let v = 0; v < 3; v++) { const b = new Batch(g, m, 32, NONE, this.group, false); b.near.renderOrder = b.far.renderOrder = 6; this.bat.set(`solid_spout_${v}`, b); } /* after the water (5): drawn before it, the water painted over the foot and left it only where a coin stood in front, which made the coins white */ }
+    if (skins.includes('spout')) { const m = spoutMaterial(), g = spoutModel(); this.extra.push(m); for (let v = 0; v < 3; v++) this.bat.set(`solid_spout_${v}`, new Batch(g, m, 32, NONE, this.group, false)); }
     for (const s of ['s', 'b', 'x']) for (let v = 0; v < 2; v++) this.make(ctx.map.id, `ramp_${ctx.map.ramp}_${s}${v}`, 32, RIM.ride, true);
     for (const r of ctx.map.id === 'neon' ? [ctx.map.rail, 'cable'] : [ctx.map.rail]) for (const v of ['m0', 'm1', 'm2', 'e0']) this.make(ctx.map.id, `rail_${r}_${v}`, 64, RIM.ride, true);
     this.make('pickups', 'coin', 256, RIM.pick, true); for (const k of ['magnet', 'boost', 'slowmo', 'shield']) this.make('pickups', 'power_' + k, 32, RIM.pick, true); this.make('pickups', 'secret', 32, RIM.pick, true); this.make(ctx.map.id, 'item_' + ctx.map.id, 32, RIM.pick, true);
     this.marks = new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
   }
   private make(pack: string, name: string, cap: number, rim: THREE.Color, shadow: boolean, tint?: [number, number, number]) {
-    const m = this.packs.get(pack)?.get(name); if (!m) return; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
+    const m = this.packs.get(pack)?.get(name); if (!m) return; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
   }
   reset() { for (let i = 0; i < this.n; i++) this.items[i].f = null; this.n = 0; }
   setHazardMarkers(v: HazardMarkers) { this.markers = v; }
@@ -85,7 +80,7 @@ export class Props implements RenderModule {
     }
   }
   update(v: View, ctx: Ctx) {
-    const n0 = Math.min(1, (G.night.value as number) / 0.5); this.dark = n0 * n0 * (3 - 2 * n0); const warm = this.frame++ < 12, t = v.time, bd = ctx.sim.bd, rd = v.rider.d, sm = 1 - Math.exp(-9 * v.dt);
+    const warm = this.frame++ < 12, t = v.time, bd = ctx.sim.bd, rd = v.rider.d, sm = 1 - Math.exp(-9 * v.dt);
     for (const b of this.bat.values()) b.begin(); this.marks.begin(this.markers); this.glow.begin();
     for (let k = this.n - 1; k >= 0; k--) {
       const i = this.items[k], f = i.f!, dd = -i.z - rd;
@@ -105,8 +100,7 @@ export class Props implements RenderModule {
         if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
         y += i.pitch + Math.sin(t * 2.2 + i.z * 0.35) * 0.07; e.set(0, i.yaw + t * (i.kind === K.coin ? 2.8 : 1.5) + i.z * 0.22, 0);
-        if (i.kind === K.coin) { if (this.dark > 0.02 && dd < 90 && dd > -4) this.glow.put(x, y, i.z, 1.7, 3, this.dark * Math.min(1, (90 - dd) / 25) * (sc > 1 ? 0 : 1)); }
-        else this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
+        if (i.kind !== K.coin) this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
       } else { y += ctx.sim.liftOf(f, -i.z); const sl = Math.atan(ctx.sim.liftSlope); e.set(Math.abs(i.yaw - -ctx.sim.heading(-i.z)) > 1.6 ? -sl : sl, i.yaw, 0); }
       i.b!.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
       if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd);
@@ -143,20 +137,19 @@ class Markers {
   end() { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
-const GLOWS = 96;
-/** Soft additive halos behind pickups, and behind coins after dark. */
+/** Soft additive halos behind pickups. */
 class Glow {
   mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private n = 0;
   constructor() {
-    const g = new THREE.PlaneGeometry(1, 1); this.a = new THREE.InstancedBufferAttribute(new Float32Array(GLOWS * 3), 3); g.setAttribute('glow', this.a);
+    const g = new THREE.PlaneGeometry(1, 1); this.a = new THREE.InstancedBufferAttribute(new Float32Array(32 * 3), 3); g.setAttribute('glow', this.a);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), r = length((uv() as N).sub(0.5)).mul(2), k = float(1).sub(r).max(0);
-    const c = varying(attribute('glow', 'vec3') as N) as N; m.colorNode = c.mul(k.pow(3).mul(0.55).add(smoothstep(0.1, 0, abs(r.sub(0.72))).mul(0.05).mul(c.z.mul(7).min(1).sub(0.35).max(0).mul(1.54)))).mul((G.night as N).mul(0.5).add(0.5)) as N; m.fog = false;
-    this.mesh = new THREE.InstancedMesh(g, m, GLOWS); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
+    m.colorNode = (varying(attribute('glow', 'vec3') as N) as N).mul(k.pow(3).mul(0.55).add(smoothstep(0.1, 0, abs(r.sub(0.72))).mul(0.05))).mul((G.night as N).mul(0.5).add(0.5)) as N; m.fog = false;
+    this.mesh = new THREE.InstancedMesh(g, m, 32); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
   }
   begin() { this.n = 0; }
-  put(x: number, y: number, z: number, s: number, c: number, k = 1) {
-    if (this.n >= GLOWS) return; m4.compose(p.set(x, y, z - 0.1), q.identity(), s3.set(s, s, s)); m4.toArray(this.mesh.instanceMatrix.array, this.n * 16);
-    if (c === 0) this.a.setXYZ(this.n++, 0.2, 0.75, 1); else if (c === 1) this.a.setXYZ(this.n++, 1, 0.55, 0.15); else if (c === 3) this.a.setXYZ(this.n++, 0.42 * k, 0.24 * k, 0.05 * k); else this.a.setXYZ(this.n++, 0.6, 0.25, 1);
+  put(x: number, y: number, z: number, s: number, c: number) {
+    if (this.n >= 32) return; m4.compose(p.set(x, y, z - 0.1), q.identity(), s3.set(s, s, s)); m4.toArray(this.mesh.instanceMatrix.array, this.n * 16);
+    if (c === 0) this.a.setXYZ(this.n++, 0.2, 0.75, 1); else if (c === 1) this.a.setXYZ(this.n++, 1, 0.55, 0.15); else this.a.setXYZ(this.n++, 0.6, 0.25, 1);
   }
   end() { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }

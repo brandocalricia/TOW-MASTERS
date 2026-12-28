@@ -5,7 +5,7 @@ import { uniform, attribute, texture, uv, vec2, vec3, float, mix, smoothstep, po
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, nightFill, rimLight, throughLight } from './shared.ts';
+import { G, rimLight, throughLight } from './shared.ts';
 import { skinFx, type FxOut } from './skinfx.ts';
 
 type N = any;
@@ -74,7 +74,7 @@ export function materialSet(look: Look = {}): MatSet {
       const low = (smoothstep(-0.04, 0.34, p.y.add(g.r.sub(0.5).mul(0.22))) as N).oneMinus().mul(0.55).add((smoothstep(0.62, 0.8, st) as N).mul((smoothstep(0.1, 0.85, p.y) as N).oneMinus()).mul(0.35)).mul(side).mul(wearU.mul(1.3).add(0.16)).clamp(0, 0.85);
       c = mix(c, vec3(0.16, 0.135, 0.075), low); r = mix(r, float(0.75), low);
     }
-    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; m.emissiveNode = (rimLight as N)(normalWorld, positionWorld).mul(ao).mul(0.4).add((nightFill as N)(c.mul(shade), normalWorld, positionWorld)); return m;
+    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; m.emissiveNode = (rimLight as N)(normalWorld, positionWorld).mul(ao).mul(0.4); return m;
   };
   // ---- skins
   const A = uniform(look.aspect ?? 3.3) as N, half = (v: N, second: number) => v.clamp(0.006, 0.994).mul(0.5).add(second * 0.5) as N;

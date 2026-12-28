@@ -35,7 +35,7 @@ export const G = share({
   sunDir: uniform(new THREE.Vector3(0.3, 0.5, -0.6).normalize()), sunColor: uniform(new THREE.Color(3, 2.8, 2.5)),
   trueSunDir: uniform(new THREE.Vector3(0.3, 0.5, -0.6).normalize()), moonDir: uniform(new THREE.Vector3(-0.3, 0.5, 0.6).normalize()),
   /** 0 = day, 1 = full night. Lamps, neon, plankton and fireflies follow this. */
-  night: uniform(0), wet: uniform(0), rain: uniform(0), snow: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
+  night: uniform(0), wet: uniform(0), rain: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
   fogDensity: uniform(0.00022), fogHeight: uniform(180), fogTint: uniform(new THREE.Color(1, 1, 1)),
   cloudCover: uniform(0.4),
   /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
@@ -94,10 +94,6 @@ export const rimLight = Fn(([n, wpos]: N[]) => {
   const beam = vec3(G.sunColor as N).mul(against.mul(against).mul(0.3).add(0.05)).mul(side).mul(mix(float(1), float(2.6), G.night)), sky = (skyIrradiance as N)(n).mul(0.22);
   return beam.add(sky).mul(edge).mul(RIM);
 });
-
-/** Soft light from the camera's side after sunset, as if the boat's lamps filled the scene: it shows the colours of what matters (rider, boat, things to hit or collect)
- *  and leaves water and land dark. No light source, so it costs next to nothing. Add it to a material's emissiveNode. */
-export const nightFill = Fn(([col, n, wpos]: N[]) => (col as N).mul(vec3(1, 0.93, 0.82)).mul(normalize(cameraPosition.sub(wpos)).dot(n).abs().mul(0.75).add(0.25)).mul((G.night as N).smoothstep(0, 0.45)).mul(0.1));
 
 /** Light that shines through thin cloth, sails, leaves or skin when the sun stands behind them. thin 0..1. Multiply by the surface colour and add it to emissiveNode. */
 export const throughLight = Fn(([n, wpos, thin]: N[]) => {

@@ -4,7 +4,7 @@ import type { Ctx, RenderModule, View } from './types.ts';
 import type { Feature } from '../sim/world.ts';
 import { smoothstep } from '../core/rng.ts';
 import { makePropMaterial } from './propbank.ts';
-import { Puffs, bendInto, boilGeometry, boilMaterial, bendable, fallGeometry, fallMaterial, hash, pack, shaftGeometry, shaftMaterial, swimMaterial } from './fx.ts';
+import { Puffs, bendInto, bendable, fallGeometry, fallMaterial, hash, pack, shaftGeometry, shaftMaterial, swimMaterial } from './fx.ts';
 import { waveMaterial } from './seaforms.ts';
 
 const V = THREE.Vector3;
@@ -35,17 +35,17 @@ class Set3 {
 }
 
 class Waterfall implements Piece {
-  s: Set3; mist = new Puffs(130, { density: 0.5 }); private t = 0; private d = 0; private feet: [number, number][] = [];
+  s: Set3; mist = new Puffs(90, { density: 0.5 }); private t = 0; private d = 0; private feet: [number, number][] = [];
   constructor(g: THREE.Group, m: Map<string, any>) {
     const s = this.s = new Set3(g); s.add(bendable(m.get('cliff'), s.mat(makePropMaterial({ tri: true })))); s.add(bendable(m.get('timber'), s.mat(makePropMaterial()), false));
-    const f = s.mat(fallMaterial(0.95)), veil = s.mat(fallMaterial(0.75)), boil = s.mat(boilMaterial());
-    for (const [sd, y0, w, top] of [[-1, 0, 15, 20.5], [1, 9, 13, 20.5], [-1, 24, 8, 18.5], [1, -11, 7, 18.5]] as const) { s.geo(fallGeometry((k, o) => o.set(sd * (19.2 + Math.sin(k * 9) * 0.3), top + Math.sin(k * 13) * 0.25, -(y0 + (k - 0.5) * w)), (k, o) => o.set(sd * (15.1 + Math.sin(k * 7) * 0.35), -1.5, -(y0 + (k - 0.5) * w * 1.15))), f, 9); s.geo(boilGeometry(new V(sd * 15.1, 0, -(y0 - w * 0.6)), new V(sd * 15.1, 0, -(y0 + w * 0.6)), 1.7), boil, 10); this.feet.push([sd * 15.4, y0 - w * 0.25], [sd * 15.6, y0 + w * 0.25]); }
-    for (const [a, b] of [[-14.5, -8.5], [-4, 1.5], [8, 14.5]] as const) { s.geo(fallGeometry((k, o) => o.set(a + (b - a) * k, 17.2 + Math.sin(k * 11 + a) * 0.4, -15.2), (k, o) => o.set(a + (b - a) * k, -1.5, -14.4)), veil, 9); s.geo(boilGeometry(new V(a - 0.4, 0, -14.4), new V(b + 0.4, 0, -14.4), 0.9), boil, 10); this.feet.push([(a + b) / 2, 14.4]); }
+    const f = s.mat(fallMaterial(0.95)), veil = s.mat(fallMaterial(0.75));
+    for (const [sd, y0, w, top] of [[-1, 0, 15, 20.5], [1, 9, 13, 20.5], [-1, 24, 8, 18.5], [1, -11, 7, 18.5]] as const) { s.geo(fallGeometry((k, o) => o.set(sd * (19.2 + Math.sin(k * 9) * 0.3), top + Math.sin(k * 13) * 0.25, -(y0 + (k - 0.5) * w)), (k, o) => o.set(sd * (15.1 + Math.sin(k * 7) * 0.35), -0.4, -(y0 + (k - 0.5) * w * 1.15))), f, 9); this.feet.push([sd * 15.4, y0 - w * 0.25], [sd * 15.6, y0 + w * 0.25]); }
+    for (const [a, b] of [[-14.5, -8.5], [-4, 1.5], [8, 14.5]] as const) { s.geo(fallGeometry((k, o) => o.set(a + (b - a) * k, 17.2 + Math.sin(k * 11 + a) * 0.4, -15.2), (k, o) => o.set(a + (b - a) * k, -0.3, -14.4)), veil, 9); this.feet.push([(a + b) / 2, 14.4]); }
     g.add(this.mist.mesh);
   }
   place(d: number, ctx: Ctx) { this.d = d; this.s.place(d, ctx); }
   update(p: number, v: View, ctx: Ctx) {
-    if (p > -190 && p < 60) for (this.t += v.dt * 40; this.t > 1; this.t--) { const k = Math.floor(hash(v.time * 61 + this.t) * this.feet.length), f = this.feet[k], a = hash(v.time * 17 + this.t * 3), d = this.d + f[1] + (a - 0.5) * 6, veil = Math.abs(f[0]) < 15; this.mist.spawn(ctx.sim.path.centre(d) + f[0] + (a - 0.5) * 3, 0.3, -d, -Math.sign(f[0]) * (veil ? 0 : 1.4) * a, 1.2 + a * 1.6, (a - 0.5) * 2, veil ? 3.5 : 6 + a * 3, 2.6 + a * 1.6, veil ? 0.3 : 0.62); }
+    if (p > -190 && p < 60) for (this.t += v.dt * 26; this.t > 1; this.t--) { const k = Math.floor(hash(v.time * 61 + this.t) * this.feet.length), f = this.feet[k], a = hash(v.time * 17 + this.t * 3), d = this.d + f[1] + (a - 0.5) * 6, veil = Math.abs(f[0]) < 15; this.mist.spawn(ctx.sim.path.centre(d) + f[0] + (a - 0.5) * 3, 0.3, -d, -Math.sign(f[0]) * (veil ? 0 : 1.4) * a, 1.2 + a * 1.6, (a - 0.5) * 2, veil ? 3.5 : 6 + a * 3, 2.6 + a * 1.6, veil ? 0.3 : 0.62); }
     this.mist.update(v.dt, 0.25, 0.9);
   }
   dispose() { this.s.dispose(); this.mist.dispose(); }
