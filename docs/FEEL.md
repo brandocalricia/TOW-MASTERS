@@ -18,3 +18,8 @@ Measured with `node tools/bots/feel.ts` and `node tools/bots/run-bots.ts`, and l
 
 ## Round 2: watched frame by frame
 Camera let the rider slide to the edge of the picture on wide cuts: it now follows more closely. Replay camera looked at empty sky: raised so the water and landing are in frame.
+
+## Round 3: every ride, every map, real keys
+- `node tools/latency.ts`: 12 real key presses in Chrome, each visible on the very next frame (median 16 ms, worst 18 ms).
+- Average bot, starter gear, median run: Pine 169-221 s, Coral 204 s, Redrock 131 s, Neon 204 s, Glacier 100 s, Sunken 232 s, Storm 179 s. Glacier was short, so its hazards are slightly less dense now.
+- Couch, piano and bathtub scored low for their tier: slow to steer and killed by small things. Heavy rides now plough through small obstacles for points.

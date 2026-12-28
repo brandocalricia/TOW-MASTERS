@@ -413,7 +413,7 @@ export class Sim {
         if (gap < 0 && !over && !hover) {
           if (this.invuln > 0 || this.mode === 'rail') continue;
           f.done = true;
-          if (this.cls === 'shark' && f.r < 1.2) { this.emit({ t: 'smash', skin: f.skin }); continue; }
+          if ((this.cls === 'shark' && f.r < 1.2) || (this.cls === 'heavy' && f.r <= 1.35 && f.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; continue; }
           if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); continue; }
           this.fall('solid', f.skin); return;
         }
