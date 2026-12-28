@@ -133,7 +133,7 @@ const flowerless = (o: Tex, p: Pt, c: RGB[]) => { blend(o, shade(c[0], 0.9), 0.5
 
 // ---------- the list
 type Make = (c: RGB[]) => Shell[];
-const loose = (a: number, b: number, y0: number, y1: number) => (x: number, y: number, z = 1) => a + (b - a) * ss(y0, y1, y) + (z < 0 ? 0.022 * Math.exp(-((x / 0.4) ** 2) - (((y - 0.4) / 1.1) ** 2)) : 0); // cloth spans the seat
+const loose = (a: number, b: number, y0: number, y1: number) => (_x: number, y: number) => a + (b - a) * ss(y0, y1, y);
 const SHORTS = (hem: number, kind: string, flare = 0.03): Make => (c) => [{ field: bottoms(1.5, hem), off: loose(0.007, flare, 1.2, hem), smooth: 22, hide: 0.7, rim: 0.004, weave: 1, paint: shortsPaint(c, kind) }];
 const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.36), (0.28 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.78, 0.55 + 0.65 * ss(-0.15, 0.75, z)) * 0.7); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - 1.35); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.14, rim: 0.004, paint: vestPaint(id, c) }];
 const SUIT = (id: string, sl: number, hem: number, off = 0.0035, nk = 6.15): Make => (c) => [{ field: sl > 0 ? all(sl, hem, nk) : (x, y, z, arm) => Math.min(tank(hem)(x, y, z, arm)), off, smooth: 7, hide: 0.12, rim: 0.003, paint: suitPaint(id, c) }];
