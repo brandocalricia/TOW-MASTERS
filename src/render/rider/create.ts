@@ -89,11 +89,13 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
 }
 const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Loose cloth spans the seat from side to side instead of following it. */
-function seat(m: Mesher, pos: Float32Array, ids: number[]) {
+function seat(m: Mesher, pos: Float32Array, ids: number[], edge: Set<number>) {
   const v = m.base.v, N = 30, deep = new Float32Array(N).fill(-9), at = new Float32Array(N), near: [number, number][] = [], bin = (y: number) => (y + 1.6) / 0.14;
   for (const i of ids) { const j = i * 3; let x = 0, y = 0, z = 0; for (let t = 0; t < 3; t++) { const q = m.b[j + t] * 3, w = m.w[j + t]; x += v[q] * w; y += v[q + 1] * w; z += v[q + 2] * w; } if (z > 0.1 || y < -1.6 || y > 2.6 || Math.abs(x) > 1.5) continue; near.push([i, y]); const b = Math.floor(bin(y)); for (const c of [b - 1, b, b + 1]) if (c >= 0 && c < N && pos[j + 2] > deep[c]) { deep[c] = pos[j + 2]; at[c] = Math.abs(pos[j]); } }
   for (let n = 0; n < 6; n++) for (let c = 1; c < N - 1; c++) if (deep[c - 1] > -8 && deep[c + 1] > -8) { deep[c] = (deep[c - 1] + deep[c] * 2 + deep[c + 1]) / 4; at[c] = (at[c - 1] + at[c] * 2 + at[c + 1]) / 4; }
   for (const [i, y] of near) { const f = Math.min(N - 1.01, Math.max(0, bin(y) - 0.5)), c = Math.floor(f), t = f - c; if (deep[c] < -8 || deep[c + 1] < -8) continue; const d = deep[c] + (deep[c + 1] - deep[c]) * t, w = Math.max(0.03, at[c] + (at[c + 1] - at[c]) * t), x = Math.abs(pos[i * 3]) / w; if (x < 1.6) pos[i * 3 + 2] += Math.max(0, d - 0.002 - pos[i * 3 + 2]) * ss(1.6, 0.9, x) * ss(2.7, 1.7, y) * ss(-1.6, -0.9, y); }
+  const nb = new Map<number, Set<number>>(), free = new Map(near.map(([i, y]) => [i, ss(2.7, 1.9, y)])), { idx, weld } = m; for (let t = 0; t < idx.length; t += 3) for (let a = 0; a < 3; a++) { const p = weld[idx[t + a]], q = weld[idx[t + ((a + 1) % 3)]]; if (free.has(p)) { if (!nb.has(p)) nb.set(p, new Set()); nb.get(p)!.add(q); } if (free.has(q)) { if (!nb.has(q)) nb.set(q, new Set()); nb.get(q)!.add(p); } }
+  for (let n = 0; n < 14; n++) { const next: number[] = []; for (const [i, f] of free) { let x = 0, y = 0, z = 0, c = 0; for (const j of nb.get(i) ?? []) { if (edge.has(i) && !edge.has(j)) continue; x += pos[j * 3]; y += pos[j * 3 + 1]; z += pos[j * 3 + 2]; c++; } const j = i * 3, w = c > 1 ? 0.7 * f : 0; next.push(pos[j] + (x / (c || 1) - pos[j]) * w, pos[j + 1] + (y / (c || 1) - pos[j + 1]) * w, pos[j + 2] + Math.max(-0.0002, (z / (c || 1) - pos[j + 2]) * w)); } let k = 0; for (const i of free.keys()) { pos[i * 3] = next[k++]; pos[i * 3 + 1] = next[k++]; pos[i * 3 + 2] = next[k++]; } }
 
 }
 /** Cloth does not follow every muscle: smooth each garment, then keep it outside the skin. */
@@ -115,7 +117,7 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
         const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; const free = edge[k] && n < 12 ? 0.5 : 0; if (free) for (let a = 0; a < 3; a++) pos[j + a] += (next[k * 3 + a] - pos[j + a]) * free; const mv = ((next[k * 3] - pos[j]) * nx + (next[k * 3 + 1] - pos[j + 1]) * ny + (next[k * 3 + 2] - pos[j + 2]) * nz) * 0.6; pos[j] += nx * mv; pos[j + 1] += ny * mv; pos[j + 2] += nz * mv; /* only in and out: sliding sideways would bend every painted line */ d = (pos[j] - bx) * nx + (pos[j + 1] - by) * ny + (pos[j + 2] - bz) * nz; const want = Math.max(min, m.off[i] * 0.5); if (min >= 0 && d < want) { const q = want - d; pos[j] += nx * q; pos[j + 1] += ny * q; pos[j + 2] += nz * q; }
       });
     }
-    if (it >= 20) seat(m, pos, ids);
+    if (it >= 20) seat(m, pos, ids, EDGE);
     for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i) { pos[i * 3] = pos[w * 3]; pos[i * 3 + 1] = pos[w * 3 + 1]; pos[i * 3 + 2] = pos[w * 3 + 2]; } }
   }
   for (const [q, [i, th]] of m.rim) for (let a = 0; a < 3; a++) { const src = m.weld[i] * 3 + a; if (!th) pos[q * 3 + a] = pos[src]; else { const j = i * 3, skin = s.p[m.b[j] * 3 + a] * m.w[j] + s.p[m.b[j + 1] * 3 + a] * m.w[j + 1] + s.p[m.b[j + 2] * 3 + a] * m.w[j + 2], v = pos[src]; pos[q * 3 + a] = v + (skin - v) * 0.8; } }
