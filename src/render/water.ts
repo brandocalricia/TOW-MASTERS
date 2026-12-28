@@ -35,7 +35,7 @@ const U = {
   murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1), chopLost: uniform(0),
   board: uniform(new THREE.Vector3()) as N,
   /** sun shadows: ground shift per metre of height, ship centre + heading (cos, sin), ship half width, half length, height; rider and board as lines */
-  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, pix: uniform(0.001),
+  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, riderAt: uniform(new THREE.Vector2()) as N, pix: uniform(0.001),
   /** dark floor: metres of water that swallow the view, deepest trough */ floor: uniform(new THREE.Vector2(20, 0.3)) as N,
 };
 const mixMat = new THREE.NodeMaterial(); mixMat.depthTest = mixMat.depthWrite = false; { const q = (TSL as N).uv(); mixMat.fragmentNode = mrt({ big: mix(nA[0].sample(q).level(0), nA[1].sample(q).level(0), U.blend), small: mix(nB[0].sample(q).level(0), nB[1].sample(q).level(0), U.blend) }); }
@@ -144,7 +144,8 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const nv0 = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), waterZ = (cameraViewMatrix as N).mul(vec4(vRel, 0)).z.negate().toVar();
     const zAt = (uv: N) => perspectiveDepthToViewZ(behindDepth.sample(uv).r, cameraNear, cameraFar).negate();
     const straight = zAt(screenUV).toVar(), through = straight.sub(waterZ).max(0).toVar();
-    const bent = screenUV.add((cameraViewMatrix as N).mul(vec4(nv0.x, 0, nv0.z, 0)).xy.mul(vec2(1, -1)).mul(through.div(through.add(1.5)).mul(0.32).div(dist.mul(0.25).add(1)))).clamp(0.001, 0.999).toVar();
+    const tilt = (cameraViewMatrix as N).mul(vec4(nv0.x, 0, nv0.z, 0)).xy.mul(vec2(1, -1)).mul(float(0.32).div(dist.mul(0.25).add(1))).toVar(), shift = (t: N) => screenUV.add(tilt.mul(t.div(t.add(1.5)))).clamp(0.001, 0.999);
+    const bent = shift(through.min(zAt(shift(through)).sub(waterZ).max(0))).toVar(); // second look: a board just under the surface is hardly bent, so no copy of it appears on the water beside it
     const bz = zAt(bent).toVar(), ok = bz.greaterThan(waterZ), ruv = ok.select(bent, screenUV), rz = ok.select(bz, straight).toVar();
     const k = rz.div(waterZ).sub(1).max(0).toVar(), path = dist.mul(k).min(400).toVar(), depth = path.mul(V.y).toVar();
     const shade = cloudShadow(wpos.xz).mul(castShadow(X, U)).toVar(), sun = (G.sunColor as N).mul(shade).toVar(), L = G.sunDir as N;
@@ -176,7 +177,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
       lA.assign(v.x); lB.assign(v.y); lit0.assign(v.z);
     });
     const lace = lA.mul(0.55).add(lB.mul(0.27)).add(lC.mul(0.18)).toVar(), lit = lA.sub(lit0).mul(0.88).toVar();
-    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, path.mul(V.y.max(0.06)).add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
+    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, dist.mul(straight.div(waterZ).sub(1).max(0)).mul(V.y.max(0.06)).add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist)).mul(smoothstep(0.9, 1.5, length(X.sub(U.riderAt as N))));
     const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.5), smoothstep(0.03, 0.5, foot)).toVar();
     const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.sub(0.5).mul(0.55)).add(lA.sub(0.5).mul(0.3))).toVar();
     // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
@@ -273,7 +274,7 @@ export class Water implements RenderModule {
   }
   private shadows(v: View, ox: number, oz: number) {
     const L = G.sunDir.value as THREE.Vector3, r = v.rider, k = -1 / Math.max(L.y, 0.14), sx = L.x * k, sz = L.z * k, p = this.tip, w = r.waterY; U.throwBy.value.set(sx, sz);
-    U.shipAt.value.set(v.boat.pos.x - ox, v.boat.pos.z - oz, Math.cos(v.boat.yaw), Math.sin(v.boat.yaw));
+    U.shipAt.value.set(v.boat.pos.x - ox, v.boat.pos.z - oz, Math.cos(v.boat.yaw), Math.sin(v.boat.yaw)); U.riderAt.value.set(r.pos.x - ox, r.pos.z - oz);
     this.cast(r, 0, 0.1, 0, w, sx, sz, ox, oz); const ax = p.x, az = p.z; this.cast(r, 0, 1.72 - 0.45 * r.crouch, 0, w, sx, sz, ox, oz); U.bodyShade.value.set(ax, az, p.x, p.z);
     this.cast(r, 0, 0, 0.62, w, sx, sz, ox, oz); const bx = p.x, bz = p.z; this.cast(r, 0, 0, -0.62, w, sx, sz, ox, oz); U.boardShade.value.set(bx, bz, p.x, p.z); U.shadeSoft.value = 0.06 + Math.min(0.3, Math.max(0, r.pos.y - w) * 0.05);
   }

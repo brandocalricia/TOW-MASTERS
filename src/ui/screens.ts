@@ -6,14 +6,15 @@ import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { BOATS, RIDES } from '../data/gear.ts';
-import { COLLECT, GOALS, goalsOf } from '../data/goals.ts';
+import { COLLECT, GOALS, goalsOf, hintLevel, secretHints, type Goal } from '../data/goals.ts';
+import { countText, goalText, spotImg } from './goal.ts';
 import { FEATS, MAP_PRIZE, bestNextBuy, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns } from '../game/progress.ts';
 import { audio } from '../audio/audio.ts';
 import { keyLabel } from '../game/input.ts';
 import { garage } from './garage.ts';
 import { outfit } from '../data/outfits.ts';
 import { character, first } from './character.ts';
-import { trickBook } from './book.ts';
+import { bookAt, trickBook } from './book.ts';
 import { settings } from './settings.ts';
 import { music, quickMusic } from './music.ts';
 export { music, quickMusic };
@@ -41,7 +42,7 @@ export function menu(a: App): Screen {
   ];
   const map = MAPS[s.pick.map], done = goalsDone(s, map.id), nx = goalsOf(map.id).find((g) => !s.goals.includes(g.id));
   return { name: 'menu', el: h('div', { class: 'menu scrim' }, logo(), h('nav', null, items.map(([id, n, f, tag], i) => h('button', { class: i ? '' : 'first', 'data-go': id, onclick: f }, n, tag && h('span', { class: 'new stamp' }, tag)))), purse(s.bucks),
-    h('div', { class: 'next tm-panel' }, h('img', { src: poster(map.id), alt: '' }), h('h2', null, map.name), h('div', null, `${done} of 8 goals`), h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${done / 8})` })), nx && h('p', { style: 'margin-top:.6rem' }, h('b', null, 'Next: '), nx.text)), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'])) };
+    h('div', { class: 'next tm-panel' }, h('img', { src: poster(map.id), alt: '' }), h('h2', null, map.name), h('div', null, `${done} of 8 goals`), h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${done / 8})` })), nx && h('p', { style: 'margin-top:.6rem' }, h('b', null, 'Next: '), goalText(nx, a.binds))), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'])) };
 }
 function affordable(a: App) { const o = a.v.nextBuy ? bestNextBuy(a.save) : null; return o && o.price <= a.save.bucks && o.kind !== 'cosmetic' ? 'New gear' : undefined; }
 
@@ -68,9 +69,9 @@ export const play = (free: boolean) => (a: App): Screen => {
 export function pause(a: App): Screen {
   const row = (id: string, t: string, f: () => void) => h('button', { class: 'row', 'data-go': id, onclick: f }, h('b', null, t)), free = !!a.run.free, m = a.game.opts.map, f = a.tracker.f;
   const time = clockRow(() => a.game.hour, (v) => a.setTime(v)); let i = -1; const jump = stepRow('Time', () => (i < 0 ? 'Jump to' : TIMES[i][0]), (by) => { i = (i + by + TIMES.length) % TIMES.length; a.setTime(TIMES[i][1]); time.refresh(); });
-  const list = goalsOf(m).filter((g) => !a.save.goals.includes(g.id)).slice(0, 4);
+  const list = goalsOf(m).filter((g) => !a.save.goals.includes(g.id) && !g.hidden).sort((x, y) => x.diff - y.diff).slice(0, 4);
   return { name: 'pause', back: () => a.resume(), el: h('div', { class: 'pause scrim' }, h('div', { class: 'card tm-panel slap' }, h('h1', { style: 'margin:0 .8rem .8rem' }, 'Paused'), row('resume', 'Keep riding', () => a.resume()), row('restart', a.run.tutorial ? 'Start again' : 'Restart', () => a.restart()), jump, time, row('music', 'Music', () => a.go('music', music)), row('settings', 'Settings', () => a.go('settings', settings)), row('book', 'Trick Book', () => a.go('book', trickBook)), row('quit', a.run.tutorial ? 'Skip the tutorial' : free ? 'Leave' : 'End run and get paid', () => { if (a.run.tutorial) { a.save.flags.tutorial = true; a.toMenu(); } else a.quit(a.run.trick ? menu : menu); })),
-    !free && h('div', { class: 'side tm-panel ink' }, h('h2', null, `Goals in ${MAPS[m].name}`), list.map((g) => { const q = goalProgress(g, a.save, f); return h('div', { class: 'goal' }, h('div', { class: 'txt' }, h('h3', null, g.name), sub(g.text + (q ? ` ${num(q[0])} of ${num(q[1])}` : '')))); }), !list.length && h('p', null, 'All 8 done. Show-off.')), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Esc', 'Keep riding'])) };
+    !free && h('div', { class: 'side tm-panel ink' }, h('h2', null, `Goals in ${MAPS[m].name}`), list.map((g) => { const q = goalProgress(g, a.save, f); return h('div', { class: 'goal' }, h('div', { class: 'txt' }, h('h3', null, g.name), sub(wording(a, g), q && h('b', null, ' ' + countText(g, q))))); }), !list.length && h('p', null, 'All 8 done. Show-off.')), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Esc', 'Keep riding'])) };
 }
 export const replay = (name: string, pts: number) => (_a: App): Screen => ({ name: 'replay', el: h('div', { class: 'hud' }, h('div', { style: 'left:3rem;bottom:2.4rem' }, h('div', { style: 'font:400 3rem/1.1 var(--brush)', class: 'o' }, name), h('div', { class: 'o', style: 'font:400 1.5rem/1.3 var(--head)' }, `Best trick, ${num(pts)} points`)), h('div', { class: 'foot', style: 'left:auto' }, h('span', null, 'Any key skips'))) });
 /** Payslips that were already heard: coming back from the garage is quiet. */
@@ -94,17 +95,28 @@ export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number
 }
 
 // ---------- goals and secrets
+/** A goal in words. A hidden place keeps its riddle, which gets warmer after rides without finding it. */
+function wording(a: App, g: Goal): Kid[] { if (!g.hidden || g.req.k !== 'secret') return goalText(g, a.binds); const m = MAPS[g.map]; return [secretHints(g.text, m.areas.indexOf(g.req.area) === 1)[a.save.goals.includes(g.id) ? 0 : hintLevel(a.save.records[g.map]?.runs ?? 0)]]; }
+/** Goals without a place show their number instead of a picture. */
+function tile(g: Goal): string { const q = g.req; if (q.k === 'secret') return '?'; if (q.k === 'spot') return ''; if (q.k === 'stat' && q.stat === 'maxMult') return 'x' + q.n; if (q.k === 'stat' && q.stat === 'time') return `${Math.floor(q.n / 60)}:${String(q.n % 60).padStart(2, '0')}`; if (q.k === 'stat' && q.stat === 'distance') return `${num(q.n)} m`; return num(q.n); }
+let goalsAt = '';
+function card(a: App, g: Goal, open: boolean): HTMLElement {
+  const d = a.save.goals.includes(g.id), q = goalProgress(g, a.save), how = !!g.trick && !d;
+  return h('button', { class: 'goal' + (d ? ' done' : ''), 'data-go': 'goal-' + g.id, 'data-hover': 'no', onclick: () => { if (g.trick) { goalsAt = g.map; a.go('goal-' + g.id, bookAt(g.trick)); } else a.sound('deny'); } }, h('span', { class: 'box' }, d && icon('check')), g.place ? spotImg(g.place) : h('span', { class: 'noimg' + (d ? ' got' : '') }, tile(g)),
+    h('span', { class: 'txt' }, h('h3', null, g.hidden && !d ? 'A hidden place' : g.name, g.diff >= 4 && !d && h('span', { class: 'stamp' }, 'Expert')), h('span', { class: 'say' }, open || !g.hidden ? wording(a, g) : g.text), q && !d && q[0] > 0 && h('span', { class: 'cnt' }, h('span', { class: 'bar' }, h('i', { style: `transform:scaleX(${q[0] / q[1]})` })), countText(g, q)), how && h('span', { class: 'how' }, 'Show me how')), buck(g.pay));
+}
 export function goals(a: App): Screen {
-  const s = a.save; let cur: string = s.pick.map; const el = h('div', { class: 'page goals scrim' });
+  const s = a.save; let cur: string = goalsAt || s.pick.map; goalsAt = ''; const el = h('div', { class: 'page goals scrim' });
   const draw = (focus = '') => {
     const secret = cur === 'secrets', m = cur as MapId, open = secret || mapOpen(s, m);
     const list = h('div', { class: 'maps tm-panel' }, h('div', { class: 'scroll' }, MAP_ORDER.map((q) => h('button', { class: 'row' + (q === cur ? ' on' : ''), 'data-tab': q, 'data-hover': 'no', onfocus: () => { if (cur !== q) { cur = q; draw(q); } } }, h('b', { class: 'grow' }, MAPS[q].name), mapOpen(s, q) ? h('span', null, `${goalsDone(s, q)}/8`) : icon('lock'))), h('button', { class: 'row' + (secret ? ' on' : ''), 'data-tab': 'secrets', 'data-hover': 'no', onfocus: () => { if (cur !== 'secrets') { cur = 'secrets'; draw('secrets'); } } }, h('b', { class: 'grow' }, 'Secrets'))));
-    const body = secret ? h('div', { class: 'tm-panel gapless scroll-host', style: 'flex:1;display:flex' }, h('div', { class: 'scroll', tabindex: '0', 'data-page': 1, 'data-hover': 'no', style: 'flex:1' }, h('div', { class: 'sil' }, secrets(a)))) : h('div', { class: 'tm-panel', style: 'flex:1;display:flex;flex-direction:column' }, h('div', { class: 'banner' }, h('img', { src: poster(m), alt: '', style: open ? '' : 'filter:grayscale(1)' }), h('div', null, h('h2', null, MAPS[m].name), h('p', { class: 'big' }, open ? nextMap(a, m) : mapNeeds(m) + ' to open this map.'), open && h('p', null, h('b', null, 'All 8: '), outfit(MAP_PRIZE[m])!.name, s.cosmetics.includes(MAP_PRIZE[m]) ? ', yours.' : ' to wear.'))), h('div', { class: 'cards scroll', tabindex: '0', 'data-page': 1, 'data-hover': 'no' }, goalsOf(m).map((g) => { const d = s.goals.includes(g.id), q = goalProgress(g, s); return h('div', { class: 'goal' + (d ? ' done' : '') }, h('div', { class: 'box' }, d && icon('check')), h('div', { class: 'txt grow', style: 'flex:1' }, h('h3', null, g.hidden && !d ? 'A secret' : g.name), g.text, q && !d && h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${q[0] / q[1]});display:block;height:100%;background:var(--pool);transform-origin:0 50%` }))), buck(g.pay)); })));
-    el.replaceChildren(h('header', null, h('h1', null, 'Goals'), h('span', { class: 'stamp big' }, `${s.goals.length} of ${GOALS.length} done, ${Math.floor(completion(s) * 100)}% of everything`)), purse(s.bucks), h('div', { class: 'body' }, list, body), foot(['↑ ↓', 'Pick a map'], ['→', 'Read on'], ['Esc', 'Back'])); if (focus) (el.querySelector(`[data-tab="${focus}"]`) as HTMLElement)?.focus();
+    const body = secret ? h('div', { class: 'tm-panel gapless scroll-host', style: 'flex:1;display:flex' }, h('div', { class: 'scroll', tabindex: '0', 'data-page': 1, 'data-hover': 'no', style: 'flex:1' }, h('div', { class: 'sil' }, secrets(a)))) : h('div', { class: 'tm-panel', style: 'flex:1;display:flex;flex-direction:column' }, h('div', { class: 'banner' }, h('img', { src: poster(m), alt: '', style: open ? '' : 'filter:grayscale(1)' }), h('div', null, h('h2', null, MAPS[m].name), h('p', { class: 'big' }, open ? nextMap(a, m) : mapNeeds(m) + ' to open this map.'), open && h('p', null, h('b', null, 'All 8: '), outfit(MAP_PRIZE[m])!.name, s.cosmetics.includes(MAP_PRIZE[m]) ? ', yours.' : ' to wear.'))), h('div', { class: 'cards scroll' }, goalsOf(m).map((g) => card(a, g, open))));
+    el.replaceChildren(h('header', null, h('h1', null, 'Goals'), h('span', { class: 'stamp big' }, `${s.goals.length} of ${GOALS.length} done, ${Math.floor(completion(s) * 100)}% of everything`)), purse(s.bucks), h('div', { class: 'body' }, list, body), foot(['↑ ↓', 'Pick a map'], ['→', secret ? 'Read on' : 'To the goals'], ...(secret ? [] : [['Enter', 'Show me how'] as [string, string]]), ['Esc', 'Back'])); if (focus) (el.querySelector(`[data-tab="${focus}"]`) as HTMLElement)?.focus();
   };
   draw(); const key = (e: KeyboardEvent) => {
     const f = document.activeElement as HTMLElement, pg = el.querySelector('[data-page]') as HTMLElement, c = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' }[e.code] ?? e.code;
-    if (f !== pg) { if (c === 'ArrowRight') { pg.focus(); return true; } return false; }
+    const cards = [...el.querySelectorAll<HTMLElement>('.goal')], at = cards.indexOf(f); if (at >= 0) { if (c === 'ArrowLeft' && f.offsetLeft === cards[0].offsetLeft) { (el.querySelector(`[data-tab="${cur}"]`) as HTMLElement).focus(); return true; } return false; }
+    if (f !== pg) { if (c === 'ArrowRight') { a.nav.focus(pg ?? cards[0]); return true; } return false; }
     if (c === 'ArrowLeft') { (el.querySelector(`[data-tab="${cur}"]`) as HTMLElement).focus(); return true; } if (c === 'ArrowDown' || c === 'ArrowUp') { pg.scrollTop += (c === 'ArrowDown' ? 1 : -1) * 110; return true; } return false;
   };
   return { el, name: 'goals', key, first: el.querySelector(`[data-tab="${cur}"]`) as HTMLElement, back: () => a.back() };

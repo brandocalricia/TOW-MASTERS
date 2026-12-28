@@ -8,6 +8,8 @@ import { TRICK_BOOK, type BookTrick } from '../data/tricks.ts';
 
 let filter = 'all', query = '', cur = TRICK_BOOK[0].id;
 const FILTERS: [string, string][] = [['all', 'All'], ['new', 'Not landed'], ['done', 'Landed'], ['easy', 'Easy'], ['hard', 'Hard']];
+/** Opens the book on one trick. */
+export const bookAt = (id: string) => (a: App): Screen => { cur = id; filter = 'all'; query = ''; return trickBook(a); };
 export function trickBook(a: App): Screen {
   const s = a.save, list = h('div', { class: 'scroll', style: 'flex:1' }), info = h('div', { class: 'info tm-panel' }), count = h('span', { class: 'stamp big' }); let t0 = 0;
   const keep = (t: BookTrick) => { const n = !!s.book[t.id], q = query.trim().toLowerCase(); return (filter === 'all' || (filter === 'new' && !n) || (filter === 'done' && n) || (filter === 'easy' && t.difficulty <= 2) || (filter === 'hard' && t.difficulty >= 4)) && (!q || `${t.name} ${t.group}`.toLowerCase().includes(q)); };

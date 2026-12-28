@@ -11,6 +11,8 @@ export interface DemoHost {
   swap(o: RunOptions, demo: boolean): Promise<void>;
   setHour(h: number): void;
 }
+/** Every loop fades in and out. The ride starts this much earlier, so the wake and the picture history are there when it shows. */
+const FADE_IN = 0.55, FADE_OUT = 0.22, SLOW = 0.8, LEAD = Math.round((FADE_IN * SLOW) / DT);
 export class TrickDemo {
   private readonly host: DemoHost; private back: (() => void) | null = null; private clip: DemoClip | null = null; private id = ''; private want = ''; private line: Promise<void> = Promise.resolve(); private base!: RunOptions; private hour = 0;
   constructor(host: DemoHost) { this.host = host; }
@@ -28,13 +30,15 @@ export class TrickDemo {
     const clip = findDemo(id, this.options(this.base.seed, g.hour)); if (!clip || this.want !== id) return; this.id = id; this.clip = clip; this.rewind();
   }
   private async shut() {
-    if (!this.back) return; const back = this.back, g = this.host.game(); this.clip = null; g.bot = null; await this.host.swap(this.base, false); back(); this.back = null; this.host.setHour(this.hour);
+    if (!this.back) return; const back = this.back, g = this.host.game(); this.clip = null; this.fading?.cancel(); this.fading = null; g.bot = null; await this.host.swap(this.base, false); back(); this.back = null; this.host.setHour(this.hour);
   }
   private options(seed: number, hour: number): RunOptions { return { ...demoOptions(seed), map: this.base.map, weather: this.base.weather, hour }; }
-  private rewind() { const g = this.host.game(), c = this.clip!; g.restart(this.options(c.seed, g.hour)); g.bot = new DemoBot(this.id) as unknown as Game['bot']; g.freeCam = true; g.ahead(c.from); g.timeScale = 0.8; this.at = NaN; }
+  private rewind() { const g = this.host.game(), c = this.clip!; g.restart(this.options(c.seed, g.hour)); g.bot = new DemoBot(this.id) as unknown as Game['bot']; g.freeCam = true; g.ahead(Math.max(0, c.from - LEAD)); g.timeScale = SLOW; this.at = NaN; this.fade(0, 1, FADE_IN); this.ending = false; }
+  private ending = false; private fading: Animation | null = null;
+  private fade(a: number, b: number, sec: number) { this.fading?.cancel(); this.fading = this.host.game().renderer.domElement.animate(a < b ? [{ opacity: a }, { opacity: a, offset: 0.35 }, { opacity: b }] : [{ opacity: a }, { opacity: b }], { duration: sec * 1000, easing: 'ease-in-out', fill: 'forwards' }); }
   private at = NaN;
   /** After every step, before it is drawn. The game view from behind, but close and always on the rider, because the pages cover both sides. */
   tick(dt: number) {
     const g = this.host.game(), r = g.view.rider, c = g.ctx.camera; this.at = Number.isNaN(this.at) ? r.pos.x : damp(this.at, r.pos.x, 7, dt);
-    c.position.set(this.at, Math.max(r.waterY + 1.3, r.waterY + 1.9 + (r.pos.y - r.waterY) * 0.72), r.pos.z + 6.4); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z - 1); c.fov = 47; c.updateProjectionMatrix(); c.updateMatrixWorld(); if (this.clip && this.host.game().sim.t >= this.clip.to * DT) this.rewind(); }
+    c.position.set(this.at, Math.max(r.waterY + 1.3, r.waterY + 1.9 + (r.pos.y - r.waterY) * 0.72), r.pos.z + 6.4); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z - 1); c.fov = 47; c.updateProjectionMatrix(); c.updateMatrixWorld(); if (!this.clip) return; const left = this.clip.to * DT - g.sim.t; if (left <= 0) this.rewind(); else if (!this.ending && left < FADE_OUT * SLOW) { this.ending = true; this.fade(1, 0, FADE_OUT); } }
 }
