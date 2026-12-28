@@ -22,6 +22,19 @@ test('trick names combine stance, spin, flip and grab', () => {
   assert.equal(trickName(air({ flip: -2, spin: 720 })), 'Double Cork 720');
   assert.equal(trickName(air({ air: 0.4 })), '');
 });
+test('the score boost doubles everything once: tricks, near misses, and a combo banked while it runs', () => {
+  const run = (boosted: (step: number) => boolean) => { const sim = mk(), sc = new Scorer(); sim.speed = 14; const at = (k: number, f: () => void) => { sim.power = boosted(k) ? 'boost' : null; f(); };
+    at(0, () => sc.handle({ t: 'near', skin: 'log', gap: 0.3 }, sim)); at(1, () => sc.handle({ t: 'land', trick: air({ spin: 360 }) }, sim)); at(2, () => sc.handle({ t: 'near', skin: 'log', gap: 0.3 }, sim)); at(3, () => sc.handle({ t: 'land', trick: air({ spin: 360 }) }, sim));
+    const worth = sc.worth; at(4, () => { for (let i = 0; i < 400; i++) sc.tick(sim, DT); }); return { sc, worth, score: sc.s.score }; };
+  const plain = run(() => false), all = run(() => true), late = run((k) => k === 4), mid = run((k) => k === 1);
+  assert.equal(all.score, plain.score * 2); assert.equal(all.worth, plain.worth * 2);
+  assert.equal(late.score, (plain.score - 40) * 2 + 40, 'landed before, banked in time: doubled once');
+  assert.ok(mid.score > plain.score && mid.score < all.score, 'only what was landed in time');
+  for (const r of [all, late, mid]) { assert.equal(r.sc.s.maxMult, plain.sc.s.maxMult, 'combo steps stay'); assert.equal(r.sc.s.tricks, 2); assert.equal(r.sc.s.kinds, 1); }
+  const [a, b] = all.sc.done, [c, d] = plain.sc.done; assert.equal(a.pts, c.pts * 2); assert.equal(b.pts, d.pts * 2); assert.ok(d.pts < c.pts, 'repeats are still cut');
+  const sim = mk(), sc = new Scorer(); sim.speed = 14; sim.power = 'boost'; sc.handle({ t: 'land', trick: air({ spin: 360 }) }, sim); sc.handle({ t: 'fall', why: 'landing', skin: '' }, sim); assert.equal(sc.s.score, 0, 'a fall still loses the combo');
+  const jump = (p: 'boost' | null) => { const q = mk(); q.power = p; q.powerT = 99; const i = noInput(); let v = 0; for (let n = 0; n < 240 && !v; n++) { i.jump = n > 60 && n < 110; q.step(i); for (const e of q.events) if (e.t === 'pop') v = e.v; q.events.length = 0; } return v; }; assert.ok(jump(null) > 0); assert.equal(jump('boost'), jump(null), 'jumps stay the same');
+});
 test('bigger spins always pay more, repeats pay 100/75/50/25', () => {
   let last = 0; for (let d = 180; d <= 1440; d += 180) { const p = trickPoints(air({ spin: d })); assert.ok(p > last); last = p; }
   const sim = mk(), sc = new Scorer(); sim.speed = 10; const got: number[] = [];
