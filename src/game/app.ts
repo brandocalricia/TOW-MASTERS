@@ -119,7 +119,7 @@ export class App {
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
   // ---------- screens. Never more than two deep under the main menu.
-  private mount(make: Make, stage: boolean, name = '') { const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
+  private mount(make: Make, stage: boolean, name = '') { dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
   /** Replaces everything on screen. */
   show(make: Make, stage = false) { this.clear(); if (stage) this.stage.open(); this.mount(make, stage); }
   /** Opens a page over the current one. `name` is the button to return to. */

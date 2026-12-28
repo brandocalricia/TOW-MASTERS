@@ -252,5 +252,22 @@ export function quickMusic(a: App): Screen {
 
 let pop: HTMLElement | null = null;
 export function dropPopup() { pop?.remove(); pop = null; }
-/** The small pop-up in the menus when the song changes. */
-export function songPopup(ui: HTMLElement, head: string, text: string, art: string) { pop?.remove(); const e = (pop = h('div', { class: 'mp-pop', role: 'status' }, art && h('img', { src: art, alt: '' }), h('span', { class: 'mp-names' }, h('b', null, head), h('span', null, text)))); ui.append(e); setTimeout(() => e.classList.add('off'), 4200); setTimeout(() => { e.remove(); if (pop === e) pop = null; }, 4600); }
+/** Everything on the open page that must stay readable, as boxes. A 3D figure counts with the middle of its view. */
+function taken(ui: HTMLElement): DOMRect[] {
+  const out: DOMRect[] = []; for (const page of ui.querySelectorAll<HTMLElement>('.tm-screen')) { if (page.style.display === 'none') continue;
+    for (const e of page.querySelectorAll<HTMLElement>('.tm-panel,button,input,textarea,h1,h2,h3,p,img,label,.logo,.press,.foot > span,.row,.stamp,.key,.window')) { const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0) out.push(r); }
+    for (const e of page.querySelectorAll<HTMLElement>('canvas,.gap')) { const r = e.getBoundingClientRect(); if (r.width > 60 && r.height > 60) out.push(new DOMRect(r.left + r.width * 0.2, r.top, r.width * 0.6, r.height)); } }
+  return out;
+}
+const PAD = 8, hits = (l: number, t: number, w: number, h2: number, boxes: DOMRect[]) => boxes.some((r) => l < r.right + PAD && l + w > r.left - PAD && t < r.bottom + PAD && t + h2 > r.top - PAD);
+/** The small pop-up in the menus when the song changes. It only appears where nothing is under it; a full page goes without. */
+export function songPopup(ui: HTMLElement, head: string, text: string, art: string) {
+  dropPopup(); const e = (pop = h('div', { class: 'mp-pop', role: 'status' }, art && h('img', { src: art, alt: '' }), h('span', { class: 'mp-names' }, h('b', null, head), h('span', null, text)))); e.style.visibility = 'hidden'; ui.append(e);
+  const w = e.offsetWidth, t = e.offsetHeight, W = innerWidth, H = innerHeight, m = Math.round(H * 0.014), boxes = taken(ui); let at: [number, number] | null = null;
+  // along the bottom from the right, then along the top, then up the right side
+  const spots: [number, number][] = []; for (const y of [H - t - m, H - t - m * 4, m]) for (let x = W - w - m * 2; x >= m; x -= 24) spots.push([x, y]); for (let y = H - t - m; y >= m; y -= 24) spots.push([W - w - m * 2, y], [m * 2, y]);
+  for (const [x, y] of spots) if (!hits(x, y, w, t, boxes)) { at = [x, y]; break; }
+  if (!at) { dropPopup(); return; } e.style.left = at[0] + 'px'; e.style.top = at[1] + 'px'; e.style.visibility = '';
+  const [x, y] = at, look = setInterval(() => { if (pop !== e) clearInterval(look); else if (hits(x, y, w, t, taken(ui))) dropPopup(); }, 250);
+  setTimeout(() => e.classList.add('off'), 4200); setTimeout(() => { clearInterval(look); e.remove(); if (pop === e) pop = null; }, 4600);
+}
