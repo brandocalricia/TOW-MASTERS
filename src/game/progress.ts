@@ -142,7 +142,7 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   const base = PAY.scale * Math.pow(Math.max(0, st.score) / PAY.par[f.map], PAY.power);
   add('Score', `${st.score.toLocaleString('en-US')} points`, base, 'base');
   add('Coins', `${st.coins} picked up`, st.coins * PAY.coin, 'base');
-  add('Mixed it up', `${st.kinds} different tricks`, Math.min(PAY.kindMax, st.kinds) * PAY.kind);
+  add('Mixed it up', `${st.kinds} different ${st.kinds === 1 ? "trick" : "tricks"}`, Math.min(PAY.kindMax, st.kinds) * PAY.kind);
   if (first.length) add(first.length > 1 ? 'First-time tricks' : 'First-time trick', first.slice(0, 3).map((id) => trick(id)?.name ?? '').join(', ') + (first.length > 3 ? ` and ${first.length - 3} more` : ''), first.reduce((a, id) => a + PAY.firstTrick * (trick(id)?.difficulty ?? 1), 0));
   const rec = s.records[f.map];
   if (!rec) add('New map', MAPS[f.map].name, PAY.newMap);
