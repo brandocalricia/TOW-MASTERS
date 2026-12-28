@@ -5,14 +5,14 @@ All seven maps, boats, rides, rider, menus and showpieces run together on `main`
 
 | Branch | State |
 |---|---|
-| water | both rounds merged, with flow mapping |
-| sky | both rounds merged, with god rays; now cutting GPU cost |
-| machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
-| land | three rounds joined on `integ`: a scene every 128 m, night fires and lamps, pine from 1.69M to 0.48M triangles |
-| props | first round merged; second round in progress |
-| rider | first round merged; faces, hair and clothing in progress |
-| ui | first round merged; second round in progress |
-| audio | sounds, music, voices and the listening pass in progress, nothing merged yet |
+| water, land, audio, player | finished and joined |
+| ui | round 3 joined: 28 h pacing, honest loading bar, graphics change only between runs |
+| rider | round 3 joined; now boots that bend with the leg |
+| motion | weight in presses, butters, rails and grabs joined; now flips, handle passes, other rides, drivers |
+| sky | mirror, light edges, fog, ACES, soft shadows joined; now the on/off sheet and GPU cost |
+| props | monster leaps along the river, events random, joined; now the model audit |
+| machines | model audit of 18 rides and 7 boats in progress |
+| songs | 35 or more real songs per genre in progress |
 
 The lead owns `src/sim/`, `src/game/game.ts`, `src/render/camera.ts`, replay, merging, performance and the release check.
 After each merge: type check, tests, browser check, screenshots, push, live check.
@@ -37,8 +37,17 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 - World dressing on all 7 maps, seen from the ride camera: done, round 3 on `integ`. Coral is still the emptiest.
 - Sound effects at every moment that needs one, checked with the earshot listening tool: in progress (audio).
 
+- First loading screen, completely new (owner, 28 Dec 17:55), their words: "the loading screen when you first leoad into the game needs to be completely revamped rn it just looks like this which doesnt make snees it should just have the game name and what ever eles yoau think will hook people in and look the most aesthetically pleasing". Now it shows a small Pine Hollow card, map name, riding tip and building text on an empty blue page. Wanted: TOW MASTERS as the star, full-screen art with motion, a quiet progress line, no map name, no tip, no technical text, flowing straight into the title screen. Must show within a second and stay smooth while shaders build. The map card stays only for later map changes. Seen in Brave: test there too.
+- The "now playing" card covers the corner of the creator panel: move it.
+
+- Driver language with three levels (owner, 28 Dec, about 18:00), their words: "add another setting for the voice driver settings. He should be able to swear way more. Make it way more inappropriate. I'm fine with that. Give me the option. Give me 3 options. Give me a clean option, a medium, and then like super inappropriate, like saying the most out of pocket shit possible." Plan: Clean, Medium, Unhinged, in Settings under audio and as the choice on the first rider screen (replaces the on/off "clean" switch, old saves carried over). Unhinged needs many new lines of its own for every moment, not swear words added to old ones, with subtitles. No slurs or hate, nothing sexual about minors. Voices: only ElevenLabs credits already there; never buy. Balance on 28 Dec, about 18:00: 230,441 of 249,126 left. Owner: "You should be able to get the full catalog of this last voice setting for every driver in line in the game": so Unhinged covers every driver (Earl, Nigel, Roxy) and every moment, with several times more lines than now. The present 515 driver recordings and 89 rider recordings cost 18,685 credits.
+
+- Drivers (owner, 28 Dec, evening), after reading twelve sample Unhinged lines: "Even further also all the drivers should be men". So Unhinged goes clearly further than the samples in the chat. Roxy is replaced by a man: Randy, ski champion 1984 to 1989, same loud 80s energy, new body, face, hair and clothes, new male voice, all present lines recorded again in that voice (Clean and Medium too), names in menus, subtitles, credits and docs changed, old saves that chose Roxy move to Randy. Listen for three voices that are easy to tell apart.
+- Driver unlocks: all three always shown in the Play page, locked ones with plain progress ("Randy: 3 of 7 goals"), Randy at 4 goals and Nigel at 12 (were 7 and 32), a short voice clip when a driver is highlighted, also when locked.
+- Map quests clearer and fairer (owner, 28 Dec, evening), their words: "make the quests to unlock new locations easier to understand and figure out without giving them away I think u made them a little too hard at least with starter gear it's really hard and the other ones are hard to understand". Plan: every map must be openable with starter ride and boat by an average player in a few runs (prove it with bots on starter gear, map by map; lower scores, spins and the number of goals needed where they fail, first map first). Say what to do in everyday words, name the trick and its keys (link to the Trick Book), show what the named spot looks like and when it is coming up during the ride, show progress in the run. Secret places keep their mystery: hints get warmer after a few runs without finding them, never the answer. Hard goals stay as extras, never needed to open a map. Check with a fresh reader who has not seen the game that each goal is understood. Goals: src/data/goals.ts, needGoals in src/data/maps.ts; then rerun the pacing check.
+
 ## Known issues
-- Speed: pine about 20 ms of GPU time per picture on a busy Mac, even with all land hidden, so the cost is mostly elsewhere (water, reflections, rays, post). Limit 16.7, target 12.
+- Speed, measured honestly on a quiet Mac, 28 Dec 19:06, 2880x1864, pine in mist: High 14.8 ms, High with lighter clouds 13.9, Medium plus 12.3, Medium 12.0. Limit 16.7. The benchmark numbers from before (High 10.3) were wrong: five of six pictures skipped the world.
 - God rays cost about 1.2 ms against a budget of 0.6.
 - Glacier: average survival not timed again since its obstacle density was lowered.
 - GitHub Pages copy: the ripple fallback without shared memory is untested.

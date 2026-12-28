@@ -24,7 +24,12 @@ export function createPacer(target = 60) {
   };
 }
 
+/** three sends every buffer flagged as dynamic to the graphics chip again each time it is drawn, changed or not: 9 MB and 12 ms of processor time per picture here.
+ *  All our buffers say needsUpdate when they change, so the flag is taken off and only real changes travel. */
+const quiet = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if (!g) return; for (const k in g.attributes) { const a = g.attributes[k] as any, b = a.data ?? a; if (b.usage === THREE.DynamicDrawUsage) b.usage = THREE.StaticDrawUsage; } };
+
 export class Frame {
+  private ticks = 0;
   private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
   /** Smoothed GPU milliseconds: sky (tables, clouds, reflection map), picture (shadows, scene, post). Set timing = true first. skyBest and pictureBest are the lowest seen, the honest number when other programs share the GPU. Zero where the browser has no timestamps. */
   gpuTimes() { return this.times; }
@@ -46,7 +51,7 @@ export class Frame {
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; this.sky.update(view, ctx); this.mirror.render(ctx, ctx.quality.ssr); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
+    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; if (this.ticks++ % 20 === 0) ctx.scene.traverse(quiet); this.sky.update(view, ctx); this.mirror.render(ctx, ctx.quality.ssr); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
     if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
     this.counts.draws = n.drawCalls - d0; this.counts.triangles = n.triangles - t0;
   }
