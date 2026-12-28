@@ -71,5 +71,5 @@ def cat(i, c1, c2):
 cat(0, CORAL, (.03, .1, .35)); cat(1, SUN, (.02, .35, .4)); cat(2, (.35, .08, .4), CORAL)
 m = Model('item_coral')  # conch shell
 def sh(u, v): t = v * 5.2 * 2 * pi; g = math.exp(-.085 * t); a = u * 2 * pi; r = .21 * g * (1 + .16 * math.cos(t * 6)); c = .24 * g; return ((c + r * math.cos(a)) * math.cos(t), (c + r * math.cos(a)) * math.sin(t), -.3 + .85 * (1 - g) + r * 1.15 * math.sin(a))
-m.add(surf(sh, 18, 150, True), 'plain', (.9, .5, .36), rough=.35, jit=0, emis=.05, paint=lambda c: ((.95, .72, .55) if n3(c, 9) > .1 else (.8, .32, .2),)); m.add(surf(lambda u, v: (.22 + .3 * u, -.05 - .4 * (u - .2) * v, -.52 + .6 * v), 8, 10, thick=.03), 'plain', (1, .45, .4), rough=.25, emis=.08, jit=0); P.add(m, (1, .5))
+m.add(surf(sh, 18, 150, True), 'plain', (.9, .5, .36), rough=.35, jit=0, emis=.05, paint=lambda c: ((.95, .72, .55) if n3(c, 9) > .1 else (.8, .32, .2),)); P.add(m, (1, .5))
 P.save()

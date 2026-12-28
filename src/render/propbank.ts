@@ -1,7 +1,7 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
-import { attribute, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, Fn } from 'three/tsl';
-import { G } from './shared.ts';
+import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
+import { G, skyIrradiance } from './shared.ts';
 
 type N = any;
 export const LAYER_INFO: Record<string, { size: number; metal: number }> = {
@@ -75,7 +75,7 @@ const bendNormal = (grad: N[], coords: N[]): N => {
   return normalize(nv.add(o.mul(l.max(1e-20).inverseSqrt()).mul(faceDirection)));
 };
 
-export interface PropMaterialOptions { tri?: boolean; uniqueWet?: boolean }
+export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean }
 /** Colour of the rim light on each object: hazards warm, ramps and rails cool. Set mesh.userData.rim (Color). */
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 const BLACK = new THREE.Color(0, 0, 0);
@@ -113,9 +113,13 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.aoNode = tint.a.mul(tint.a);
   const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
   const lamp = base.mul(e.x).mul((G.night as N).mul(9).add(0.35)).mul(lampBoost);
-  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.16).add(0.16)).mul(tint.a));
+  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.1)).mul(tint.a));
+  if (o.ice) {
+    const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
+    const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
+    em = em.add(deep.mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
+  }
   if (causticHook.fn) em = em.add(colour.mul(causticHook.fn(positionWorld)).mul(smoothstep(1.2, 0, lp.y)));
   m.emissiveNode = em;
   return m;
 }
-void vec2;
