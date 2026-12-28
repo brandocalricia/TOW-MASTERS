@@ -15,7 +15,7 @@ const NEAR = 78, MAX = 640;
 const RIM = { solid: new THREE.Color(1.9, 0.8, 0.22), ride: new THREE.Color(0.3, 0.27, 0.2), pick: new THREE.Color(0.5, 0.45, 0.3) };
 const NONE = new THREE.Color(0, 0, 0);
 /** Line of light along ramps and rails after dark, in the colour of the lamps people use on that map. */
-const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.0385], coral: [0.0275, 0.165, 0.176], redrock: [0.198, 0.0935, 0.0275], neon: [0.198, 0.033, 0.165], glacier: [0.066, 0.149, 0.22], sunken: [0.044, 0.187, 0.11], storm: [0.198, 0.121, 0.044] };
+const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.0385], coral: [0.0275, 0.165, 0.176], redrock: [0.198, 0.0935, 0.0275], neon: [0.12, 0.018, 0.1], glacier: [0.066, 0.149, 0.22], sunken: [0.044, 0.187, 0.11], storm: [0.198, 0.121, 0.044] };
 /** Share of the soft night light (shared.ts nightFill). Coins shine by themselves. */
 const FILL = { solid: 1.05, ride: 0.95, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
@@ -99,7 +99,7 @@ export class Props implements RenderModule {
           if (near) { const sx = ctx.waterY(x + 1, i.z) - w, sz = ctx.waterY(x, i.z + 1) - w; i.roll += (sx - i.roll) * a; i.ph += (sz - i.ph) * a; } i.seen = true;
         }
         y += i.pitch; const sway = i.tilt ? 0.035 * Math.sin(t * 1.3 + f.variant) : 0;
-        if (f.skin === 'spout') i.ph = i.roll = 0; if (f.skin === 'mine' && this.dark > 0.02 && dd < 110 && dd > -4) this.glow.put(x, y + 1.25, i.z, 3.4, 4, this.dark * Math.min(1, (110 - dd) / 25)); // its lamp: a floating mine sits so low that the swell hides the rest
+        if (f.skin === 'spout') i.ph = i.roll = 0; if (f.skin === 'mine' && this.dark > 0.02 && dd < 110 && dd > -4) this.glow.put(x, y + 1.25, i.z, 2.7, 4, this.dark * Math.min(1, (110 - dd) / 25)); // its lamp: a floating mine sits so low that the swell hides the rest
         e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
         if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
