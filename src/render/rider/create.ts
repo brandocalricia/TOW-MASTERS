@@ -5,7 +5,7 @@ import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
 import { A, IRIS, TEETH, bakeAtlas, clothUV, type Atlas, type Stamp } from './atlas.ts';
 import { rgb, shellsFor, type Shell } from './garments.ts';
-import { buildHair, hairTexture } from './hair.ts';
+import { bodyFur, buildHair, hairTexture } from './hair.ts';
 import { bodyMaterial, gearMaterial, hairMaterial, makeUniforms, type RiderUniforms } from './materials.ts';
 import { Mesher } from './mesher.ts';
 import { loadPack } from './load.ts';
@@ -29,6 +29,7 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const pos = m.positions(s); relax(m, pos, s);
   const geo = m.geometry(s, pos), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, shells, stamps, opt.reuse?.atlas);
   const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.45 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
+  if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
   // skeleton: every rest rotation is the identity, so bones are just positions
