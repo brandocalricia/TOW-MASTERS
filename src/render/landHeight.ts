@@ -116,9 +116,9 @@ const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 export function columns(land: Land['biome']['land']): { bed: number[]; near: number[]; outer: number[] } {
   const bed = [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
   const wall = land === 'canyon' || land === 'ice'; let step = land === 'quay' ? 0.65 : 0.5; const reach = land === 'canyon' ? 330 : land === 'ice' ? 260 : 210;
-  while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.05 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
+  while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.3 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
   while ((near.length + bed.length - 1) % 4) near.push(near[near.length - 1] + step);
-  let q = near[near.length - 1] - 6, s = wall ? 12 : 8; while (q < 3300) { outer.push(q); q += s; s = Math.min(70, s * 1.028); } while ((outer.length - 1) % 4) { outer.push(q); q += s; }
+  let q = near[near.length - 1] - 6, s = wall ? 13 : 10; while (q < 3300) { outer.push(q); q += s; s = Math.min(90, s * 1.036); } while ((outer.length - 1) % 4) { outer.push(q); q += s; }
   return { bed, near, outer };
 }
 export { clamp, rnd2 };

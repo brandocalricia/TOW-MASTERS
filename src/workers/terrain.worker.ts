@@ -7,7 +7,7 @@ export function blockSpec(land: Land['biome']['land'], k: BlockKind): BlockSpec 
   const c = columns(land), every = (a: number[], n: number) => a.filter((_, i) => i % n === 0), all = [...c.bed.map((b) => -b), ...c.near], rows = land === 'canyon' || land === 'ice' ? 112 : 96;
   if (k < 3) return { len: 128, rows: rows >> k, cols: every(all, 1 << k), bed: c.bed };
   if (k === 3) return { len: 512, rows: 64, cols: c.outer, bed: c.bed };
-  const n4 = every(all, 4); return { len: 512, rows: 32, cols: [...every(n4.slice(0, -1), land === 'canyon' ? 1 : 2), ...every(c.outer, 2)], bed: c.bed };
+  const n4 = every(all, 4); return { len: 512, rows: 24, cols: [...every(n4.slice(0, -1), land === 'canyon' ? 1 : 2), ...every(c.outer, 2)], bed: c.bed };
 }
 /** Vertices per block: both sides, plus a skirt on every edge. */
 export const blockVerts = (s: BlockSpec) => 2 * (s.rows + 3) * (s.cols.length + 2);

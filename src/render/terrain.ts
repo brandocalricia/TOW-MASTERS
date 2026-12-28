@@ -3,9 +3,9 @@ import * as THREE from 'three/webgpu';
 import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { BIOMES, type Biome } from '../data/biomes.ts'; import { MAPS } from '../data/maps.ts';
 import { Land } from './landHeight.ts'; import { bandTexture, landMaterial, landU, type LandTextures } from './landMaterial.ts'; import { blockIndex, blockSpec, blockVerts, type BlockKind } from '../workers/terrain.worker.ts';
 
-interface Slot { mesh: THREE.Mesh; kind: BlockKind; d0: number; busy: boolean }
+interface Slot { mesh: THREE.Mesh; kind: BlockKind; d0: number; busy: boolean; shown: boolean }
 interface Cell { d0: number; cur: Slot | null; want: number }
-const AHEAD = 8800, FINE = 2560, url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
+const AHEAD = 8800, FINE = 1536, url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export interface PlantMsg { d0: number; outer: boolean; trees: Float32Array; small: Float32Array; rocks: Float32Array }
 /** Texture arrays shared by the ground, boulders and ruins. */
 export class LandHost {
@@ -23,7 +23,7 @@ export class LandHost {
       }
       b.layers!.forEach((l, i) => { this.workers[i % n].postMessage({ t: 'image', id: i, url: url(l[0] + '_c.webp') }); this.workers[(i + 1) % n].postMessage({ t: 'image', id: i + 5, url: url(l[0] + '_n.webp') }); });
     });
-    const arr = (px: Uint8Array, srgb: boolean) => { const t = new THREE.DataArrayTexture(px as any, size, size, 5); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    const arr = (px: Uint8Array, srgb: boolean) => { const t = new THREE.DataArrayTexture(px as any, size, size, 5); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
     const half = new Uint16Array(macro!.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(macro![i]);
     const mt = new THREE.DataTexture(half, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 4; mt.needsUpdate = true;
     this.tex = { col: arr(col, true), nrm: arr(nrm, false), macro: mt, bands: bandTexture() };
@@ -40,16 +40,16 @@ export class Terrain implements RenderModule {
   constructor(host: LandHost) { this.host = host; }
   async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return;
-    const pool = [5, 11, 22, 8, 21];
+    const pool = [4, 9, 14, 6, 22];
     for (let k = 0; k < 5; k++) { const s = blockSpec(b.land, k as BlockKind); this.sizes[k] = blockVerts(s); this.index[k] = new THREE.BufferAttribute(blockIndex(s), 1); this.mats[k] = landMaterial(b, this.host.tex, k, this.caustics); for (let i = 0; i < pool[k]; i++) this.grow(k as BlockKind); }
-    this.plan(-ctx.camera.position.z, true); await this.host.settled(); this.take(1e9);
+    this.plan(-ctx.camera.position.z, true); await this.host.settled(); this.take(1e9); for (const p of this.pools) for (const s of p) s.mesh.visible = s.shown;
   }
   private grow(k: BlockKind): Slot {
     const g = new THREE.BufferGeometry(), n = this.sizes[k], add = (name: string, a: any, i: number, norm = false) => { const t = new THREE.BufferAttribute(a, i, norm); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, t); };
     add('position', new Float32Array(n * 3), 3); add('morph', new Float32Array(n * 3), 3); add('nrm', new Int16Array(n * 4), 4, true); add('aux', new Uint8Array(n * 4), 4, true); g.setIndex(this.index[k]); g.boundingSphere = new THREE.Sphere(); g.boundingBox = new THREE.Box3();
-    const mesh = new THREE.Mesh(g, this.mats[k]); mesh.visible = false; mesh.receiveShadow = k < 2; mesh.matrixAutoUpdate = false; mesh.name = 'land' + k; this.group.add(mesh); const s = { mesh, kind: k, d0: 0, busy: false }; this.pools[k].push(s); return s;
+    const mesh = new THREE.Mesh(g, this.mats[k]); mesh.visible = false; mesh.receiveShadow = k < 2; mesh.matrixAutoUpdate = false; mesh.name = 'land' + k; mesh.renderOrder = [3, 5, 7, 9, 10][k]; this.group.add(mesh); const s = { mesh, kind: k, d0: 0, busy: false, shown: false }; this.pools[k].push(s); return s;
   }
-  private free(s: Slot | null) { if (s) { s.busy = false; s.mesh.visible = false; } }
+  private free(s: Slot | null) { if (s) { s.busy = false; s.shown = s.mesh.visible = false; } }
   /** Which blocks should exist for a camera at distance d. */
   private plan(d: number, all = false) {
     const b0 = Math.floor((d - 420) / 512), b1 = Math.floor((d + AHEAD) / 512), f1 = Math.floor((d + FINE) / 512);
@@ -79,12 +79,15 @@ export class Terrain implements RenderModule {
   private show() {
     for (const [b, c] of this.outer) {
       let ready = c.cur !== null; const fine = c.cur?.kind === 3; if (fine) for (let i = 0; i < 4; i++) if (!this.near.get(b * 4 + i)?.cur) ready = false;
-      if (c.cur) c.cur.mesh.visible = ready || !fine; for (let i = 0; i < 4; i++) { const n = this.near.get(b * 4 + i); if (n?.cur) n.cur.mesh.visible = fine; }
+      if (c.cur) c.cur.shown = ready || !fine; for (let i = 0; i < 4; i++) { const n = this.near.get(b * 4 + i); if (n?.cur) n.cur.shown = fine; }
     }
   }
+  private look = new THREE.Vector3();
+  /** Blocks entirely behind the camera are not drawn. */
+  private hideBehind(cam: THREE.Camera, d: number) { cam.getWorldDirection(this.look); const f = -this.look.z, on = Math.abs(f) > 0.55; for (const p of this.pools) for (const s of p) if (s.busy) { const l = s.kind < 3 ? 128 : 512; s.mesh.visible = s.shown && !(on && (f > 0 ? s.d0 + l < d - 12 : s.d0 > d + 12)); } }
   update(_v: View, ctx: Ctx) {
     if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
-    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.rush > 0 ? 8 : 1);
+    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.rush > 0 ? 8 : 1); this.hideBehind(ctx.camera, d);
   }
   reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); this.rush = 90; } this.lastKey = NaN; }
   /** Triangles and draws right now. */
