@@ -105,7 +105,7 @@ export class App {
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
     // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
-    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 22 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
+    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
   }
   /** Puts a changed Automatic level into the picture. */
   private async settleQuality() {
@@ -205,7 +205,7 @@ export class App {
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (this.want !== null && (calm || this.want > this.autoRung + this.eased)) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } /* lighter at every restart, better only from the results */ const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
