@@ -21,7 +21,7 @@ const none = (when: string, why: string, by?: Moment['by']): Moment => ({ when, 
 const BIG = 'splashBig1 splashBig2 splashBig3', MID = 'splashMid1 splashMid2 splashMid3', SMALL = 'splashSmall1 splashSmall2 plop1 plop2 plop3', WH = 'whoosh1 whoosh2 whoosh3 wh1 wh2 wh3 wh4', THUD = 'drop1 drop2 drop3', SLAP = 'slapA slapB slapC';
 
 /** Everything the simulation reports. */
-export const EVENTS: Record<SimEvent['t'] | 'monster', Moment> = {
+export const EVENTS: Record<SimEvent['t'], Moment> = {
   pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.42, { k: 0.5, r: 0.8, j: 0.1, rk: 0.12 }), L(THUD, 0.3, { k: 0.6, r: 1.1, j: 0.1 }), L(SMALL, 0.35, { k: 0.4, j: 0.12, d: 0.03 }), L('whLow1 whLow2', 0.3, { k: 1, j: 0.08, min: 0.45, d: 0.02 })),
   takeoff: M('Rider leaves the water without a jump, or off a ramp', 'soft air', L('whAir1 whAir2', 0.3, { k: 0.6, j: 0.1 })),
   land: M('Rider comes down', 'depends on the ride, see "Rides"; the grade adds its own layer', L(SLAP, 0.3, { k: 0.75, r: 0.95, rk: 0.25, j: 0.08 })),

@@ -34,7 +34,7 @@ const music = new Music(), dir = new Director(); let subtitles = true;
 let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
-let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
+let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
 const warned = new Set<number>(); const pianoBufs: AudioBuffer[] = [];
 const now = () => core?.c.currentTime ?? 0, rnd = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -92,7 +92,7 @@ export const audio = {
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void getPack(r.driver); if (!riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     if (r.ride === 'piano' && !pianoBufs.length) PIANO_ROOTS.forEach((m, i) => setTimeout(() => { pianoBufs[i] = pianoNote(k, m); }, 30 * i));
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
-    fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; lostNow = false;
+    fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;
   },
   /** Call when leaving a run for a menu, not at the fall itself: the splash and the driver's joke come after it. A line being spoken finishes. */
   stopRun(): void { run = null; loops?.stop(); under = 0; if (core) { if (!paused) core.muffle(0); music.mix(0, false, 0, false, paused); } },
@@ -127,6 +127,9 @@ export const audio = {
     // far away: birds of prey, ice, ships, thunder
     if ((farT -= dt) <= 0) { farT = 14 + rnd() * 24; const f = FAR[run.map]; if (f?.length) { const [n, h, w] = pick(f), away = Math.abs(((v.hour - h + 36) % 24) - 12); if (away <= w) play(NEAR[n], 0.5, rnd() * 1.6 - 0.8, 1, 'ambience', 0.7); } }
     if (/storm|squall|drylightning|downpour/.test(v.weather) && t - thunderOutside > 60 && (thunderT -= dt) <= 0) { thunderT = 9 + rnd() * 18; this.thunder(0.3 + rnd() * 0.7, false); }
+    // showpieces that roar while they are near, the monster roaring on
+    if (sim && loops) for (const f of sim.world.features) { if (f.d > sim.d + 150) break; if (f.kind === 'show' && f.skin === 'waterfall') this.near('waterfall', Math.abs(f.d - sim.d), 0); }
+    if (chasing && (roarT -= dt) <= 0) { roarT = 5 + rnd() * 5; this.cue('monster:roar', 0.6, rnd() - 0.5); }
     // combo paid out
     if (score.mult > lastMult) { if (score.mult > 1) play(GAME.step, 0.5, 0, HALF ** STEP[Math.min(STEP.length - 1, score.mult - 2)], 'effects', 1, 0.12); }
     else if (score.mult === 0 && lastMult > 0) { if (lostNow) { if (lastMult > 1) play(GAME.lost); } else if (lastMult > 1 && r.mode !== 'fall') play(GAME.bank, clamp(lastMult / 10)); } lastMult = score.mult; lostNow = false;
@@ -171,7 +174,8 @@ export const audio = {
       case 'fall': { const fly = sim ? Math.max(0.3, (2 * sim.fallV.y) / 10.6) : 0.75; cheerT = -9; if (e.why === 'solid') { play(SOLIDS[e.skin as keyof typeof SOLIDS] ?? SOLIDS.rock, 1, pan); shout('hit', 1, 1); } else { play(FALLS[e.why], 0.8); shout('scream', 0.85, 0.95); } if (piano) { for (const m of [36, 37, 42, 43, 48]) key(m, 0.6); for (let i = 0; i < 9; i++) key(84 - i * 5, 0.3, 0.1 + i * 0.05); }
         talk(('fall:' + e.why) as LineTag, fly + 0.35); break; }
       case 'respawn': lastTrick = t; play(M); shout('up', 0.5, 0.9, 0.2); talk('respawn', 0.9); break;
-      default: { play(M); const x = e as unknown as { t: string; phase?: string }; if (x.t === 'monster' && x.phase) { this.cue('monster:' + x.phase); if (x.phase !== 'end') talk(x.phase === 'chase' ? 'monsterfight' : 'monster', 1.2); } }
+      case 'monster': this.cue('monster:' + e.phase); roarT = 5; chasing = e.phase === 'chase'; if (e.phase !== 'end') talk(e.phase === 'chase' ? 'monsterfight' : 'monster', 1.2); break;
+      default: play(M);
     }
   },
   /** Any moment of src/audio/soundmap.ts by name: 'goal', 'game:replayin', 'event:breach', 'show:slot', 'monster:roar', 'near:duck' ... strength 0..1, pan -1..1. */
