@@ -161,3 +161,6 @@ body { background: var(--ink); }
 .benchpage .testing .bar, .load .bar { position: relative; overflow: hidden; } .benchpage .testing .bar::after, .load .bar::after { content: ''; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); animation: tm-sheen 1.3s linear infinite; } @keyframes tm-sheen { from { transform: translateX(-100%); } to { transform: translateX(430%); } }
 .sets .names .row { gap: .3rem; }
 [data-big] .sets .card h2 { display: none; } [data-big] .sets .card { padding-top: 0; padding-bottom: 0; } .sets .slide.exact::after { content: ''; position: absolute; inset: 0 -.6rem; }
+.load .step { margin: .8rem 0 0; min-height: 1.6rem; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+/* Large text: no room for the rider on the results page, so the two sheets take it all. */
+[data-big] .results .gap { display: none; } [data-big] .results .sum { flex: 1 1 58%; } [data-big] .results .pay { flex: 1 1 42%; }

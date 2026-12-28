@@ -36,6 +36,9 @@ import { cover } from '../ui/covers.ts';
 
 /** Every rider wears at least shorts. */
 export function decent(l: RiderLook): RiderLook { const o = l.outfit; if (!o.full && !o.suit && !o.bottom) o.bottom = { id: 'boardshorts', c: [...outfit('boardshorts')!.colors] }; return l; }
+const IDLE = () => {};
+/** What the loading screen says while each part is made. */
+const BUILDING: Record<string, string> = { land: 'Raising the shore', water: 'Filling the lake', props: 'Setting out the ramps and rails', shows: 'Putting up the big sights', areas: 'Hiding a few secrets', wildlife: 'Waking the ducks', events: 'Planning some surprises', monster: 'Feeding something very big', boat: 'Fuelling the boat', rider: 'Getting your rider dressed', driver: 'Calling the driver' };
 export type State = 'boot' | 'menu' | 'run' | 'wipeout' | 'replay' | 'results' | 'paused' | 'loading';
 export interface RunKind { free?: boolean; trick?: string; tutorial?: boolean }
 type Make = (a: App) => Screen;
@@ -68,9 +71,12 @@ export class App {
   }
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: 3 + Math.floor(Math.random() * 500), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
   private readonly links = new SoundLinks();
-  private async loadMap(o: RunOptions, progress: (share: number) => void = () => {}) {
-    const g = this.game, total = Math.max(1, g.set.length + 1), t = setInterval(() => progress(g.modules.length / total), 60);
-    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1); } finally { clearInterval(t); }
+  private async loadMap(o: RunOptions, progress: (share: number, what: string) => void = IDLE) {
+    const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
+    // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
+    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || !this.mapKey) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
+    const t = progress === IDLE ? 0 : window.setInterval(step, 60);
+    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
   }
 
   // ---------- graphics on Automatic

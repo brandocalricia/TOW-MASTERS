@@ -88,9 +88,9 @@ export function results(a: App): Screen {
       h('div', { class: 'btns', style: 'margin-top:1rem' }, again, go('play', 'Change map or ride', () => a.go('play', play(false))), go('garage', 'Garage', () => a.go('garage', garage, true)), go('menu', 'Menu', () => a.toMenu()))),
     h('div', { class: 'gap' }), h('div', { class: 'pay tm-panel yellow' }, h('h2', null, 'Payslip'), h('div', { class: 'scroll', style: 'flex:1;margin-top:.5rem' }, p.lines.map((l) => h('div', { class: 'line ' + l.kind }, h('b', null, l.label), h('span', { class: 'note' }, l.note), h('b', null, l.amount < 0 ? `−${num(-l.amount)}` : num(l.amount))))), h('div', { class: 'total' }, h('h2', null, 'Total'), tot), o && h('p', { style: 'margin-top:.6rem' }, h('b', null, o.price <= s.bucks ? 'You can buy: ' : `${num(o.price - s.bucks)} short of: `), o.name.replace(/ (engine|ballast|tower|hull) (\d)/, (_m, k, n) => `, ${k} level ${n}`)))), foot(['Enter', 'Ride again'], ['← →', 'Move'], ['Esc', 'Menu'])) };
 }
-export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number) => void } {
+export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number, what: string) => void } {
   const tips = ['Cut far out before you cut back in. The rope does the rest.', 'Let go of the jump at the very top of the wake.', 'Arrow keys on the water keep a combo alive.', 'Change maps now and then. It pays better.', 'Finish turns late for a perfect landing.', 'A full Flow meter means a signature trick is ready.'];
-  const bar = h('i'), m = MAPS[map]; return { el: h('div', { class: 'load' }, h('div', { class: 'in' }, h('img', { src: poster(map), alt: '' }), h('h2', null, m.name), h('div', { class: 'big' }, tips[Math.floor(Math.random() * tips.length)]), h('div', { class: 'bar' }, bar))), set: (k) => { bar.style.transform = `scaleX(${k})`; } };
+  const bar = h('i'), what = h('p', { class: 'step' }), m = MAPS[map]; let top = 0; return { el: h('div', { class: 'load' }, h('div', { class: 'in' }, h('img', { src: poster(map), alt: '' }), h('h2', null, m.name), h('div', { class: 'big' }, tips[Math.floor(Math.random() * tips.length)]), h('div', { class: 'bar' }, bar), what)), set: (k, t) => { top = Math.max(top, k); bar.style.transform = `scaleX(${top})`; if (what.textContent !== t) what.textContent = t; } };
 }
 
 // ---------- goals and secrets
