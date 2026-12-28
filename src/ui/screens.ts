@@ -73,7 +73,7 @@ export const replay = (name: string, pts: number) => (_a: App): Screen => ({ nam
 export function results(a: App): Screen {
   const p = a.payout!, st = a.tracker.f.stats, s = a.save, again = btn('Ride again', () => a.restart(), 'main'), o = a.v.nextBuy ? bestNextBuy(s) : null, unit = String(a.v.units);
   const fact = (l: string, v: string, best = false) => h('div', null, sub(l), h('b', null, v, best && [' ', h('span', { class: 'stamp' }, 'New best')])), tot = h('span', { class: 'bucks', style: 'font-size:2.6rem' }), T = p.total;
-  a.stage.offset = 0.055; void a.stage.show({ kind: 'rider', look: a.look(), secret: s.pick.rider || undefined, cheer: p.record.score || p.goals.length || p.unlocks.length ? 3 : 0 });
+  a.stage.offset = 0.055; if (Number(a.v.text) <= 1.1) void a.stage.show({ kind: 'rider', look: a.look(), secret: s.pick.rider || undefined, cheer: p.record.score || p.goals.length || p.unlocks.length ? 3 : 0 });
   let t0 = 0; const count = (t: number) => { t0 ||= t; const k = a.v.calm ? 1 : Math.min(1, (t - t0) / 650); tot.replaceChildren(icon('buck'), num(T * k)); if (k < 1 && tot.isConnected || !t0) requestAnimationFrame(count); }; tot.append(icon('buck'), '0'); requestAnimationFrame(count);
   if (p.unlocks.length || p.goals.length) audio.ui('unlock');
   const go = (id: string, t: string, f: () => void) => btn(t, f, '', { 'data-go': id });
