@@ -1,12 +1,12 @@
 // Twelve everyday things a player does with the music, with real clicks and keys, counted. Proves that the queue plays in exactly the order shown.
 // node tests/browser/music.ts [port] [picture folder] [width] [height] [text size]
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { newSave, SAVE_KEY } from '../../src/game/save.ts';
 import { fakeTracks } from '../music-fixture.ts';
 const [port = '5210', dir = '.scratch/shots', w = '1440', hh = '900', text = '1'] = process.argv.slice(2); mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), c = await b.newContext({ viewport: { width: +w, height: +hh } }), p = await c.newPage(); p.setDefaultTimeout(30000);
-const bad: string[] = [], asked: string[] = [], REAL: Record<string, string> = { house: 'house/slampe.m4a', surf: 'surf/surf-shimmy.m4a', punk: 'punk/flesh-and-blood.m4a', hiphop: 'house/slampe.m4a', rock: 'punk/flesh-and-blood.m4a', reggae: 'surf/surf-shimmy.m4a' }, broken = new Set<string>(); let down = false;
+const bad: string[] = [], asked: string[] = [], LIB = JSON.parse(readFileSync('public/music/tracks.json', 'utf8')) as { genre: string; file: string }[], REAL: Record<string, string> = Object.fromEntries(['house', 'surf', 'punk', 'hiphop', 'rock', 'reggae'].map((g) => [g, (LIB.find((x) => x.genre === g) ?? LIB[0]).file])), broken = new Set<string>(); let down = false;
 p.on('pageerror', (e) => bad.push('error: ' + e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) bad.push('console: ' + m.text().slice(0, 300)); });
 const save = newSave(); save.flags = { tutorial: true, intro: true }; save.settings = { text }; save.binds = {};
 await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem(k, v); } (window as any).__tmNoFocus = true; }, [SAVE_KEY, JSON.stringify(save)]);
