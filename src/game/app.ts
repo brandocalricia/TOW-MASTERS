@@ -295,7 +295,7 @@ export class App {
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }
   /** Spray colour goes to the water, softer lightning to the sky. Two-colour sprays drift between their colours. */
-  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } if (s.style === 'cycle') c.setHSL((this.game.view.time * 0.12) % 1, 0.95, 0.62); if (s.style) c.multiplyScalar(1 + (G.night.value as number) * (s.style === 'glow' ? 5 : 2)); }
+  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } if (s.style === 'cycle') c.setHSL((this.game.view.time * 0.12) % 1, 0.95, 0.62); if (s.style) c.multiplyScalar(1 + (G.night.value as number) * (s.style === 'glow' ? 2.6 : 1.2)); }
   private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {

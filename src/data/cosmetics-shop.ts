@@ -34,7 +34,7 @@ export const SPRAYS: ShopItem[] = [
   spray('cash', 'Liquid Assets', 2800, 0xffd75a, 'Money well spent, literally.'),
   spray('rainbow', 'Full Rainbow', 3200, 0xff5fa8, 'Every colour, one after the other.', 0x37d5ff, 'cycle', 'legendary'),
   spray('raspberry', 'Blue Raspberry', 820, 0x4a86ff, 'Your tongue will know.'),
-  spray('ink', 'Squid Ink', 1300, 0x3a3450, 'The squid said it was fine.'),
+  spray('ink', 'Squid Ink', 1300, 0x4a22b8, 'The squid said it was fine.'),
   spray('cotton', 'Cotton Candy', 1700, 0xff9ad2, 'Two flavours, no calories.', 0x8fd4ff),
   spray('toxic', 'Do Not Drink', 2100, 0xa6ff2e, 'Shines in the dark, which is worrying.', undefined, 'glow'),
   spray('plankton', 'Night Swim', 2400, 0x35ffd8, 'Lights up after sunset.', 0x3a8dff, 'glow'),
