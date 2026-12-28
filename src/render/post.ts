@@ -65,7 +65,7 @@ export class Post {
     }
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = (taau as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
-    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(img.rgb.mul(ev()).min(9), 1), 0.055, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
+    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(img.rgb.mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
     this.pipeline.outputNode = Fn(() => {
       const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { drop.assign((lensDrops as N)(at, this.aspect, G.lensWet)); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
       const px = vec2(1).div(vec2(img.size())), e = ev().toVar();

@@ -87,7 +87,7 @@ export class Sky {
     this.light.target.position.copy(G.focus.value); this.light.position.copy(G.focus.value).addScaledVector(G.sunDir.value, 100); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
     this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.place(ctx.camera);
     const C = G.sunColor.value, g = d.def.ground, e = (Math.max(0.05, G.sunDir.value.y) / Math.PI) * 1, amb = 0.22 * (1 - d.night) + 0.012; this.ground.value.setRGB(g[0] * (C.r * e + amb), g[1] * (C.g * e + amb), g[2] * (C.b * e + amb));
-    this.gloom.value = w.gloom; const n = 0.6 + 0.4 * d.night; this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(n * d.night); this.city.value = d.def.city * d.night;
+    this.gloom.value = w.gloom; const low = Math.max(0, 1 - Math.abs(d.sun.y + 0.06) / 0.14); this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(d.night + low * 1.6); this.city.value = d.def.city * d.night;
     this.discSun.value.copy(C).multiplyScalar(d.sun.y > -0.07 ? 26 / Math.max(0.05, w.sun) : 0);
     this.clouds.update(d, ctx.camera.position, v.dt); this.nights.update(d, v.dt, ctx.camera.position);
   }

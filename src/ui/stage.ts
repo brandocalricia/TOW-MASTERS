@@ -3,11 +3,12 @@ import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Game, type ModuleSet } from '../game/game.ts';
 import { DemoBot, demoOptions, findDemo, type DemoClip } from '../game/demo.ts';
-import { GreyWater } from '../render/greybox.ts';
 import { boat as boatDef, ride as rideDef, type BoatId, type RideId } from '../data/gear.ts';
 import type { Levels } from '../game/save.ts';
 import { loadout } from '../game/loadout.ts';
 import { damp } from '../core/rng.ts';
+import type { Ctx, RenderModule, View } from '../render/types.ts';
+import type { RiderLook } from '../data/look.ts';
 
 // Finished models are picked up as soon as their files exist; until then plain shapes stand in.
 const RIDE_FILES = import.meta.glob('../render/rides.ts') as Record<string, () => Promise<any>>;
@@ -36,7 +37,14 @@ function greyRide(id: RideId): THREE.Group {
 }
 function greyBoat(id: BoatId): THREE.Group { const d = boatDef(id), g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, -d.len * 0.1); s.quadraticCurveTo(d.beam * 0.42, -d.len * 0.42, 0, -d.len / 2); s.quadraticCurveTo(-d.beam * 0.42, -d.len * 0.42, -d.beam / 2, -d.len * 0.1); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 4 }).rotateX(Math.PI / 2).translate(0, 0.9, 0), std(0xeef2ee, 0.25)); m.castShadow = true; g.add(m); return g; }
 
-export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | { kind: 'rider'; wear: string } | null;
+/** A small patch of studio water: the real wave and wake heights on a coarse grid, smooth shading. */
+class StudioWater implements RenderModule {
+  private g = new THREE.PlaneGeometry(26, 40, 44, 60).rotateX(-Math.PI / 2); private m = new THREE.Mesh(this.g, new THREE.MeshPhysicalNodeMaterial({ color: 0x0f7f8e, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 })); private far = new THREE.Mesh(new THREE.RingGeometry(12, 160, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: 0x2f9aa6, roughness: 0.5 })); private x0 = Float32Array.from(this.g.attributes.position.array);
+  async init(ctx: Ctx) { this.m.frustumCulled = this.far.frustumCulled = false; this.m.receiveShadow = true; ctx.scene.add(this.m, this.far); }
+  update(v: View, ctx: Ctx) { const p = this.g.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array, b = this.x0, sx = 26 / 44, sz = 40 / 60, ox = Math.round(v.rider.pos.x / sx) * sx, oz = Math.round((v.rider.pos.z - 9) / sz) * sz; for (let i = 0; i < a.length; i += 3) { a[i] = b[i] + ox; a[i + 2] = b[i + 2] + oz; a[i + 1] = ctx.waterY(a[i], a[i + 2]); } p.needsUpdate = true; this.g.computeVertexNormals(); this.far.position.set(ox, -0.25, oz); }
+  dispose() { this.m.removeFromParent(); this.far.removeFromParent(); this.g.dispose(); }
+}
+export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | { kind: 'rider'; look: RiderLook; secret?: string } | null;
 export class Stage {
   active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private room = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
   private spin = 0.6; private vel = 0; private pitch = 0.2; private dist = 4; private want = 4; private target = 0.3; private ty = 0.3; private drag = false; private dispose: (() => void) | null = null; private tone: THREE.ToneMapping = THREE.NoToneMapping;
@@ -59,7 +67,7 @@ export class Stage {
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
     try {
-      if (w.kind === 'trick' || w.kind === 'rider') { await this.showTrick(w.kind === 'trick' ? w.id : 'nosepress', t); return; }
+      if (w.kind === 'trick' || w.kind === 'rider') { this.clear(); if (w.kind === 'trick') await this.showTrick(w.id, t); else await this.showTrick('indy', t, w.look, w.secret ?? null, true); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
       if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3().setFromObject(o.g), size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = Math.max(size.x, size.y * 1.3, size.z);
@@ -68,18 +76,20 @@ export class Stage {
   }
   private clear() { this.dispose?.(); this.dispose = null; this.holder.clear(); }
   private async ride(id: RideId, graphic: string) { const m = await mod(RIDE_FILES); if (m?.loadRide) try { const list = m.BOARD_GRAPHICS as { id: string }[] | undefined, n = Math.max(0, Number(graphic) || 0), g: THREE.Group = await m.loadRide(id, n && list ? { graphic: list[n % list.length].id } : {}); return { g, done: () => g.userData.dispose?.() }; } catch (e) { console.warn('ride model missing', id, String(e).slice(0, 120)); } return { g: greyRide(id), done() {} }; }
-  private async boat(id: BoatId, levels: Levels) {
-    const m = await mod(BOAT_FILES);
-    if (m?.Boat) try { const g = new THREE.Group(), q = this.demoGame(), b = new m.Boat({ id, levels }); await b.init({ ...q.ctx, scene: g }); return { g, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); }
-    return { g: greyBoat(id), done() {} };
+  private async boat(id: BoatId, levels: Levels) { const m = await mod(BOAT_FILES); if (m?.makeBoat) try { const b = await m.makeBoat({ id, levels }); return { g: b.group as THREE.Group, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); } return { g: greyBoat(id), done() {} }; }
+  private demoKey = ''; private front = false; private queue: Promise<void> = Promise.resolve();
+  /** The little world for demos: made once, its rider and boat swapped when the player's choice changes. */
+  private async demoGame(seed: number, look: RiderLook | null, secret: string | null): Promise<Game> {
+    const key = JSON.stringify([look, secret, loadout.rope, loadout.graphic, loadout.boat, loadout.levels]), keep = { look: loadout.look, secret: loadout.secret, ride: loadout.ride }; let g = this.demo;
+    if (g && key === this.demoKey) return g; loadout.look = look; loadout.secret = secret; loadout.ride = 'proboard';
+    try {
+      if (!g) { g = this.demo = new Game(this.r, [{ name: 'water', make: () => new StudioWater() }, ...this.set.filter((x) => x.name === 'boat' || x.name === 'rider')]); await g.load(demoOptions(seed)); g.freeCam = true; const s = g.ctx.scene; s.background = new THREE.Color(0x8fd6e0); s.environment = this.scene.environment; s.environmentIntensity = 0.55; s.fog = new THREE.Fog(0x8fd6e0, 28, 90); const sun = new THREE.DirectionalLight(0xfff0d0, 3.4); sun.position.set(20, 30, 10); s.add(sun, new THREE.HemisphereLight(0xe2f6ff, 0x2a6f86, 1.4)); }
+      else for (const x of g.set) if (x.name !== 'water') { const n = g.modules.findIndex((m) => m.name === x.name), m = x.make(); await m.init(g.ctx); g.modules[n].m.dispose(); g.modules[n] = { name: x.name, m }; }
+      this.demoKey = key;
+    } finally { Object.assign(loadout, keep); } return g;
   }
-  private demoGame(): Game { return (this.demo ??= new Game(this.r, [{ name: 'water', make: () => new GreyWater() }, ...this.set.filter((x) => x.name === 'boat' || x.name === 'rider')])); }
-  private async showTrick(id: string, t: number) {
-    const c = findDemo(id), g = this.demoGame(); if (!c) return; if (!g.modules.length) {
-      await g.load(demoOptions(c.seed)); g.freeCam = true; const s = g.ctx.scene; s.background = new THREE.Color(0x8fd6e0); s.environment = this.scene.environment; s.environmentIntensity = 0.5; s.fog = new THREE.Fog(0x8fd6e0, 30, 75);
-      const sun = new THREE.DirectionalLight(0xfff0d0, 3.2); sun.position.set(20, 30, 10); s.add(sun, new THREE.HemisphereLight(0xe2f6ff, 0x2a6f86, 1.6));
-    }
-    if (t !== this.ticket) return; this.trick = id; this.clip = c; this.rewind(); this.demoOn = true;
+  private showTrick(id: string, t: number, look: RiderLook | null = loadout.look, secret: string | null = loadout.secret, front = false): Promise<void> {
+    return (this.queue = this.queue.then(async () => { if (t !== this.ticket) return; const c = findDemo(id); if (!c) return; await this.demoGame(c.seed, look, secret); if (t !== this.ticket) return; this.trick = id; this.clip = c; this.front = front; this.rewind(); this.demoOn = true; }).catch((e) => { this.error = String(e); console.error('stage', e); }));
   }
   /** Plays silently up to the start of the clip, then lets it run in view. */
   private rewind() { const g = this.demo!, c = this.clip!; g.restart(demoOptions(c.seed)); const b = new DemoBot(this.trick); g.bot = b as any; for (let n = 0; n < c.from; n++) { g.sim.step(b.step(g.sim)); g.sim.events.length = 0; g.sim.fresh.length = 0; } g.frame(1 / 60); g.frame(1 / 60); this.step = c.from + 4; this.side = g.sim.u > 0 ? -1 : 1; this.demoCam.set(0, 0, 0); this.hold = 0; }
@@ -88,8 +98,8 @@ export class Stage {
     const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };
     if (this.demoOn && this.demo && this.clip) {
       const g = this.demo, air = g.sim.mode === 'air'; g.timeScale = air ? 0.62 : 1; g.frame(dt); this.step += dt * g.timeScale * 120; if (this.step > this.clip.to) this.rewind();
-      const c = g.ctx.camera, r = g.view.rider, x = r.pos.x + this.side * 4.6, z = r.pos.z + 4.4, y = Math.max(r.waterY + 0.8, r.pos.y * 0.8 + 1.3); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, z);
-      this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + 4.4); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
+      const c = g.ctx.camera, r = g.view.rider, back = this.front ? -2.5 : 4.4, x = r.pos.x + this.side * (this.front ? 1.9 : 4.6), y = Math.max(r.waterY + 0.8, r.pos.y * 0.8 + 1.3); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
+      this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + back); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
     }
     if (!this.drag) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(Math.sin(this.spin) * cp * this.dist, this.target + Math.sin(this.pitch) * this.dist + 0.15, Math.cos(this.spin) * cp * this.dist); c.position.y = Math.max(0.12, c.position.y); c.lookAt(0, this.target, 0); view(c); this.r.render(this.scene, c);

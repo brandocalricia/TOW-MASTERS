@@ -3,6 +3,8 @@ import type { ModuleSet } from './game.ts';
 import { loadout } from './loadout.ts';
 import { Water } from '../render/water.ts';
 import { Boat } from '../render/boat.ts';
+import { Rider } from '../render/rider/rider.ts';
+import { BOARD_GRAPHICS } from '../render/rides.ts';
 import { GreyBoat, GreyProps, GreyRider, GreyWater } from '../render/greybox.ts';
 
 export const greyModules: ModuleSet = [
@@ -13,5 +15,5 @@ export const greyModules: ModuleSet = [
 export const modules: ModuleSet = [
   { name: 'water', make: () => new Water() }, { name: 'props', make: () => new GreyProps() },
   { name: 'boat', make: () => new Boat({ id: loadout.boat, levels: loadout.levels }) },
-  { name: 'rider', make: () => new GreyRider() },
+  { name: 'rider', make: () => new Rider({ look: loadout.look ?? undefined, secret: loadout.secret ?? undefined, ride: loadout.ride, graphic: loadout.graphic ? BOARD_GRAPHICS[loadout.graphic % BOARD_GRAPHICS.length].id : undefined, rope: loadout.rope }) },
 ];

@@ -97,8 +97,8 @@ export class DayNight {
     C.multiplyScalar(w.sun); if (L.y < 0.035) { L.y = 0.035; L.normalize(); } // shadows never run to infinity
     // clouds stand higher, so they are lit longer
     if (y > -0.1) {
-      const k = SUN * (1 + 12 * dip) * smoothstep(-0.1, -0.05, y);
-      this.cloudDir.copy(sun); sunThrough(this.cloudLight, 2, y, this.haze * 0.7).multiplyScalar(k); this.cirrusDir.copy(sun); sunThrough(this.cirrusLight, 9, y, 1).multiplyScalar(k);
+      const k = SUN * (1 + 12 * dip) * smoothstep(-0.1, -0.05, y), kl = k * smoothstep(-0.075, 0, y);
+      this.cloudDir.copy(sun); sunThrough(this.cloudLight, 2, y, this.haze * 0.7).multiplyScalar(kl); this.cirrusDir.copy(sun); sunThrough(this.cirrusLight, 9, y, 1).multiplyScalar(k);
     } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.19 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
     for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
     // lightning: a double flash
@@ -108,7 +108,7 @@ export class DayNight {
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     // camera and grade
-    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * night - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night;
-    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = 1.17 * s.con;
+    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk;
+    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con;
   }
 }

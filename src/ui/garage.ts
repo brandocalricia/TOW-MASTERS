@@ -3,6 +3,7 @@ import { h, type Kid } from './dom.ts';
 import { btn, buck, foot, icon, purse, tabs } from './controls.ts';
 import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
+import { outfit } from '../data/outfits.ts';
 import { BOATS, RIDES, boat as boatDef, ride as rideDef, type BoatDef, type RideDef } from '../data/gear.ts';
 import { BOAT_STAT_INFO, RIDE_STAT_INFO, type BoatStat, type RideStat } from '../data/stats.ts';
 import { CLOTHES, GRAPHICS, ROPES, SPRAYS, type ShopItem } from '../data/cosmetics-shop.ts';
@@ -19,7 +20,7 @@ export function statBar(name: string, what: string, v: number, from = v): HTMLEl
 }
 let tab: Tab = 'rides';
 export function garage(a: App): Screen {
-  const s = a.save, el = h('div', { class: 'page garage' }), list = h('div', { class: 'scroll', style: 'flex:1' }), info = h('div', { class: 'info tm-panel' }), top = h('div'); let armed = '', cur = '';
+  const s = a.save, el = h('div', { class: 'page garage' }), list = h('div', { class: 'scroll', style: 'flex:1' }), info = h('div', { class: 'info tm-panel' }), top = h('div'); let armed = '', cur = '', rt = 0;
   a.stage.offset = -0.015;
   const purseEl = () => el.querySelector('.purse')!.replaceWith(purse(s.bucks)), best = () => (a.v.nextBuy ? bestNextBuy(s) : null);
   const tryBuy = (o: Offer, then: () => void) => {
@@ -42,7 +43,7 @@ export function garage(a: App): Screen {
     info.replaceChildren(...kids(h('h2', null, sec ? 'Secret boat' : b.name), h('p', null, sec ? FEATS.find((f) => f.id === b.id)?.hint : b.blurb), hint(b.id), !sec && (Object.keys(show) as BoatStat[]).map((k) => statBar(BOAT_STAT_INFO[k].name, BOAT_STAT_INFO[k].what, show[k], now[k])), !sec && h('p', { class: 'dim' }, own ? (stat ? 'Green shows what this level adds.' : 'Pick a part below the boat to upgrade it.') : `Compared with your ${boatDef(s.pick.boat).name}.`), msg));
   }
   function lookInfo(i: ShopItem) {
-    const own = s.cosmetics.includes(i.id); if (i.slot === 'graphic') void a.stage.show({ kind: 'ride', id: ['board', 'skate', 'foil', 'knee'].includes(rideDef(s.pick.ride).cls) ? s.pick.ride : 'proboard', graphic: String(i.index) }); else if (i.slot === 'outfit') void a.stage.show({ kind: 'rider', wear: i.id }); else void a.stage.show({ kind: 'trick', id: 'fs360' });
+    const own = s.cosmetics.includes(i.id); if (i.slot === 'graphic') void a.stage.show({ kind: 'ride', id: ['board', 'skate', 'foil', 'knee'].includes(rideDef(s.pick.ride).cls) ? s.pick.ride : 'proboard', graphic: String(i.index) }); else if (i.slot === 'outfit') { const l = a.look(); l.outfit = { ...l.outfit, [i.wear!]: { id: i.id, c: [...(outfit(i.id)?.colors ?? [])] } }; if (i.wear !== 'full') delete l.outfit.full; if (i.wear === 'top' || i.wear === 'bottom') delete l.outfit.suit; clearTimeout(rt); rt = window.setTimeout(() => void a.stage.show({ kind: 'rider', look: l }), 220); }; else void a.stage.show({ kind: 'trick', id: 'fs360' });
     info.replaceChildren(...kids(h('h2', null, i.name), h('p', null, i.blurb), (i.color !== undefined) && h('div', { style: `height:3.4rem;border-radius:.3rem;box-shadow:inset 0 0 0 .16rem var(--ink);background:repeating-linear-gradient(115deg,${css(i.color)} 0 2.4rem,${css(i.color2)} 2.4rem 3rem)` }), h('p', { class: 'dim' }, own ? (i.slot === 'outfit' ? 'Yours. Enter puts it on or takes it off. Change its colours under Character.' : 'Yours. Enter uses it.') : 'Looks only. It never changes your stats.'), msg));
   }
   const kids = (...k: Kid[]) => { const d = h('div'); for (const x of k.flat(3)) if (x) d.append(x as Node); return [...d.childNodes]; };
@@ -63,5 +64,5 @@ export function garage(a: App): Screen {
   }
   el.append(h('header', null, h('h1', null, 'Garage'), top), purse(s.bucks), h('div', { class: 'body' }, h('div', { class: 'list tm-panel' }, list), h('div', { class: 'gap' }), h('div', null, info)), foot(['↑ ↓', 'Look'], ['Enter', 'Buy or use'], ['Q E', 'Next tab'], ['Esc', 'Back'])); draw();
   const start = tab === 'rides' ? s.pick.ride : tab === 'boats' ? s.pick.boat : ''; void btn;
-  return { el, name: 'garage', first: (start && (list.querySelector(`[data-row="${start}"]`) as HTMLElement)) || (list.querySelector('.row') as HTMLElement), back: () => a.back(), closed: () => { void a.stage.show(null); }, key: (e) => { if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { const o: Tab[] = ['rides', 'boats', 'clothes', 'colours'], n = o[(o.indexOf(tab) + (e.code === 'KeyE' ? 1 : 3)) % 4]; (top.querySelector(`[data-tab="${n}"]`) as HTMLElement).click(); return true; } return false; } };
+  return { el, name: 'garage', first: (start && (list.querySelector(`[data-row="${start}"]`) as HTMLElement)) || (list.querySelector('.row') as HTMLElement), back: () => a.back(), closed: () => { clearTimeout(rt); void a.stage.show(null); }, key: (e) => { if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { const o: Tab[] = ['rides', 'boats', 'clothes', 'colours'], n = o[(o.indexOf(tab) + (e.code === 'KeyE' ? 1 : 3)) % 4]; (top.querySelector(`[data-tab="${n}"]`) as HTMLElement).click(); return true; } return false; } };
 }

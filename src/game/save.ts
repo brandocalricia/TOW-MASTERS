@@ -15,7 +15,7 @@ export interface MapRecord { score: number; combo: number; air: number; runs: nu
 export interface Save {
   v: number; bucks: number; earned: number; spent: number;
   rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[]; riders: string[];
-  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
+  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; /** a secret rider, or '' for your own */ rider: string; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
   goals: string[]; items: Partial<Record<MapId, number[]>>; areas: string[]; seen: string[]; shows: string[];
   book: Record<string, { n: number; best: number; /** first-time bonus handed out (Free Ride landings count, but do not pay) */ paid?: boolean }>; pins: string[];
   records: Partial<Record<MapId, MapRecord>>;
@@ -31,7 +31,7 @@ export function newSave(): Save {
   return {
     v: SAVE_VERSION, bucks: 0, earned: 0, spent: 0,
     rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: FREE_ITEMS.slice(), drivers: ['earl'], riders: [],
-    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
+    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', rider: '', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
     recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: { off: [], shuffle: true }, flags: { tutorial: false, intro: false },
@@ -63,7 +63,7 @@ export function repair(raw: any): Save {
   n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[]; n.riders = strs(s.riders);
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;
-    if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver;
+    if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver; if (n.riders.includes(p.rider)) q.rider = p.rider;
     for (const k of ['graphic', 'rope', 'spray'] as const) if (n.cosmetics.includes(p[k])) q[k] = p[k];
     q.hour = typeof p.hour === 'number' ? num(p.hour, 12, 24) : null; if (typeof p.freeWeather === 'string') q.freeWeather = p.freeWeather; q.freeHazards = p.freeHazards !== false;
   }

@@ -98,7 +98,7 @@ export class App {
     if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); l.el.remove(); } else { await this.swapGear(); g.restart(o); this.frame.setHour?.(o.hour, true); }
     this.startRun();
   }
-  private gear() { const l = loadout; return JSON.stringify([l.ride, l.boat, l.levels, l.driver, l.look, l.graphic, l.rope, l.spray]); }
+  private gear() { const l = loadout; return JSON.stringify([l.ride, l.boat, l.levels, l.driver, l.look, l.secret, l.graphic, l.rope, l.spray]); }
   /** Rebuilds only the boat and the rider when they changed; the map stays. */
   private async swapGear() { const k = this.gear(); if (k === this.gearKey) return; this.gearKey = k; const g = this.game; for (const s of g.set) if (s.name === 'boat' || s.name === 'rider') { const i = g.modules.findIndex((m) => m.name === s.name); if (i < 0) continue; const m = s.make(); await m.init(g.ctx); g.modules[i].m.dispose(); g.modules[i] = { name: s.name, m }; } }
   private startRun() {
@@ -188,7 +188,7 @@ export class App {
   /** Copies what the player picked into the shared loadout. */
   equip() {
     const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
-    if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look();
+    if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look(); l.secret = p.rider || null;
   }
   look(): RiderLook { return this.save.look ? cleanLook(this.save.look) : cleanLook(PRESETS[0]); }
   wear(id: string) { const l = this.look(), o = outfit(id); if (!o) return; if (l.outfit[o.slot]?.id === id) delete l.outfit[o.slot]; else { l.outfit[o.slot] = { id, c: [...o.colors] }; for (const c of o.covers ?? []) void c; } this.save.look = l; this.equip(); this.persist(); }
