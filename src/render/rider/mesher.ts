@@ -8,7 +8,7 @@ export class Mesher {
   /** offset in metres, rider axes, stretched by `sc` (head size) when k = 1 */ o: number[] = []; k: number[] = [];
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
-  /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = [];
+  /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = []; /** hair only: strand direction, and [kind, cut] */ tan: number[] = []; hk: number[] = [];
   /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number> }[] = []; rim = new Map<number, [number, number]>();
   constructor(base: Base) { this.base = base; }
   /** Drops everything after vertex n and index i (parts that depend on the exact shape are added again). */
@@ -27,7 +27,7 @@ export class Mesher {
     }
     return out;
   }
-  geometry(s: Shaped, pos = this.positions(s)): THREE.BufferGeometry {
+  geometry(s: Shaped, pos = this.positions(s), ao = false): THREE.BufferGeometry {
     const n = this.n, g = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), acc = new Float32Array(n * 3), { idx, weld } = this;
     for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; addFaceW(acc, pos, a, b, c, weld[a], weld[b], weld[c]); }
     normalizeAll(acc);
@@ -43,6 +43,8 @@ export class Mesher {
     const morph = s.expr.map((e) => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = this.expr[i]; if (k) for (let q = 0; q < 3; q++) { let x = 0; for (let t = 0; t < 3; t++) x += e[this.b[i * 3 + t] * 3 + q] * this.w[i * 3 + t]; o[i * 3 + q] = x * k; } } return new THREE.BufferAttribute(o, 3); });
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); if (this.expr.some((x) => x)) { g.morphAttributes.position = morph; g.morphTargetsRelative = true; }
+    if (ao) { const A = new Float32Array(n); for (let i = 0; i < n; i++) { const j = i * 3; A[i] = this.bone[i] >= 0 ? 1 : (B.ao[this.b[j]] * this.w[j] + B.ao[this.b[j + 1]] * this.w[j + 1] + B.ao[this.b[j + 2]] * this.w[j + 2]) / 255; } g.setAttribute('ao', new THREE.BufferAttribute(A, 1)); }
+    if (this.hk.length) { const t = new Float32Array(n * 4); for (let i = 0; i < n; i++) { t[i * 4] = this.tan[i * 3]; t[i * 4 + 1] = this.tan[i * 3 + 1]; t[i * 4 + 2] = this.tan[i * 3 + 2]; t[i * 4 + 3] = 1; } g.setAttribute('tangent', new THREE.BufferAttribute(t, 4)); g.setAttribute('hk', new THREE.BufferAttribute(new Float32Array(this.hk), 2)); }
     if (this.col.length) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), this.col.length / n));
     return g;
   }

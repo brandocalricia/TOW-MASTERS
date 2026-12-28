@@ -8,7 +8,7 @@ All seven maps, boats, rides, rider, menus and showpieces run together on `main`
 | water | both rounds merged, with flow mapping |
 | sky | both rounds merged, with god rays; now cutting GPU cost |
 | machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
-| land | first round merged; world dressing in progress |
+| land | three rounds joined on `integ`: a scene every 128 m, night fires and lamps, pine from 1.69M to 0.48M triangles |
 | props | first round merged; second round in progress |
 | rider | first round merged; faces, hair and clothing in progress |
 | ui | first round merged; second round in progress |
@@ -20,20 +20,25 @@ After each merge: type check, tests, browser check, screenshots, push, live chec
 ## Next
 Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-eyes review, README, PERFORMANCE.md, PLAYTEST.md, `verify:release`, final report.
 
+## Queued: starts after the current work is finished and committed
+- Collision audit of the whole game, full request in docs/COLLISION_AUDIT.md (owner, 28 Dec). Log every issue first, then shared fixes in small commits, then a final issue list with test steps for the owner.
+
 ## Extra wishes from the owner (all must be in the finished game)
 - The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
 - Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
 - Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
 - Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
-- Custom characters only: the player builds a rider in the creator, no ready-made templates and no secret riders. Unlocks are clothes and gear for that rider; clothes are looks only: in progress (ui, rider).
+- Eleven graphics effects by name: procedural noise, normal maps, roughness maps, ambient occlusion, soft directional shadows, subsurface scattering, planar reflection, Fresnel rim light, volumetric fog, emissive bloom, ACES filmic tone mapping. Missing or partial: planar reflection, rim light, volumetric fog, ACES; shadow softness to confirm: in progress (sky). Proof goes to docs/GRAPHICS.md.
+- Presets plus a benchmark that finds the best settings for this device: logic done, screen to come (ui).
+- Custom characters only, no templates, no secret riders; unlocks are clothes for that rider, looks only: done on `integ`.
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
 - Flow mapping on the water: merged.
-- World dressing on all 7 maps, seen from the ride camera: in progress (land).
+- World dressing on all 7 maps, seen from the ride camera: done, round 3 on `integ`. Coral is still the emptiest.
 - Sound effects at every moment that needs one, checked with the earshot listening tool: in progress (audio).
 
 ## Known issues
-- Speed: the full pine map took 18 to 20 ms of GPU time per picture on a busy Mac; the limit is 16.7 and the target 12. No clean measurement yet.
+- Speed: pine about 20 ms of GPU time per picture on a busy Mac, even with all land hidden, so the cost is mostly elsewhere (water, reflections, rays, post). Limit 16.7, target 12.
 - God rays cost about 1.2 ms against a budget of 0.6.
 - Glacier: average survival not timed again since its obstacle density was lowered.
 - GitHub Pages copy: the ripple fallback without shared memory is untested.

@@ -1,6 +1,6 @@
 // Release check in real Chrome: every map loads, every menu opens by keyboard, phones get their page, nothing logs an error. Exit code 1 on any problem.
 // node tools/checks/browser.ts [port of a running server] [part]. Without a port it serves dist/ itself.
-// Parts: menus, extras or map names with commas. Parts can run side by side; without a part everything runs.
+// Parts: menus, extras or map names with commas. Parts can run side by side when the machine is quiet (above a load of about 30 pages time out); without a part everything runs.
 import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';

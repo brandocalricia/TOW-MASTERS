@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { RiderLook, SlotId, Worn } from '../../data/look.ts';
 import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
-import { A, IRIS, TEETH, bakeAtlas, clothUV, type Atlas, type Stamp } from './atlas.ts';
+import { A, IRIS, TEETH, bakeAtlas, paintKey, clothUV, type Atlas, type Stamp } from './atlas.ts';
 import { rgb, shellsFor, type Shell } from './garments.ts';
 import { bodyFur, buildHair, hairTexture } from './hair.ts';
 import { bodyMaterial, gearMaterial, hairMaterial, makeUniforms, type RiderUniforms } from './materials.ts';
@@ -13,25 +13,28 @@ import { GEAR, type GearCtx } from './gear.ts';
 
 /** Extra bones after the 68 body bones: two for swinging hair, three for tails and other dangling costume parts. */
 export const EXTRA = ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3'] as const;
-export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; /** kept so sliders only move vertices */ cache: { m: Mesher; gm: Mesher; hm: Mesher; mr: number[]; ctx: GearCtx; n0: number; i0: number }; dispose(): void }
+export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; /** kept so sliders only move vertices */ cache: { m: Mesher; gm: Mesher; hm: Mesher; mr: number[]; ctx: GearCtx; n0: number; i0: number; wear: string; head: string; skin: string }; dispose(): void }
 export interface BuildOptions { /** 0 = full detail, 1 = distant or background rider */ lod?: 0 | 1; reuse?: RiderParts | null; hash?: boolean; rawHair?: string; /** only the shape changed: keep the baked textures */ keepAtlas?: boolean }
 
 export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promise<RiderParts> {
   const base = await loadBase(), [teeth, lash, hairTex] = await Promise.all([loadPack('teeth'), loadPack('lashes'), hairTexture()]), t0 = performance.now(), s = shapeBody(base, look), worn = visibleOutfit(look), order: SlotId[] = ['suit', 'bottom', 'top', 'full', 'gloves', 'feet', 'vest'];
   const nb = base.bones.length, id: Record<string, number> = { ...base.boneId }; EXTRA.forEach((n, i) => (id[n] = nb + i));
-  const old = opt.keepAtlas ? opt.reuse?.cache : undefined; const shells: Shell[] = []; const items: Worn[] = []; for (const k of order) { const w = worn[k]; if (w) { items.push(w); shells.push(...shellsFor(w)); } } for (const k of ['head', 'eyes', 'neck'] as SlotId[]) if (worn[k]) items.push(worn[k]!);
+  const wear = JSON.stringify(worn), head = JSON.stringify([look.hair, look.beard]), prev = opt.reuse?.cache, old = prev && prev.wear === wear && !opt.lod ? prev : undefined; // same clothes: only move what is already there
+  const shells: Shell[] = []; const items: Worn[] = []; for (const k of order) { const w = worn[k]; if (w) { items.push(w); shells.push(...shellsFor(w)); } } for (const k of ['head', 'eyes', 'neck'] as SlotId[]) if (worn[k]) items.push(worn[k]!);
   const m = old?.m ?? new Mesher(base), hidden = new Uint8Array(base.nv), stamps: Stamp[] = [], costume = !!worn.full; const gm = old && !costume ? old.gm : new Mesher(base), mr: number[] = old && !costume ? old.mr : [];
   const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of items) await GEAR[w.id]?.(ctx, w.c.map((c) => rgb(c).map((x) => Math.pow(x, 2.2)) as [number, number, number]), w);
+  const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
   if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
-  eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
-  const pos = m.positions(s); relax(m, pos, s);
-  const geo = m.geometry(s, pos), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, shells, stamps, opt.reuse?.atlas);
-  const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
-  if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
+  await breathe(); eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
+  const pos = m.positions(s); relax(m, pos, s); await breathe();
+  const geo = m.geometry(s, pos, true);
+  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
+  if (!keepHair && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
+  const atlas = old && opt.reuse ? opt.reuse.atlas : await atlasP; // a new skin colour arrives in the same pictures a moment later
   // skeleton: every rest rotation is the identity, so bones are just positions
   const N = nb + EXTRA.length, rest = new Float32Array(N * 3), parent = new Int16Array(N); rest.set(s.heads); base.bones.forEach((b, i) => (parent[i] = b.p)); parent[nb] = id.head; parent[nb + 1] = nb; parent[nb + 2] = id.root; parent[nb + 3] = nb + 2; parent[nb + 4] = nb + 3;
   const hd = [s.heads[id.head * 3], s.heads[id.head * 3 + 1], s.heads[id.head * 3 + 2]], tie: Record<string, [number, number]> = { ponytail: [0.075, 0.115], highpony: [0.14, 0.1] }, hp = tie[look.hair.id] ?? [0.01, 0.05]; rest.set([hd[0], hd[1] + hp[0], hd[2] + hp[1]], nb * 3); rest.set([hd[0], hd[1] + hp[0] - 0.12, hd[2] + hp[1] + 0.03], (nb + 1) * 3);
@@ -41,9 +44,11 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.SkinnedMesh(g, mat); o.bindMode = 'detached'; o.bind(skeleton, I); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; group.add(o); return o; };
   const keep = opt.reuse, bodyM = mk(geo, keep && keep.atlas === atlas || keep?.atlas.col === atlas.col ? (keep!.body.material as THREE.Material) : bodyMaterial(atlas, uni)), hairM = mk(hgeo, keep ? (keep.hair.material as THREE.Material) : hairMaterial(hairTex, uni, !!opt.hash)), gearM = ggeo ? mk(ggeo, keep?.gear ? (keep.gear.material as THREE.Material) : gearMaterial(uni)) : null;
   const tris = (geo.index!.count + hgeo.index!.count + (ggeo?.index!.count ?? 0)) / 3;
-  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, cache: { m, gm, hm, mr, ctx, n0, i0 }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
+  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, cache: { m, gm, hm, mr, ctx, n0, i0, wear, head, skin }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
+/** Lets a frame through between the heavy steps. */
+const breathe = () => new Promise<void>((f) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); f(); }; c.port2.postMessage(0); });
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
 function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx) {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
@@ -62,12 +67,13 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
       const p = lv[i], q = lv[j], L = (g: number, h: number) => g + (h - g) * t, W = new Map<number, number>(); for (const [o, s2] of [[p, 1 - t], [q, t]] as [LV, number][]) for (const [g, w] of [[o.a, o.wa], [o.b, o.wb], [o.c, o.wc]]) if (w) W.set(g, (W.get(g) ?? 0) + w * s2); const e = [...W]; while (e.length < 3) e.push([e[0][0], 0]);
       const arm = L(p.arm, q.arm), x = L(p.x, q.x), y = L(p.y, q.y), z = L(p.z, q.z); lv.push({ a: e[0][0], b: e[1][0], c: e[2][0], wa: e[0][1], wb: e[1][1], wc: e[2][1], u: L(p.u, q.u), v: L(p.v, q.v), x, y, z, arm, f: exact ? 0 : sh.field(x, y, z, arm), out: -1 }); return lv.length - 1;
     };
-    const mid = (i: number, j: number) => { const key = Math.min(i, j) * 1e6 + Math.max(i, j); let q = mids.get(key); if (q === undefined) mids.set(key, (q = lerpV(Math.min(i, j), Math.max(i, j), 0.5, false))); return q; };
+    const first = (i: number, j: number) => { const p = lv[i], q = lv[j]; return p.x !== q.x ? p.x < q.x : p.y !== q.y ? p.y < q.y : p.z < q.z; }; // same order on both sides of a texture seam, so the two halves meet exactly
+    const mid = (i: number, j: number) => { const key = Math.min(i, j) * 1e6 + Math.max(i, j); let q = mids.get(key); if (q === undefined) mids.set(key, (q = first(i, j) ? lerpV(i, j, 0.5, false) : lerpV(j, i, 0.5, false))); return q; };
     const emit = (i: number) => { const q = lv[i]; if (q.out >= 0) return q.out; const key = `${Math.round(q.x * 2e4)},${Math.round(q.y * 2e4)},${Math.round(q.z * 2e4)}`, [u, w] = clothUV(q.u, q.v, sh.layer ?? 0); q.out = m.add(q.a, q.b, q.c, q.wa, q.wb, q.wc, u, w, off(q), 0, 0, 0, 0, -1, 0, welds.get(key) ?? -1); if (!welds.has(key)) welds.set(key, q.out); return q.out; };
     let T: number[] = []; for (let t = 0; t < ix.length; t += 3) if (rv[ix[t]] < NBODY) T.push(at(ix[t]), at(ix[t + 1]), at(ix[t + 2]));
-    const near = (i: number, j: number) => { const p = lv[i], q = lv[j], d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); return d > 0.07 && Math.min(Math.abs(p.f), Math.abs(q.f)) < d * 0.75 && (p.f > -0.5 || q.f > -0.5); };
-    for (let pass = 0; pass < (lod ? 1 : 2); pass++) { const N: number[] = []; for (let t = 0; t < T.length; t += 3) { const [i, j, l] = [T[t], T[t + 1], T[t + 2]], a = near(i, j) ? mid(i, j) : -1, c = near(j, l) ? mid(j, l) : -1, d = near(l, i) ? mid(l, i) : -1, n = +(a >= 0) + +(c >= 0) + +(d >= 0); if (!n) N.push(i, j, l); else if (n === 3) N.push(i, a, d, a, j, c, d, c, l, a, c, d); else if (n === 1) { if (a >= 0) N.push(i, a, l, a, j, l); else if (c >= 0) N.push(j, c, i, c, l, i); else N.push(l, d, j, d, i, j); } else { if (a < 0) N.push(l, d, c, d, i, c, i, j, c); else if (c < 0) N.push(i, a, d, a, j, d, j, l, d); else N.push(j, c, a, c, l, a, l, i, a); } } T = N; }
-    const cuts = new Map<number, number>(), cutV = (i: number, j: number) => { const lo = Math.min(i, j), hi = Math.max(i, j), key = lo * 1e6 + hi; let q = cuts.get(key); if (q === undefined) { q = lerpV(lo, hi, lv[lo].f / (lv[lo].f - lv[hi].f), true); cuts.set(key, q); } return q; };
+    const near = (i: number, j: number) => { const p = lv[i], q = lv[j], d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); return d > 0.055 && Math.min(Math.abs(p.f), Math.abs(q.f)) < d * 0.75 && (p.f > -0.5 || q.f > -0.5); };
+    for (let pass = 0; pass < (lod ? 1 : 3); pass++) { const N: number[] = []; for (let t = 0; t < T.length; t += 3) { const [i, j, l] = [T[t], T[t + 1], T[t + 2]], a = near(i, j) ? mid(i, j) : -1, c = near(j, l) ? mid(j, l) : -1, d = near(l, i) ? mid(l, i) : -1, n = +(a >= 0) + +(c >= 0) + +(d >= 0); if (!n) N.push(i, j, l); else if (n === 3) N.push(i, a, d, a, j, c, d, c, l, a, c, d); else if (n === 1) { if (a >= 0) N.push(i, a, l, a, j, l); else if (c >= 0) N.push(j, c, i, c, l, i); else N.push(l, d, j, d, i, j); } else { if (a < 0) N.push(l, d, c, d, i, c, i, j, c); else if (c < 0) N.push(i, a, d, a, j, d, j, l, d); else N.push(j, c, a, c, l, a, l, i, a); } } T = N; }
+    const cuts = new Map<number, number>(), cutV = (i: number, j: number) => { const lo = Math.min(i, j), hi = Math.max(i, j), key = lo * 1e6 + hi; let q = cuts.get(key); if (q === undefined) { const [g, h] = first(lo, hi) ? [lo, hi] : [hi, lo]; q = lerpV(g, h, lv[g].f / (lv[g].f - lv[h].f), true); cuts.set(key, q); } return q; };
     for (let t = 0; t < T.length; t += 3) {
       const I = [T[t], T[t + 1], T[t + 2]], g = I.map((i) => lv[i].f), inN = g.filter((x) => x > 0).length; if (!inN) continue; if (inN === 3) { m.tri(emit(I[0]), emit(I[1]), emit(I[2])); continue; }
       const o = inN === 1 ? g.findIndex((x) => x > 0) : g.findIndex((x) => x <= 0), A0 = I[o], B0 = I[(o + 1) % 3], C0 = I[(o + 2) % 3], p = emit(cutV(A0, B0)), q = emit(cutV(A0, C0));
@@ -87,11 +93,16 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
     if (!it) continue; const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
     for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a); }
     const ids = [...nb.keys()], lists = ids.map((i) => [...nb.get(i)!]), next = new Float32Array(ids.length * 3), edge = new Uint8Array(ids.length); ids.forEach((i, k) => { if (EDGE.has(i)) edge[k] = 1; });
+    // Shape targets shuffle the skin's points sideways by uneven amounts. Even that out, so lines that are straight in the pattern stay clean on every body.
+    { const K = ids.length, slot = new Map<number, number>(); ids.forEach((i, k) => slot.set(i, k)); let D = new Float32Array(K * 3), E = new Float32Array(K * 3); const cn = new Float32Array(K * 3), v = m.base.v, nl = lists.map((l) => l.map((j) => slot.get(j)!));
+      ids.forEach((i, k) => { const j = i * 3; for (let t = 0; t < 3; t++) { const w = m.w[j + t], q = m.b[j + t] * 3; if (w) { cn[k * 3] -= v[q] * 0.1 * w; cn[k * 3 + 1] += v[q + 1] * 0.1 * w; cn[k * 3 + 2] -= v[q + 2] * 0.1 * w; } } for (let a = 0; a < 3; a++) D[k * 3 + a] = pos[j + a] - cn[k * 3 + a]; });
+      for (let n = 0; n < 14; n++) { for (let k = 0; k < K; k++) { const l = nl[k]; let x = 0, y = 0, z = 0; for (const q of l) { x += D[q * 3]; y += D[q * 3 + 1]; z += D[q * 3 + 2]; } const c = l.length || 1; E[k * 3] = x / c; E[k * 3 + 1] = y / c; E[k * 3 + 2] = z / c; } [D, E] = [E, D]; }
+      ids.forEach((i, k) => { const j = i * 3; let nx = 0, ny = 0, nz = 0; for (let t = 0; t < 3; t++) { const w = m.w[j + t], q = m.b[j + t] * 3; nx += s.n[q] * w; ny += s.n[q + 1] * w; nz += s.n[q + 2] * w; } const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const dx = cn[k * 3] + D[k * 3] - pos[j], dy = cn[k * 3 + 1] + D[k * 3 + 1] - pos[j + 1], dz = cn[k * 3 + 2] + D[k * 3 + 2] - pos[j + 2], d = dx * nx + dy * ny + dz * nz; pos[j] += dx - nx * d; pos[j + 1] += dy - ny * d; pos[j + 2] += dz - nz * d; }); }
     for (let n = 0; n < it; n++) {
       ids.forEach((i, k) => { let x = 0, y = 0, z = 0, c = 0; for (const j of lists[k]) { if (edge[k] && !EDGE.has(j)) continue; x += pos[j * 3]; y += pos[j * 3 + 1]; z += pos[j * 3 + 2]; c++; } if (c < 2) { x = pos[i * 3]; y = pos[i * 3 + 1]; z = pos[i * 3 + 2]; c = 1; } next[k * 3] = x / c; next[k * 3 + 1] = y / c; next[k * 3 + 2] = z / c; });
       ids.forEach((i, k) => {
         const j = i * 3; let d = 0, nx = 0, ny = 0, nz = 0, bx = 0, by = 0, bz = 0; for (let t = 0; t < 3; t++) { const w = m.w[j + t]; if (!w) continue; const q = m.b[j + t] * 3; nx += s.n[q] * w; ny += s.n[q + 1] * w; nz += s.n[q + 2] * w; bx += s.p[q] * w; by += s.p[q + 1] * w; bz += s.p[q + 2] * w; }
-        for (let a = 0; a < 3; a++) pos[j + a] += (next[k * 3 + a] - pos[j + a]) * 0.6; d = (pos[j] - bx) * nx + (pos[j + 1] - by) * ny + (pos[j + 2] - bz) * nz; const want = Math.max(min, m.off[i] * 0.5); if (min >= 0 && d < want) { const q = want - d; pos[j] += nx * q; pos[j + 1] += ny * q; pos[j + 2] += nz * q; }
+        const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; const free = edge[k] && n < 12 ? 0.5 : 0; if (free) for (let a = 0; a < 3; a++) pos[j + a] += (next[k * 3 + a] - pos[j + a]) * free; const mv = ((next[k * 3] - pos[j]) * nx + (next[k * 3 + 1] - pos[j + 1]) * ny + (next[k * 3 + 2] - pos[j + 2]) * nz) * 0.6; pos[j] += nx * mv; pos[j + 1] += ny * mv; pos[j + 2] += nz * mv; /* only in and out: sliding sideways would bend every painted line */ d = (pos[j] - bx) * nx + (pos[j + 1] - by) * ny + (pos[j + 2] - bz) * nz; const want = Math.max(min, m.off[i] * 0.5); if (min >= 0 && d < want) { const q = want - d; pos[j] += nx * q; pos[j + 1] += ny * q; pos[j + 2] += nz * q; }
       });
     }
     for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i) { pos[i * 3] = pos[w * 3]; pos[i * 3 + 1] = pos[w * 3 + 1]; pos[i * 3 + 2] = pos[w * 3 + 2]; } }
@@ -102,7 +113,7 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
 function eyes(b: Base, s: Shaped, m: Mesher, id: Record<string, number>) {
   for (const k of ['l', 'r'] as const) {
     const bone = id[k === 'l' ? 'eye.L' : 'eye.R'], c = [s.heads[bone * 3], s.heads[bone * 3 + 1], s.heads[bone * 3 + 2]], ids = b.eyes[k]; let R = 0; for (const i of ids) R += Math.hypot(s.p[i * 3] - c[0], s.p[i * 3 + 1] - c[1], s.p[i * 3 + 2] - c[2]); R = (R / ids.length) * 1.0;
-    const a = ids[0], base = m.n, NR = 13, NS = 24; for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { const t = (i / NR) ** 1.25 * 2.2, ph = (j / NS) * Math.PI * 2, bulge = 1 + 0.075 * Math.max(0, 1 - (t / 0.56) ** 2), st = Math.sin(t) * R * bulge, x = Math.cos(ph) * st, y = Math.sin(ph) * st, z = -Math.cos(t) * R * bulge, d = Math.min(1, (t / Math.PI) ** 0.6); m.add(a, a, a, 1, 0, 0, (IRIS.x + (0.5 + 0.5 * d * Math.cos(ph)) * IRIS.w) / A, (IRIS.y + (0.5 + 0.5 * d * Math.sin(ph)) * IRIS.h) / A, 0, c[0] + x - s.p[a * 3], c[1] + y - s.p[a * 3 + 1], c[2] + z - s.p[a * 3 + 2], 0, bone, 0, -1, 0); }
+    const a = ids[0], base = m.n, NR = 13, NS = 24; for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { const t = (i / NR) ** 1.25 * 2.2, ph = (j / NS) * Math.PI * 2, bulge = 1 + 0.022 * Math.max(0, 1 - (t / 0.56) ** 2), st = Math.sin(t) * R * bulge, x = Math.cos(ph) * st, y = Math.sin(ph) * st, z = -Math.cos(t) * R * bulge, d = Math.min(1, (t / Math.PI) ** 0.6); m.add(a, a, a, 1, 0, 0, (IRIS.x + (0.5 + 0.5 * d * Math.cos(ph)) * IRIS.w) / A, (IRIS.y + (0.5 + 0.5 * d * Math.sin(ph)) * IRIS.h) / A, 0, c[0] + x - s.p[a * 3], c[1] + y - s.p[a * 3 + 1], c[2] + z - s.p[a * 3 + 2], 0, bone, 0, -1, 0); }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const p = base + i * (NS + 1) + j, q = p + NS + 1; m.tri(p, p + 1, q); m.tri(p + 1, q + 1, q); }
   }
 }
