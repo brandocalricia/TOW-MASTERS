@@ -11,6 +11,8 @@ export function parseTile(b: Uint8Array): Tile {
   return { h, wash };
 }
 export interface Spot { /** metres inland, world height without mountains, mountain height, plants 0..1, wash 0..1 */ s: number; B: number; A: number; veg: number; wet: number }
+/** How many different scenes each map has. 10 x 128 m = 1.3 km before one returns; 10 has no common factor with the steps in sceneKind. */
+export const SCENES: Record<MapId, number> = { pine: 10, coral: 10, redrock: 10, neon: 10, glacier: 10, sunken: 10, storm: 10 };
 const RC = Math.cos(TILE_ROT) / TILE, RS = Math.sin(TILE_ROT) / TILE;
 
 export class Land {
@@ -25,25 +27,26 @@ export class Land {
     if (this.biome.land !== 'canyon' && this.biome.land !== 'islets') { const near = 28.5, k2 = this.reach(d, side); if (w > near) w += (near - w) * k2; }
     return Math.max(this.map === 'redrock' ? 21 : 24, w);
   }
-  private home(cell: number, side: number) { return this.map !== 'pine' || cell < 0 || rnd2(cell, side, this.sd + 3) > 0.3 ? -1 : cell * 128 + 24 + rnd2(cell, side, this.sd + 4) * 80; }
-  /** Where something was meant to be built in this cell, before looking at the ground. Under 0 = nothing. */
+  /** One built place per 128 m, left and right in turn, so there is always the next one in sight. Under 0 = none on this side. */
   private plot(cell: number, side: number): number {
-    const k = this.biome.land; if (cell < 0 || k === 'none' || k === 'quay' || noise(cell * 0.31 + 0.5, side * 5.5, this.sd + 60) < -0.3 || rnd2(cell, side, this.sd + 61) > 0.85 || this.home(cell, side) >= 0) return -1; return cell * 128 + 22 + rnd2(cell, side, this.sd + 62) * 84;
+    const k = this.biome.land; if (cell < 0 || k === 'none' || k === 'quay' || (((cell + this.seed) & 1) === 0 ? -1 : 1) !== side) return -1; return cell * 128 + 50 + rnd2(cell, 3, this.sd + 62) * 28;
   }
+  /** Which of n scenes stands in a cell: a shuffled round, so the same one never comes back within n cells. */
+  sceneKind(cell: number, n: number): number { const step = [1, 3, 7][this.seed % 3]; return (((cell * step + this.seed * 5) % n) + n) % n; }
   private spit = [new Map<number, number>(), new Map<number, number>()];
   /** 0..1: how much the shore reaches out here. Built places sit on small points of land, so they pass close by the boat. */
   private reach(d: number, side: number): number {
-    const c = Math.floor(d / 128), m = this.spit[side > 0 ? 1 : 0]; let k = 0; for (let i = c - 1; i <= c + 1; i++) { let p = m.get(i); if (p === undefined) { p = Math.max(this.home(i, side), this.plot(i, side)); m.set(i, p); } if (p >= 0) { const q = (d - p) / 30; k = Math.max(k, Math.exp(-q * q)); } } return k;
+    const c = Math.floor(d / 128), m = this.spit[side > 0 ? 1 : 0]; let k = 0; for (let i = c - 1; i <= c + 1; i++) { let p = m.get(i); if (p === undefined) { p = this.plot(i, side); m.set(i, p); } if (p >= 0) { const q = (d - p) / 30; k = Math.max(k, Math.exp(-q * q)); } } return k;
   }
   /** Cabin in this 128 m cell on this side, if there is one: distance and metres inland of its middle. */
   site(cell: number, side: number): { d: number; s: number } | null {
-    const d = this.home(cell, side), s = 11.5; if (d < 0) return null; if (Math.abs(this.height(d + 5, side, s) - this.height(d - 5, side, s)) > 1.6 || this.height(d, side, s) > 3.6) return null; return { d, s };
+    if (this.map !== 'pine' || this.sceneKind(cell, SCENES.pine) !== 0) return null; const d = this.plot(cell, side); return d < 0 ? null : { d, s: 11.5 };
   }
-  /** A little scene people left on this shore: distance, metres inland of its front edge, and a number that picks which. They come in clusters with empty stretches between. */
-  scene(cell: number, side: number): { d: number; s: number; pick: number } | null {
-const k = this.biome.land, d = this.plot(cell, side); if (d < 0) return null; const pick = rnd2(cell, side, this.sd + 63); let s = 0;
-    if (k === 'islets') { for (s = Math.round(30 - this.shore(d, side)); s < 70 && this.height(d, side, s) < 1.15; s += 2); if (s >= 70) return { d, s: 999, pick }; } else if (k === 'ice') { if (this.place(d, side, 9, tmp).veg > 0.2) return null; } else if (k === 'mountain' && Math.abs(this.height(d, side, 9) - this.height(d, side, 3)) > 3.6) return null;
-    return { d, s, pick };
+  /** The scene people left in this cell on this side: distance, metres inland of its front edge, which one it is. */
+  scene(cell: number, side: number): { d: number; s: number; kind: number } | null {
+    const d = this.plot(cell, side); if (d < 0) return null; const kind = this.sceneKind(cell, SCENES[this.map]); let s = 0; if (this.map === 'pine' && kind === 0) return null;
+    if (this.biome.land === 'islets') { for (s = Math.round(25 - this.shore(d, side)); s < 40 && this.height(d, side, s) < 1.15; s += 1); }
+    return { d, s, kind };
   }
   T(x: number, z: number): number {
     const t = this.tile; if (!t) return 0; const M = TILE_N - 1, u = (x * RC - z * RS) * TILE_N - 0.5, v = (x * RS + z * RC) * TILE_N - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, h = t.h, i = (b & M) * TILE_N, j = ((b + 1) & M) * TILE_N, c = a & M, e = (a + 1) & M;
@@ -64,7 +67,7 @@ const k = this.biome.land, d = this.plot(cell, side); if (d < 0) return null; co
       }
       case 'islets': {
         const w = 26 * noise(d / 70, X / 70, S), a = Math.max(noise((d + w) / 215, X / 150 + 3, S + 1) * 1.25, noise(d / 520 + 7, X / 420, S + 2) * 1.35 - 0.05) - 0.34 * (1 - sstep(0, 70, q)), far = sstep(260, 700, q);
-        const land = 0.62 * this.reach(d, side) * Math.exp(-(((q + shore - 47) / 17) ** 2)), isle = a + land - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
+        const land = 1.05 * this.reach(d, side) * Math.exp(-(((q + shore - 42) / 17) ** 2)), isle = a + (Math.max(a, 0.44) - a) * Math.min(1, land) - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
         const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5));
         o.B = bed * (1 - 0.42 * sstep(14, 70, Math.abs(X))) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) + 0.1 * noise(d / 4, X / 4, S);
         if (q < 0) o.B += (Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2) - o.B) * sstep(0.22, 0.03, land);
@@ -87,7 +90,7 @@ const k = this.biome.land, d = this.plot(cell, side); if (d < 0) return null; co
       }
       case 'ice': {
         if (q < 0) { o.B = bed * (1 - Math.exp(q / 9)); break; }
-        const f = sstep(-0.12, 0.2, noise(d / 520, side * 2.4, S + 1)), top = 3 + f * (30 + 14 * noise(d / 150, 4, S + 2)); // wall height: low snowy shore to tall ice front
+        const f = sstep(-0.12, 0.2, noise(d / 520, side * 2.4, S + 1)) * sstep(0.45, 0.08, this.reach(d, side)), top = 3 + f * (30 + 14 * noise(d / 150, 4, S + 2)); // wall height: low snowy shore to tall ice front
         const base = (1 - f) * 7, w = q - base; if (w < 0) { o.B = 0.6 * (1 - Math.exp(-q)) + q * 0.1; o.veg = 0; break; }
         const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -9 * Math.pow(1 - Math.abs(noise(d / 11 + 0.35 * noise(h / 13, d / 30, S), h / 60, S + 5)), 6) - 4 * Math.pow(1 - Math.abs(noise(d / 4.3, h / 19, S + 15)), 5), serac = noise(Math.floor(d / 6.5 + 0.5 * noise(h / 9, 1, S)) * 3.7, h / 16, S + 6) * 2.6 + noise(d / 3.4, h / 5, S + 7) * 0.7;
         o.s = base + Math.max(0.2, f * (but + 13 - crack * 0.6 + serac) + h * (0.12 + (1 - f) * 2.2)); o.B = 0.5 + h; o.wet = Math.min(1, -crack / 8) * f; o.veg = f; // veg = how much is ice, for the shader
@@ -116,9 +119,9 @@ const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 export function columns(land: Land['biome']['land']): { bed: number[]; near: number[]; outer: number[] } {
   const bed = [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
   const wall = land === 'canyon' || land === 'ice'; let step = land === 'quay' ? 0.65 : 0.5; const reach = land === 'canyon' ? 330 : land === 'ice' ? 260 : 210;
-  while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.05 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
+  while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.3 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
   while ((near.length + bed.length - 1) % 4) near.push(near[near.length - 1] + step);
-  let q = near[near.length - 1] - 6, s = wall ? 12 : 8; while (q < 3300) { outer.push(q); q += s; s = Math.min(70, s * 1.028); } while ((outer.length - 1) % 4) { outer.push(q); q += s; }
+  let q = near[near.length - 1] - 6, s = wall ? 13 : 10; while (q < 3300) { outer.push(q); q += s; s = Math.min(90, s * 1.036); } while ((outer.length - 1) % 4) { outer.push(q); q += s; }
   return { bed, near, outer };
 }
 export { clamp, rnd2 };
