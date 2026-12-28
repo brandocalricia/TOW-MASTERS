@@ -1,0 +1,52 @@
+// Sun and moon shadows: three maps of growing size around the rider. Fixed size and snapped to their own texels, so nothing crawls.
+import * as THREE from 'three/webgpu';
+import { Fn, If, float, mix, positionWorld, renderGroup, shadow, smoothstep, uniform } from 'three/tsl';
+import { G } from './shared.ts';
+type N = any;
+
+class Caster extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; }
+interface Ring { light: Caster; node: N; centre: N; r: number; ahead: number; every: number; anchor: THREE.Vector3; back: number }
+const SIZES = [{ r: 9, ahead: 0, every: 1, back: 90 }, { r: 42, ahead: 30, every: 2, back: 180 }, { r: 200, ahead: 165, every: 3, back: 420 }];
+const right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), rel = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+
+export class RingShadowNode extends (THREE as any).ShadowBaseNode {
+  rings: Ring[] = []; private frame = 0; private parent: THREE.Object3D;
+  constructor(light: THREE.DirectionalLight, scene: THREE.Object3D, level: 0 | 1 | 2) {
+    super(light); this.parent = scene;
+    const px = level === 2 ? 2048 : 1024, sizes = level === 0 ? [{ r: 28, ahead: 12, every: 1, back: 120 }] : SIZES;
+    sizes.forEach((s, i) => {
+      const l = new Caster(); l.castShadow = true; l.name = 'Shadow ring ' + i;
+      const sh = light.shadow.clone(); sh.mapSize.set(px, px); const cam = sh.camera; cam.left = cam.bottom = -s.r; cam.right = cam.top = s.r; cam.near = 0; cam.far = s.back + s.r * 1.5; cam.updateProjectionMatrix();
+      const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
+      l.shadow = sh as any; scene.add(l, l.target);
+      this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });
+    });
+  }
+  /** Moves the rings. Call once per frame before rendering. */
+  place(camera: THREE.Camera) {
+    const L = G.sunDir.value; this.frame++;
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(Y, L).normalize(); up.crossVectors(L, right);
+    for (let i = 0; i < this.rings.length; i++) {
+      const g = this.rings[i], sh = g.light.shadow; if (this.frame > 3 && (this.frame + i) % g.every !== 0) continue;
+      sh.needsUpdate = true;
+      const texel = (2 * g.r) / sh.mapSize.x; c.copy(g.ahead > 0 ? camera.position : G.rider.value).addScaledVector(fwd, g.ahead); if (g.ahead > 0) c.y = Math.min(c.y, 3);
+      rel.subVectors(c, g.anchor); const a = rel.dot(right), b = rel.dot(up); c.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
+      if (rel.lengthSq() > 160000) g.anchor.copy(c); // stays on the same grid, so moving the anchor is invisible
+      g.centre.value.copy(c); g.light.target.position.copy(c); g.light.position.copy(c).addScaledVector(L, g.back); g.light.updateMatrixWorld(); g.light.target.updateMatrixWorld();
+    }
+  }
+  setup(builder: N) {
+    return Fn(() => {
+      (this as N).setupShadowPosition(builder);
+      const out = float(1).toVar(), last = this.rings.length - 1;
+      const edge = (g: Ring) => { const d = positionWorld.distance(g.centre).div(g.r); return smoothstep(0.82, 0.98, d) as N; };
+      const pick = (i: number) => {
+        const g = this.rings[i], e = edge(g).toVar();
+        if (i === last) { If(e.lessThan(1), () => { out.assign(mix(g.node, float(1), e)); }); return; }
+        If(e.greaterThan(0), () => pick(i + 1)); If(e.lessThan(1), () => { out.assign(mix(g.node, out, e)); });
+      };
+      pick(0); return out;
+    })();
+  }
+  dispose() { for (const g of this.rings) { g.light.removeFromParent(); g.light.target.removeFromParent(); g.node.dispose(); } super.dispose(); }
+}
