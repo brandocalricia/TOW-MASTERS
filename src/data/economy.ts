@@ -2,7 +2,7 @@
 import type { MapId } from './maps.ts';
 export const PAY = {
   /** score pay = scale * (score / par) ^ power. Twice the pay takes far more than twice the score, so no trick can be farmed. */
-  scale: 150, power: 0.8,
+  scale: 165, power: 0.69,
   /** what an average rider scores on starter gear, so every map pays about the same */
   par: { pine: 22000, coral: 23500, redrock: 28000, neon: 25500, glacier: 26000, sunken: 24500, storm: 25000 } as Record<MapId, number>,
   coin: 2,

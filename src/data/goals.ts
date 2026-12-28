@@ -95,7 +95,7 @@ const T: Record<MapId, Row[]> = {
   ],
 };
 /** Tow Bucks per goal: grows with the map and with how hard it is. */
-export const GOAL_PAY = { base: 45, perMap: 2.7 };
+export const GOAL_PAY = { base: 45, perMap: 3.2 };
 const order = Object.keys(T) as MapId[];
 export const GOALS: Goal[] = order.flatMap((map, mi) => T[map].map(([name, text, req, diff, hidden], i) => ({
   id: `${map}${i + 1}`, map, name, text, req, diff, hidden, pay: Math.round((GOAL_PAY.base * diff * (1 + GOAL_PAY.perMap * mi)) / 10) * 10,

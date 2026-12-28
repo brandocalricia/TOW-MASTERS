@@ -13,7 +13,7 @@ const STEPS: Step[] = [
   { title: 'Cut for speed', keys: ['left', 'right'], join: 'or', text: 'Go far out to one side, then cut hard back across.', hint: 'Go right to the edge first. The rope pulls tight and throws you back.', need: 1, tick: (s, _d, t) => { if (Math.abs(s.u) > 8) t.mem = Math.sign(s.u); return t.mem && s.u * t.mem < 1.5 && Math.abs(s.vu) > 4.5 ? 1 : 0; } },
   { title: 'Pop', keys: ['jump'], text: 'Hold it as you come in, let go on top of the wake.', hint: 'The wake is the raised line of water behind the boat. Let go just as you climb it.', need: 2, on: (e) => (e.t === 'pop' && e.v > 2.6 ? 1 : 0) },
   { title: 'Land it', keys: ['jump'], text: 'Jump again and touch nothing else until you land.', hint: 'Point straight and wait. Cutting in faster gives you more air.', need: 1, on: (e) => (good(e) ? 1 : 0) },
-  { title: 'Grab the board', keys: ['gUp', 'gDown', 'gLeft', 'gRight'], text: 'Hold any arrow in the air. Let go before you land.', hint: 'Press the arrow right after you leave the water, and let go on the way down.', need: 1, on: (e) => (good(e) && e.t === 'land' && e.trick.grabs.length ? 1 : 0) },
+  { title: 'Grab the board', keys: ['gUp', 'gDown', 'gLeft', 'gRight'], text: 'Hold any arrow in the air. Let go before you land.', hint: 'Press the arrow right after you leave the water, and let go on the way down.', need: 1, on: (e) => (e.t === 'land' && e.trick.grabs.length ? 1 : 0) },
   { title: 'Spin', keys: ['left', 'right'], join: 'or', text: 'Hold it in the air for a 180. Let go and it finishes by itself.', hint: 'Start turning the moment you are in the air. A short hold is enough.', need: 1, on: (e) => (good(e) && e.t === 'land' && Math.abs(e.trick.spin) >= 180 ? 1 : 0) },
   { title: 'Combo', keys: ['gDown'], text: 'Land a trick, then hold this on the water to link it to the next one.', hint: 'You have about a second and a half between tricks. The arrow keys keep the combo alive.', need: 1, tick: (_s, _d, t) => (t.mult() >= 2 ? 1 : 0) },
   { title: 'Ride a rail', keys: ['jump'], text: 'Line up with the green rail and hop onto it.', hint: 'Get straight behind it, let go of the jump just before it starts. On top, tap left and right to balance.', need: 1, bring: 'rail', on: (e) => (e.t === 'railoff' && !e.fell && e.time > 0.25 ? 1 : 0) },
@@ -32,7 +32,7 @@ export class Tutorial {
   private got(n: number) { if (!n) return; this.count += n; this.t = 0; if (this.count >= STEPS[this.i].need) { this.wait = 1.1; this.hud.teach(h('h2', null, ['Nice.', 'That is it.', 'Clean.', 'You have got it.'][this.i % 4])); this.onStep(); } else this.draw(''); }
   tick(s: Sim, dt: number) {
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) { this.wait = 0; this.i++; if (this.i >= STEPS.length) { this.hud.teach(); this.done(); } else this.begin(); } return; }
-    const st = STEPS[this.i]; if (!st) return; this.t += dt; if (!this.hinted && this.t > 14) { this.hinted = true; this.draw(''); }
+    const st = STEPS[this.i]; if (!st) return; this.t += dt; if (!this.hinted && this.t > 9) { this.hinted = true; this.draw(''); }
     if (st.bring) this.bring(st.bring, s); this.got(st.tick?.(s, dt, this) ?? 0);
   }
   private bring(k: 'rail' | 'solid' | 'ramp', s: Sim) {
