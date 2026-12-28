@@ -19,8 +19,8 @@ const f32 = (a: any) => { const v = view(a); return new Float32Array(v.buffer.sl
 /** Rides are always seen close up and are small enough: they keep every triangle and have one level. Boats, and the shark, are simplified. */
 const whole = /rides\//.test(dst) && !/shark/.test(dst), planned = new Map<any, Uint32Array<any>[]>();
 /** Area of triangles that face away from their own vertex normals: folds and holes on screen. */
-function folded(P: Float32Array, N: Float32Array, I: Uint32Array, hit?: (tri: number) => void) {
-  let sum = 0; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-10) continue; const worst = Math.min(...[a, b, c].map((q) => (n[0] * N[q] + n[1] * N[q + 1] + n[2] * N[q + 2]) / l)); if (worst < 0.05) { sum += l / 2; hit?.(i); } } return sum;
+function folded(P: Float32Array, N: Float32Array, I: Uint32Array, flipped = false) {
+  let sum = 0; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-10) continue; const d = [a, b, c].map((q) => (n[0] * N[q] + n[1] * N[q + 1] + n[2] * N[q + 2]) / l); if (flipped ? d[0] + d[1] + d[2] < 0 : Math.min(...d) < 0.05) sum += l / 2; } return sum;
 }
 /** All surfaces of a part are simplified together, so paint, rail and print keep sharing their edges and no crack opens between them. */
 for (const m of J.meshes) {
@@ -30,10 +30,10 @@ for (const m of J.meshes) {
   // islands: pieces that share no corner. Each is simplified alone and kept only if nothing folded; otherwise it is tried more gently, and in the end stays as it was
   const same = Z.generatePositionRemap(P, 3), up = new Uint32Array(nv).map((_, i) => i), root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < ni; i += 3) { const r = root(same[full[i]]); for (const k of [1, 2]) up[root(same[full[i + k]])] = r; }
   const isl = new Map<number, number[]>(); for (let i = 0; i < ni; i += 3) { const r = root(same[full[i]]), l = isl.get(r); if (l) l.push(full[i], full[i + 1], full[i + 2]); else isl.set(r, [full[i], full[i + 1], full[i + 2]]); }
-  let from = [...isl.values()].map((l) => new Uint32Array(l)); const rest = from.map((l) => folded(P, N, l));
+  let from = [...isl.values()].map((l) => new Uint32Array(l)); const rest = from.map((l) => folded(P, N, l)), turned = from.map((l) => folded(P, N, l, true));
   ERR.forEach((e, l) => {
     const W3 = [[0.02, 0.02, 0.02, 0.01], [0.03, 0.03, 0.03, 0.012], [0.03, 0.03, 0.03, 0.012]][l], sizes = from.map((t) => { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const v of t) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[v * 3 + k]); hi[k] = Math.max(hi[k], P[v * 3 + k]); } return Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]); });
-    from = from.map((t, n) => { if (!t.length || (l === 1 && sizes[n] < e) || (l === 2 && sizes[n] < 0.03)) return l ? new Uint32Array(0) : t; for (const f of [1, 0.6, 0.35, 0.2, 0.1]) { const q = Z.simplifyWithAttributes(t, P, 3, A, 4, W3, null, 0, e * f, ['ErrorAbsolute'])[0] as Uint32Array; if (q.length && folded(P, N, q) <= rest[n] + 1e-7) return new Uint32Array(q); } return t; });
+    from = from.map((t, n) => { if (!t.length || (l === 1 && sizes[n] < e) || (l === 2 && sizes[n] < 0.03)) return l ? new Uint32Array(0) : t; for (const f of [1, 0.6, 0.35, 0.2, 0.1]) { const q = Z.simplifyWithAttributes(t, P, 3, A, 4, W3, null, 0, e * f, ['ErrorAbsolute'])[0] as Uint32Array; if (q.length && folded(P, N, q) <= rest[n] + 1e-7 && folded(P, N, q, true) <= turned[n] + 1e-7) return new Uint32Array(q); } return t; });
     const q = new Uint32Array(from.reduce((s, t) => s + t.length, 0)); let o = 0; for (const t of from) { q.set(t, o); o += t.length; }
     const per = ps.map((): number[] => []); for (let i = 0; i < q.length; i += 3) { let k = off.length - 1; while (off[k] > q[i]) k--; per[k].push(q[i] - off[k], q[i + 1] - off[k], q[i + 2] - off[k]); } per.forEach((x: number[], k: number) => lists[k].push(new Uint32Array(x)));
   });
