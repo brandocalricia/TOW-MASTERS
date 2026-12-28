@@ -64,7 +64,7 @@ export class GodRays {
       const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
       sum.addAssign(vec3(s.r, s.b, s.a).mul(k)); w.addAssign(k);
     }
-    sum.divAssign(w); const broad = this.node.sample(p).level(4.8).b, fan = sum.y.sub(broad.mul(0.85)).mul(3.6).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
+    sum.divAssign(w); const broad = this.node.sample(p).level(4.2).b.mul(0.6).add(this.node.sample(p).level(5.4).b.mul(0.4)), dev = sum.y.sub(broad).toVar(), fan = dev.div(dev.abs().mul(6).add(1)).mul(2).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
     // the wide glow is already in the sky: keep the shafts, drop the wash
     const add = vec3(this.light).mul(G.fogTint).mul(sum.x.add(fan)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
     const less = luminance(add.min(0).negate()).div(luminance(col).add(0.02).mul(1.3)).toVar(); // shaded air only gets darker, it keeps its colour
