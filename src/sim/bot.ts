@@ -45,7 +45,15 @@ export class Bot {
       const at = clamp(s.u + s.vu * Math.min(tt, 0.55), -14, 14);
       if (Math.abs(at - fu) < need && tt < best) { best = tt; const right = fu + need, left = fu - need; avoid = (right < 12.5 && (Math.abs(right - s.u) < Math.abs(left - s.u) || left < -12.5)) ? 1 : -1; }
     }
-    if (avoid) { i.jump = false; i.right = avoid > 0; i.left = !i.right; this.phase = 'rest'; this.rest = 0.5; this.side = avoid; return i; }
+    // rails and ramps are walls from the side: do not cut across one that is not the target
+    if (!avoid) for (const f of s.world.features) {
+      const tt = (f.d - f.len / 2 - s.d) / s.speed; if (tt > Math.min(1, k.dodge)) break;
+      if ((f.kind !== 'rail' && f.kind !== 'ramp') || f.id === this.target || s.d > f.d + f.len / 2) continue;
+      if (!this.seen.has(-f.id)) { this.seen.add(-f.id); if (this.r() < k.miss) this.ignored.add(f.id); } if (this.ignored.has(f.id)) continue;
+      const need = (f.kind === 'ramp' ? f.w / 2 : 0.4) + 0.9, off = s.u - f.u, side = Math.sign(off) || 1, at = off + s.vu * 0.45;
+      if (Math.abs(at) < need || at * side < 0) { if (Math.abs(off) > need && Math.abs(s.vu) < 1.5) { i.left = i.right = i.jump = false; this.phase = 'rest'; this.rest = 0.4; return i; } avoid = side; break; }
+    }
+    if (avoid) { i.jump = false; i.right = avoid > 0; i.left = !i.right; this.phase = 'rest'; this.rest = 0.5; this.side = avoid; return this.hands(s, i); }
     const du = want - s.u;
     if (Math.abs(du) > 0.45) { i.right = du > 0; i.left = !i.right; }
 
@@ -61,8 +69,11 @@ export class Bot {
     } else i.jump = false;
     if (i.jump && !s.loading && this.landsOnHazard(s)) { i.jump = false; this.phase = 'rest'; this.rest = 0.5; this.target = null; }
     if (this.surf > 0 && !i.jump && this.phase === 'out' && s.lastAirSince < 1.2) { this.surf -= 1 / 120; i.gDown = true; }
-    return i;
+    return this.hands(s, i);
   }
+
+  /** From one key to the other a hand needs a moment, so a hard lean is let go before it is reversed. */
+  private hands(s: Sim, i: Input): Input { if ((i.right && s.edge < -0.4) || (i.left && s.edge > 0.4)) i.left = i.right = false; return i; }
 
   /** Looks where the jump would come down. Better riders judge it more reliably. */
   private landsOnHazard(s: Sim): boolean {

@@ -1,6 +1,7 @@
 // Wipeouts: 14 weighted points, sticks between them, muscles that fight back, and water that skips you like a stone.
 // Order of a fall: the body is still tense and startled, arms fly out, then the rider acts (the chosen wipeout style), covers the head just before the water,
 // goes limp at the hit, tumbles with real weight, and at the end floats upright, treads water and waves. Seeded, so every fall differs but replays match.
+import type { Bumpers } from './bumpers.ts';
 import { SIDES } from './rig.ts';
 import * as THREE from 'three/webgpu';
 import { clamp, mulberry32, smoothstep, type Rng } from '../../core/rng.ts';
@@ -34,7 +35,8 @@ export class Ragdoll {
     // remember how the pose differs from what the points alone would give, and let that melt away
     this.fresh = true; const F = this.fix, G = group.quaternion; F[0].copy(G).multiply(rig.q[rig.id.root]); F[1].copy(G).multiply(rig.q[rig.spine[4]]); F[2].copy(G).multiply(rig.q[rig.id.head]); let k = 3; for (const S of SIDES) for (const L of [rig.arm[S], rig.leg[S]]) F[k++].copy(rig.q[L.lo1]).invert().multiply(rig.q[L.end]);
   }
-  step(dt: number, water: (x: number, z: number) => number) { this.hit = 0; this.acc = Math.min(this.acc + dt, 0.06); while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.sub(1 / 120, water); } }
+  /** what else is in the way */ bump: Bumpers | null = null; private out = new Float64Array(3);
+  step(dt: number, water: (x: number, z: number) => number) { this.hit = 0; this.bump?.update(water); this.acc = Math.min(this.acc + dt, 0.06); while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.sub(1 / 120, water); } }
   /** Chest frame from the points: middle of the shoulders, velocity of the trunk. */
   private frame() {
     const p = this.p, o = this.o, h = 1 / 120; this.X.set(p[SR * 3] - p[SL * 3], p[SR * 3 + 1] - p[SL * 3 + 1], p[SR * 3 + 2] - p[SL * 3 + 2]).normalize(); this.Y.set(p[NK * 3] - (p[HL * 3] + p[HR * 3]) / 2, p[NK * 3 + 1] - (p[HL * 3 + 1] + p[HR * 3 + 1]) / 2, p[NK * 3 + 2] - (p[HL * 3 + 2] + p[HR * 3 + 2]) / 2).normalize(); this.Z.crossVectors(this.X, this.Y).normalize(); this.X.crossVectors(this.Y, this.Z).normalize();
@@ -88,9 +90,16 @@ export class Ragdoll {
       const k = i * 3, wy = water(p[k], p[k + 2]) - p[k + 1], sub = Math.min(1, Math.max(0, wy / 0.16)); let dx = p[k] - o[k], dy = p[k + 1] - o[k + 1], dz = p[k + 2] - o[k + 2]; const lt = LIGHT[i], drag = 1 - sub * (0.028 + Math.min(0.05, sp * 0.003)) * (0.6 + 0.5 * lt); dx *= drag * 0.9995; dz *= drag * 0.9995; dy *= 1 - sub * 0.075;
       const buoy = i === HD ? 24 + 10 * lie : i === NK || i === SL || i === SR ? 22 + 24 * lie : i >= KL ? 9.8 - 3.4 * lie : i <= HR ? 11.5 - 3 * lie : 11.5 - 1.7 * lie, g = -9.8 + sub * buoy;
       o[k] = p[k]; o[k + 1] = p[k + 1]; o[k + 2] = p[k + 2]; p[k] += dx; p[k + 1] += dy + g * h * h; p[k + 2] += dz;
+      if (this.bump) this.rebound(k);
     }
     if (lie > 0) for (let i = HL; i <= HR; i++) { const k = i * 3, m = 16 * lie * h * h; p[k] += (this.C.x - p[k]) * m; p[k + 2] += (this.C.z - p[k + 2]) * m; } // the vest rights the body
     const L = this.links; for (let it = 0; it < 7; it++) { for (let n = 0; n < L.length; n++) { const q = L[n], a = q[0] * 3, b = q[1] * 3, d = q[2], dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], l = Math.hypot(dx, dy, dz) || 1e-6; if (!q[3] && l >= d) continue; const wa = LIGHT[q[0]], wb = LIGHT[q[1]], s = (l - d) / l / (wa + wb), sa = s * wa, sb = s * wb; p[a] += dx * sa; p[a + 1] += dy * sa; p[a + 2] += dz * sa; p[b] -= dx * sb; p[b + 1] -= dy * sb; p[b + 2] -= dz * sb; } if (it < 5) { this.hinge(HL, KL, FL); this.hinge(HR, KR, FR); } }
+  }
+  /** A point inside something solid is put back on its surface; it loses its speed into it, keeps a fifth as bounce and scrapes along. */
+  private rebound(k: number) {
+    const { p, o, out: q } = this; if (!this.bump!.push(p[k], p[k + 1], p[k + 2], q)) return; const l = Math.hypot(q[0], q[1], q[2]); if (l < 1e-6) return; const x = q[0] / l, y = q[1] / l, z = q[2] / l, m = Math.min(l, 0.12);
+    let vx = p[k] - o[k], vy = p[k + 1] - o[k + 1], vz = p[k + 2] - o[k + 2]; const n = vx * x + vy * y + vz * z; if (n < 0) { vx = (vx - n * x) * 0.96 - 0.2 * n * x; vy = (vy - n * y) * 0.96 - 0.2 * n * y; vz = (vz - n * z) * 0.96 - 0.2 * n * z; }
+    p[k] += x * m; p[k + 1] += y * m; p[k + 2] += z * m; o[k] = p[k] - vx; o[k + 1] = p[k + 1] - vy; o[k + 2] = p[k + 2] - vz;
   }
   cm(k: number) { let s = 0; for (let i = 0; i < N; i++) s += this.p[i * 3 + k]; return s / N; }
   private at(i: number, out: THREE.Vector3) { return out.set(this.p[i * 3] - this.origin.x, this.p[i * 3 + 1] - this.origin.y, this.p[i * 3 + 2] - this.origin.z); }
@@ -119,5 +128,6 @@ export function fallStart(sd: number, why: string, sim: { fallV: { x: number; y:
 /** A loose object thrown clear: the board, a hat. */
 export class Flyer { p = new THREE.Vector3(); v = new THREE.Vector3(); q = new THREE.Quaternion(); w = new THREE.Vector3(); on = false; private d = new THREE.Quaternion(); private a = new THREE.Vector3();
   launch(p: THREE.Vector3, q: THREE.Quaternion, v: THREE.Vector3, w: THREE.Vector3) { this.p.copy(p); this.q.copy(q); this.v.copy(v); this.w.copy(w); this.on = true; }
-  step(dt: number, water: (x: number, z: number) => number, float = 0.03) { if (!this.on || dt <= 0) return; this.v.y -= 9.8 * dt; this.p.addScaledVector(this.v, dt); const y = water(this.p.x, this.p.z) + float; if (this.p.y < y) { const fast = Math.hypot(this.v.x, this.v.z) > 5 && this.v.y < -1; this.v.y = fast ? -this.v.y * 0.55 : Math.max(this.v.y, 0) + (y - this.p.y) * 9; this.p.y = Math.max(this.p.y, y - 0.12); const k = Math.exp(-dt * (fast ? 3 : 2.4)); this.v.x *= k; this.v.z *= k; this.w.multiplyScalar(Math.exp(-dt * 5)); this.a.set(0, 1, 0).applyQuaternion(this.q); const s = this.a.y < 0 ? -1 : 1; this.a.multiplyScalar(s); this.d.setFromUnitVectors(this.a, up); this.d.x *= dt * 3; this.d.y *= dt * 3; this.d.z *= dt * 3; this.d.normalize(); this.q.premultiply(this.d); } const l = this.w.length(); if (l > 1e-3) this.q.premultiply(this.d.setFromAxisAngle(this.a.copy(this.w).multiplyScalar(1 / l), l * dt)).normalize(); } }
+  bump: Bumpers | null = null; private out = new Float64Array(3);
+  step(dt: number, water: (x: number, z: number) => number, float = 0.03) { if (!this.on || dt <= 0) return; this.v.y -= 9.8 * dt; this.p.addScaledVector(this.v, dt); if (this.bump && this.bump.push(this.p.x, this.p.y, this.p.z, this.out)) { const o = this.out, l = Math.hypot(o[0], o[1], o[2]) || 1; this.a.set(o[0] / l, o[1] / l, o[2] / l); const n = this.v.dot(this.a); if (n < 0) this.v.addScaledVector(this.a, -1.35 * n).multiplyScalar(0.92); this.p.addScaledVector(this.a, Math.min(l, 0.3)); } const y = water(this.p.x, this.p.z) + float; if (this.p.y < y) { const fast = Math.hypot(this.v.x, this.v.z) > 5 && this.v.y < -1; this.v.y = fast ? -this.v.y * 0.55 : Math.max(this.v.y, 0) + (y - this.p.y) * 9; this.p.y = Math.max(this.p.y, y - 0.12); const k = Math.exp(-dt * (fast ? 3 : 2.4)); this.v.x *= k; this.v.z *= k; this.w.multiplyScalar(Math.exp(-dt * 5)); this.a.set(0, 1, 0).applyQuaternion(this.q); const s = this.a.y < 0 ? -1 : 1; this.a.multiplyScalar(s); this.d.setFromUnitVectors(this.a, up); this.d.x *= dt * 3; this.d.y *= dt * 3; this.d.z *= dt * 3; this.d.normalize(); this.q.premultiply(this.d); } const l = this.w.length(); if (l > 1e-3) this.q.premultiply(this.d.setFromAxisAngle(this.a.copy(this.w).multiplyScalar(1 / l), l * dt)).normalize(); } }
 const up = new THREE.Vector3(0, 1, 0);

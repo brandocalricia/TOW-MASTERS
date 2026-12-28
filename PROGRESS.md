@@ -24,6 +24,14 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 - Collision audit of the whole game, full request in docs/COLLISION_AUDIT.md (owner, 28 Dec). Log every issue first, then shared fixes in small commits, then a final issue list with test steps for the owner.
 
 ## Extra wishes from the owner (all must be in the finished game)
+- **Playtest by the owner (28 Dec, about 22:05, on the live version 2fbd0b3), first in line.** Their words: "im still going straighnt through the side of rails and also everytime i load up a new run the scenery is all glitchy for a few secs then it becomes normal fixx that. also its probalby becuase ur doing a bunch of stuff here but still, it feels laggy when i js playtested and the menu is not responding fast the whole game should be super ressponseive as well and not laggy. also when i click shift in the air while trying to the the signature tricks it only triggers like 1 in 10 times which is annotying make sure each trick triggers when intended and the trickbook says exaclty what to do as well." Then: "oh i forgot flow was a thing thats prob why fix the other stuff tho and still make sure".
+  - [ ] Rails are solid from the side (motion; the live version did not have the collision fixes yet).
+  - [ ] The scenery is right from the first picture of every run (sky).
+  - [ ] No lag: frame time measured on a quiet Mac, High well under 16.7 ms (sky).
+  - [ ] Only what the run needs is loaded and drawn (sky). Their words: "also tyou sghould only load what you need to during the players run so it lags less . shouldnt affect gameplay or ghow the game looks at all".
+  - [ ] Menus answer at once: every click and key shows a result within 100 ms (ui).
+  - [ ] Every trick triggers when meant; signature tricks keep the full Flow meter, but the game says so when it is not full (motion).
+  - [ ] The Trick Book says exactly what to press and when, for all 44 tricks, checked by a test that follows its words (motion).
 - The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
 - Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
 - Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
