@@ -62,7 +62,7 @@ export const BIOMES: Record<MapId, Biome> = {
     land: 'ruins', lat: 12,
     layers: [['forrest_ground_01', 4, [0.055, 0.075, 0.022], 0.8], ['leafy_grass', 3.2, [0.09, 0.12, 0.03], 0.8], ['forest_ground_04', 3.5, [0.095, 0.075, 0.045], 0.8], ['mossy_rock', 5, [0.12, 0.125, 0.075], 0.9], ['mossy_stone_wall', 4, [0.11, 0.105, 0.07], 0.9]],
     rock: [0.3, 0.45], cap: [1e6, 1, 0], beach: [0.2, 0.7], bedTint: [0.7, 0.85, 0.6], forest: [0.03, 0.05, 0.013], wetDark: 0.45,
-    trees: [{ kind: 'jungle', share: 4, size: [0.6, 1.25] }, { kind: 'jungle2', share: 3, size: [0.55, 1.15] }, { kind: 'palm', share: 0.8, size: [0.7, 1.1] }], treeStep: 8.5, farTreeStep: 15, treeLine: 400,
+    trees: [{ kind: 'jungle', share: 4, size: [0.6, 1.25] }, { kind: 'jungle2', share: 3, size: [0.55, 1.15] }, { kind: 'palm', share: 0.8, size: [0.7, 1.1] }], treeStep: 10.5, farTreeStep: 15, treeLine: 400,
     small: [{ cell: 7, per: 0.2, s: [0.4, 28], h: [0.8, 1.8], clump: 0.1 }, { cell: 12, per: 0.3, s: [0.2, 20], h: [0.5, 1.1], clump: 0.15 }, { cell: 13, per: 0.3, s: [-3, 0.6], h: [1.3, 2.3], clump: 0.5, wet: true }, { cell: 11, per: 0.03, s: [1, 30], h: [1.2, 2.6], clump: 0.1 }],
     rocks: [{ per: 0.006, s: [-4, 12], r: [0.4, 1.8] }], rockTint: [0.13, 0.135, 0.09], moss: 0.8,
   },
