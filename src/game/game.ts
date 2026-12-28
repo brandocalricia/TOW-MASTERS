@@ -73,7 +73,8 @@ export class Game {
 
   frame(rawDt: number) {
     const dt = Math.min(rawDt, 0.1), v = this.view;
-    v.dt = this.paused ? 0 : dt * this.timeScale; v.time += dt;
+    const speed = this.timeScale * (this.paused || this.replay || this.freeCam ? 1 : this.cam.ramp(v, dt));
+    v.dt = this.paused ? 0 : dt * speed; v.time += dt;
     if (this.replay && !this.paused) {
       this.replay.apply(this.sim, dt); this.take(this.a); this.take(this.b); this.fillView(1, dt); this.uploadSea();
       this.replay.camera(this.ctx.camera, v, this.ctx.waterY); this.ctx.camera.updateMatrixWorld();
@@ -82,13 +83,13 @@ export class Game {
     }
     if (!this.paused) {
       if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24;
-      this.acc += dt * this.timeScale * (this.sim.power === 'slowmo' ? 0.62 : 1);
+      this.acc += dt * speed * (this.sim.power === 'slowmo' ? 0.62 : 1);
       while (this.acc >= DT) {
         this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
         this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.take(this.b);
         if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
         this.score.tick(this.sim, DT); this.recorder.step(this.sim);
-        for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
+        for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); this.cam.event(e); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
         this.sim.events.length = 0;
       }
       if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
