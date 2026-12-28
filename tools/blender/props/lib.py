@@ -215,7 +215,7 @@ class Pack:
             ob = bpy.data.objects.new('o', base.copy()); bpy.context.collection.objects.link(ob); ob.data.shade_smooth(); ob.data.set_sharp_from_angle(angle=sharp if li == 0 else 1.1)
             if ratio < 1: d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = ratio
             w = ob.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
-            ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); P, N, U, C, A, I = _arrays(me, bvh, sharp, ao); ev.to_mesh_clear(); bpy.data.objects.remove(ob)
+            ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); own = bvh if ratio >= 1 else BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons]); P, N, U, C, A, I = _arrays(me, own, sharp, ao); ev.to_mesh_clear(); bpy.data.objects.remove(ob)
             I, order = reorder(I, len(P)); P, N, U, C, A = (a[order] for a in (P, N, U, C, A))
             P = P[:, [0, 2, 1]] * [1, 1, -1]; N = N[:, [0, 2, 1]] * [1, 1, -1]; lo, hi = P.min(0), P.max(0); ext = np.maximum(hi - lo, 1e-5)
             U = U - np.floor(U.min(0)); um = max(float(U.max()), 1e-5)
