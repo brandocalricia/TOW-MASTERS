@@ -27,9 +27,9 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const m = old?.m ?? new Mesher(base), hidden = new Uint8Array(base.nv), costume = !!worn.full || !!old?.gm.bone.some((q) => q !== id.head) /* sits on the exact trunk */, stamps: Stamp[] = old && !costume ? old.ctx.stamps : []; const gm = old && !costume ? old.gm : new Mesher(base), mr: number[] = old && !costume ? old.mr : [];
   const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null, worn, lift: (x, y, z) => { let h = 0; for (const q of trunk) { const f = q.field(x, y, z, -1); if (f > 0) h = Math.max(h + 0.004, typeof q.off === 'number' ? q.off : q.off(x, y, z, -1, f)); } return h * 10; } };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
-  if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) await put(ctx, w); /* hoods first: collars and chains go around them */
+  if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) { await breathe(); await put(ctx, w); } /* hoods first: collars and chains go around them */
   const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
-  await breathe(); if (!old) skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
+  await breathe(); if (!old) await skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id, opt.run || opt.lod ? 8 : 13); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); await relax(m, pos, s); await breathe();
   const geo = m.geometry(s, pos, true);
@@ -62,7 +62,7 @@ function fitOver(shells: Shell[], slots: SlotId[], cuff = -9): Shell[] {
   });
 }
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
-function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3) {
+async function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3): Promise<void> {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
   const deep = shells.map((sh) => (sh.hide ?? 0.12) + 0.32); // so far inside its edge a garment replaces the cloth below it
   const under = (i: number) => { let n = 0; for (let k = 0; k < shells.length; k++) { if (F[k][i] > (shells[k].hide ?? 0.12)) return true; if (F[k][i] > 0.1) n += 10; else if (F[k][i] > -0.7) n++; } return n > 10; }; // deep inside one garment, or where another one meets it
@@ -71,7 +71,8 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const a = rv[ix[t]], c = rv[ix[t + 1]], d = rv[ix[t + 2]]; if (hidden[a] && hidden[c] && hidden[d]) continue;
     if (under(a) && under(c) && under(d)) continue; m.tri(vert(ix[t]), vert(ix[t + 1]), vert(ix[t + 2]));
   }
-  shells.forEach((sh, k) => {
+  for (const [k, sh] of shells.entries()) {
+    await breathe();
     const f = F[k], span = sh.smooth >= 20 || Math.min(sh.field(0, 0, -0.9, -1), sh.field(0.9, -1.4, -0.5, -1)) > 0 /* covers the seat and both legs */, by = span ? undefined : new Map<number, number>(), soft = by ? shells.filter((_, j) => j !== k) : [], start = m.n, rim: [number, number][] = [], welds = new Map<string, number>();
     // Local vertices: any point of a base triangle, so edges can be refined where the garment's line crosses.
     interface LV { a: number; b: number; c: number; wa: number; wb: number; wc: number; u: number; v: number; x: number; y: number; z: number; arm: number; f: number; out: number }
@@ -98,7 +99,7 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const end = m.n, copy = new Map<number, number>(), dup = (i: number) => { let q = copy.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], m.off[i], 0, 0, 0, 0, -1, 0); copy.set(m.weld[i], q); m.rim.set(q, [i, 0]); } return q; };
     for (const [p, q] of rim) { const a = dup(p), c = dup(q), d = inn(p), e = inn(q); m.tri(a, e, c); m.tri(a, d, e); }
     m.smooth.push({ start, end, stiff: sh.stiff, thick: (typeof sh.off === 'number' ? sh.off : sh.off(0.8, 3.8, 1.3, -1, 1)) > 0.0095, by, span, edge: EDGE, it: sh.smooth, min: sh.free ? -1 : Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) + (sh.layer ? 0.0045 : 0) });
-  });
+  }
   void ctx;
 }
 const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

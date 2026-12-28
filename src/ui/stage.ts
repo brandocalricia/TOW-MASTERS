@@ -79,11 +79,11 @@ export class Stage {
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
     // The page and its highlight come first. While someone runs down a list, only the place where they stop is built.
-    await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null;
+    await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null; if (w.kind !== this.kind) this.clear(); /* no boat beside the text about a hat */ this.kind = w.kind;
     try {
       if (w.kind === 'trick') { this.clear(); this.sprayed = w.spray ?? null; this.roped = !!w.rope; await this.showTrick(w.id, t, loadout.look, w.rope); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels, w.skin);
-      if (t === this.ticket) { await new Promise((f) => requestAnimationFrame(f)); await this.r.compileAsync(o.g, this.cam, this.scene).catch(() => {}); } if (t !== this.ticket) { o.done(); return; }
+      if (t === this.ticket) { await new Promise((f) => requestAnimationFrame(f)); const seen: THREE.Object3D[] = []; o.g.traverse((x) => { if (x.frustumCulled) { x.frustumCulled = false; seen.push(x); } }); /* the camera still stands where the last item was, so nothing may be left out */ await this.r.compileAsync(o.g, this.cam, this.scene).catch(() => {}); for (const x of seen) x.frustumCulled = true; } if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.shade(o.g); this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
       const k = Math.max(0.35, R / 5.4); this.light(k); if (w.kind === 'boat') { const c = b.getCenter(new THREE.Vector3()); o.g.position.x -= c.x; o.g.position.z -= c.z; }
       // far enough that the whole boat stays between the two panels, also side-on
@@ -102,7 +102,7 @@ export class Stage {
     this.want = 4.7; this.ty = 0.93; if (!old) { this.dist = 5.6; this.target = 0.93; this.spin = Math.PI + 0.32; this.pitch = 0.05; this.vel = 0; }
   }
   /** Shadows of a new item come in one material per frame, so its first pictures do not hold up the page. */
-  private casters: THREE.Object3D[][] = [];
+  private kind = ''; private casters: THREE.Object3D[][] = [];
   private shade(g: THREE.Object3D) { for (const l of this.casters) for (const o of l) o.castShadow = true; const by = new Map<unknown, THREE.Object3D[]>(); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.castShadow) return; m.castShadow = false; const l = by.get(m.material); if (l) l.push(m); else by.set(m.material, [m]); }); this.casters = [...by.values()]; }
   /** Scales room and lamps to the item, so a ski and a speedboat are lit the same way. */
   private light(k: number, side = 1) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.position.z *= side; l.position.x *= side; l.intensity = this.lampI[i] * k * k; }); }
