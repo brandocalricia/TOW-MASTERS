@@ -50,12 +50,12 @@ export class Clouds {
       const big = this.n3(vec3(p.x.div(31), 0.37, p.z.div(31))).r.toVar(), mid = this.n3(vec3(p.x.div(11.3).add(big.mul(0.12)), 0.71, p.z.div(11.3))).r;
       const local = this.cover.add(big.mul(0.6).add(mid.mul(0.4)).sub(0.5).mul(float(1).sub(this.cover).min(this.cover).mul(1.5))).clamp(0, 1).toVar(); // some parts of the sky are busier than others
       const top = mix(float(0.35), float(1), mid.mul(local.add(0.35)).clamp(0, 1)), prof = smoothstep(0, 0.1, h).mul(smoothstep(top, top.mul(0.45), h));
-      const s = this.n3(vec3(p.x.div(6.1).add(mid.mul(0.1)), p.y.div(5.2), p.z.div(6.1).add(big.mul(0.15)))).r;
+      const s = this.n3(vec3(p.x.div(4.3).add(mid.mul(0.12)), p.y.div(3.7), p.z.div(4.3).add(big.mul(0.15)))).r.mul(0.8).add(this.n3(vec3(p.x.div(1.9).add(0.3), p.y.div(1.7), p.z.div(1.9))).r.mul(0.2));
       const body = s.sub(float(1).sub(local.mul(prof))).toVar();
       If(body.greaterThan(0), () => {
-        const d = body.div(local.mul(0.55).add(0.12)).clamp(0, 1).toVar();
-        If(fine.greaterThan(0.5), () => { const e = this.n3(vec3(p.x.div(1.37), p.y.div(1.1), p.z.div(1.37))).g.toVar(), e2 = this.n3(vec3(p.x.div(0.43), p.y.div(0.37), p.z.div(0.43))).g; const er = mix(e.oneMinus(), e, h.mul(4).clamp(0, 1).oneMinus().mul(0.6)).mul(0.7).add(e2.oneMinus().mul(0.3)); d.assign(d.sub(er.mul(0.62).mul(float(1).sub(d.mul(0.75)))).max(0)); });
-        out.assign(d.mul(this.dense).mul(mix(float(14), float(46), h)));
+        const d = body.div(local.mul(0.6).add(0.14)).clamp(0, 1).toVar();
+        If(fine.greaterThan(0.5), () => { const e = this.n3(vec3(p.x.div(1.07), p.y.div(0.93), p.z.div(1.07))).g.toVar(), e2 = this.n3(vec3(p.x.div(0.37), p.y.div(0.33), p.z.div(0.37))).g; const er = mix(e.oneMinus(), e, h.mul(4).clamp(0, 1).oneMinus().mul(0.6)).mul(0.7).add(e2.oneMinus().mul(0.3)); d.assign(d.sub(er.mul(0.95).mul(float(1).sub(d.mul(0.7)))).max(0)); });
+        out.assign(d.mul(this.dense).mul(mix(float(16), float(60), h)));
       });
     });
     return out;
@@ -75,7 +75,7 @@ export class Clouds {
           Loop(6, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.62); });
           const lit = exp(od.negate()).mul(ph0).add(exp(od.mul(-0.28)).mul(ph1).mul(0.62)).add(exp(od.mul(-0.07)).mul(ph2).mul(0.42)), powder = float(1).sub(exp(m.mul(-0.09))).mul(0.65).add(0.35);
           const st = exp(m.mul(dt).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
-          sun.addAssign(got.mul(lit).mul(powder).mul(2.6)); amb.addAssign(got.mul(rel.mul(0.75).add(0.25))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
+          sun.addAssign(got.mul(lit).mul(powder).mul(2.6)); amb.addAssign(got.mul(rel.mul(0.8).add(0.2))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
         });
         If(T.lessThan(0.015), () => { T.assign(0); Break(); });
         t.addAssign(dt);
@@ -91,6 +91,11 @@ export class Clouds {
       const v = exp(od.mul(-0.42)).mul(0.86).add(0.14); return vec4(v, v, v, 1);
     })();
   }
+  /** The finished dome picture in a direction: sunlit, soft light, distance km, cover. */
+  dome = Fn(([dir]: N[]) => {
+    const y = dir.y.max(0.0), seen = (tex: N, move: N): N => { const v: N = (normalize as N)(dir.mul(this.base.add(0.3).div(y.max(0.05))).add(move)), el = v.y.clamp(0, 1).asin(); return tex.sample(vec2((atan as N)(v.z, v.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2)))).level(0); };
+    return (mix as N)(seen(this.texA, this.moveA), seen(this.texB, this.moveB), this.k);
+  });
   /** Puts clouds over a sky colour. haze: sky colour far away, amb: soft light from the sky. */
   over = Fn(([sky, dir, haze, amb, crisp]: N[]) => {
     const col = vec3(sky).toVar(), y = dir.y.max(0.0);
@@ -103,8 +108,7 @@ export class Clouds {
       const c = dir.dot(this.cirrusDir), ph = float(0.07).add(float(0.11).div(float(1.6).sub(c.mul(1.5)).max(0.06)).mul(0.22));
       col.assign(mix(col, vec3(this.cirrusLight as N).mul(ph).add(vec3(amb).mul(0.55)), den));
     });
-    const seen = (tex: N, move: N): N => { const v: N = (normalize as N)(dir.mul(this.base.add(0.3).div(y.max(0.05))).add(move)), el = v.y.clamp(0, 1).asin(); return tex.sample(vec2((atan as N)(v.z, v.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2)))).level(0); };
-    const d: N = (mix as N)(seen(this.texA, this.moveA), seen(this.texB, this.moveB), this.k).toVar(), al = d.a.toVar();
+    const d: N = (this.dome as N)(dir).toVar(), al = d.a.toVar();
     // finer edges than the dome picture holds
     If(crisp.greaterThan(0.5).and(al.greaterThan(0.01)).and(al.lessThan(0.99)), () => { const q = vec3(this.live).add(dir.mul(d.b)).toVar(), e = this.n3(q.mul(vec3(3.1, 3.6, 3.1))).g.mul(0.6).add(this.n3(q.mul(vec3(8.3, 9.1, 8.3))).g.mul(0.4)); al.assign(al.sub(e.oneMinus().sub(0.35).mul(al.mul(al.oneMinus())).mul(1.9)).clamp(0, 1)); });
     const c = vec3(this.light as N).mul(d.r).add(vec3(amb).mul(d.g.mul(0.85).add(0.12))), fade = exp(d.b.mul(-0.045));

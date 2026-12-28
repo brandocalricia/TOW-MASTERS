@@ -24,7 +24,7 @@ export const SKY: Record<MapId, SkyDef> = {
 
 /** cover 0..1 share of the sky, base and thick in km, dense: how solid, cirrus 0..1, gloom 0..1 grey closed sky, sun: share of direct light left on average. */
 export interface Weather { cover: number; base: number; thick: number; dense: number; cirrus: number; gloom: number; sun: number; fog: number; haze: number; rain: number; wet: number; wind: number; tint: [number, number, number]; sat: number; bolts: number; bow: number }
-const W = (o: Partial<Weather>): Weather => ({ cover: 0.4, base: 1.3, thick: 1.5, dense: 1, cirrus: 0.5, gloom: 0, sun: 1, fog: 1, haze: 1, rain: 0, wet: 0, wind: 1, tint: [1, 1, 1], sat: 1, bolts: 0, bow: 0, ...o });
+const W = (o: Partial<Weather>): Weather => ({ cover: 0.3, base: 1.55, thick: 1.5, dense: 1, cirrus: 0.5, gloom: 0, sun: 1, fog: 1, haze: 1, rain: 0, wet: 0, wind: 1, tint: [1, 1, 1], sat: 1, bolts: 0, bow: 0, ...o });
 export const WEATHER: Record<string, Weather> = {
   clear: W({}),
   mist: W({ cover: 0.52, base: 0.9, thick: 0.7, dense: 0.7, cirrus: 0.3, gloom: 0.25, sun: 0.75, fog: 8, haze: 2, wet: 0.35, wind: 0.4, tint: [1.02, 1.01, 1], sat: 0.94 }),
@@ -56,7 +56,7 @@ function solar(out: THREE.Vector3, lat: number, decl: number, hourAngle: number,
 export class DayNight {
   /** clock shown on screen; follows the game clock, or glides to it in 1.5 s after a jump */
   hour = 12; sun = new THREE.Vector3(); moon = new THREE.Vector3(); stars = new THREE.Quaternion(); w: Weather = W({}); private to: Weather = WEATHER.clear; private from = W({}); private mix = 1;
-  sunTop = new THREE.Color(); moonTop = new THREE.Color(); cloudDir = new THREE.Vector3(0, 1, 0); cloudLight = new THREE.Color(); cirrusLight = new THREE.Color(); cirrusDir = new THREE.Vector3(0, 1, 0);
+  sunTop = new THREE.Color(); moonTop = new THREE.Color(); cloudDir = new THREE.Vector3(0, 1, 0); cloudLight = new THREE.Color(); cirrusLight = new THREE.Color(); cirrusDir = new THREE.Vector3(0, 1, 0); private lit = [this.cloudLight, this.cirrusLight];
   night = 0; starsOn = 0; key = 0.18; evMin = 0.3; evMax = 6; haze = 1; def: SkyDef = SKY.pine; fading = 0;
   gain = new THREE.Vector3(1, 1, 1); lift = new THREE.Vector3(); sat = 1; con = 1;
   private a = 12; private turn = 0; private c = new THREE.Color(); private q = new THREE.Quaternion(); private pole = new THREE.Vector3(); private boltIn = 6; private boltT = 9; private ready = false;
@@ -100,6 +100,7 @@ export class DayNight {
       const k = SUN * (1 + 25 * dip) * smoothstep(-0.1, -0.05, y);
       this.cloudDir.copy(sun); sunThrough(this.cloudLight, 2, y, this.haze * 0.7).multiplyScalar(k); this.cirrusDir.copy(sun); sunThrough(this.cirrusLight, 9, y, 1).multiplyScalar(k);
     } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.4 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
+    for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
     // lightning: a double flash
     this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.boltT = 0; }
     this.boltT += dt; const bt = this.boltT; G.flash.value = bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0;
