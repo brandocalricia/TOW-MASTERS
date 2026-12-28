@@ -27,7 +27,7 @@ for sx in (-1, 1):
 f = fus(interp([(-3.0, .34, .3, .56, 3), (-2.0, .44, .28, .78, 3), (-1.0, .47, .28, .86, 3), (0, .46, .3, .88, 2.9), (1.0, .43, .32, .92, 2.7), (2.0, .36, .34, .84, 2.5), (3.2, .22, .38, .68, 2.3), (3.95, .05, .47, .55, 2)], 40), paints=[('gel', CR)] * 30 + [('gel', RD)] * 4 + [('gel', NV)] + [('tint', '#ffffff')] * 5)
 f.cut(ext([(-.30, -.52), (.30, -.52), (.33, .1), (.26, .42), (-.26, .42), (-.33, .1)], 1.0, 0, 1, 'xy', 'vinyl', '#6b2a1c', at=(0, .62, 1.0))); f.cut(box(.6, 1.36, .5, 0, 1, 'plast', '#17191c', (0, -1.1, .86))); m.add('base', f)
 for sd in ('x', '-x'): m.add('base', decal(text('MISS THUNDERCLAP', .23, shear=.12, space=1.08), f, (3, 1.75, .62), sd, .005, flip=sd == '-x', step=.06).paint('gel', NV) if False else None)
-bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .25, shear=.1, space=1.1).rot(z=sx * -90), top, (sx * .98, -1.15, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)], [decal(text('7', .62).rot(z=sx * -90 * 0), top, (sx * .95, 1.35, 3), 'z', .005, step=.1).paint('gel', RD) for sx in (-1, 1)])
+bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .19, shear=.1, space=1.05).rot(z=sx * 90), top, (sx * .8, -.62, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)])
 for x0, x1, c in ((1.2, 1.26, RD), (1.28, 1.31, NV)): m.add('base', mir(decal(ext([(x0 - 1.2, -1.2), (x1 - 1.2, -1.2), (x1 - 1.2 + .06, 1.4), (x0 - 1.2 + .06, 1.4)], .002, 0), top, (1.1, -1.2, 3), 'z', .005).paint('gel', c)))
 bf = BVHTree.FromBMesh(f.bm)
 # cockpit: leather rim, bucket, dials, screen

@@ -11,7 +11,7 @@ import type { Ctx, RenderModule, View } from './types.ts';
 export type Levels = Record<BoatStat, number>;
 export interface BoatOptions { id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation }
 const WEAR: Record<BoatId, number> = { skiff: 0.85, bowrider: 0.14, eighties: 0.12, wakeboat: 0.04, offshore: 0.05, hydroplane: 0.08, duckboat: 0.05 };
-const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xd4202a, hydroplane: 0xffb21a, duckboat: 0xffc61a };
+const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xc80f1a, hydroplane: 0xffb21a, duckboat: 0xffa800 };
 /** Tow eye height for a tower stat of 1..10. Same line as Game.fillView. */
 export const towHeight = (id: BoatId, level: number) => { const b = boatDef(id); return 2.15 + (0.6 * (Math.min(10, b.base.tower + b.perLevel * level) - 1)) / 9; };
 const wants = (lv: Levels) => (n: string) => { const m = /^up_(\w+?)_(\d)(?:_(\d))?(?:_top|_mast)?$/.exec(n); if (!m) return true; const l = lv[m[1] as BoatStat] ?? 0; return l >= +m[2] && (m[3] === undefined || l <= +m[3]); };

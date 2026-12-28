@@ -8,8 +8,8 @@ d, C = topside(m, h, S, [(.72, -1.5), (.86, -1.38), (.93, -.9), (.94, -.2), (.92
 # flame-lick graphics: white and silver spears down the side, spear on the deck
 for sd in ('x', '-x'):
     F = sd == '-x'
-    m.add('base', decal(ext([(-3.0, -.2), (-1.4, -.2), (1.2, -.02), (3.6, .22), (1.0, .1), (-.4, .06), (-1.6, -.06), (-3.0, -.06)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', W), decal(ext([(-3.0, -.03), (-1.6, -.03), (-.4, .1), (1.2, .15), (-.2, .15), (-1.7, .03), (-3.0, .03)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', K))
-    m.add('base', decal(text('MARLOWE', .3, shear=.32, space=1.12), h, (3, 1.75, .72), sd, .006, flip=F, step=.08).paint('gel', W), decal(text('38', .42, shear=.32), h, (3, -2.55, .53), sd, .007, flip=F, step=.1).paint('gel', W), decal(text('OFFSHORE', .1, shear=.32, space=1.5), h, (3, -1.45, .32), sd, .007, flip=F, step=.05).paint('gel', K))
+    m.add('base', decal(ext([(-3.0, -.2), (-1.4, -.2), (1.2, -.12), (3.8, .1), (1.0, -.0), (-.4, -.0), (-1.6, -.06), (-3.0, -.06)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', W), decal(ext([(-3.0, -.03), (-1.6, -.03), (-.4, .03), (1.4, .03), (-.2, .07), (-1.7, .03), (-3.0, .03)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', K))
+    m.add('base', decal(text('MARLOWE', .24, shear=.32, space=1.12), h, (3, 1.7, .63), sd, .006, flip=F, step=.08).paint('gel', W), decal(text('38', .42, shear=.32), h, (3, -2.55, .53), sd, .007, flip=F, step=.1).paint('gel', W), decal(text('OFFSHORE', .1, shear=.32, space=1.5), h, (3, -1.45, .32), sd, .007, flip=F, step=.05).paint('gel', K))
 bd = d; m.add('base', decal(ext([(-.32, -2.2), (0, -2.45), (.32, -2.2), (.09, .9), (0, 2.25), (-.09, .9)], .002, 0), bd, (0, 3.75, 4), 'z', .005, step=.15).paint('tint', '#ffffff'), decal(ext([(-.13, -2.1), (0, -2.2), (.13, -2.1), (.03, .7), (0, 1.5), (-.03, .7)], .002, 0), bd, (0, 3.75, 4), 'z', .008, step=.15).paint('gel', K))
 b2 = BVHTree.FromBMesh(bd.bm)
 def on(x, y): return b2.ray_cast(V((x, y, 4)), V((0, 0, -1)))[0]

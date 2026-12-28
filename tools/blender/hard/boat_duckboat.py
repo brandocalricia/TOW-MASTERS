@@ -3,7 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boatparts import *
 reset(); m = Model(); Y, OR, BR, TK = '#ffffff', '#f2701c', '#d9ad55', '#a8713c'
 # body: superellipse stations, tail curling up at the back. y, half width, bottom, top
-ST = [(-3.3, .1, 1.42, 1.62), (-3.1, .5, .92, 1.6), (-2.75, 1.1, .34, 1.44), (-2.2, 1.66, -.08, 1.3), (-1.4, 2.0, -.32, 1.27), (-.4, 2.1, -.4, 1.3), (.6, 2.04, -.38, 1.42), (1.5, 1.78, -.28, 1.6), (2.2, 1.36, -.06, 1.62), (2.75, .8, .28, 1.45), (3.02, .2, .72, 1.05)]
+ST = [(-3.3, .04, 1.5, 1.58), (-3.1, .5, .92, 1.6), (-2.75, 1.1, .34, 1.44), (-2.2, 1.66, -.08, 1.3), (-1.4, 2.0, -.32, 1.27), (-.4, 2.1, -.4, 1.3), (.6, 2.04, -.38, 1.42), (1.5, 1.78, -.28, 1.6), (2.2, 1.36, -.06, 1.62), (2.75, .8, .28, 1.45), (3.02, .03, .8, .9)]
 n = 56; rows = []; k = 52
 def st(y): return [curve1([(a[0], a[j]) for a in ST], y) for j in (1, 2, 3)]
 for i in range(k + 1):
@@ -21,7 +21,7 @@ m.add('base', floor([V((x * .985, y, .56)) for x, y in cp], 14, 0, 'deck', TK), 
 # moulded seam and squeaker valve, like the bath toy
 seam = [q for q in [bvb.ray_cast(V((4, y, .0 + .36 + .1 * (y / 3) ** 2)), V((-1, 0, 0)))[0] for y in [lerp(-2.6, 2.7, i / 40) for i in range(41)]] if q]; m.add('base', mir(tube(seam, .014, 6, mat='tint', col='#e6e2d8')))
 m.add('base', cyl(.16, .04, 'y', .015, 28, mat='tint', col='#e6e2d8', at=(0, -2.93, .72)).rot(x=0), torus(.09, .02, 24, 8, 'y', mat='gel', col=OR).move(0, -2.98, .72))
-for sd in ('x', '-x'): m.add('base', decal(text('SIR QUACKSALOT', .27, shear=.08, space=1.05), body, (4, 1.25, .72), sd, .006, flip=sd == '-x', step=.06).paint('gel', '#1d2a55'))
+for sd in ('x', '-x'): m.add('base', decal(text('SIR QUACKSALOT', .2, shear=.08, space=1.05), body, (4, 1.62, .66), sd, .006, flip=sd == '-x', step=.06).paint('gel', '#1d2a55'))
 # wings: three layered feathers each side
 for sx in (-1, 1):
     for i, (l, w, z, o) in enumerate(((1.75, .52, .9, 0), (1.42, .42, 1.02, .05), (1.05, .32, 1.12, .1))):
@@ -34,7 +34,7 @@ for sx in (-1, 1):
 for a in (-1, 0, 1): m.add('base', tube(spline([(a * .16, -2.85, 1.42), (a * .24, -3.15, 1.62), (a * .3, -3.3, 1.92 + (a == 0) * .1)], 9), [.2, .21, .2, .18, .16, .13, .1, .06, .02], 14, mat='tint', col='#fbf6ea', flat_=.55, up=(1, 0, .01)))
 # neck and head
 hd = V((0, 1.72, 2.52)); R_ = .88
-neck = rev([(1.12, 0), (1.0, .14), (.86, .34), (.78, .56), (.76, .8)], 44, 'z', 'tint', Y, 80).move(0, 1.55, 1.3); m.add('base', neck)
+neck = rev([(1.45, -.12), (1.2, .06), (.98, .22), (.84, .4), (.765, .6), (.74, .84)], 44, 'z', 'tint', Y, 80).move(0, 1.55, 1.3); m.add('base', neck)
 head = ball(R_, 44, 26, 'tint', Y, tuple(hd), (1, 1.04, .97)); m.add('base', head)
 bh = BVHTree.FromBMesh(head.bm)
 # bill: upper and lower halves, open in a polite smile
@@ -50,9 +50,9 @@ for sx in (-1, 1):
     e = ball(.2, 26, 16, 'gel', '#fbfaf4', (0, 0, -.03), (.92, 1.12, .5)); e.add(ball(.118, 22, 12, 'gel', '#0a0a0c', (0, -.0, .035), (.92, 1.1, .38)), ball(.034, 10, 7, 'gel', '#ffffff', (.045, .06, .07), (1, 1, .5))); m.add('base', e.aim(nn).move(*p))
     m.add('base', tube([p + nn * .1 + V((sx * a * .19, 0, .27 + .05 * (1 - a * a) + (.05 * a if sx > 0 else 0))) - V((0, abs(a) * .05, 0)) for a in (-1, -.5, 0, .5, 1)], [.012, .03, .036, .03, .012], 9, mat='gel', col='#6b3a12'))
     if sx > 0:
-        mo = torus(.235, .024, 40, 10, mat='steel', col=BR).add(cyl(.225, .008, 'z', 0, 36, mat='glass', col='#e4f4f4')).aim(nn).move(*(p + nn * .11)); m.add('base', mo); c0 = p + nn * .11 + V((.17, 0, -.17)); m.add('base', tube(spline([tuple(c0), (.92, 2.1, 2.05), (.98, 1.9, 1.75), (.9, 1.95, 1.52)], 24), .012, 6, mat='steel', col=BR))
+        mo = torus(.235, .024, 40, 10, mat='steel', col=BR).aim(nn).move(*(p + nn * .11)); m.add('base', mo); c0 = p + nn * .11 + V((.17, 0, -.17)); m.add('base', tube(spline([tuple(c0), (.92, 2.1, 2.05), (.98, 1.9, 1.75), (.9, 1.95, 1.52)], 24), .012, 6, mat='steel', col=BR))
 # top hat, tipped
-hat = rev([(0, .0), (.62, .0), (.68, .035), (.7, .075), (.67, .085), (.6, .055), (.44, .05), (.42, .09), (.42, .2), (.425, .22), (.44, .7), (.46, .735), (.43, .76), (0, .765)], 40, 'z', 'fabric', '#1a1a20', 50, paints=[('fabric', '#1a1a20')] * 7 + [('fabric', '#b5202c')] + [('fabric', '#1a1a20')] * 5).add(box(.12, .02, .1, .01, 2, 'steel', BR, (0, .425, .15))); m.add('base', hat.rot(x=-7, y=9).move(.08, hd.y - .06, hd.z + .74))
+hat = rev([(0, .0), (.62, .0), (.68, .035), (.7, .075), (.67, .085), (.6, .055), (.44, .05), (.42, .09), (.42, .2), (.425, .22), (.44, .7), (.46, .735), (.43, .76), (0, .765)], 40, 'z', 'fabric', '#1a1a20', 50, paints=[('fabric', '#1a1a20')] * 7 + [('fabric', '#b5202c')] + [('fabric', '#1a1a20')] * 5).add(box(.12, .02, .1, .01, 2, 'steel', BR, (0, .425, .15))); m.add('base', hat.rot(x=-7, y=9).move(.08, hd.y - .06, hd.z + .8))
 # bow tie and a knight's medal
 for sx in (-1, 1): m.add('base', grid_rows([[V((sx * (.05 + .34 * t), 2.52 + .13 * sin(pi * t) * s_ - .1 * t, 1.62 + (.05 + .14 * t) * c_)) for t in [i / 6 for i in range(7)]] for c_, s_ in ((1, .0), (.7, .8), (0, 1), (-.7, .8), (-1, 0), (-.7, -.4), (0, -.5), (.7, -.4))], loop=True, mat='fabric', col='#1d2a55', ang=70))
 m.add('base', box(.13, .16, .13, .05, 3, 'fabric', '#1d2a55', (0, 2.56, 1.62)), decal(ext([(-.06, -.12), (.06, -.12), (.06, .12), (-.06, .12)], .002, 0), body, (.5, 5, 1.2), 'y', .012).paint('gel', '#b5202c') if False else None)
@@ -65,10 +65,10 @@ m.add('base', [p.move(0, -.62, .56) for p in bucket('#6b2018', '#8a2a20', BR if 
 for sx in (-1, 1): m.add('base', cushion(.36, 1.0, .12, .045, .02, 6, 'y', col='#8a2a20', pipe_col='#e0c27a', at=(sx * .98, -.95, .9)), box(.34, .98, .3, .015, 2, 'wood', '#8a5527', (sx * .98, -.95, .71)))
 rp = [p + V((0, 0, .36)) for p in rimp]; N_ = len(rp); arcp = [rp[i] for i in range(3, 17)]; 
 for sx in (-1, 1): m.add('base', tube([V((sx * p.x, p.y, p.z)) for p in arcp], .019, 9, mat='steel', col=BR), [tube([V((sx * arcp[i].x, arcp[i].y, arcp[i].z - .33)), V((sx * arcp[i].x, arcp[i].y, arcp[i].z))], .014, 8, mat='steel', col=BR) for i in (0, 3, 6, 10, 13)], [ball(.028, 12, 8, 'steel', BR, V((sx * arcp[i].x, arcp[i].y, arcp[i].z))) for i in (0, 13)])
-m.add('base', torus(.27, .06, 32, 12, mat='gel', col=OR).paint('gel', '#fbf7ea', lambda f: (math.atan2(f.calc_center_median().y, f.calc_center_median().x) + pi) % (pi / 2) < .5).rot(x=80).move(0, -2.27, 1.42) if False else None, mir(cleat(tuple(sk(1.5, -1.9) + V((0, 0, .02))), 10, 1.2, 'steel', BR)))
+m.add('base', torus(.27, .06, 32, 12, mat='gel', col=OR).paint('gel', '#fbf7ea', lambda f: (math.atan2(f.calc_center_median().y, f.calc_center_median().x) + pi) % (pi / 2) < .5).rot(x=80).move(0, -2.27, 1.42) if False else None)
 # paddling feet behind, propeller between them, exhaust snorkel
-for sx in (-1, 1): m.add('base', tube([(sx * .62, -2.5, .1), (sx * .66, -2.95, -.12), (sx * .68, -3.15, -.2)], [.11, .09, .08], 12, mat='gel', col=OR), ext([(0, .1), (.1, .06), (.3, -.34), (.17, -.3), (.1, -.42), (0, -.32), (-.1, -.42), (-.17, -.3), (-.3, -.34), (-.1, .06)], .06, .025, 3, 'xy', 'gel', OR).rot(x=16).move(sx * .68, -3.16, -.2))
-m.add('base', cyl(.05, .5, 'y', .01, 16, mat='steel', col=BR, at=(0, -2.75, -.2))); m.add('prop', prop(.24, 4, 'steel', BR, .055, 30).move(0, -3.08, -.2), pivot=(0, -3.08, -.2)); m.add('base', cyl(.045, .02, 'y', .005, 20, mat='steel', col=BR, at=(.3, -2.86, .22)), [cyl(.05, .05, 'y', .008, 20, mat='lens', col='#5fe4ff', at=(x, -2.72, .22)) for x in (-.35, .35)])
+for sx in (-1, 1): m.add('base', tube([(sx * .6, -1.7, .1), (sx * .66, -2.75, -.12), (sx * .68, -3.15, -.2)], [.11, .09, .08], 12, mat='gel', col=OR), ext([(0, .1), (.1, .06), (.3, -.34), (.17, -.3), (.1, -.42), (0, -.32), (-.1, -.42), (-.17, -.3), (-.3, -.34), (-.1, .06)], .06, .025, 3, 'xy', 'gel', OR).rot(x=16).move(sx * .68, -3.16, -.2))
+m.add('base', cyl(.05, 1.1, 'y', .01, 16, mat='steel', col=BR, at=(0, -2.5, -.2))); m.add('prop', prop(.24, 4, 'steel', BR, .055, 30).move(0, -3.08, -.2), pivot=(0, -3.08, -.2)); m.add('base', cyl(.045, .02, 'y', .005, 20, mat='steel', col=BR, at=(.3, -2.86, .22)), [cyl(.05, .05, 'y', .008, 20, mat='lens', col='#5fe4ff', at=tuple(bvb.ray_cast(V((x, -6, .3)), V((0, 1, 0)))[0])) for x in (-.4, .4)])
 # mast behind the chair: brass pole, rope stays, tow ring
 m.piv['tower'] = V((0, 0, .56)); m.add('tower', tube([(0, -.98 if False else -1.05, .56), (0, -.72, 1.32), (0, -.4, 2.08)] if False else [(0, -.4 - .55, .56), (0, -.4, 2.08)], [.05, .032], 16, mat='steel', col=BR), mir(tube([(1.24, -1.5, 1.32), (.03, -.42, 2.02)], .013, 7, mat='fabric', col='#d9c79a'), tube([(1.2, .1, 1.36), (.03, -.38, 2.02)], .013, 7, mat='fabric', col='#d9c79a'))); towtop(m, mat='steel', col=BR); m.add('base', cyl(.1, .05, 'z', .015, 24, mat='steel', col=BR, at=(0, -.95, .58)))
 m.add('base', [rev([(0, .1), (.05, .09), (.062, .05), (.062, 0), (0, 0)], 16, 'z', 'lens', c).move(sx * 1.32, .9, sk(1.32, .9).z - .02) for sx, c in ((-1, '#ff2a1a'), (1, '#18ff5a'))], [torus(.066, .012, 18, 6, mat='steel', col=BR).move(sx * 1.32, .9, sk(1.32, .9).z + .0) for sx in (-1, 1)])

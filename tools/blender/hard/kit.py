@@ -273,7 +273,7 @@ def cushion(sx, sy, sz, r=.04, puff=.02, pleats=0, axis='x', mat='vinyl', col='#
     def ax(k, m):
         e = [-h[k], -h[k] + r * .3, -h[k] + r]; return e[:2] + [lerp(-h[k] + r, h[k] - r, i / m) for i in range(m + 1)] + [h[k] - r * .3, h[k]]
     m = [max(1, n if d > .18 else 1) for d in (sx, sy, sz)]
-    if pleats: m[0 if axis == 'x' else 1] = pleats * 3
+    if pleats: m[0 if axis == 'x' else 1] = pleats * 2
     A = [ax(k, m[k]) for k in range(3)]; p = P(ang=60); bm = p.bm; dic = {}
     def vert(q):
         k = tuple(round(x, 5) for x in q)
