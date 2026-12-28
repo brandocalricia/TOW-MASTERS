@@ -106,6 +106,7 @@ export function goalProgress(g: Goal, s: Save, f?: RunFacts): [number, number] |
   if (q.k === 'items') return [done ? q.n : new Set([...(s.items[g.map] ?? []), ...(f?.map === g.map ? f.items : [])]).size, q.n];
   if (q.k === 'stat' && f?.map === g.map && !done) return [Math.min(q.n, Math.floor(f.stats[q.stat] as number)), q.n];
   if (q.k === 'stat' && q.stat === 'score') return [done ? q.n : Math.min(q.n, s.records[g.map]?.score ?? 0), q.n];
+  if (q.k === 'count') return [done ? q.n : f?.map === g.map ? Math.min(q.n, f.tags[q.tag] ?? 0) : 0, q.n];
   return null;
 }
 /** Marks finished goals and pays them on the spot, so closing the tab never loses one. */
