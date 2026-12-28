@@ -28,15 +28,29 @@ def fit(p, bv, gap=.035):
             q.y -= .04
         return q
     return [f(q) for q in p] if isinstance(p, list) else p.warp(f)
+def tuck(o, bv, z, gap=.04):
+    """Outline (x, y) of a part standing on the floor, narrowed and shortened so it stays inside the hull at height z."""
+    def wide(y): h = bv.ray_cast(V((4, y, z)), V((-1, 0, 0))); return h[0].x if h[0] else 0
+    top = y1 = max(p[1] for p in o); y0 = min(p[1] for p in o)
+    while y1 > y0 + .1 and wide(y1) < .24: y1 -= .01
+    k = (y1 - y0) / (top - y0); q = [(p[0], y0 + (p[1] - y0) * k) for p in o]; return [(math.copysign(min(abs(x), wide(y) - gap), x), y) for x, y in q]
 def topside(m, h, S, coam, crown=.05, deck=('gel', WHITE), lip=('gel', WHITE), liner=('gel', '#d9dcda'), zf=.12, slope=.06, k=5, floormat=('deck', '#9a8a70'), rows=None, rail=('rubber', BLK), coamz=0):
     """Deck from the sheer to the cockpit edge, inner liner and floor. coam: half outline (x, y) stern -> bow."""
     bv = m.bv = BVHTree.FromBMesh(h.bm); n = len(S); C = [V((max(0, p.x), p.y, zat(S, p.y) + crown + coamz)) for p in spline([(x, y, 0) for x, y in coam], n)]; C[-1].x = 0 if coam[-1][0] == 0 else C[-1].x
     d = rings(between(ring(S), ring(C), k, crown * .35) + [ring(C)], rows or [deck] * k, 'up'); m.add('base', d)
     l1 = [p + V((0, 0, .018)) for p in C]; l2 = [V((max(0, p.x - .02), lerp(p.y, sum(q.y for q in C) / n, .012), p.z + .018)) for p in C]; cy = sum(q.y for q in C) / n
-    dn = [[V((max(0, p.x - .025 - slope * t), lerp(p.y, cy, .015 + .04 * t), lerp(p.z, zf, t))) for p in C] for t in (.02, .3, .6, .9, 1)]; dn = dn[:1] + [fit(q, bv) for q in dn[1:]]
+    def inside(q): # pull a ring inside the hull: shorten it where the bow is too narrow, then narrow it. Corners keep their order, so it cannot fold
+        def wide(y, z): h = bv.ray_cast(V((4, y, z)), V((-1, 0, 0))); return h[0].x if h[0] else 0
+        top, y1 = q[-1].y, q[-1].y
+        while y1 > cy + .2 and wide(y1, q[-1].z) < .075: y1 -= .01
+        k_ = (y1 - cy) / max(1e-6, top - cy); r = [V((p.x, cy + (p.y - cy) * k_ if p.y > cy else p.y, p.z)) for p in q]; return [V((min(p.x, max(0, (wide(p.y, p.z) or 9) - .035)), p.y, p.z)) for p in r]
+    dn = [[V((max(0, p.x - .025 - slope * t), lerp(p.y, cy, .015 + .04 * t), lerp(p.z, zf, t))) for p in C] for t in (.02, .3, .6, .9, 1)]; dn = dn[:1] + [inside(q) for q in dn[1:]]
     m.add('base', rings([ring(C), ring(l1), ring(l2)] + [ring(q) for q in dn], [lip, lip] + [liner] * 5, 'in', c=(0, cy, zf + .5)), floor(dn[-1], 10, mat=floormat[0], col=floormat[1]))
     lid(m, [p + V((0, 0, .004)) for p in C])
-    if rail: g = [p + V((.012, 0, 0)) for p in S]; m.add('base', tube([V((-p.x, p.y, p.z)) for p in g] + list(reversed(g))[1:], .02, 8, mat=rail[0], col=rail[1]), tube([V((-p.x - .016, p.y, p.z)) for p in g[:-1]] + [g[-1] + V((0, .016, 0))] + [p + V((.016, 0, 0)) for p in reversed(g[:-1])], .008, 6, mat='chrome', col=SS))
+    if rail:
+        g = [p + V((.012, 0, 0)) for p in S]; edge = [] # bright strip on the outer face of the rubber, following the curve round the bow
+        for i, p in enumerate(g): t = g[min(i + 1, n - 1)] - g[max(i - 1, 0)]; e = V((t.y, -t.x, 0)).normalized() if i < n - 1 else V((0, 1, 0)); edge.append(p + e * .0165)
+        m.add('base', tube([V((-p.x, p.y, p.z)) for p in g] + list(reversed(g))[1:], .02, 8, mat=rail[0], col=rail[1]), tube([V((-p.x, p.y, p.z)) for p in edge] + list(reversed(edge))[1:], .008, 6, mat='chrome', col=SS))
     return d, C
 def screen(path, h, rake, shrink=.93, glass='#54636b', frame=('chrome', SS), n=26, posts=(), r=.011, c=None):
     """Curved windscreen standing on a path of points."""
@@ -48,7 +62,7 @@ def bucket(col, col2, pc, w=.5, pleats=4, h=.55, base=True, z=.12, seat=.36):
     """Helm chair facing forward. Origin on the floor; cushion top at z + seat."""
     q = [cushion(w, .5, .13, .045, .02, pleats, 'x', col=col2, pipe_col=pc, at=(0, 0, seat - .07)), cushion(w, .13, h, .05, .02, pleats, 'x', col=col2, pipe_col=pc).rot(x=-9).move(0, -.25, seat + h / 2 - .04)]
     q += [cushion(.09, .46, .19, .04, .012, col=col, at=(sx * (w / 2 + .01), -.03, seat + .0)) for sx in (-1, 1)] + [cushion(.09, .15, h * .82, .04, .01, col=col).rot(x=-9).move(sx * (w / 2 + .01), -.22, seat + h / 2 - .06) for sx in (-1, 1)]
-    if base: q += [cyl(.14, .02, 'z', .006, 24, mat='steel', col='#b9bec2', at=(0, 0, .01)), cyl(.038, seat - .14, 'z', .004, 18, mat='chrome', col=SS, at=(0, 0, (seat - .14) / 2)), box(w * .7, .36, .025, .006, 1, 'plast', BLK, (0, 0, seat - .15))]
+    if base: q += [cyl(.14, .02, 'z', .006, 24, mat='steel', col='#b9bec2', at=(0, 0, .01)), cyl(.038, seat - .14, 'z', .004, 18, mat='chrome', col=SS, at=(0, 0, (seat - .14) / 2 + .004)), box(w * .7, .36, .025, .006, 1, 'plast', BLK, (0, 0, seat - .15))]
     for p in q: p.move(0, 0, z)
     return q
 def dash(w, y, x, z, face=BLK, n=4, sw=6, screenW=0, tilt=55, wood=None):
@@ -86,7 +100,7 @@ def board(node, m, x, y, z, col='#ffffff', L=1.36, w=.42, mat='tint', stripe=BLK
     """A wakeboard standing on edge in a rack."""
     s = [i / 14 - 1 for i in range(29)]; o = [(.5 * w * (1 - abs(t) ** 3) ** .48, t * L / 2) for t in s]; pts = o + [(-a, b) for a, b in reversed(o[1:-1])]; b = ext(pts, .02, .008, 2, 'xy', mat, col)
     b.warp(lambda p: (p.x, p.y, p.z + .06 * abs(p.y / L * 2) ** 2.4)); b.add([ext(rrect(w * .66, .11, .03), .03, .01, 2, 'xy', 'plast', stripe, (0, sy * .27, .02)) for sy in (-1, 1)]); m.add(node, b.rot(y=90).move(x, y, z))
-def bag(node, m, x, y, sx, sy, sz, z=.12, col='#1d4f86'): m.add(node, cushion(sx, sy, sz, min(sz * .48, .11), .045, col=col, n=4, at=(x, y, z + sz / 2)), cyl(.028, .02, 'z', .004, 12, mat='plast', col='#f0f0ea', at=(x, y - sy * .3, z + sz + .038)), [box(.03, sy * 1.0, .006, .002, 1, 'rubber', BLK, (x + q * sx * .3, y, z + sz + .03)) for q in (-1, 1)])
+def bag(node, m, x, y, sx, sy, sz, z=.12, col='#1d4f86'): m.add(node, cushion(sx, sy, sz, min(sz * .48, .11), .045, col=col, n=4, at=(x, y, z + sz / 2)), cyl(.028, .02, 'z', .004, 12, mat='plast', col='#f0f0ea', at=(x, y - sy * .3, z + sz + .038)), [decal(ext([(-.015, -sy * .46), (.015, -sy * .46), (.015, sy * .46), (-.015, sy * .46)], .002, 0), cushion(sx, sy, sz, min(sz * .48, .11), .045, n=4, at=(x, y, z + sz / 2)), (x + q * sx * .3, y, z + sz + .5), 'z', .005, step=.05).paint('rubber', BLK) for q in (-1, 1)])
 def pipes(node, m, xs, y=-3.1, z=.24, r=.05, L=.2, col=SS):
     for x in xs: m.add(node, pipe(r, r * .82, L, 'y', 24, mat='chrome', col=col).rot(x=-6).move(x, y - L * .4, z), cyl(r * .8, .006, 'y', 0, 20, mat='plast', col='#050506', at=(x, y - L * .1, z)), torus(r * 1.15, .01, 24, 7, 'y', mat='chrome', col=col).move(x, y - .008, z))
 def scoop(node, m, x, y, z, w=.36, l=.5, h=.16, mat='gel', col=BLK):
@@ -100,15 +114,22 @@ def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff
     W = half width at the transom, top = gunwale height there."""
     M, K_ = col; z0, z1 = zc; fx, fy = fin or (W - .06, y + .42); tx = tab or W * .55
     m.add('up_hull_1', mir(box(.42, .3, .016, .006, 2, M, K_, (tx, y - .16, .07)), box(.44, .035, .03, .008, 1, 'steel', '#c9ced2', (tx, y - .02, .075)), [tube([(tx + q, y - .015, .4), (tx + q, y - .19, .09)], .017, 8, mat='chrome', col=SS) for q in (-.1, .1)], box(.3, .045, .1, .014, 2, M, K_, (tx, y - .015, .42))))
-    n = 11; rows = []
+    n = 11; rows = []; ya = y + .015
+    while not all(bv.ray_cast(V((4, ya, z)), V((-1, 0, 0)))[0] for z in (z0, z1)) and ya < y + .5: ya += .01  # start where the hull really begins
     for k, (t, o) in enumerate(((0, -.02), (0, .06), (.22, .13), (.7, .15), (1, .07), (1, -.02))):
         r = []
         for i in range(n):
-            s_ = i / (n - 1); yy = y + .015 + L * s_; z = lerp(z0, z1, t) + .1 * s_; h = bv.ray_cast(V((4, yy, z)), V((-1, 0, 0))); r.append(V(((h[0].x if h[0] else W) + o * (1 - s_ ** 2.2) + .004, yy, z)))
+            s_ = i / (n - 1); yy = ya + (L - (ya - y - .015)) * s_; z = lerp(z0, z1, t) + .1 * s_; h = bv.ray_cast(V((4, yy, z)), V((-1, 0, 0))); r.append(V(((h[0].x if h[0] else W) + o * (1 - s_ ** 2.2) + .004, yy, z)))
         rows.append(r)
-    p = grid_rows(rows, False, False, M, K_, [None, ('gel', '#f4f3ee'), None, None, None], (1, 0, 0), 34); c = P(); f = c.bm.faces.new([c.bm.verts.new(r[0]) for r in rows]); f.normal_update(); (f.normal_flip() if f.normal.y > 0 else None); c.paint(M, K_); m.add('up_hull_2', mir(p, c))
+    p = grid_rows(rows, False, False, M, K_, [None, ('gel', '#f4f3ee'), None, None, None], (1, 0, 0), 34); c = P(); xi = min(r[0].x for r in rows) - .03  # end wall: upright strips from the outline inwards, so it cannot fold over itself
+    for a, b in zip(rows, rows[1:]):
+        if b[0].z - a[0].z > .002: c.bm.faces.new([c.bm.verts.new(q) for q in (V((xi, a[0].y, a[0].z)), a[0], b[0], V((xi, b[0].y, b[0].z)))])
+    for f in c.bm.faces:
+        f.normal_update()
+        if f.normal.y > 0: f.normal_flip()
+    c.paint(M, K_); m.add('up_hull_2', mir(p, c))
     m.add('up_hull_3', mir(box(.09, .07, top - .2, .02, 2, 'chrome', SS, (W - .035, y - .012, (top + .16) / 2)), box(.03, .014, top - .32, .005, 1, 'lens', '#ff3a20', (W - .035, y - .052, (top + .16) / 2)), box(.34, .06, .05, .014, 2, 'chrome', SS, (W - .2, y - .01, top - .05))))
     o = fillet([(-.3, 0), (.34, 0), (.02, .34), (-.2, .46), (-.34, .46)], [.02, .02, .1, .04, .04], 4, True); f = ext([(q.x, q.y) for q in o], .036, .013, 2, 'yz', M, K_); f.paint('gel', '#f4f3ee', lambda q: q.calc_center_median().z > .33); f.paint('gel', '#f4f3ee', lambda q: False)
-    m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, top - .01), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, top + .004))))
+    m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, top + .002), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, top + .004))))
     px, py = pod or (W - .19, y); st = ((.05, .95, 0), (-.3, 1, .0), (-.5, .92, .015), (-.6, .7, .04)); rr = [[V((px + x * k, py + yy, (z0 + z1) / 2 + .12 + z * k + l)) for x, z in rrect(.36, .24, .06, 3)] for yy, k, l in st]
     q = grid_rows(rr, True, mat=M, col=K_, capa=(M, K_), capb=('plast', BLK), ang=40); bmesh.ops.recalc_face_normals(q.bm, faces=q.bm.faces); m.add('up_hull_5', mir(q, box(.2, .012, .035, .005, 1, 'lens', '#ff3a20', (px, py - .605, (z0 + z1) / 2 + .15)), box(.24, .36, .012, .004, 1, 'rubber', BLK, (px, py - .27, (z0 + z1) / 2 + .242))))
