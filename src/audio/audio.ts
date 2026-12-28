@@ -31,7 +31,7 @@ const REMARK: Record<string, LineTag> = { rain: 'rain', sunshower: 'rain', downp
 const FAR: Record<string, [string, number, number][]> = { pine: [['owl', 0, 4.5], ['duck', 12, 6], ['eagle', 13, 5]], redrock: [['eagle', 13, 6]], glacier: [['seal', 13, 7], ['wolf', 0, 4], ['whale', 13, 9]], neon: [['horn', 0, 12], ['gull', 10, 5]], storm: [['horn', 0, 12]], sunken: [['duck', 11, 5], ['owl', 0, 4]], coral: [['gull', 12, 6.5], ['whale', 17, 4]] };
 const CHORDS = [[48, 55, 64, 67, 71], [45, 52, 60, 64, 67], [41, 53, 57, 60, 64], [43, 50, 59, 62, 65]], SCALE = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88];
 
-let core: Core | null = null, loops: Loops | null = null, starting: Promise<void> | null = null, run: RunSound | null = null, paused = false, voicePack: Record<string, Promise<Pack | null>> = {}, riderBufs: Record<string, Record<string, AudioBuffer>> = {};
+let core: Core | null = null, loops: Loops | null = null, run: RunSound | null = null, paused = false, voicePack: Record<string, Promise<Pack | null>> = {}, riderBufs: Record<string, Record<string, AudioBuffer>> = {};
 const music = new Music(), dir = new Director(); let subtitles = true;
 let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; at: number; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
@@ -51,11 +51,19 @@ async function fetchAhead() {
   if (!core?.live('driver') || !dir.on || !run) return; const mine = ++ahead, d = dir.driver; if (dir.lang === 'wild') await loadWild();
   for (const n of dir.lang === 'wild' ? [1, 2, 3, 4].map((i) => `${d}-wild-${i}`) : [`${d}-${dir.lang}`, d]) { if (mine !== ahead) return; if (!(await getPack(n)) && n.includes('-wild-')) dir.dropWild(d as DriverId, +n.slice(-1)); }
 }
+/** The short sounds, a few at a time, so that no picture is late while the menu is open. */
 async function loadShots(k: Core) {
   try { const j = (await (await fetch(new URL('sfx/sfx.json', document.baseURI))).json()) as { shots: Record<string, [number, number, number]>; loops: Record<string, number> }; loops!.setLengths(j.loops);
-    const b = await (await fetch(new URL('sfx/shots.pack', document.baseURI))).arrayBuffer(); await Promise.all(Object.entries(j.shots).map(async ([n, [o, l]]) => { k.shots[n] = await k.c.decodeAudioData(b.slice(o, o + l)); }));
-  } catch (e) { console.warn('sound effects missing', e); }
+    const b = await (await fetch(new URL('sfx/shots.pack', document.baseURI))).arrayBuffer(), l = Object.entries(j.shots);
+    for (let i = 0; i < l.length; i += 12) await Promise.all(l.slice(i, i + 12).map(async ([n, [o, len]]) => { k.shots[n] = await k.c.decodeAudioData(b.slice(o, o + len)); }));
+  } catch (e) { console.warn('sound effects missing', e); shots = null; }
 }
+let shots: Promise<void> | null = null, preparing: Promise<void> | null = null, asked = false; const todo: (() => void)[] = [];
+/** Everything that is needed before the first sound, in pieces of a few milliseconds. The desk (core) only appears when all of it stands. */
+{ let k: Core, l: Loops; todo.push(() => { k = new Core(vol); }); for (let i = 0; i < 4; i++) todo.push(() => k.addStrips(10)); todo.push(() => { l = new Loops(k); }, () => music.attach(k), () => { core = k; loops = l; for (const b of Object.keys(vol) as Bus[]) k.setVol(b, vol[b]); }); }
+/** Builds what is still missing at once, for a run that cannot wait. */
+function ready(): Core { while (todo.length) todo.shift()!(); return core!; }
+const breath = () => new Promise<void>((ok) => { const w = globalThis as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => void }; if (w.requestIdleCallback && !asked) w.requestIdleCallback(() => ok(), { timeout: 300 }); else setTimeout(ok, 0); });
 async function loadRider(voice: string) {
   if (riderBufs[voice] || !core) return; riderBufs[voice] = {}; const p = await getPack('rider'); if (!p) { delete riderBufs[voice]; return; }
   for (const id of Object.keys(p.idx)) if (id.startsWith(`rider_${voice}-`)) riderBufs[voice][id.slice(7 + voice.length)] = await core.clip(p, id)!;
@@ -102,15 +110,23 @@ function layers(list: readonly Layer[], k = 0.5, pan = 0, rate = 1, bus: Bus1 = 
 function kick(p: number) { if (now() - kickT < 0.5) return; kickT = now(); play(GAME.kick, p); }
 
 export const audio = {
-  /** Call from the first key press or click. */
-  async unlock(): Promise<void> {
-    if (starting) { if (core && vol.master > 0 && core.c.state !== 'running') void core.c.resume(); return starting; }
-    core = new Core(vol); loops = new Loops(core); music.attach(core); if (vol.master > 0) void core.c.resume();
-    return (starting = loadShots(core));
+  /** Call while the game loads: builds the mixing desk in small pieces, without a sound. Opening the sound device takes a browser 0.2 to 6 s in which the page stands still; asking for the list of devices first makes it do that in the background. */
+  prepare(): Promise<void> {
+    return (preparing ??= (async () => {
+      try { await Promise.race([navigator.mediaDevices?.enumerateDevices(), new Promise((ok) => setTimeout(ok, 4000))]); } catch { /* this browser does not tell; the desk is built all the same */ }
+      while (todo.length) { await breath(); todo.shift()?.(); }
+    })());
+  },
+  /** Call when the title is on screen: fetches the short sounds. */
+  warm(): Promise<void> { return this.prepare().then(() => (shots ??= loadShots(ready()))); },
+  /** Call from the first key press or click. Only wakes what prepare() built; when that is not done yet, the sound follows as soon as it is. */
+  unlock(): Promise<void> {
+    if (!asked) { asked = true; const again = () => { if (core?.c.state === 'running') for (const e of ['keydown', 'pointerdown']) removeEventListener(e, again, true); else core?.wake(); }; for (const e of ['keydown', 'pointerdown']) addEventListener(e, again, true); /* Safari only listens to a press itself */ }
+    const wake = () => { core!.wake(); setTimeout(() => music.wake(), 0); }; if (core) { wake(); return this.warm(); } return this.prepare().then(() => { wake(); return this.warm(); });
   },
   /** Call at the start of every run, restarts included. */
   startRun(r: RunSound): void {
-    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
+    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; const k = ready(); if (!k.awake) void this.unlock(); if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void fetchAhead(); if (k.live('rider') && !riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;

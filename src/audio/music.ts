@@ -34,6 +34,7 @@ export class Music {
   /** The deck with the current song on it, if it is loaded. */
   private get deck(): Deck | null { const d = this.decks[this.cur]; return d && d.id && d.id === this.player.s.now?.id ? d : null; }
 
+  /** Builds the two players; nothing is fetched or heard before wake(). */
   attach(k: Core) {
     this.k = k; const c = k.c; this.filt = c.createBiquadFilter(); this.filt.type = 'lowpass'; this.filt.frequency.value = 20000; this.filt.Q.value = 0.6; this.shelf = c.createBiquadFilter(); this.shelf.type = 'peaking'; this.shelf.frequency.value = 90; this.shelf.Q.value = 0.7;
     const d = c.createGain(); this.fk = new Knob(c, this.filt.frequency, 0.07); this.sk = new Knob(c, this.shelf.gain, 0.6); this.duckK = new Knob(c, d.gain, 0.12); this.filt.connect(this.shelf).connect(d).connect(k.bus.music);
@@ -45,8 +46,10 @@ export class Music {
     });
     addEventListener('online', () => { if (this.state === 'offline' || this.state === 'nolist') this.retry(); });
     const m = navigator.mediaSession; if (m) for (const [a, f] of [['play', () => this.play()], ['pause', () => this.pause()], ['nexttrack', () => this.next()], ['previoustrack', () => this.prev()]] as [MediaSessionAction, () => void][]) try { m.setActionHandler(a, f); } catch { /* this browser does not know the key */ }
-    if (this.player.s.playing) this.play();
   }
+  /** The player pressed something: from now on music may sound. */
+  wake() { if (this.awake) return; this.awake = true; if (this.player.s.playing) this.play(); }
+  private awake = false;
   /** Reads the song list. Asking again while it loads gives the same answer; asking after a failure tries again. */
   load(): Promise<Track[]> {
     if (this.tracks.length) return Promise.resolve(this.tracks); this.state = 'loading';
@@ -56,7 +59,7 @@ export class Music {
   // ---------- what the menus and keys call
   /** Starts or carries on. */
   play() {
-    const p = this.player, s = p.s; s.playing = true; if (!this.k || !this.tracks.length) { this.changed('play'); return; }
+    const p = this.player, s = p.s; s.playing = true; if (!this.k || !this.awake || !this.tracks.length) { this.changed('play'); return; }
     if (this.state === 'ended') { this.state = 'ok'; this.begin(p.again()); return; } const d = this.deck;
     if (d && !d.el.error) { clearTimeout(d.off); d.k.set(1, 0.05); this.go(d); this.watch(); this.changed('play'); } else if (s.now && p.ok(s.now.id)) this.begin(s.now.id, s.at, false); else this.begin(p.next());
   }
