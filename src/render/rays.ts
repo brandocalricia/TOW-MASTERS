@@ -71,6 +71,7 @@ export class GodRays {
     const pale = this.fog ? (skyIrradiance as N)(vec3(0, 1, 0)).mul(0.85).add(vec3(this.lamp)).mul(vec3(this.bankTint)) : vec3(0), thin = this.fog ? sum.z.max(0.3) : float(1); // never thicker than this: what is coming stays in sight
     return mix(pale, col, thin).mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
   }
+  setScale(s: number) { this.node.setResolutionScale(s * 0.3); }
   update(ctx: Ctx, sky: Sky) {
     const cam = ctx.camera, ring = sky.shadow.rings[2], sh = ring?.light.shadow, tex = (sh?.map as N)?.depthTexture; this.roll.value = (this.roll.value + 0.61803) % 1; this.cam.value.copy(cam.position); this.light.value.copy(G.sunColor.value).multiplyScalar(1 / Math.max(0.3, sky.dn.w.sun)); // shafts are the light that does get through
     this.has.value = tex ? 1 : 0; if (tex) { this.map.value = tex; this.toMap.value.copy(sh!.matrix); }

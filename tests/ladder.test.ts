@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Governor, LADDER, LadderSearch, RUNG_HIGH, verdict } from '../src/data/ladder.ts';
+import { Breather, Governor, LADDER, LadderSearch, RUNG_HIGH, SIZES, verdict } from '../src/data/ladder.ts';
 import { QUALITY } from '../src/render/types.ts';
 
 const run = (cost: number[], start = RUNG_HIGH, target = 12.5) => { const s = new LadderSearch(start, target, cost.length); let n = 0; for (let i = s.next(); i !== null; i = s.next()) { s.report(cost[i]); if (++n > 20) throw new Error('never ends'); } return { ...s.result(), n }; };
@@ -23,4 +23,14 @@ test('the governor steps down when frames are late, but never in the middle of a
 test('the governor ignores a short hiccup and a hidden tab', () => { const g = new Governor(3); feed(g, 200, 16.7, 9); feed(g, 6, 40, 30); assert.deepEqual(feed(g, 600, 16.7, 9), []); assert.deepEqual(feed(g, 500, 1000, 0), []); assert.equal(g.rung, 3); });
 test('the governor climbs back slowly and stops trying a rung that failed twice', () => {
   const g = new Governor(3); for (let i = 0; i < 2; i++) { assert.equal(feed(g, 240, 33, 30)[0], 4); assert.equal(feed(g, 240 * 15, 16.7, 5).at(-1), i ? undefined : 3); } assert.equal(g.rung, 4);
+});
+
+const ride = (b: Breather, seconds: number, late: number) => { const out: number[] = []; for (let i = 0, t = 0; t < seconds * 1000; i++) { const dt = late > 0 && i % Math.round(1 / late) === 0 ? 33.4 : 16.7; t += dt; const r = b.frame(dt); if (r !== null) out.push(r); } return out; };
+test('a hot computer gets a smaller inner picture within seconds, step by step and never below the last one', () => { const b = new Breather(); assert.deepEqual(ride(b, 60, 0.2), SIZES.slice(1)); assert.equal(b.at, SIZES.length - 1); });
+test('a cool computer keeps the full inner picture, one hiccup and a hidden tab do not count', () => { const b = new Breather(); assert.deepEqual(ride(b, 60, 0), []); b.frame(40); b.frame(5000); assert.deepEqual(ride(b, 60, 0), []); });
+/** Rides until the size changes and returns the seconds it took. */
+const until = (b: Breather, late: number) => { let t = 0; for (let i = 0; t < 400000; i++) { const dt = late > 0 && i % Math.round(1 / late) === 0 ? 33.4 : 16.7; t += dt; if (b.frame(dt) !== null) return t / 1000; } return Infinity; };
+test('the inner picture grows back only after a long calm, and more slowly after growing too early', () => {
+  const b = new Breather(); assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const first = until(b, 0); assert.equal(b.at, 0); assert.ok(first >= 28 && first < 40, `${first}`);
+  assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const second = until(b, 0); assert.equal(b.at, 0); assert.ok(second >= 1.8 * first, `${second} after ${first}`);
 });

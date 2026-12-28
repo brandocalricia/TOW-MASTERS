@@ -128,5 +128,6 @@ export class Post {
   }
   /** After pictures nobody was meant to see: exposure and upscaler start anew. */
   fresh() { this.snap = 12; this.taa?.forget(); }
-  setScale(s: number) { this.passNode.setResolutionScale(s); }
+  /** Size of the inner picture as a share of the screen, with everything that hangs on it. Only textures change, no shader. */
+  setScale(s: number) { if (!this.passNode) return; this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * 0.5; this.rays?.setScale(s); }
 }

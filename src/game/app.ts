@@ -21,13 +21,14 @@ import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
-import { LADDER, Governor } from '../data/ladder.ts';
+import { LADDER, SIZES, Breather, Governor } from '../data/ladder.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
 import { loadout } from './loadout.ts';
 import { DEMO_GEAR, demoGear } from './demo.ts';
 import { RARE_EVENTS } from '../data/events.ts';
 import { G } from '../render/shared.ts';
+import { Ahead, shaderSet } from '../render/ahead.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { Nav, type Screen } from '../ui/nav.ts';
 import { Hud, keysFor } from '../ui/hud.ts';
@@ -55,7 +56,7 @@ export class App {
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
     this.renderer = renderer; this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
-    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
+    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.ahead = new Ahead(renderer, () => this.state === 'menu' && !this.busy && !document.hidden && performance.now() - this.asked > 300); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
@@ -77,6 +78,7 @@ export class App {
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
     window.setTimeout(() => this.land()?.prepare(this.seed), 600); // the first ride
+    window.setInterval(() => this.lookAhead(), 500);
     if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded));
   }
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: this.nextSeed(mapOpen(this.save, m) ? m : 'pine'), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
@@ -99,12 +101,15 @@ export class App {
   get auto(): Quality { return LADDER[Math.min(LADDER.length - 1, this.autoRung + this.eased)].q; }
   /** Screen or graphics path differ from the last test, so its answer may be wrong now. */
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
+  private readonly breath = new Breather();
   private govern(raw: number) {
+    if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; } if (this.want !== null) return; // already decided: the next run starts lighter
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
+    const share = this.breath.frame(raw * 1000); if (share !== null) this.frame.size(share, this.game.ctx.quality); if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
     // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
-    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 22 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
+    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
   }
   /** Puts a changed Automatic level into the picture. */
   private async settleQuality() {
@@ -168,7 +173,7 @@ export class App {
   private async whole(say?: (k: number, what: string) => void) {
     const g = this.game, land = this.land(), was = g.paused; let l: ReturnType<typeof S.loading> | null = null; g.paused = true; if (land) land.hurry = true;
     const slow = say ? 0 : window.setTimeout(() => { l = S.loading(this, g.opts.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; l.set(0.5, 'Getting the shore ready'); }, 600);
-    say?.(0.97, 'Mixing the light and the colours'); try { await this.frame.settle(g.ctx, g.view, () => g.frame(1 / 60), () => !!land && !land.whole); } finally { clearTimeout(slow); (l as ReturnType<typeof S.loading> | null)?.el.remove(); g.paused = was; if (land) land.hurry = false; }
+    say?.(0.97, 'Mixing the light and the colours'); this.frame.everything = !!say; try { await this.frame.settle(g.ctx, g.view, () => g.frame(1 / 60), () => !!land && !land.whole); } finally { clearTimeout(slow); (l as ReturnType<typeof S.loading> | null)?.el.remove(); g.paused = was; if (land) land.hurry = false; }
     window.setTimeout(() => this.land()?.prepare(this.seed), 800);
   }
   private options(): RunOptions {
@@ -215,7 +220,7 @@ export class App {
     if (this.keeper.taken) { this.sleep(); return; } if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(() => this.safely(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...demoGear(this.save.pick.ride) } : o); await this.whole(); this.startRun(); }, () => this.play(this.run))); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(() => this.safely(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (this.want !== null && (calm || this.want > this.autoRung + this.eased)) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } /* lighter at every restart, better only from the results */ const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...demoGear(this.save.pick.ride) } : o); await this.whole(); this.startRun(); }, () => this.play(this.run))); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -287,14 +292,21 @@ export class App {
   /** A page with its own 3D view hides the game completely, so nothing behind it is drawn. */
   covered = false;
   /** When the last key, click or change of highlight came. */
+  /** While the menu is open, the shaders of the map chosen in Play are built, then those of the other open maps, newest first. It stops for every key and for every ride. */
+  readonly ahead: Ahead; private nextUp = '';
+  private lookAhead() {
+    if (this.state !== 'menu' || this.busy || this.testing) return; const q = qualityFrom(this.v, this.auto), chosen = this.save.pick.map, key = `${shaderSet(q)} ${chosen} ${this.mapKey}`; if (key === this.nextUp) return; this.nextUp = key;
+    this.ahead.want([chosen, ...[...MAP_ORDER].reverse().filter((m) => m !== chosen && mapOpen(this.save, m))].filter((m) => m !== this.mapKey), q);
+  }
   private asked = -1e9; private shownAt = 0; private late = 0; private cost = 0; private turn = 0;
   /** In the menus the page goes first: right after a key the 3D picture leaves out a frame or two, and on a slow computer it runs at half rate or less. */
   private waits(now: number): boolean {
     if (this.state !== 'menu' && this.state !== 'paused' && this.state !== 'results' || !this.draws) return false; if (now - this.shownAt > 120) return false;
+    if (this.state === 'paused' && now - this.asked > 700) return now - this.shownAt < 95; // nothing moves: ten pictures a second, so the computer cools down for the ride
     if (now - this.asked < 40) return true; return this.cost > 7 && ++this.turn % (this.cost > 16 ? 4 : 2) !== 0;
   }
   tick(raw: number) {
-    if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
+    this.frame.idle = this.state === 'menu' && performance.now() - this.asked > 300; if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
     const now = performance.now(); if (this.waits(now)) { this.late += raw; return; } raw += this.late; this.late = 0; this.shownAt = now; this.world(raw); this.cost += (performance.now() - now - this.cost) * 0.1;
   }
   private world(raw: number) {
