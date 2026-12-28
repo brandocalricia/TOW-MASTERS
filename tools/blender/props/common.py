@@ -46,3 +46,27 @@ def beacon(m, z, r=.09, col=(1, .12, .05), cage=True, x=0, y=0):
     m.add(cyl(r * 1.15, .05, 14, .01), 'steel', IRON, at=(x, y, z)); m.add(lathe(smooth_profile([(r * .9, 0), (r, r * .8), (r * .75, r * 1.7), (0, r * 2)], 4), 14), 'plain', col, at=(x, y, z + .05), emis=1, rough=.3, jit=0)
     if cage:
         for i in range(4): a = i * pi / 2; m.add(tube([(x + math.cos(a) * r * 1.2, y + math.sin(a) * r * 1.2, z + .04), (x + math.cos(a) * r * 1.25, y + math.sin(a) * r * 1.25, z + .05 + r * 1.6), (x, y, z + .08 + r * 2.4)], .007, 5), 'steel', IRON)
+def deck(m, L, W, h, layer, tint, paint=None, nx=16, ny=48, thick=.06, inset=0, **k):
+    """One smooth sheet lying exactly on the ramp curve."""
+    ys = [-L / 2 + L * j / ny for j in range(ny + 1)]
+    m.add(surf(lambda u, v: ((u - .5) * (W - inset), -L / 2 + v * L, rampz(-L / 2 + v * L, L, h)), nx, ny), layer, tint, paint=paint, **k)
+    m.add(surf(lambda u, v: ((.5 - u) * (W - inset), -L / 2 + v * L, rampz(-L / 2 + v * L, L, h) - thick), nx, ny // 2), layer, tint, **k)
+def chevron(c, L, W, period=2.05, w=.42, slope=.9, x=.33): t = c.y / L + .5; return .16 < t < .88 and abs(c.x) < W * x and (t * L - abs(c.x) * slope) % period < w
+def edge(L, W, h, sx, off=0, dz=0, n=28, y0=-.5, y1=.5): return [(sx * (W / 2 + off), L * (y0 + (y1 - y0) * i / n), rampz(L * (y0 + (y1 - y0) * i / n), L, h) + dz) for i in range(n + 1)]
+def leaf(l, w, bend_=.2, n=3):
+    """Double-sided leaf along +y."""
+    f = lambda u, v: ((u - .5) * w * math.sin(pi * min(1, .12 + v * .88)) ** .8, v * l, -bend_ * v * v * l + abs(u - .5) * w * .3); bm = surf(f, 2, n); b2 = surf(lambda u, v: Vector(f(1 - u, v)) - Vector((0, 0, .002)), 2, n)
+    me = bpy.data.meshes.new('l'); b2.to_mesh(me); bm.from_mesh(me); bpy.data.meshes.remove(me); b2.free(); return bm
+def leaves(m, pts, l=.16, w=.07, tint=(.08, .17, .03), var=.5):
+    for p, d in pts:
+        q = Vector(d).to_track_quat('Y', 'Z').to_matrix().to_4x4(); k = 1 + R.uniform(-var, var); m.add(leaf(l * R.uniform(.7, 1.3), w * R.uniform(.7, 1.2), .3, 2), 'plain', (tint[0] * k, tint[1] * k, tint[2] * k), m=T(*p) @ q @ Rot(y=R.uniform(-1, 1)), jit=.1)
+def ivy(m, path, spread=.18, n=60, l=.13):
+    P = [Vector(p) for p in path]; m.add(tube(path, .018, 5, True, .2, 6), 'bark', (.12, .1, .06)); pts = []
+    for _ in range(n):
+        k = R.random() * (len(P) - 1); i = int(k); p = P[i].lerp(P[i + 1], k - i); o = Vector((R.gauss(0, spread), R.gauss(0, spread), R.gauss(0, spread * .7))); out = Vector((p.x, p.y, 0)).normalized() if p.xy.length > .1 else Vector((0, 0, 1)); pts.append((p + o * .8 + out * .05, (o + out * .7 + Vector((0, 0, -.35))).normalized()))
+    leaves(m, pts, l, l * .75)
+def strata(layers, seed=0):
+    """Colour by height for layered sandstone."""
+    r = random.Random(seed); cols = [layers[r.randrange(len(layers))] for _ in range(60)]
+    def f(c): z = c.z * 4.2 + fbm(c, .6, 3, seed) * 1.2 + 20; i = int(z); k = min(1, (z - i) * 5); a, b = cols[i % 60], cols[(i + 1) % 60]; return (tuple(x * (.92 + .16 * n3(c, 3, seed)) for x in (a if k >= 1 else tuple(p * k + q * (1 - k) for p, q in zip(a, cols[(i - 1) % 60])))),)
+    return f

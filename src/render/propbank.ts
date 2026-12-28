@@ -111,9 +111,9 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.roughnessNode = mix(n.z.mul(e.z.mul(2)).clamp(0.06, 1), float(0.13), wet.mul(0.8));
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
-  const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(3.2);
+  const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
   const lamp = base.mul(e.x).mul((G.night as N).mul(9).add(0.35)).mul(lampBoost);
-  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.55).add(0.4)).mul(tint.a));
+  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.16).add(0.16)).mul(tint.a));
   if (causticHook.fn) em = em.add(colour.mul(causticHook.fn(positionWorld)).mul(smoothstep(1.2, 0, lp.y)));
   m.emissiveNode = em;
   return m;
