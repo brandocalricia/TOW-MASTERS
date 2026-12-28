@@ -99,7 +99,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const dist = length(vRel).toVar(), V = vRel.div(dist).negate().toVar(), wpos = vRel.add(cameraPosition).toVar(), X = vRel.xz, u = vW.x, r = vW.y, bend = vW.z, lane = vW.w.clamp(0, 1).toVar();
     // How much water one pixel covers along the view; waves shorter than that become roughness instead of noise.
     const foot = dist.mul(U.pix).div(V.y.max(0.03)).toVar(), keep = (len: N) => float(1).sub(smoothstep(0.12, 0.5, foot.div(len)));
-    const s = { slope: vSw.xy, jxx: vSw.z, jzz: vSw.w, jxz: vSx, lost: float(0) }, c = { slope: vec2(0).toVar(), jxx: float(0).toVar(), jzz: float(0).toVar(), jxz: float(0).toVar(), lost: float(U.chopLost).toVar() }, ck = float(1).sub(lane);
+    const far = keep(SEA.b.element(2).w).toVar(), s = { slope: vSw.xy.mul(far), jxx: vSw.z.mul(far), jzz: vSw.w.mul(far), jxz: vSx.mul(far), lost: vSw.xy.dot(vSw.xy).mul(far.oneMinus()).mul(0.5) }, c = { slope: vec2(0).toVar(), jxx: float(0).toVar(), jzz: float(0).toVar(), jxz: float(0).toVar(), lost: float(U.chopLost).toVar() }, ck = float(1).sub(lane);
     If(foot.lessThan(3.6), () => { const w = sumWaves(vP, true, { slope: true }, keep); c.slope.assign(w.slope); c.jxx.assign(w.jxx); c.jzz.assign(w.jzz); c.jxz.assign(w.jxz); c.lost.assign(w.lost); }); // farther out the chop is only sparkle
     const jx = float(1).sub(s.jxx).sub(c.jxx.mul(ck)).toVar(), jz = float(1).sub(s.jzz).sub(c.jzz.mul(ck)).toVar(), jd = s.jxz.add(c.jxz.mul(ck)).negate().toVar(), det = jx.mul(jz).sub(jd.mul(jd)).toVar(), ds = s.slope.add(c.slope.mul(ck)).toVar();
     const slope = vec2(jz.mul(ds.x).sub(jd.mul(ds.y)), jx.mul(ds.y).sub(jd.mul(ds.x))).div(det.max(0.25)).toVar();
@@ -170,13 +170,13 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const col = mix(below, refl, F).add(spec).toVar();
     // ---- foam on top. Shallow edges get their own lapping line. The pattern is only read where there is foam to show.
     const lA = float(0.5).toVar(), lB = float(0.5).toVar(), lC = pat2.b, lit0 = float(0.5).toVar(), sunny = L.xz.mul(0.05);
-    If(max(dens, churn).greaterThan(0.012).or(depth.lessThan(0.6)), () => {
+    If(max(dens, churn).greaterThan(0.012).or(path.mul(V.y.max(0.06)).lessThan(0.6)), () => { // a crest level with the eye is not a shallow
       const one = (p: N) => vec3(nP.sample(p.div(3.3)).grad(gx.div(3.3), gy.div(3.3)).b, nP.sample(rot(p).div(1.13)).grad(rot(gx).div(1.13), rot(gy).div(1.13)).a, nP.sample(p.add(sunny).div(3.3)).grad(gx.div(3.3), gy.div(3.3)).b).toVar(), lp = vP.add(U.offP).toVar();
       const v = fl ? one(lp.sub(fl.o1).add(fl.j1)).mul(fl.w1).add(one(lp.sub(fl.o2).add(fl.j2)).mul(fl.w2)).sub(0.5).mul(fl.gain).add(0.5).clamp(0, 1).toVar() : one(lp);
       lA.assign(v.x); lB.assign(v.y); lit0.assign(v.z);
     });
     const lace = lA.mul(0.55).add(lB.mul(0.27)).add(lC.mul(0.18)).toVar(), lit = lA.sub(lit0).mul(0.88).toVar();
-    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, depth.add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
+    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, path.mul(V.y.max(0.06)).add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
     const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.5), smoothstep(0.03, 0.5, foot)).toVar();
     const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.sub(0.5).mul(0.55)).add(lA.sub(0.5).mul(0.3))).toVar();
     // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
