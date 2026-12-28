@@ -46,6 +46,5 @@ rack('up_tower_1', m, -.98, -.5, 1.45, -1); rack('up_tower_2', m, .98, -.5, 1.45
 for x in (-.42, .42): speaker('up_tower_4_top', m, x, -.44, 1.9, .1, WHITE)
 rows = [[(x, y, 2.2 + .1 * (1 - (x / .95) ** 2) + .05 * (1 - ((y + .5) / .9) ** 2)) for x in [lerp(-.95, .95, i / 14) for i in range(15)]] for y in [lerp(-1.4, .4, j / 10) for j in range(11)]]
 m.add('up_tower_5_top', grid_rows(rows, mat='fabric', col='#23405a', to='up', ang=80).solid(.012), mir(tube([(.93, -1.38, 2.2), (.93, -.4, 2.12), (.93, .38, 2.2)], .013, 8, mat=A[0], col=A[1])))
-tabs('up_hull_1', m, .72); hullbands(m, h, L, 'up_hull_2', 3, '#e0a030', 'gel', .018); hullbands(m, h, L, 'up_hull_3', 1, CR, 'gel', .026); m.add('up_hull_4', mir(box(.03, .8, .16, .01, 2, 'steel', '#c9ced2', (.62, -2.6, -.2))))
-for sd in ('x', '-x'): m.add('up_hull_5', decal(ext([(-.9, -.1), (.5, -.1), (1.1, .16), (.9, .16), (.3, -.03), (-.9, -.03)], .002, 0), h, (3, .6, .3), sd, .005, flip=sd == '-x').paint('gel', '#e0a030'))
+hullkit(m, m.bv, xat(S, -3.1), zat(S, -3.1))
 m.export('boats/bowrider.glb')
