@@ -107,9 +107,9 @@ export class DayNight {
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
-    G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.7);
+    G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.42);
     // camera and grade
-    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk;
+    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk + 7 * smoothstep(-0.05, -0.13, y) * smoothstep(-0.24, -0.15, y); // the eye opens furthest between the last of the sun and the moon
     this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con;
   }
 }

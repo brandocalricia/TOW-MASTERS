@@ -37,7 +37,7 @@ export class GodRays {
         sum2.addAssign(gap.mul(block.oneMinus()).mul(wt)); wsum.addAssign(wt);
       });
       const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
-      const fan: N = (seen.sub(mean).div(mean.add(0.22)).mul(wide).mul(0.4)).toVar();
+      const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
       return vec4(out, dist.min(20000), fan, 1);
     })(), null, null, { resolutionScale: scale * 0.3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
@@ -61,7 +61,7 @@ export class GodRays {
     return col.mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
   }
   update(ctx: Ctx, sky: Sky) {
-    const cam = ctx.camera, ring = sky.shadow.rings[2], sh = ring?.light.shadow, tex = (sh?.map as N)?.depthTexture; this.roll.value = (this.roll.value + 0.61803) % 1; this.cam.value.copy(cam.position); this.light.value.copy(G.sunColor.value).multiplyScalar(1 / Math.max(0.06, sky.dn.w.sun)); // shafts are the light that does get through
+    const cam = ctx.camera, ring = sky.shadow.rings[2], sh = ring?.light.shadow, tex = (sh?.map as N)?.depthTexture; this.roll.value = (this.roll.value + 0.61803) % 1; this.cam.value.copy(cam.position); this.light.value.copy(G.sunColor.value).multiplyScalar(1 / Math.max(0.3, sky.dn.w.sun)); // shafts are the light that does get through
     this.has.value = tex ? 1 : 0; if (tex) { this.map.value = tex; this.toMap.value.copy(sh!.matrix); }
     this.toScreen.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   }

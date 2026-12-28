@@ -1,6 +1,6 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, getViewPosition, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, getViewPosition, int, ivec2, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
@@ -77,8 +77,8 @@ export class Post {
       const a = img.sample(at.add(vec2(px.x, 0))).rgb, b = img.sample(at.sub(vec2(px.x, 0))).rgb, c = img.sample(at.add(vec2(0, px.y))).rgb, d = img.sample(at.sub(vec2(0, px.y))).rgb, lo = min(min(a, b), min(min(c, d), mid)), hi = max(max(a, b), max(max(c, d), mid));
       col.assign(mid.mul(1.7).sub(a.add(b).add(c).add(d).mul(0.175)).clamp(lo, hi));
       if (q.motionBlur) {
-        const near = depth.sample(at).r.toVar(), v0 = vel.sample(at).xy.toVar(), lp = vec2(1).div(vec2(colour.size()));
-        for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
+        const T: N = this.taa?.boxA ? this.taa : null, cell = T ? ivec2(at.mul(vec2(colour.size()))) : null, near = float(1).toVar(), v0 = (T ? vec2(T.boxA.load(cell).w, T.boxB.load(cell).w) : vel.sample(at).xy).toVar(), lp = vec2(1).div(vec2(colour.size()));
+        if (!T) near.assign(depth.sample(at).r); if (!T) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
         const mv = v0.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
         If(len.greaterThan(0.0012), () => {
           const sum = col.toVar(), w = float(1).toVar(), j = interleavedGradientNoise(screenCoordinate).sub(0.5), n = 7;
@@ -102,7 +102,7 @@ export class Post {
     const d = sky.dn; this.rays?.update(ctx, sky);
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
-    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 16 : 1.6)); if (this.snap > 0) this.snap--;
+    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 30 : 1.6)); if (this.snap > 0) this.snap--;
     this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.litNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
     G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
