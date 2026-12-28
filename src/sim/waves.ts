@@ -28,7 +28,7 @@ const tmp: WaveSample = { y: 0, sx: 0, sd: 0 };
 /** Height and slope above a fixed point. Gerstner moves water sideways, so solve for the source point first. */
 export function sampleWaves(ws: readonly Wave[], x: number, d: number, t: number, swellAmt: number, chopAmt: number, out: WaveSample = tmp): WaveSample {
   let px = x, pd = d;
-  for (let it = 0; it < 3; it++) {
+  for (let it = 0; it < 6; it++) { // steep storm seas need all six to stay within a centimetre of the drawn surface
     let ox = 0, od = 0;
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i], s = w.chop ? chopAmt : swellAmt;

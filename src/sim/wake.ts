@@ -8,10 +8,10 @@ export const wakeWall = (r: number) => WAKE.wall0 + WAKE.spread * r;
 
 export function wakeHeight(u: number, r: number, h: number): number {
   if (r <= 0) return 0;
-  const e = Math.abs(u) - wakeWall(r);
-  const amp = h * smoothstep(WAKE.rise0, WAKE.rise1, r) * Math.exp(-r / WAKE.fade);
-  const w = (e < 0 ? WAKE.inner : WAKE.outer) * (1 + r * 0.012) * (0.8 + 0.35 * h);
-  const wall = Math.exp(-((e / w) ** 2));
+  const amp = h * smoothstep(WAKE.rise0, WAKE.rise1, r) * Math.exp(-r / WAKE.fade), k = (1 + r * 0.012) * (0.8 + 0.35 * h), c = wakeWall(r);
+  // One wall each side, added up. The inner face eases into the outer one, so reflections never show a crease.
+  const one = (e: number) => Math.exp(-((e / ((WAKE.inner + (WAKE.outer - WAKE.inner) * smoothstep(-0.9, 0.9, e)) * k)) ** 2));
+  const wall = one(u - c) + one(-u - c);
   const trough = Math.exp(-((u / (wakeWall(r) * 0.55)) ** 2)) * -0.14;
   return amp * (wall + trough);
 }
