@@ -6,7 +6,7 @@ import { NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESE
 import { mulberry32 } from '../../src/core/rng.ts';
 import * as outfits from '../../src/data/outfits.ts';
 import { DriverBody, type DriverId, type Reaction } from '../../src/render/rider/drivers.ts';
-import { createRider } from '../../src/render/rider/index.ts';
+import { createRider, type RiderBody } from '../../src/render/rider/index.ts';
 import { studio } from '../../src/render/rider/studio.ts';
 import { makeBoat } from '../../src/render/boat.ts';
 const q = new URLSearchParams(location.search), W = Number(q.get('w') ?? 1500), H = Number(q.get('h') ?? 1000);
@@ -28,12 +28,19 @@ async function sheet(shots: Shot[], cols: number) {
   }
   return log;
 }
+/** Hard poses for checking how skin and clothes bend: 'crouch' = heels near the seat, 'up' = arms overhead, 'both'. */
+function bend(b: RiderBody, kind: string) {
+  const g = b.rig, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), Q = (x: number, y: number, z: number, a: number) => new THREE.Quaternion().setFromAxisAngle(V(x, y, z), a), low = kind !== 'up', up = kind !== 'crouch', q = new THREE.Quaternion();
+  g.trunk(V(0, low ? g.ankleY + g.legLen * 0.46 : g.hipY - 0.01, low ? 0.16 : 0), Q(1, 0, 0, low ? -0.5 : 0), Q(1, 0, 0, low ? -0.55 : 0.05), Q(1, 0, 0, low ? -0.15 : 0.05));
+  for (const S of ['L', 'R'] as const) { const s = S === 'L' ? -1 : 1, L = g.leg[S], A = g.arm[S], ft = g.rest[L.end]; g.solve(L, V(s * (low ? 0.2 : 0.11), ft.y, ft.z), V(s * 0.45, 0.1, -1).normalize()); g.endRot(L, Q(0, 1, 0, -s * 0.3)); g.q[g.id[S === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(Q(0, 1, 0, -s * 0.3)); const sh = g.pos[A.up1], t = up ? V(sh.x + s * 0.12, sh.y + g.armLen * 0.97, sh.z - 0.03) : V(s * 0.1, sh.y - 0.12, sh.z - g.armLen * 0.8); g.clavicle(S, t); g.solve(A, t, V(s, up ? 0 : -0.6, 0.3).normalize()); g.handRot(S, t.clone().sub(g.pos[A.lo1]).normalize(), V(up ? -s : 0, up ? 0 : -1, 0), q); g.endRot(A, q); g.fingers(S, 0.4); }
+  g.extras(); g.write();
+}
 /** store-page close-ups in studio light: [{ look, yaw, smile, dist, aim, t }] */
-async function portraits(list: { look: any; yaw?: number; pitch?: number; smile?: number; dist?: number; aim?: number; t?: number; gaze?: boolean }[], cols: number) {
+async function portraits(list: { look: any; yaw?: number; pitch?: number; smile?: number; dist?: number; aim?: number; t?: number; gaze?: boolean; pose?: string }[], cols: number) {
   const rows = Math.ceil(list.length / cols), w = Math.floor(W / cols), h = Math.floor(H / rows), log: string[] = []; sun.visible = false; r.setSize(w, h); const st = studio(scene, r), bg = document.createElement('canvas'); bg.width = 8; bg.height = 256; const g2 = bg.getContext('2d')!, gr = g2.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3d5a63'); gr.addColorStop(0.55, '#6f8a88'); gr.addColorStop(1, '#2c3d45'); g2.fillStyle = gr; g2.fillRect(0, 0, 8, 256); const bt = new THREE.CanvasTexture(bg); bt.colorSpace = THREE.SRGBColorSpace; scene.background = bt;
   for (let i = 0; i < list.length; i++) {
-    const s = list[i], t0 = performance.now(), b = await createRider(s.look), ms = performance.now() - t0, a = ((s.yaw ?? 24) * Math.PI) / 180, e = ((s.pitch ?? 3) * Math.PI) / 180, dist = s.dist ?? 1.28; scene.add(b.group); for (let k = 0; k < 3; k++) b.idle((s.t ?? 1.1) + k / 60, 0, s.gaze === false ? null : { yaw: a, pitch: e }, s.smile ?? 0); const f = [b.parts.body, b.parts.hair]; for (const o of f) if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 0;
-    const hy = b.rig.pos[b.rig.id.head].y + (s.aim ?? 0.085), hx = b.rig.pos[b.rig.id.head].x; st.aim(hy, dist * 0.45); cam.fov = 20; cam.aspect = w / h; cam.position.set(hx + Math.sin(a) * Math.cos(e) * dist, hy + Math.sin(e) * dist, -Math.cos(a) * Math.cos(e) * dist); cam.lookAt(hx, hy, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const s = list[i], t0 = performance.now(), b = await createRider(s.look), ms = performance.now() - t0, a = ((s.yaw ?? 24) * Math.PI) / 180, e = ((s.pitch ?? 3) * Math.PI) / 180, dist = s.dist ?? 1.28; scene.add(b.group); for (let k = 0; k < 3; k++) b.idle((s.t ?? 1.1) + k / 60, 0, s.gaze === false ? null : { yaw: a, pitch: e }, s.smile ?? 0); if (s.pose) bend(b, s.pose); const f = [b.parts.body, b.parts.hair]; for (const o of f) if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 0;
+    const hy = s.pose ? (s.aim ?? 0.8) : b.rig.pos[b.rig.id.head].y + (s.aim ?? 0.085), hx = s.pose ? 0 : b.rig.pos[b.rig.id.head].x; st.aim(hy, dist * 0.45); cam.fov = 20; cam.aspect = w / h; cam.position.set(hx + Math.sin(a) * Math.cos(e) * dist, hy + Math.sin(e) * dist, -Math.cos(a) * Math.cos(e) * dist); cam.lookAt(hx, hy, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     for (let k = 0; k < 3; k++) { r.render(scene, cam); if (k < 2) await new Promise((q) => requestAnimationFrame(q)); } o2.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h); log.push(`${s.look.name} ${b.parts.tris} tris ${ms.toFixed(0)} ms`); b.dispose();
   }
   st.restore(); st.dispose(); scene.background = null; sun.visible = true; return log;
