@@ -1,0 +1,70 @@
+// What the land of each map is made of. Colours are linear albedo targets; textures are normalised to them.
+import type { MapId } from './maps.ts';
+export type LandKind = 'mountain' | 'islets' | 'canyon' | 'quay' | 'ice' | 'ruins' | 'none';
+export type TreeKind = 'spruce' | 'spruce2' | 'pine' | 'larch' | 'birch' | 'palm' | 'palm2' | 'jungle' | 'jungle2' | 'juniper';
+export type RGB = [number, number, number];
+/** texture, metres per repeat, target colour, how much of the photo's own colour variation to keep */
+export type Layer = [string, number, RGB, number];
+export interface Biome {
+  land: LandKind; lat: number;
+  /** ground, second ground, shore and bed, rock, cap (snow or top) */
+  layers: [Layer, Layer, Layer, Layer, Layer] | null;
+  /** steepness (1 - normal.y) where rock starts and is complete */
+  rock: [number, number];
+  /** height where the cap layer starts, fade length, steepest slope it sticks to */
+  cap: [number, number, number];
+  beach: [number, number]; bedTint: RGB; forest: RGB; wetDark: number;
+  trees: { kind: TreeKind; share: number; size: [number, number] }[]; treeStep: number; farTreeStep: number; treeLine: number;
+  /** atlas cell, plants per m2, s range, height in metres, needs shallow water */
+  small: { cell: number; per: number; s: [number, number]; h: [number, number]; clump: number; wet?: boolean }[];
+  rocks: { per: number; s: [number, number]; r: [number, number] }[]; rockTint: RGB; moss: number;
+}
+const PINE_TREES: Biome['trees'] = [{ kind: 'spruce', share: 5, size: [0.55, 1.2] }, { kind: 'spruce2', share: 4, size: [0.5, 1.1] }, { kind: 'pine', share: 1.5, size: [0.75, 1.15] }, { kind: 'larch', share: 1.6, size: [0.55, 1.0] }, { kind: 'birch', share: 0.8, size: [0.6, 1.0] }];
+export const BIOMES: Record<MapId, Biome> = {
+  pine: {
+    land: 'mountain', lat: 47,
+    layers: [['forrest_ground_01', 4.5, [0.062, 0.066, 0.026], 0.8], ['leafy_grass', 3.5, [0.125, 0.115, 0.036], 0.8], ['ganges_river_pebbles', 3.2, [0.17, 0.155, 0.13], 1], ['rock_face_03', 11, [0.165, 0.155, 0.145], 0.4], ['snow_02', 9, [0.8, 0.83, 0.88], 0.3]],
+    rock: [0.24, 0.4], cap: [640, 230, 0.42], beach: [0.35, 1.0], bedTint: [0.75, 0.85, 0.7], forest: [0.021, 0.034, 0.013], wetDark: 0.45,
+    trees: PINE_TREES, treeStep: 5.2, farTreeStep: 13, treeLine: 520,
+    small: [{ cell: 12, per: 0.5, s: [1.4, 26], h: [0.45, 1.0], clump: 0.1 }, { cell: 15, per: 0.12, s: [2.5, 22], h: [0.5, 0.95], clump: 0.35 }, { cell: 13, per: 0.55, s: [-3.6, 0.9], h: [1.3, 2.4], clump: 0.42, wet: true }, { cell: 7, per: 0.07, s: [6, 34], h: [0.7, 1.3], clump: 0.2 }, { cell: 6, per: 0.02, s: [4, 40], h: [1.2, 2.4], clump: 0.2 }],
+    rocks: [{ per: 0.012, s: [-5, 5], r: [0.4, 1.7] }, { per: 0.0016, s: [-3, 40], r: [1.6, 4.2] }], rockTint: [0.17, 0.16, 0.148], moss: 0.55,
+  },
+  coral: {
+    land: 'islets', lat: 17,
+    layers: [['leafy_grass', 3.5, [0.12, 0.15, 0.04], 0.8], ['aerial_beach_01', 7, [0.66, 0.58, 0.44], 0.5], ['coast_sand_01', 4, [0.68, 0.6, 0.46], 0.35], ['rock_face_04', 6, [0.2, 0.17, 0.13], 0.5], ['coral_ground_02', 5, [0.3, 0.23, 0.14], 0.9]],
+    rock: [0.3, 0.5], cap: [1e6, 1, 0], beach: [1.5, 2.3], bedTint: [1, 1, 1], forest: [0.045, 0.075, 0.018], wetDark: 0.72,
+    trees: [{ kind: 'palm', share: 3, size: [0.7, 1.25] }, { kind: 'palm2', share: 2, size: [0.6, 1.1] }, { kind: 'jungle', share: 0.9, size: [0.35, 0.6] }], treeStep: 6.5, farTreeStep: 15, treeLine: 300,
+    small: [{ cell: 12, per: 0.3, s: [0, 60], h: [0.4, 0.9], clump: 0.25 }, { cell: 6, per: 0.05, s: [0, 60], h: [0.9, 2.0], clump: 0.2 }, { cell: 7, per: 0.05, s: [0, 60], h: [0.8, 1.6], clump: 0.2 }],
+    rocks: [{ per: 0.0022, s: [-30, 60], r: [0.5, 2.4] }], rockTint: [0.2, 0.17, 0.13], moss: 0.15,
+  },
+  redrock: {
+    land: 'canyon', lat: 37,
+    layers: [['red_sand', 4, [0.42, 0.2, 0.095], 0.7], ['sandstone_cracks', 6, [0.46, 0.25, 0.12], 0.8], ['river_small_rocks', 3.2, [0.26, 0.16, 0.1], 0.8], ['cliff_side', 13, [0.4, 0.165, 0.072], 0.75], ['rock_face', 9, [0.36, 0.14, 0.065], 0.8]],
+    rock: [0.16, 0.32], cap: [1e6, 1, 0], beach: [0.5, 1.3], bedTint: [0.8, 0.7, 0.55], forest: [0.1, 0.09, 0.045], wetDark: 0.5,
+    trees: [{ kind: 'juniper', share: 1, size: [0.55, 1.2] }, { kind: 'larch', share: 0.1, size: [0.3, 0.4] }], treeStep: 13, farTreeStep: 30, treeLine: 400,
+    small: [{ cell: 14, per: 0.05, s: [2, 60], h: [0.6, 1.5], clump: 0.05 }, { cell: 12, per: 0.09, s: [1, 16], h: [0.4, 0.8], clump: 0.35 }, { cell: 13, per: 0.12, s: [-1.6, 0.6], h: [1.0, 1.8], clump: 0.6, wet: true }],
+    rocks: [{ per: 0.016, s: [-2, 11], r: [0.4, 2.0] }, { per: 0.002, s: [1, 14], r: [2, 4.5] }], rockTint: [0.38, 0.155, 0.07], moss: 0,
+  },
+  neon: {
+    land: 'quay', lat: 35,
+    layers: [['asphalt_02', 5, [0.045, 0.045, 0.05], 0.6], ['concrete_slab_wall', 6, [0.2, 0.2, 0.2], 0.6], ['concrete_wall_008', 5, [0.17, 0.17, 0.165], 0.7], ['concrete_slab_wall', 5, [0.19, 0.19, 0.185], 0.7], ['concrete_wall_008', 6, [0.2, 0.2, 0.2], 0.5]],
+    rock: [0.3, 0.6], cap: [1e6, 1, 0], beach: [-2, -1], bedTint: [0.4, 0.45, 0.5], forest: [0.05, 0.05, 0.05], wetDark: 0.35,
+    trees: [], treeStep: 20, farTreeStep: 40, treeLine: 0, small: [], rocks: [], rockTint: [0.2, 0.2, 0.2], moss: 0,
+  },
+  glacier: {
+    land: 'ice', lat: 69,
+    layers: [['snow_02', 7, [0.8, 0.84, 0.9], 0.25], ['snow_field_aerial', 16, [0.62, 0.66, 0.72], 0.5], ['ganges_river_pebbles', 3, [0.09, 0.09, 0.095], 0.6], ['rock_face_04', 11, [0.085, 0.082, 0.085], 0.4], ['snow_02', 9, [0.82, 0.86, 0.92], 0.2]],
+    rock: [0.3, 0.44], cap: [2, 30, 0.46], beach: [0.5, 1.2], bedTint: [0.5, 0.7, 0.8], forest: [0.5, 0.55, 0.6], wetDark: 0.5,
+    trees: [], treeStep: 20, farTreeStep: 40, treeLine: 0, small: [],
+    rocks: [{ per: 0.005, s: [-4, 14], r: [0.6, 2.6] }], rockTint: [0.08, 0.078, 0.082], moss: 0,
+  },
+  sunken: {
+    land: 'ruins', lat: 12,
+    layers: [['forrest_ground_01', 4, [0.055, 0.075, 0.022], 0.8], ['leafy_grass', 3.2, [0.09, 0.12, 0.03], 0.8], ['forest_ground_04', 3.5, [0.095, 0.075, 0.045], 0.8], ['mossy_rock', 5, [0.12, 0.125, 0.075], 0.9], ['mossy_stone_wall', 4, [0.11, 0.105, 0.07], 0.9]],
+    rock: [0.3, 0.45], cap: [1e6, 1, 0], beach: [0.2, 0.7], bedTint: [0.7, 0.85, 0.6], forest: [0.03, 0.05, 0.013], wetDark: 0.45,
+    trees: [{ kind: 'jungle', share: 4, size: [0.6, 1.25] }, { kind: 'jungle2', share: 3, size: [0.55, 1.15] }, { kind: 'palm', share: 0.8, size: [0.7, 1.1] }], treeStep: 8.5, farTreeStep: 15, treeLine: 400,
+    small: [{ cell: 7, per: 0.2, s: [0.4, 28], h: [0.8, 1.8], clump: 0.1 }, { cell: 12, per: 0.3, s: [0.2, 20], h: [0.5, 1.1], clump: 0.15 }, { cell: 13, per: 0.3, s: [-3, 0.6], h: [1.3, 2.3], clump: 0.5, wet: true }, { cell: 11, per: 0.03, s: [1, 30], h: [1.2, 2.6], clump: 0.1 }],
+    rocks: [{ per: 0.006, s: [-4, 12], r: [0.4, 1.8] }], rockTint: [0.13, 0.135, 0.09], moss: 0.8,
+  },
+  storm: { land: 'none', lat: 55, layers: null, rock: [1, 1], cap: [0, 1, 1], beach: [0, 1], bedTint: [1, 1, 1], forest: [0, 0, 0], wetDark: 1, trees: [], treeStep: 1, farTreeStep: 1, treeLine: 0, small: [], rocks: [], rockTint: [0, 0, 0], moss: 0 },
+};

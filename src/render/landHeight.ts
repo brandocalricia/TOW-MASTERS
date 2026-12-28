@@ -1,0 +1,101 @@
+// The shape of the land: one pure function per map, shared by the terrain worker, plant placement and anything that must stand on the ground.
+// s = metres inland from the waterline (negative = under water). Height = B + A * T, where T is the tiling eroded mountain field.
+import { Path } from '../sim/path.ts'; import { MAPS, type MapId } from '../data/maps.ts'; import { BIOMES, type Biome } from '../data/biomes.ts';
+import { clamp } from '../core/rng.ts'; import { eroded, fbm, noise, rnd2, sstep } from './landNoise.ts';
+
+export const TILE = 4096, TILE_N = 1024, TILE_ROT = 0.4213, A_MAX = 1600;
+export interface Tile { h: Float32Array; wash: Uint8Array }
+export function parseTile(b: Uint8Array): Tile {
+  const n = TILE_N * TILE_N, h = new Float32Array(n), wash = b.slice(n * 2, n * 3);
+  for (let j = 0, i = 0; j < TILE_N; j++) { let v = 0; for (let k = 0; k < TILE_N; k++, i++) { v = (v + (b[i] << 8) + b[n + i]) & 65535; h[i] = v / 65535; } }
+  return { h, wash };
+}
+export interface Spot { /** metres inland, world height without mountains, mountain height, plants 0..1, wash 0..1 */ s: number; B: number; A: number; veg: number; wet: number }
+const RC = Math.cos(TILE_ROT) / TILE, RS = Math.sin(TILE_ROT) / TILE;
+
+export class Land {
+  readonly map: MapId; readonly seed: number; readonly path: Path; readonly biome: Biome; tile: Tile | null = null; readonly sd: number;
+  constructor(map: MapId, seed: number) { const m = MAPS[map]; this.map = map; this.seed = seed; this.path = new Path(seed, m.path.amp, m.path.len); this.biome = BIOMES[map]; this.sd = seed * 17; }
+  /** Half width of the water on one side (side = -1 left, 1 right). Never under 20 m. */
+  shore(d: number, side: number): number {
+    const m = MAPS[this.map].shore, k = this.sd + (side > 0 ? 500 : 900);
+    if (this.map === 'neon') return m.half + m.vary * Math.round(noise(d / 700, 0.5, k) * 1.6) * 0.5 * sstep(0, 1, 1);
+    let w = m.half + m.vary * fbm(d / 210, 0.37, k, 3);
+    if (this.map === 'pine' || this.map === 'glacier') w += 75 * sstep(0.12, 0.75, noise(d / 640, 3.1, k + 7)); // bays
+    return Math.max(this.map === 'redrock' ? 21 : 24, w);
+  }
+  T(x: number, z: number): number {
+    const t = this.tile; if (!t) return 0; const M = TILE_N - 1, u = (x * RC - z * RS) * TILE_N - 0.5, v = (x * RS + z * RC) * TILE_N - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, h = t.h, i = (b & M) * TILE_N, j = ((b + 1) & M) * TILE_N, c = a & M, e = (a + 1) & M;
+    return (h[i + c] * (1 - f) + h[i + e] * f) * (1 - g) + (h[j + c] * (1 - f) + h[j + e] * f) * g;
+  }
+  x(d: number, side: number, s: number) { return this.path.centre(d) + side * (this.shore(d, side) + s); }
+  /** Column q to a place. For most land q is s; walls (canyon, ice, quay) use q as a length along the profile. */
+  place(d: number, side: number, q: number, o: Spot, shore = this.shore(d, side)): Spot {
+    const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 ? 31 : 77); o.s = q; o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
+    const X = side * (shore + q);
+    switch (this.biome.land) {
+      case 'mountain': {
+        if (q < 0) { o.B = bed * (1 - Math.exp(q / 13)) + (bed * 0.12) * noise(d / 17, X / 17, S) * sstep(0, -9, q) + 0.12 * noise(d / 3.1, X / 3.1, S) * sstep(0, -2, q); break; }
+        const knoll = sstep(0.1, 0.62, noise(d / 84, side * q / 95 + 9, S + 1)), hill = fbm(d / 130, X / 130, S + 2, 3);
+        o.B = 0.95 * (1 - Math.exp(-q / 3.2)) + q * 0.035 + (0.5 + 0.5 * hill) * 9 * sstep(4, 80, q) + knoll * (3 + 13 * eroded(d / 34, X / 34, S + 3, 4) + 9) * sstep(1.5, 22, q) * (1 - sstep(110, 190, q)) + 0.3 * noise(d / 6, X / 6, S) * sstep(0.5, 6, q) + sstep(70, 1100, q) * 170 + eroded(d / 420, X / 420, S + 5, 4) * 80 * sstep(90, 600, q);
+        o.A = 1220 * (0.62 + 0.55 * noise(d / 1900, side * 4.1, S + 6)) * Math.pow(sstep(60, 1500, q), 1.15);
+        o.veg = sstep(-0.42, 0.12, fbm(d / 120, X / 120, S + 8, 3)) * sstep(2.5, 11, q); break;
+      }
+      case 'islets': {
+        const w = 26 * noise(d / 70, X / 70, S), a = Math.max(noise((d + w) / 215, X / 150 + 3, S + 1) * 1.25, noise(d / 520 + 7, X / 420, S + 2) * 1.35 - 0.05) - 0.34 * (1 - sstep(0, 70, q)), far = sstep(260, 700, q);
+        const isle = a - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
+        const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5));
+        o.B = bed * (1 - 0.42 * sstep(-60, 10, q)) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) * sstep(-60, -30, q - 25) + 0.1 * noise(d / 4, X / 4, S);
+        if (q < 0) o.B = Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2);
+        o.veg = sstep(0.05, 0.16, isle); o.wet = reef * (1 - k); break;
+      }
+      case 'canyon': {
+        if (q < 0) { o.B = bed * (1 - Math.exp(q / 7)) + 0.35 * noise(d / 5, X / 5, S) * sstep(0, -5, q); break; }
+        const bar = 4 + 15 * sstep(-0.25, 0.6, noise(d / 105, side * 3, S + 1)); // sand bank before the wall
+        if (q < bar) { o.B = 0.7 * (1 - Math.exp(-q / 1.6)) + q * 0.11 + 0.35 * noise(d / 7, X / 7, S); o.veg = sstep(1.5, 5, q); break; }
+        const top = 74 + 34 * noise(d / 330, side * 2, S + 2), w = q - bar, tal = 5 + 5 * noise(d / 38, 1, S + 3), y0 = 0.7 + bar * 0.11;
+        let h = 0, l = 0;
+        if (w < tal * 1.5) { h = w * 0.62; l = w * 0.8; } else { h = tal * 0.93 + (w - tal * 1.5); l = tal * 1.2; }
+        const H = Math.min(h, top), wy = H + 3.2 * noise(d / 95, H / 60, S + 4);
+        // hard bands stand proud, soft bands cut in and step back
+        const band = noise(wy / 7.5, 2.2, 5) * 1.5 + noise(wy / 2.3, 8.2, 6) * 0.7, step = 7 * sstep(17, 19.5, wy) + 9 * sstep(43, 46, wy) + 6 * sstep(66, 68, wy), up = sstep(tal * 0.5, tal * 1.6, w);
+        const but = 11 * noise(d / 74, H / 210, S + 5) + 5.5 * noise(d / 27, H / 110, S + 6), flute = 2.6 * Math.pow(1 - Math.abs(noise(d / 11 + noise(H / 24, d / 40, S) * 0.5, H / 90, S + 7)), 3) - 1;
+        o.s = Math.max(bar + l * 0.6, bar + l + (step + H * 0.045 - band * 1.3 + but + flute * (0.6 + 0.4 * band)) * up); o.B = y0 + H; o.veg = 0; o.wet = H / 110;
+        if (h > top) { const e = h - top; o.s += e * (1 + e * 0.05); o.B += 2.6 * eroded(d / 40, X / 40, S + 8, 3) + e * 0.05 + 210 * sstep(60, 900, e) * Math.pow(sstep(0.0, 0.42, noise(d / 640, o.s / 520 * side, S + 9)), 0.6) * (0.72 + 0.28 * sstep(0.2, 0.3, noise(d / 640, o.s / 520 * side, S + 9))) + 14 * fbm(d / 90, o.s / 90, S + 11, 3) * sstep(10, 160, e); o.veg = 0.55; o.wet = Math.min(1, o.B / 330); }
+        break;
+      }
+      case 'ice': {
+        if (q < 0) { o.B = bed * (1 - Math.exp(q / 9)); break; }
+        const f = sstep(-0.12, 0.2, noise(d / 520, side * 2.4, S + 1)), top = 3 + f * (30 + 14 * noise(d / 150, 4, S + 2)); // wall height: low snowy shore to tall ice front
+        const base = (1 - f) * 7, w = q - base; if (w < 0) { o.B = 0.6 * (1 - Math.exp(-q)) + q * 0.1; o.veg = 0; break; }
+        const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -7 * Math.pow(1 - Math.abs(noise(d / 13, h / 70, S + 5)), 7), serac = noise(d / 8, h / 9, S + 6) * 1.1 + noise(d / 3.4, h / 5, S + 7) * 0.45;
+        o.s = base + Math.max(0.2, f * (but + 13 - crack * 0.6 + serac) + h * (0.12 + (1 - f) * 2.2)); o.B = 0.5 + h; o.veg = f; // veg = how much is ice, for the shader
+        if (w > top) { const e = w - top; o.s += e * (1 + e * 0.02); const cre = Math.pow(1 - Math.abs(noise(d / 23 + e / 60, e / 15, S + 8)), 9); o.B += f * (-9 * cre * sstep(3, 12, e) * (1 - sstep(160, 420, e)) + 4 * fbm(d / 24, e / 24, S + 9, 3)) + e * 0.055 + 90 * sstep(60, 900, e); o.A = 1350 * (0.66 + 0.5 * noise(d / 1700, side * 3.3, S + 10)) * Math.pow(sstep(50, 1500, e), 1.1); o.veg = f * (1 - sstep(120, 480, e)); }
+        break;
+      }
+      case 'quay': {
+        if (q < 0) { o.B = bed; break; }
+        o.s = Math.max(0, q - 2.6); o.B = q < 2.6 ? bed + (q / 2.6) * (2.3 - bed) : 2.3; if (q > 2.3 && q < 2.9) o.B = 2.3; break;
+      }
+      case 'ruins': {
+        const mound = noise(d / 62, X / 52, S + 1), flood = noise(d / 150, X / 110 + 4, S + 2);
+        o.B = q < 0 ? bed * (1 - Math.exp(q / 9)) + 0.5 * noise(d / 9, X / 9, S) * sstep(0, -8, q) : 0.8 * (1 - Math.exp(-q / 2.6)) + mound * 1.9 * sstep(1, 16, q) - 2.6 * sstep(0.15, 0.5, flood) * sstep(4, 18, q) * (1 - sstep(120, 260, q)) + sstep(60, 420, q) * 34 + 20 * fbm(d / 190, X / 190, S + 3, 4) * sstep(60, 300, q) + 0.25 * noise(d / 5, X / 5, S);
+        o.A = 330 * sstep(200, 1500, q); o.veg = q > 0 ? sstep(-0.5, 0.05, fbm(d / 80, X / 80, S + 8, 3)) * sstep(0.5, 6, q) : 0; break;
+      }
+    }
+    return o;
+  }
+  /** Ground height at a distance and an offset inland. Mountains included. */
+  height(d: number, side: number, q: number): number { const o = this.place(d, side, q, tmp); return o.B + o.A * this.T(this.x(d, side, o.s), -d); }
+}
+const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
+/** Column positions of the near strip (metres), from mid-river to far inland, then the outer blocks. Lengths are 4n+1. */
+export function columns(land: Land['biome']['land']): { bed: number[]; near: number[]; outer: number[] } {
+  const bed = [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
+  const wall = land === 'canyon' || land === 'ice'; let step = land === 'quay' ? 0.65 : 0.5; const reach = land === 'canyon' ? 330 : land === 'ice' ? 260 : 210;
+  while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.05 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
+  while ((near.length + bed.length - 1) % 4) near.push(near[near.length - 1] + step);
+  let q = near[near.length - 1] - 6, s = wall ? 12 : 8; while (q < 3300) { outer.push(q); q += s; s = Math.min(70, s * 1.028); } while ((outer.length - 1) % 4) { outer.push(q); q += s; }
+  return { bed, near, outer };
+}
+export { clamp, rnd2 };
