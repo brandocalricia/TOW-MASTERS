@@ -1,0 +1,115 @@
+// Runs the simulation at 120 Hz, draws at screen rate, and hands every module the same interpolated View.
+import * as THREE from 'three/webgpu';
+import { Sim, DT, noInput, type Input, type RideClass, type SimEvent } from '../sim/rider.ts';
+import { Scorer } from '../sim/score.ts';
+import { Bot, SKILLS } from '../sim/bot.ts';
+import { sampleWaves } from '../sim/waves.ts';
+import { MAPS, type MapId } from '../data/maps.ts';
+import type { BoatStats, RideStats } from '../data/stats.ts';
+import { G } from '../render/shared.ts';
+import type { Ctx, Quality, RenderModule, View } from '../render/types.ts';
+import { QUALITY } from '../render/types.ts';
+import { ChaseCam } from '../render/camera.ts';
+
+export interface RunOptions { map: MapId; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass; rideBonus: number; freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; hour?: number; safeUntil?: number }
+export type ModuleSet = { name: string; make: () => RenderModule }[];
+
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), v1 = new THREE.Vector3(), PIVOT = 0.95;
+
+interface Snap { x: number; y: number; d: number; u: number; bd: number; by: number; yaw: number; flip: number; edge: number }
+const snap = (): Snap => ({ x: 0, y: 0, d: 0, u: 0, bd: 0, by: 0, yaw: 0, flip: 0, edge: 0 });
+
+export class Game {
+  sim!: Sim; score!: Scorer; ctx!: Ctx; bot: Bot | null = null; input: Input = noInput();
+  modules: { name: string; m: RenderModule }[] = []; cam = new ChaseCam();
+  view: View; hour = 12; dayMinutes = 60; timePaused = false; timeScale = 1; paused = false; private acc = 0; private a = snap(); private b = snap();
+  private ws = { y: 0, sx: 0, sd: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
+  readonly renderer: THREE.WebGPURenderer; readonly set: ModuleSet;
+  /** cost in ms per part of the frame, for the debug overlay */
+  cost: Record<string, number> = {};
+
+  constructor(renderer: THREE.WebGPURenderer, set: ModuleSet) {
+    this.renderer = renderer; this.set = set;
+    const V = () => new THREE.Vector3();
+    this.view = {
+      time: 0, dt: 0, simT: 0, hour: 12, weather: 'clear', speed: 0, boat: { pos: V(), quat: new THREE.Quaternion(), yaw: 0, tow: V(), stern: V(), d: 0 },
+      rider: { pos: V(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false },
+    };
+  }
+
+  private newSim(o: RunOptions) {
+    this.opts = o; this.sim = new Sim({ ...o, map: MAPS[o.map] }); this.score = new Scorer(o.rideBonus); this.fallWhy = null;
+    this.acc = 0; this.take(this.a); this.take(this.b); this.cam.snap(); this.view.weather = o.weather ?? 'clear'; if (o.hour !== undefined) this.hour = o.hour;
+    this.uploadSea();
+  }
+  /** Loads a map: builds the scene and every module. */
+  async load(o: RunOptions, quality: Quality = QUALITY.high) {
+    this.unload(); this.newSim(o);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9000);
+    this.ctx = { renderer: this.renderer, scene, camera, map: MAPS[o.map], seed: o.seed, quality, sim: this.sim, waterY: (x, z) => this.waterY(x, z) };
+    this.fillView(1, 0);
+    for (const s of this.set) { const m = s.make(); await m.init(this.ctx); this.modules.push({ name: s.name, m }); }
+    this.pushFeatures(this.sim.world.features);
+  }
+  /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
+  restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
+  unload() { for (const { m } of this.modules) m.dispose(); this.modules.length = 0; }
+  private pushFeatures(f: readonly any[]) { if (f.length) for (const { m } of this.modules) m.onFeatures?.(f, this.ctx); this.sim.fresh.length = 0; }
+
+  waterY(x: number, z: number): number {
+    const s = this.sim, d = -z, u = x - s.path.centre(d), r = s.bd - 3.2 - d; void this.ws;
+    return s.waterAt(u, r, d);
+  }
+  private take(o: Snap) { const s = this.sim; o.x = s.x; o.y = s.y; o.d = s.d; o.u = s.u; o.bd = s.bd; o.by = s.by; o.yaw = s.yaw; o.flip = s.flip; o.edge = s.edge; }
+
+  frame(rawDt: number) {
+    const dt = Math.min(rawDt, 0.1), v = this.view;
+    v.dt = this.paused ? 0 : dt * this.timeScale; v.time += dt;
+    if (!this.paused) {
+      if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24;
+      this.acc += dt * this.timeScale * (this.sim.power === 'slowmo' ? 0.62 : 1);
+      while (this.acc >= DT) {
+        this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
+        this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.take(this.b);
+        if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
+        this.score.tick(this.sim, DT);
+        for (const e of this.sim.events) { this.score.handle(e, this.sim); if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
+        this.sim.events.length = 0;
+      }
+      if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
+    }
+    this.fillView(this.acc / DT, v.dt); this.uploadSea();
+    if (!this.freeCam) this.cam.update(this.ctx.camera, v, (d) => this.sim.path.centre(d), this.ctx.waterY);
+    this.ctx.camera.updateMatrixWorld();
+    for (const { name, m } of this.modules) { const t = performance.now(); m.update(v, this.ctx); this.cost[name] = (this.cost[name] ?? 0) * 0.95 + (performance.now() - t) * 0.05; }
+  }
+
+  private fillView(k: number, dt: number) {
+    const v = this.view, s = this.sim, a = this.a, b = this.b, r = v.rider, L = (p: keyof Snap) => a[p] + (b[p] - a[p]) * k;
+    v.simT = s.t; v.hour = this.hour; v.speed = s.speed;
+    const bd = L('bd'), by = L('by'), hb = -s.heading(bd);
+    v.boat.d = bd; v.boat.yaw = hb; v.boat.pos.set(s.path.centre(bd), by, -bd);
+    v.boat.quat.setFromAxisAngle(Y, hb).multiply(q1.setFromAxisAngle(X, s.bpitch)).multiply(q2.setFromAxisAngle(Z, s.broll));
+    v.boat.tow.set(0, 2.15 + 0.6 * (1 - s.tun.ropeG) / 0.24, 0.4).applyQuaternion(v.boat.quat).add(v.boat.pos);
+    v.boat.stern.set(0, 0, 3.2).applyQuaternion(v.boat.quat).add(v.boat.pos);
+    const d = L('d'), y = L('y'), x = L('x'), hr = -s.heading(d);
+    r.d = d; r.u = L('u'); r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = L('edge'); r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = L('yaw'); r.flip = L('flip');
+    r.airT = s.airT; r.ttl = s.mode === 'air' ? s.timeToLand() : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0;
+    r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? this.fallWhy : null; r.flow = s.flow; r.power = s.power; r.shield = s.shield;
+    const cut = s.mode === 'water' ? Math.atan2(s.vu, Math.max(6, s.speed)) * 0.9 : 0;
+    const wob = s.wobble * Math.sin(s.t * 13) * 0.35;
+    r.quat.setFromAxisAngle(Y, hr - cut).multiply(q1.setFromAxisAngle(Z, -r.edge * 0.62 - wob - (s.mode === 'rail' ? s.railB * 0.5 : 0))).multiply(q1.setFromAxisAngle(X, -r.flip)).multiply(q2.setFromAxisAngle(Y, -r.yaw));
+    r.pos.set(0, -PIVOT, 0).applyQuaternion(r.quat); const w = s.mode === 'air' ? 1 : 0; // spin about the hips in the air, about the board on water
+    r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
+    void dt;
+  }
+  private uploadSea() {
+    const s = this.sim, v = this.view;
+    G.time.value = v.time; G.dt.value = v.dt; G.swellAmt.value = s.swellAmt; G.chopAmt.value = s.chopAmt; G.laneSmooth.value = s.tun.laneSmooth; G.wakeH.value = s.wakeH(); G.boatSpeed.value = s.speed; G.boatD.value = v.boat.d;
+    G.stern.value.copy(v.boat.stern); G.rider.value.copy(v.rider.pos); G.focus.value.set(v.rider.pos.x, 0, v.rider.pos.z);
+    s.waves.forEach((w, i) => { (G.waveA as any).array[i].set(w.dx, -w.dd, w.k, (w.ph - w.w * s.t) % (Math.PI * 2)); (G.waveB as any).array[i].set(w.a, w.q, w.chop, 0); });
+    const p = s.path as any; for (let i = 0; i < 4; i++) (G.pathA as any).array[i].set(p.a[i], p.k[i], p.p[i], Math.sin(p.p[i]));
+  }
+  autopilot(on: boolean, skill: keyof typeof SKILLS = 'strong') { this.bot = on ? new Bot(SKILLS[skill], this.opts.seed) : null; }
+}
+void sampleWaves;
