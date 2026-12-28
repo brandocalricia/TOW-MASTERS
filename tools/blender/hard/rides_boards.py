@@ -132,14 +132,14 @@ def kneeboard():
     for j in range(ny + 1):
         r = []; v = j / ny * 2 - 1
         for i in range(nx + 1):
-            u = i / nx * 2 - 1; x, y = u * .238 * (1 - .8 * abs(v) ** 5) ** .5, v * .42 - .06; e = max(abs(u), abs(v)); z = .062 + .034 * (1 - smooth(.86, 1, e))
-            for kx in (-.12, .12): z += -.034 * math.exp(-(((x - kx) / .075) ** 4 + ((y - .05) / .17) ** 4))
+            u = i / nx * 2 - 1; x, y = u * .238 * (1 - .8 * abs(v) ** 5) ** .5, v * .42 - .06; e = max(abs(u), abs(v)); z = .0665 + .031 * (1 - smooth(.86, 1, e))
+            for kx in (-.12, .12): z += -.03 * math.exp(-(((x - kx) / .075) ** 4 + ((y - .05) / .17) ** 4))
             z += .03 * smooth(.45, .95, -v) * (1 - smooth(.86, 1, e)); r.append((x, y, z))
         rows.append(r)
     pad = grid_rows(rows, mat='rubber', col='#23272d', to='up', ang=60); m.add('base', pad)
     ringp = [V((q.x, q.y, .067)) for q in ring([(.238 * (1 - .8 * abs(v) ** 5) ** .5, v * .42 - .06, 0) for v in [i / 14 - 1 for i in range(29)]])]; m.add('base', tube(ringp, .007, 6, True, 'rubber', '#ff5a1f'))
     # wide thigh strap standing in an arch, padded, with a hook-and-loop tab
-    st = loop(.5, .25, .085, 0, .02, .055, '#17191d', .006, 20, -.03); pd = loop(.4, .235, .1, 0, .02, .062, '#30353c', .016, 18, -.03); m.add('base', st, pd, loop(.512, .262, .035, 0, .02, .055, '#ff5a1f', .003, 20, -.03))
+    st = loop(.5, .25, .085, 0, .02, .055, '#17191d', .006, 20, -.03); pd = loop(.4, .23, .1, 0, .02, .062, '#30353c', .016, 18, -.03); m.add('base', st, pd, loop(.512, .262, .035, 0, .02, .055, '#ff5a1f', .003, 20, -.03))
     for sx in (-1, 1): m.add('base', box(.05, .1, .02, .005, 2, 'plast', '#101114', (sx * .257, .02, .064)), [bolt(.006, (sx * .257, .02 + dy, .076)) for dy in (-.03, .03)])
     m.add('base', box(.07, .035, .014, .005, 2, 'plast', '#101114', (0, .5, .078)), tube(fillet([(-.03, .5, .08), (-.03, .53, .11), (.03, .53, .11), (.03, .5, .08)], .015), .006, 8, mat='steel'))
     return m
@@ -148,14 +148,14 @@ def fins4(m, y, h=.035, x=.13, col='#16181c', dz=.02):
         for sy in (-1, 1): m.add('base', fin(h, .1, sx * x, sy * y, col, 'plast', .007, .3 * sy).move(0, 0, dz))
 def beginnerboard():
     m = Model(); b = plank(1.4, .44, .024, rock(.062), twin(.5, 3), 36, chan=.004, rail=('gel', '#f4f3ee')); m.add('base', b); fins4(m, .5, .04)
-    for sy in (-1, 1): m.add('base', boot('#3a4048', '#f3b52b', '#1e2126', zb=.022, straps=2, laces=False, high=.2).rot(z=sy * 9).move(0, sy * .28, 0), ext([(x * 1.0, y) for x, y in rrect(.2, .16, .05)], .008, .002, 1, mat='plast', col='#16181c', at=(0, sy * .28, .026)))
+    for sy in (-1, 1): m.add('base', boot('#3a4048', '#f3b52b', '#1e2126', zb=.022, straps=2, laces=False, high=.2).rot(z=sy * 9).move(0, sy * .28, 0))
     for sy in (-1, 1): m.add('base', [bolt(.0045, (x, sy * (.28 + d), .031), kind='dome') for x in (-.02, .02) for d in (-.095, .095)])
     return m
 def wakeskate():
     m = Model(); b = plank(1.07, .41, .017, rock(.055, None, 2.2, .3), twin(.45, 3.4), 34, conc=-.008, top=('rubber', '#1d1f22'), rail=('wood', '#d9a868'), bot=('graphic', '#ffffff'), m=10); m.add('base', b)
     lo = b.copy(); bmesh.ops.delete(lo.bm, geom=[f for f in lo.bm.faces if f.normal.z < .5], context='FACES')
-    for y in (-.36, .36): m.add('base', decal(ext(rrect(.24, .012, .005), .002, 0), b, (0, y, .3), 'z', .0015).paint('gel', '#f0f0ea'))
-    m.add('base', decal(ext([(0, .06), (.05, -.03), (.018, -.02), (0, -.055), (-.018, -.02), (-.05, -.03)], .002, 0), b, (0, 0, .3), 'z', .0015, step=.04).paint('gel', '#ff5a1f'))
+    for y in (-.36, .36): m.add('base', decal(ext(rrect(.24, .012, .005), .002, 0), b, (0, y, .3), 'z', .003).paint('gel', '#f0f0ea'))
+    m.add('base', decal(ext([(0, .06), (.05, -.03), (.018, -.02), (0, -.055), (-.018, -.02), (-.05, -.03)], .002, 0), b, (0, 0, .3), 'z', .003, step=.04).paint('gel', '#ff5a1f'))
     for y in (-.27, .27): m.add('base', [bolt(.0045, (x, y + d, .0265 - .008 * (1 - (x / .2) ** 2) * 0 - .003), kind='dome') for x in (-.04, .04) for d in (-.04, .04)])
     fins4(m, .37, .026, .115); return m
 def proboard():
@@ -187,19 +187,19 @@ def foilset(m, mast, ch, span, wc, tail, col, matl='carbon', swp=.1, ycol='#d3d7
     return m
 def hydrofoil():
     m = Model(); wid = lambda s: (1 - abs(s) ** 3) ** .5 * lerp(.86, 1, smooth(-1, -.1, s)); b = plank(1.36, .5, .055, lambda s: .07 * max(0, (s - .3) / .7) ** 2 + .02 * max(0, (-s - .6) / .4) ** 2, wid, 34, conc=0, rail=('gel', '#f2f4f4'), edge=.55, m=8); m.add('base', b)
-    m.add('base', decal(ext(rrect(.36, .82, .06, 5), .002, 0), b, (0, -.03, .4), 'z', .008).paint('deck', '#5c656e'), decal(ext(rrect(.37, .83, .06, 5), .002, 0), b, (0, -.03, .4), 'z', .003).paint('rubber', '#2b3036'))
+    m.add('base', decal(ext(rrect(.36, .82, .06, 5), .002, 0), b, (0, -.03, .4), 'z', .008, skirt=True).paint('deck', '#5c656e'), decal(ext(rrect(.37, .83, .06, 5), .002, 0), b, (0, -.03, .4), 'z', .003).paint('rubber', '#2b3036'))
     for y in (.26, -.26): m.add('base', loop(.2, .1, .07, 0, 0, 0, '#17191d', .008).rot(z=90).move(.0, y, .058), [box(.03, .085, .012, .003, 1, 'plast', '#17191d', (x, y, .064)) for x in (-.105, .105)])
     foilset(m, .78, .125, .86, .2, .42, '#d5dade', 'steel', .12); m.add('base', tube(spline([(0, .63, .15), (0, .66, .17), (0, .69, .16)], 5), .006, 6, mat='fabric', col='#ff5a1f')); return m
 def racefoil():
     m = Model(); wid = lambda s: (1 - max(0, s) ** 2.2) ** .62 * lerp(.62, 1, smooth(-1, -.05, s)); b = plank(1.3, .43, .06, lambda s: .05 * max(0, (s - .3) / .7) ** 2, wid, 36, rail=('carbon', '#4a4e55'), bot=('carbon', '#3c4046'), edge=.5, m=8); m.add('base', b)
-    m.add('base', decal(ext([(-.15, -.42), (.15, -.42), (.165, .1), (.06, .4), (-.06, .4), (-.165, .1)], .002, 0), b, (0, -.05, .4), 'z', .007).paint('rubber', '#1b1d20'))
+    m.add('base', decal(ext([(-.15, -.42), (.15, -.42), (.165, .1), (.06, .4), (-.06, .4), (-.165, .1)], .002, 0), b, (0, -.05, .4), 'z', .007, skirt=True).paint('rubber', '#1b1d20'))
     for y in (.26, -.26): m.add('base', loop(.19, .1, .06, 0, 0, 0, '#ff5a1f', .007).rot(z=90 + (8 if y > 0 else -8)).move(0, y, .06))
     foilset(m, .96, .105, 1.12, .125, .36, '#3a3e44', 'carbon', .2, fus=.7, dih=-.05, fuse_r=.013)
     for sx in (-1, 1): m.add('base', ext([(-.05, 0), (.05, 0), (.0, .05), (-.055, .055)], .004, .001, 1, 'yz', 'carbon', '#4a4e55').move(sx * .555, .02, -1.02))
     return m
 def jetfoil():
     m = Model(); wid = lambda s: (1 - max(0, s) ** 3) ** .55 * lerp(.88, 1, smooth(-1, -.3, s)) * (1 if s > -.98 else .95); b = plank(1.5, .54, .088, lambda s: .07 * max(0, (s - .3) / .7) ** 2, wid, 34, rail=('gel', '#23262b'), bot=('gel', '#17191d'), edge=.5, m=8); m.add('base', b)
-    m.add('base', decal(ext(rrect(.32, .9, .05, 5), .002, 0), b, (0, .0, .4), 'z', .012).paint('deck', '#3a4048'), decal(ext(rrect(.335, .915, .05, 5), .002, 0), b, (0, 0, .4), 'z', .004).paint('lens', '#19c8ff'))
+    m.add('base', decal(ext(rrect(.32, .9, .05, 5), .002, 0), b, (0, .0, .4), 'z', .012, skirt=True).paint('deck', '#3a4048'), decal(ext(rrect(.335, .915, .05, 5), .002, 0), b, (0, 0, .4), 'z', .004).paint('lens', '#19c8ff'))
     # battery hatch, latch, charge lights
     m.add('base', box(.2, .16, .014, .005, 2, 'carbon', '#666a70', (0, -.57, .092)), box(.05, .02, .012, .003, 2, 'steel', '#c9ced2', (0, -.635, .098)), [box(.018, .008, .004, .001, 1, 'lens', '#35ff8a', (x * .024, -.51, .1)) for x in (-2, -1, 0, 1, 2)])
     for sx in (-1, 1): # side intakes feeding tail thrusters
@@ -215,7 +215,7 @@ def jetfoil():
 def hoverboard():
     m = Model(); wid = lambda s: (1 - abs(s) ** 4) ** .5 * lerp(1, .86, math.exp(-(s / .35) ** 2)); b = plank(1.12, .36, .062, rock(.05, None, 2.2, .45), wid, 38, conc=.004, top=('graphic', '#ffffff'), bot=('gel', '#14161a'), rail=('chrome', '#c9ced6'), edge=.5, m=8); b.move(0, 0, .024); m.add('base', b)
     for sy in (-1, 1): # grip pads and the two lift rings
-        m.add('base', decal(ext([(q.x, q.y) for q in fillet([(-.13, -.12), (.13, -.12), (.115, .13), (-.115, .13)], .035, 5, True)], .002, 0), b, (0, sy * .25, .4), 'z', .004).paint('rubber', '#17191d'))
+        m.add('base', decal(ext([(q.x, q.y) for q in fillet([(-.13, -.12), (.13, -.12), (.115, .13), (-.115, .13)], .035, 5, True)], .002, 0), b, (0, sy * .25, .4), 'z', .005, skirt=True).paint('rubber', '#17191d'))
         c = (0, sy * .33, .012); m.add('base', torus(.118, .02, 40, 10, mat='chrome', col='#dfe3e8').scale(1, 1, .7).move(*c), torus(.092, .009, 40, 8, mat='lens', col='#20e0ff').move(0, sy * .33, .008), cyl(.07, .02, 'z', .006, 28, mat='steel', col='#666c74', at=(0, sy * .33, .012)), cyl(.03, .008, 'z', .002, 20, mat='lens', col='#20e0ff', at=(0, sy * .33, .0)))
         m.add('base', [box(.05, .006, .012, .002, 1, 'plast', '#0c0d0f', (.045, 0, -.001)).rot(z=a * 45).move(0, sy * .33, 0) for a in range(8)])
     for sx in (-1, 1): m.add('base', tube([(x, y, .06) for x, y in [(sx * (.36 / 2 * wid(s) + .0015), s * .56) for s in [i / 12 * 1.5 - .75 for i in range(13)]]], .0045, 6, mat='lens', col='#20e0ff'))
