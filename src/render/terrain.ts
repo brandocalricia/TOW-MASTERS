@@ -1,7 +1,7 @@
 // Streams the land: asks workers for blocks ahead, uploads one per frame, slides vertices between detail levels so nothing pops.
 import * as THREE from 'three/webgpu';
 import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { BIOMES, type Biome } from '../data/biomes.ts'; import { MAPS } from '../data/maps.ts';
-import { Land } from './landHeight.ts'; import { bandTexture, landMaterial, landU, type LandTextures } from './landMaterial.ts'; import { blockIndex, blockSpec, blockVerts, type BlockKind, type BlockLists } from '../workers/terrain.worker.ts';
+import { Land } from './landHeight.ts'; import { bandTexture, landMaterial, landU, type LandTextures } from './landMaterial.ts'; import { landRange } from '../data/viewdist.ts'; import { VIEW, setView, stepView } from './viewDist.ts'; import { blockIndex, blockSpec, blockVerts, type BlockKind, type BlockLists } from '../workers/terrain.worker.ts';
 
 interface Slot { mesh: THREE.Mesh; kind: BlockKind; d0: number; busy: boolean; shown: boolean }
 interface Cell { d0: number; cur: Slot | null; want: number }
@@ -50,7 +50,7 @@ export class Terrain implements RenderModule {
   private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; private rush = 0; private spare: BlockLists[][] = [[], [], [], [], []]; caustics?: (p: any) => any;
   constructor(host: LandHost) { this.host = host; }
   async init(ctx: Ctx) {
-    ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return;
+    ctx.scene.add(this.group); this.seed = ctx.seed; setView(ctx.quality.viewDist, true); this.range(); const b = this.host.biome; if (!b.layers) return;
     const pool = [4, 9, 14, 6, 22];
     for (let k = 0; k < 5; k++) { const s = blockSpec(b.land, k as BlockKind); this.sizes[k] = blockVerts(s); this.index[k] = new THREE.BufferAttribute(blockIndex(s), 1); this.mats[k] = landMaterial(b, this.host.tex, k, this.caustics); for (let i = 0; i < pool[k]; i++) this.grow(k as BlockKind); }
     this.plan(-ctx.camera.position.z, true); await this.host.settled(); this.take(1e9); for (const p of this.pools) for (const s of p) s.mesh.visible = s.shown;
@@ -69,6 +69,13 @@ export class Terrain implements RenderModule {
     for (let b = b0; b <= b1; b++) { const fine = b <= f1; o.push({ t: 'block', kind: fine ? 3 : 4, d0: b * 512 }); if (!fine) continue; o.push({ t: 'plants', d0: b * 512, outer: true });
       for (let i = 0; i < 4; i++) { const d0 = (b * 4 + i) * 128, gap = d0 > d ? d0 - d : d > d0 + 128 ? 400 + d - d0 : 0; o.push({ t: 'plants', d0, outer: false }, { t: 'block', kind: gap < landU.range[0] + 50 ? 0 : gap < landU.range[1] + 60 ? 1 : 2, d0 }); } }
     return o;
+  }
+  private shown = NaN; private loaded = NaN;
+  setQuality(q: Quality) { setView(q.viewDist); }
+  /** Follows the view distance: blocks are asked for first, their vertices slide after. */
+  private range() {
+    if (this.loaded !== VIEW.need) { this.loaded = VIEW.need; const r = landRange(VIEW.need); landU.range[0] = r[0]; landU.range[1] = r[1]; this.lastKey = NaN; }
+    if (this.shown !== VIEW.now) { this.shown = VIEW.now; const r = landRange(VIEW.now); for (let i = 0; i < 2; i++) (landU.ease[i].value as THREE.Vector2).set(r[i] * 0.72, r[i] * 0.97); }
   }
   private start = 0; private fresh = true;
   /** Which blocks should exist for a camera at distance d. */
@@ -108,7 +115,8 @@ export class Terrain implements RenderModule {
   private look = new THREE.Vector3();
   /** Blocks entirely behind the camera are not drawn. */
   private hideBehind(cam: THREE.Camera, d: number) { cam.getWorldDirection(this.look); const f = -this.look.z, on = Math.abs(f) > 0.55; for (const p of this.pools) for (const s of p) if (s.busy) { const l = s.kind < 3 ? 128 : 512; s.mesh.visible = s.shown && !(on && (f > 0 ? s.d0 + l < d - 12 : s.d0 > d + 12)); } }
-  update(_v: View, ctx: Ctx) {
+  update(v: View, ctx: Ctx) {
+    stepView(v.time, ctx.camera); this.range();
     if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
     const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.host.hurry ? 1e9 : this.rush > 0 ? 8 : 1); this.hideBehind(ctx.camera, d);
   }
