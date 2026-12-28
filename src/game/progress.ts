@@ -25,14 +25,14 @@ const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s:
 /** Things that are earned, never bought. */
 export const FEATS: Feat[] = [
   feat('driver', 'roxy', 'Roxy', 'She only drives for people who finish what they start.', (s) => s.goals.length, 7),
-  feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 24),
-  feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 150),
+  feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 32),
+  feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 600),
   feat('ride', 'bathtub', 'Royal Bathtub', 'Every corner of every map hides a place to soak.', (s) => s.areas.length, 14),
   feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('saucer') ? 1 : 0), 1),
   feat('boat', 'duckboat', 'Sir Quacksalot', 'Outlast the biggest thing in the water.', (s) => (s.seen.includes('leviathan') ? 1 : 0), 1),
   feat('rider', 'yeti', 'A Tall Cold Stranger', 'Footprints on the fjord. Big ones.', (s) => goalsDone(s, 'glacier'), 7),
   feat('rider', 'diver', 'Somebody From 1926', 'He is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
-  feat('rider', 'skeleton', 'The Last Dancer', 'He only comes out after dark, and he stays out late.', (s) => Math.floor(s.totals.night / 60), 150),
+  feat('rider', 'skeleton', 'The Last Dancer', 'He only comes out after dark, and he stays out late.', (s) => Math.floor(s.totals.night / 60), 400),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.riders.includes(id); }
 function give(s: Save, kind: Feat['kind'], id: string) { if (kind === 'ride') s.rides.push(id as RideId); else if (kind === 'boat') s.boats[id as BoatId] = newLevels(); else if (kind === 'driver') s.drivers.push(id as DriverId); else s.riders.push(id); }

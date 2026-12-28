@@ -34,13 +34,13 @@ export const RIDES: RideDef[] = [
   { id: 'saucer', name: 'Borrowed Saucer', blurb: 'They will want this back.', tier: 5, price: 0, secret: 'Something in the night sky.', cls: 'hover', stats: S(9, 10, 10, 8, 10), bonus: 0.95, stance: 'stand', feet: two(0.18, 0.4, 0) },
 ];
 export const BOATS: BoatDef[] = [
-  { id: 'skiff', name: 'Rusty Skiff', blurb: 'Leaks a bit. Smells a lot.', tier: 1, price: 0, base: { engine: 1, ballast: 1, tower: 1, hull: 1 }, perLevel: 0.6, upCost: 170, len: 4.8, beam: 1.9 },
-  { id: 'bowrider', name: 'Sundowner 19', blurb: 'Cup holders for the whole family.', tier: 2, price: 3000, base: { engine: 3, ballast: 2, tower: 2, hull: 3 }, perLevel: 0.6, upCost: 200, len: 5.9, beam: 2.3 },
-  { id: 'eighties', name: 'Vantano Turbo 86', blurb: 'Stripes make it faster.', tier: 3, price: 7000, base: { engine: 5, ballast: 3, tower: 3, hull: 4 }, perLevel: 0.65, upCost: 270, len: 6.2, beam: 2.3 },
-  { id: 'wakeboat', name: 'Ridgeline W24', blurb: 'Built to make waves. Literally.', tier: 4, price: 11000, base: { engine: 4, ballast: 6, tower: 6, hull: 6 }, perLevel: 0.7, upCost: 370, len: 7.2, beam: 2.6 },
-  { id: 'offshore', name: 'Marlowe Offshore 38', blurb: 'Two engines. No indoor voice.', tier: 5, price: 15000, base: { engine: 7, ballast: 5, tower: 5, hull: 6 }, perLevel: 0.6, upCost: 480, len: 9.4, beam: 2.6 },
-  { id: 'hydroplane', name: 'Miss Thunderclap', blurb: 'Technically a low-flying aircraft.', tier: 5, price: 20000, base: { engine: 8, ballast: 6, tower: 6, hull: 5 }, perLevel: 0.6, upCost: 600, len: 8.4, beam: 3.8 },
-  { id: 'duckboat', name: 'Sir Quacksalot', blurb: 'Twenty feet of rubber dignity.', tier: 5, price: 0, secret: 'Tame something enormous.', base: { engine: 6, ballast: 8, tower: 8, hull: 8 }, perLevel: 0.4, upCost: 450, len: 6.4, beam: 4.2 },
+  { id: 'skiff', name: 'Rusty Skiff', blurb: 'Leaks a bit. Smells a lot.', tier: 1, price: 0, base: { engine: 1, ballast: 1, tower: 1, hull: 1 }, perLevel: 0.6, upCost: 150, len: 4.8, beam: 1.9 },
+  { id: 'bowrider', name: 'Sundowner 19', blurb: 'Cup holders for the whole family.', tier: 2, price: 3000, base: { engine: 3, ballast: 2, tower: 2, hull: 3 }, perLevel: 0.6, upCost: 170, len: 5.9, beam: 2.3 },
+  { id: 'eighties', name: 'Vantano Turbo 86', blurb: 'Stripes make it faster.', tier: 3, price: 7000, base: { engine: 5, ballast: 3, tower: 3, hull: 4 }, perLevel: 0.65, upCost: 200, len: 6.2, beam: 2.3 },
+  { id: 'wakeboat', name: 'Ridgeline W24', blurb: 'Built to make waves. Literally.', tier: 4, price: 11000, base: { engine: 4, ballast: 6, tower: 6, hull: 6 }, perLevel: 0.7, upCost: 240, len: 7.2, beam: 2.6 },
+  { id: 'offshore', name: 'Marlowe Offshore 38', blurb: 'Two engines. No indoor voice.', tier: 5, price: 15000, base: { engine: 7, ballast: 5, tower: 5, hull: 6 }, perLevel: 0.6, upCost: 290, len: 9.4, beam: 2.6 },
+  { id: 'hydroplane', name: 'Miss Thunderclap', blurb: 'Technically a low-flying aircraft.', tier: 5, price: 20000, base: { engine: 8, ballast: 6, tower: 6, hull: 5 }, perLevel: 0.6, upCost: 340, len: 8.4, beam: 3.8 },
+  { id: 'duckboat', name: 'Sir Quacksalot', blurb: 'Twenty feet of rubber dignity.', tier: 5, price: 0, secret: 'Tame something enormous.', base: { engine: 6, ballast: 8, tower: 8, hull: 8 }, perLevel: 0.4, upCost: 260, len: 6.4, beam: 4.2 },
 ];
 export const ride = (id: RideId) => RIDES.find((r) => r.id === id)!;
 export const boat = (id: BoatId) => BOATS.find((b) => b.id === id)!;
