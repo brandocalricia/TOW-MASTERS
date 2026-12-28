@@ -47,7 +47,7 @@ export class Post {
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
   /** 0 ACES (the game's look), 1 AgX. Only for comparing. */
-  tone = uniform(0); private snap = 3;
+  tone = uniform(0); snap = 3;
 
   constructor(renderer: THREE.WebGPURenderer) {
     this.pipeline = new THREE.RenderPipeline(renderer); this.pipeline.outputColorTransform = false;
@@ -124,5 +124,4 @@ export class Post {
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
   }
   setScale(s: number) { this.passNode.setResolutionScale(s); }
-  compile(r: THREE.WebGPURenderer) { return this.passNode.compileAsync(r) as Promise<void>; }
 }

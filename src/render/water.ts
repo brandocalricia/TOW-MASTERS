@@ -10,6 +10,7 @@ import { Spray } from './spray.ts';
 import { mirrored } from './mirror.ts';
 import { WATER, type WaterLook } from '../data/waterlooks.ts';
 import { hash2 } from '../core/rng.ts';
+import { warm } from './warm.ts';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { CAUSTIC_N, CAUSTIC_TILE, FFT_N, FIELD_BYTES, fieldViews, PATTERN_N, TILE, type FromWorker, type ToWorker } from '../workers/fft.worker.ts';
@@ -236,7 +237,7 @@ export class Water implements RenderModule {
     const send = (m: ToWorker) => this.worker.postMessage(m);
     send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), shared: this.fallback ? null : this.slots as SharedArrayBuffer[] }); send({ t: 'step', time: 0, slot: 0 }); send({ t: 'step', time: 0.034, slot: 1 });
     await this.ready; this.fresh = true;
-    this.make(ctx); this.spray = new Spray(ctx, this.foam, nP); ctx.scene.add(this.spray.mesh); this.reset(ctx);
+    this.make(ctx); this.spray = new Spray(ctx, this.foam, nP); ctx.scene.add(this.spray.mesh); await warm(ctx.renderer, () => { this.blend(ctx.renderer); this.foam.draw(ctx.renderer); }, { clean: 1 }); this.reset(ctx);
   }
   private applyLook(ctx: Ctx) {
     const l = this.look; U.absorb.value.set(...l.absorb); U.scatter.value.set(...l.scatter); U.sss.value.set(...l.sss); U.glow.value.set(...l.glow); U.foamTint.value.set(...l.foamTint); U.murk.value = l.murk; U.ripple.value.set(...l.ripple); U.gusts.value = l.gusts; U.whitecaps.value = l.whitecaps; U.caustics.value = l.caustics;
