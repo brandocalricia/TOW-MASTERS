@@ -1,0 +1,95 @@
+// Streams the land: asks workers for blocks ahead, uploads one per frame, slides vertices between detail levels so nothing pops.
+import * as THREE from 'three/webgpu';
+import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { BIOMES, type Biome } from '../data/biomes.ts'; import { MAPS } from '../data/maps.ts';
+import { Land } from './landHeight.ts'; import { bandTexture, landMaterial, landU, type LandTextures } from './landMaterial.ts'; import { blockIndex, blockSpec, blockVerts, type BlockKind } from '../workers/terrain.worker.ts';
+
+interface Slot { mesh: THREE.Mesh; kind: BlockKind; d0: number; busy: boolean }
+interface Cell { d0: number; cur: Slot | null; want: number }
+const AHEAD = 8800, FINE = 2560, url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
+export interface PlantMsg { d0: number; outer: boolean; trees: Float32Array; small: Float32Array; rocks: Float32Array }
+/** Texture arrays shared by the ground, boulders and ruins. */
+export class LandHost {
+  workers: Worker[] = []; gen = 0; tex!: LandTextures; biome!: Biome; land!: Land; inbox: any[] = []; onPlants: (p: PlantMsg) => void = () => {}; private turn = 0; private pending = 0; private idle: (() => void) | null = null;
+  async open(ctx: Ctx) {
+    const b = this.biome = BIOMES[ctx.map.id]; this.land = new Land(ctx.map.id, ctx.seed); if (!b.layers) return;
+    const n = Math.min(3, Math.max(2, (navigator.hardwareConcurrency || 4) - 3)), tile = b.land === 'mountain' || b.land === 'ice' || b.land === 'ruins' || b.land === 'canyon' || b.land === 'islets' ? url('alps.bin') : url('alps.bin');
+    const size = 1024, bytes = size * size * 4, col = new Uint8Array(bytes * 5), nrm = new Uint8Array(bytes * 5); let macro: Float32Array | null = null;
+    await new Promise<void>((done, fail) => {
+      let left = n + 10; const one = () => { if (--left === 0) done(); };
+      for (let i = 0; i < n; i++) {
+        const w = new Worker(new URL('../workers/terrain.worker.ts', import.meta.url), { type: 'module' }); w.onerror = (e) => fail(new Error('terrain worker: ' + e.message));
+        w.onmessage = (e) => { const m = e.data; if (m.t === 'ready') { if (m.tex) macro = m.tex; one(); } else if (m.t === 'image') { (m.id < 5 ? col : nrm).set(m.px, (m.id % 5) * bytes); one(); } else { if (m.gen === this.gen) this.inbox.push(m); this.pending--; if (!this.pending) this.idle?.(); } };
+        w.postMessage({ t: 'init', map: ctx.map.id, seed: ctx.seed, tile, wantTile: i === 0 }); this.workers.push(w);
+      }
+      b.layers!.forEach((l, i) => { this.workers[i % n].postMessage({ t: 'image', id: i, url: url(l[0] + '_c.webp') }); this.workers[(i + 1) % n].postMessage({ t: 'image', id: i + 5, url: url(l[0] + '_n.webp') }); });
+    });
+    const arr = (px: Uint8Array, srgb: boolean) => { const t = new THREE.DataArrayTexture(px as any, size, size, 5); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    const half = new Uint16Array(macro!.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(macro![i]);
+    const mt = new THREE.DataTexture(half, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 4; mt.needsUpdate = true;
+    this.tex = { col: arr(col, true), nrm: arr(nrm, false), macro: mt, bands: bandTexture() };
+  }
+  ask(m: Record<string, unknown>) { m.gen = this.gen; this.pending++; this.workers[this.turn++ % this.workers.length].postMessage(m); }
+  settled() { return this.pending ? new Promise<void>((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
+  reseed(seed: number) { this.gen++; this.inbox.length = 0; this.land = new Land(this.land.map, seed); for (const w of this.workers) w.postMessage({ t: 'seed', seed }); }
+  close() { for (const w of this.workers) w.terminate(); this.workers.length = 0; if (this.tex) for (const t of Object.values(this.tex)) t.dispose(); }
+}
+
+export class Terrain implements RenderModule {
+  group = new THREE.Group(); private host: LandHost; private pools: Slot[][] = [[], [], [], [], []]; private mats: THREE.MeshStandardNodeMaterial[] = []; private index: THREE.BufferAttribute[] = [];
+  private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; caustics?: (p: any) => any;
+  constructor(host: LandHost) { this.host = host; }
+  async init(ctx: Ctx) {
+    ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return;
+    const pool = [5, 11, 22, 8, 21];
+    for (let k = 0; k < 5; k++) { const s = blockSpec(b.land, k as BlockKind); this.sizes[k] = blockVerts(s); this.index[k] = new THREE.BufferAttribute(blockIndex(s), 1); this.mats[k] = landMaterial(b, this.host.tex, k, this.caustics); for (let i = 0; i < pool[k]; i++) this.grow(k as BlockKind); }
+    this.plan(-ctx.camera.position.z, true); await this.host.settled(); this.take(1e9);
+  }
+  private grow(k: BlockKind): Slot {
+    const g = new THREE.BufferGeometry(), n = this.sizes[k], add = (name: string, a: any, i: number, norm = false) => { const t = new THREE.BufferAttribute(a, i, norm); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, t); };
+    add('position', new Float32Array(n * 3), 3); add('morph', new Float32Array(n * 3), 3); add('nrm', new Int16Array(n * 4), 4, true); add('aux', new Uint8Array(n * 4), 4, true); g.setIndex(this.index[k]); g.boundingSphere = new THREE.Sphere(); g.boundingBox = new THREE.Box3();
+    const mesh = new THREE.Mesh(g, this.mats[k]); mesh.visible = false; mesh.receiveShadow = k < 2; mesh.matrixAutoUpdate = false; mesh.name = 'land' + k; this.group.add(mesh); const s = { mesh, kind: k, d0: 0, busy: false }; this.pools[k].push(s); return s;
+  }
+  private free(s: Slot | null) { if (s) { s.busy = false; s.mesh.visible = false; } }
+  /** Which blocks should exist for a camera at distance d. */
+  private plan(d: number, all = false) {
+    const b0 = Math.floor((d - 420) / 512), b1 = Math.floor((d + AHEAD) / 512), f1 = Math.floor((d + FINE) / 512);
+    for (const [k, c] of this.outer) if (k < b0 || k > b1) { this.free(c.cur); this.outer.delete(k); }
+    for (const [k, c] of this.near) if (k < b0 * 4 || k >= (b1 + 1) * 4) { this.free(c.cur); this.near.delete(k); }
+    for (let b = b0; b <= b1; b++) {
+      let c = this.outer.get(b); if (!c) this.outer.set(b, (c = { d0: b * 512, cur: null, want: -1 })); const fine = b <= f1, k = fine ? 3 : 4;
+      if (c.want < 0 || (fine && c.want === 4)) { c.want = k; this.host.ask({ t: 'block', kind: k, d0: c.d0 }); if (fine) this.host.ask({ t: 'plants', d0: c.d0, outer: true }); }
+      if (fine) for (let i = 0; i < 4; i++) {
+        const nk = b * 4 + i, d0 = nk * 128; let n = this.near.get(nk); if (!n) { this.near.set(nk, (n = { d0, cur: null, want: -1 })); this.host.ask({ t: 'plants', d0, outer: false }); }
+        const gap = d0 > d ? d0 - d : d > d0 + 128 ? 400 + d - d0 : 0, w = gap < landU.range[0] + 50 ? 0 : gap < landU.range[1] + 60 ? 1 : 2; if (n.want !== w) { n.want = w; this.host.ask({ t: 'block', kind: w, d0 }); }
+      }
+    }
+    void all;
+  }
+  private take(max: number) {
+    const q = this.host.inbox; let done = 0;
+    while (q.length && done < max) {
+      const m = q.shift(); if (m.t === 'plants') { this.host.onPlants(m); done++; continue; }
+      const c = m.kind < 3 ? this.near.get(m.d0 / 128) : this.outer.get(m.d0 / 512); if (!c || c.want !== m.kind) continue;
+      const s = this.pools[m.kind].find((x) => !x.busy) ?? this.grow(m.kind), g = s.mesh.geometry; s.busy = true; s.d0 = m.d0;
+      for (const [n, a] of [['position', m.pos], ['morph', m.mor], ['nrm', m.nrm], ['aux', m.aux]] as const) { const t = g.attributes[n] as THREE.BufferAttribute; (t.array as any).set(a); t.needsUpdate = true; }
+      const len = m.kind < 3 ? 128 : 512, w = m.kind < 3 ? 420 : 3500, cx = this.host.land.path.centre(m.d0 + len / 2); g.boundingSphere!.center.set(cx, (m.lo + m.hi) / 2, -(m.d0 + len / 2)); g.boundingSphere!.radius = Math.hypot(w, len / 2, (m.hi - m.lo) / 2);
+      this.free(c.cur); c.cur = s; done++; this.show();
+    }
+  }
+  private show() {
+    for (const [b, c] of this.outer) {
+      let ready = c.cur !== null; const fine = c.cur?.kind === 3; if (fine) for (let i = 0; i < 4; i++) if (!this.near.get(b * 4 + i)?.cur) ready = false;
+      if (c.cur) c.cur.mesh.visible = ready || !fine; for (let i = 0; i < 4; i++) { const n = this.near.get(b * 4 + i); if (n?.cur) n.cur.mesh.visible = fine; }
+    }
+  }
+  update(_v: View, ctx: Ctx) {
+    if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
+    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } this.take(1);
+  }
+  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); } this.lastKey = NaN; }
+  /** Triangles and draws right now. */
+  bakeList() { let tris = 0, draws = 0; for (const p of this.pools) for (const s of p) if (s.mesh.visible) { draws++; tris += s.mesh.geometry.index!.count / 3; } return { name: 'terrain', tris, draws }; }
+  dispose() { this.group.removeFromParent(); for (const p of this.pools) for (const s of p) s.mesh.geometry.dispose(); for (const m of this.mats) m.dispose(); }
+}
+void MAPS;
+export type { Quality };
