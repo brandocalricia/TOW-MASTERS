@@ -9,7 +9,7 @@ import type { Ctx, RenderModule, View } from '../types.ts';
 import { buildRider, type RiderParts } from './create.ts';
 import { FarSwap, lensDistance } from './far.ts';
 import { SIDES, Rig } from './rig.ts';
-import { Chain } from './rider.ts';
+import { Chain, looseHair } from './rider.ts';
 
 const LOADOUT = Object.values(import.meta.glob('../../game/loadout.ts', { eager: true }) as Record<string, any>)[0]?.loadout as { driver?: DriverId } | undefined;
 export type DriverId = 'earl' | 'roxy' | 'nigel'; export type Reaction = 'cheer' | 'facepalm' | 'point' | 'look' | 'talk';
@@ -23,7 +23,7 @@ const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), X = new T
 /** The seated body on its own, for menus too. Coordinates are the boat's own space. */
 export class DriverBody {
   readonly parts: RiderParts; readonly rig: Rig; readonly id: DriverId; private kind: Reaction | null = null; private left = 0; private w = 0; private lookW = 0; private steer = 0; private hair: Chain; private at = V(); private t = V(); private p = V(); private o = V(); private f = V(); private q = Q(); private qs = Q(); private qh = Q(); private q1 = Q(); private wm = new THREE.Matrix4(); private wL = V(); private wR = V(); private lean = 0; talk = 0; private faces: THREE.SkinnedMesh[];
-  constructor(id: DriverId, parts: RiderParts) { this.id = id; this.parts = parts; this.rig = new Rig(parts); this.faces = [parts.body, parts.hair]; const R = this.rig, h2 = R.id.hair2; this.hair = new Chain(R, [R.id.hair1, h2], R.rest[h2].clone().add(this.t.set(0, -0.16, 0.05)), 130); }
+  constructor(id: DriverId, parts: RiderParts) { this.id = id; this.parts = parts; this.rig = new Rig(parts); this.faces = [parts.body, parts.hair]; const R = this.rig, h2 = R.id.hair2; this.hair = new Chain(R, [R.id.hair1, h2], R.rest[h2].clone().add(this.t.set(0, -0.16, 0.05)), 130, 0.35, looseHair(DRIVER_LOOKS[id].hair.id)); }
   static async create(id: DriverId, hash = true) { return new DriverBody(id, await buildRider(DRIVER_LOOKS[id], { hash, lod: 1 })); }
   react(k: Reaction, sec = 1.8) { if (this.kind === 'cheer' && k === 'look') return; this.kind = k; this.left = sec; }
   /** seat = top of the cushion; wheel = its node or nothing. riderDir = where the rider is in boat space (for looking back). */

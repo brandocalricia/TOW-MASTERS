@@ -1,7 +1,7 @@
 // The simple rider: one draw, under 12k triangles, made from the finished full one. Used far away, in the mirror picture and for every shadow.
 // Points that share a small cube of space (and the same limb) become one point with their average colour, place and bones.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, dot, float, max, mix, normalWorld, normalize, saturate, vec3 } from 'three/tsl';
+import { Fn, attribute, dot, float, max, mix, normalLocal, normalWorld, normalize, positionLocal, saturate, vec3 } from 'three/tsl';
 import { G } from '../shared.ts';
 import { TEETH } from './atlas.ts';
 import type { RiderParts } from './create.ts';
@@ -12,7 +12,7 @@ export const NEAR_LAYER = 2, FAR_LAYER = 3, FAR_FROM = 25;
 const lin = Float32Array.from({ length: 256 }, (_, i) => { const x = i / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
 function material(wet: N): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), c: N = attribute('color', 'vec3'), k: N = attribute('far', 'vec4'), col: N = c.mul(mix(float(1), mix(float(0.62), float(0.93), k.z), (wet as N).mul(k.w))); // k = metal, roughness, skin, how much water darkens it
-  m.colorNode = col; m.metalnessNode = k.x; m.roughnessNode = mix(k.y, k.y.mul(0.65), (wet as N).mul(k.w));
+  (m as N).castShadowPositionNode = (positionLocal as N).sub((normalLocal as N).mul(0.012)); /* a little thinner in the shadow map, or it would speckle the full rider */ m.colorNode = col; m.metalnessNode = k.x; m.roughnessNode = mix(k.y, k.y.mul(0.65), (wet as N).mul(k.w));
   m.emissiveNode = Fn(() => { const nl: N = dot(normalWorld, normalize(G.sunDir as N)), w = vec3(0.5, 0.2, 0.11), q: N = saturate(vec3(nl).add(w).div(w.add(1))); return col.mul(max(q.mul(q).mul(vec3(1, 0.92, 0.9)).sub(vec3(saturate(nl))), 0)).mul(0.72 / Math.PI).mul(G.sunColor as N).mul(k.z); })();
   return m;
 }
