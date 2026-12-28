@@ -65,7 +65,7 @@ export class Rig {
     L.known = true; w.copy(this.da); this.nn.applyQuaternion(this.q[pa]);
   }
   /** Limits how fast a hand turns, seen from the chest. */
-  softHand(side: 'L' | 'R', q: THREE.Quaternion) { const ch = this.q[this.spine[4]], m = this.hands[side]; this.q1.copy(ch).invert().multiply(q); if (!this.known[side] || this.dt <= 0) { if (!this.known[side]) { m.copy(this.q1); this.known[side] = true; } } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min((13 * this.dt) / an, 1 - Math.exp(-this.dt * 22))); } q.copy(ch).multiply(m); }
+  softHand(side: 'L' | 'R', q: THREE.Quaternion) { const ch = this.q[this.spine[4]], m = this.hands[side]; this.q1.copy(ch).invert().multiply(q); if (!this.known[side] || this.dt <= 0) { if (!this.known[side]) { m.copy(this.q1); this.known[side] = true; } } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min((10 * this.dt) / an, 1 - Math.exp(-this.dt * 22))); } q.copy(ch).multiply(m); }
   private da = V(); private db = V(); private nn = V(); private mid = V(); private tt = V();
   /** Two-bone IK. pole = direction the elbow or knee should point. Returns how far the target is out of reach. */
   solve(L: Limb, target: THREE.Vector3, pole: THREE.Vector3): number {

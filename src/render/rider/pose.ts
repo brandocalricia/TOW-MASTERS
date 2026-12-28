@@ -28,7 +28,7 @@ const mixIn = (a: Pose, b: Partial<Pose>, t: number) => { if (t <= 0) return; fo
 /** Speed (Hz) and damping per number. Head first, then shoulders, hips; loose arms last. Below 1 = swings past and settles. */
 const FEEL: Partial<Record<K, [number, number]>> = {
   hf: [1.9, 0.75], hz: [1.8, 0.7], hx: [2, 0.6], open: [2.1, 0.8], pp: [1.75, 0.68], pr: [1.8, 0.7], sb: [1.45, 0.62], ss: [1.6, 0.6], st: [2.5, 0.68], ly: [4, 0.85], lp: [2.9, 0.75], lr: [2.3, 0.65],
-  lR: [2.3, 0.62], lU: [1.95, 0.58], lF: [2.1, 0.62], rR: [2.3, 0.62], rU: [1.95, 0.58], rF: [2.1, 0.62], hl: [2.5, 1], hr: [2.5, 1], cl: [4, 1], cr: [4, 1], sl: [3, 1], sr: [3, 1], el: [2.4, 0.7], er: [2.4, 0.7], k: [2.2, 0.7],
+  lR: [2.3, 0.62], lU: [1.95, 0.58], lF: [2.1, 0.62], rR: [2.3, 0.62], rU: [1.95, 0.58], rF: [2.1, 0.62], hl: [2.1, 1], hr: [2.1, 1], cl: [4, 1], cr: [4, 1], sl: [3, 1], sr: [3, 1], el: [2.4, 0.7], er: [2.4, 0.7], k: [2.2, 0.7],
   rx: [3, 0.8], ry: [3, 0.8], rz: [3, 0.8], rp: [2.7, 0.72], rr: [2.4, 0.72], rw: [2.4, 0.75], reach: [2.6, 0.72], hu: [2, 0.7], fl: [4, 1], fr: [4, 1], rf: [6, 1], byaw: [2.4, 0.8], btip: [2.4, 0.85], broll: [2.2, 0.75],
 };
 /** set straight, without a spring: the leg weight and the face have their own */
@@ -37,7 +37,7 @@ const LIVE: K[] = ['hf', 'hz', 'hx', 'pp', 'pr', 'sb', 'ss', 'st', 'lp', 'lr', '
 const env = (t: number, a = 0.18, b = 0.2) => smoothstep(0, a, t) * (1 - smoothstep(1 - b, 1, t));
 
 const KI = Object.fromEntries(KEYS.map((k, i) => [k, i])) as Record<K, number>, NY = KEYS.length, EDGE = NY + 1, GRAB = NY + 2;
-export interface AnimState { /** boat speed (m/s) */ speed: number; r: View['rider']; dt: number; time: number; boatTow: THREE.Vector3 }
+export interface AnimState { /** boat speed (m/s) */ speed: number; /** seconds until the expected take-off (takeoffIn), 9 = none */ popIn: number; r: View['rider']; dt: number; time: number; boatTow: THREE.Vector3 }
 const G_ = { indy: { hl: 1, hr: 0 }, melon: { hl: 0, hr: 1 }, tail: { hl: 1, hr: 0 }, nose: { hl: 0, hr: 1 } } as Record<string, Partial<Pose>>;
 
 export class Animator {
@@ -48,9 +48,11 @@ export class Animator {
   private sw = 0; private swT = 0; private lastSwitched = false; private lastMode = 'water'; private lastYaw = 0; private yawV = 0; private susp = 0; private suspV = 0; private lastVy = 0; private grabW = 0; private grabId = 'indy'; private surfW = 0; private surfId = 'nosepress'; private pullL = 1; private pullR = 1; private wobT = 0; private cel = 0; private celW = 0; private blinkT = 2; private joy = 0; private tuck = 0; private land = 0; private pop = 0; private pass = 0; private idle = 0; private seated: boolean;
   private lastP = V(); private towP = V(); private b2 = V(); private lq = Qn(); private dt = 0; private a = V(); private b = V(); private c = V(); private d = V(); private e = V(); private f = V(); private F = V(); private R = V(); private U = new THREE.Vector3(0, 1, 0); private q = Qn(); private q2 = Qn(); private q3 = Qn(); private body = Qn(); private hip = V(); private tow = V(); private look = V(); private m = new THREE.Matrix4(); private rideP = V(); private rideQ = Qn(); private gl = V(); private gr = V(); private axis = V(); private shift = V(); private invQ = Qn(); private lastQ = Qn();
   constructor(rig: Rig, ride: RideDef, goofy: boolean, celebration: string) { this.rig = rig; this.ride = ride; this.goofy = goofy; this.celebration = celebration; this.seated = ride.stance === 'sit' || ride.stance === 'kneel'; for (let i = 0; i < KEYS.length; i++) { const f = FEEL[KEYS[i]]; if (f) this.springs.set(i, f[0], f[1]); } this.springs.set(NY, 3.6, 0.8); this.springs.set(EDGE, 2.1, 0.62); this.springs.set(GRAB, 2.3, 1); }
+  /** Pulled out of the water by the boat: deep and curled up behind a tilted ride, then up onto it. Only looks; the ride can be steered from the first moment. */
+  getUp() { this.reset(); this.upT = 0; }
   celebrate(sec = 1.6) { this.cel = sec; }
   landed(good: boolean, big: boolean) { if (good) this.joy = big ? 1.6 : 0.8; if (big) this.celebrate(); }
-  reset() { this.sw = this.swT = 0; this.lastSwitched = false; this.cel = 0; this.joy = 0; this.susp = this.suspV = 0; this.lastMode = 'water'; this.fresh = true; this.landT = 9; this.hit = this.fold = this.loose = this.looseGoal = 0; this.fixQ.identity(); this.fixP.set(0, 0, 0); }
+  reset() { this.upT = 9; this.sunk = 0; this.sw = this.swT = 0; this.lastSwitched = false; this.cel = 0; this.joy = 0; this.susp = this.suspV = 0; this.lastMode = 'water'; this.fresh = true; this.landT = 9; this.hit = this.fold = this.loose = this.looseGoal = 0; this.fixQ.identity(); this.fixP.set(0, 0, 0); }
 
   /** Feet in ride space for the stance. For goofy riders the other foot leads. */
   private foot(side: 'L' | 'R', out: THREE.Vector3) {
@@ -61,7 +63,7 @@ export class Animator {
   private stance(P: Pose, s: AnimState, dir: number) {
     const st = this.ride.stance, r = s.r, pull = 0.35 + 0.65 * r.tension, carve = Math.abs(r.edge), boatSide = this.goofy ? -1 : 1, e = r.edge * boatSide * dir, heel = Math.max(0, -e), toe = Math.max(0, e); set(P, ZERO);
     if (st === 'side') { // heel edge: sit down behind the heels, chest up. Toe edge: tall, hips and knees over the toes, shoulders open to the boat.
-      P.h = 0.83 - (0.1 + 0.07 * pull) * heel + 0.055 * toe; P.hf = -0.05 - 0.07 * heel + 0.07 * toe; P.hz = 0.05 + (0.05 + 0.07 * pull) * heel - 0.04 * toe; P.open = 0.26 + 0.26 * toe; P.st = 0.38 + 0.26 * toe - 0.06 * heel; P.pp = 0.17 + 0.2 * heel - 0.3 * toe; P.sb = 0.14 + 0.1 * heel - 0.22 * toe; P.pr = 0.06 * pull * boatSide; P.ss = (0.05 + 0.1 * pull * (0.4 + 0.6 * carve)) * boatSide; P.reach = 0.43 + 0.17 * pull - 0.06 * toe; P.hu = 0.1 - 0.05 * toe; P.k = 0.28 - 0.1 * toe; P.lp = -0.04; }
+      P.h = 0.83 - (0.1 + 0.07 * pull) * heel + 0.095 * toe; P.hf = -0.05 - 0.07 * heel + 0.05 * toe; P.hz = 0.05 + (0.05 + 0.07 * pull) * heel - 0.04 * toe; P.open = 0.26 + 0.26 * toe; P.st = 0.38 + 0.26 * toe - 0.06 * heel; P.pp = 0.17 + 0.2 * heel - 0.3 * toe; P.sb = 0.14 + 0.1 * heel - 0.22 * toe; P.pr = 0.06 * pull * boatSide; P.ss = (0.05 + 0.1 * pull * (0.4 + 0.6 * carve)) * boatSide; P.reach = 0.43 + 0.17 * pull - 0.06 * toe; P.hu = 0.1 - 0.05 * toe; P.k = 0.28 - 0.1 * toe; P.lp = -0.04; }
     else if (st === 'front') { P.h = 0.79 - 0.09 * carve; P.hz = 0.17 + 0.1 * pull; P.open = 0; P.st = 0; P.pp = 0.14; P.sb = 0.06; P.reach = 0.48 + 0.12 * pull; P.hu = 0.18; P.k = 0.06; if (this.ride.id === 'barefoot') { P.hz += 0.16; P.h -= 0.05; P.pp = 0.04; } }
     else if (st === 'slalom') { P.h = 0.77 - 0.08 * carve; P.hz = 0.2 + 0.12 * pull; P.open = 0; P.st = 0.05; P.pp = 0.12; P.sb = 0.05; P.reach = 0.5 + 0.12 * pull; P.hu = 0.15; P.k = 0; }
     else if (st === 'stand') { P.h = 0.88; P.hz = 0.08 + 0.12 * pull; P.open = 0; P.st = 0; P.pp = 0.1; P.sb = 0.07; P.reach = 0.46 + 0.1 * pull; P.hu = 0.18; P.k = 0.15; }
@@ -112,8 +114,9 @@ export class Animator {
     this.stance(P, s, dir); const low = this.seated ? 0 : 1;
     const spin = clamp(Math.abs(this.yawV) / 7, 0, 1), way = Math.sign(this.yawV), flipping = Math.min(1, Math.abs(M(r.flip / 2)) * 2.2) * (Math.abs(r.flip) > 0.12 ? 1 : 0), D = r.airT + r.ttl;
     // --- load: sink on bent knees, chest over them; as the wake lifts the ride the legs already begin to push
-    const rise = r.crouch * smoothstep(0.7, 2.8, r.vy), load = r.crouch * (1 - 0.75 * rise);
-    P.h -= 0.19 * load * low; P.sb += (low ? 0.2 : 0.25) * load; P.pp += 0.16 * load * low - 0.08 * rise; P.hz += 0.03 * load; P.lp += 0.05 * r.crouch; P.reach -= 0.05 * r.crouch;
+    // the push starts a third of a second before the crest or the lip. Nothing coming: it melts back into the crouch.
+    this.push = damp(this.push, r.mode === 'water' ? smoothstep(0.42, 0.12, s.popIn) * (0.45 + 0.55 * r.crouch) : 0, r.mode === 'water' && s.popIn < 0.42 ? 26 : 9, dt); const push = this.push, rise = Math.max(r.crouch * smoothstep(0.7, 2.8, r.vy), push), load = r.crouch * (1 - 0.85 * rise);
+    P.h -= 0.19 * load * low; P.sb += (low ? 0.2 : 0.25) * load; P.pp += 0.16 * load * low - 0.08 * rise; P.hz += 0.03 * load; P.lp += 0.05 * r.crouch; P.reach -= 0.05 * r.crouch; P.h += (0.9 - P.h) * push * 0.8 * low; P.sb -= 0.14 * push; P.pp -= 0.1 * push * low;
     P.h -= 0.31 * this.fold * low; P.hf -= 0.07 * this.fold; P.pp += (low ? 0.42 : 0.12) * this.fold; P.sb += (low ? 0.4 : 0.42) * this.fold; P.lp -= 0.25 * this.fold; P.hz -= 0.03 * this.fold * dir; P.reach += 0.1 * this.fold; P.k += 0.15 * this.fold;
     P.effort = clamp(Math.abs(r.edge) * 0.35 * r.tension + r.crouch * 0.8 + this.land * 0.9, 0, 1);
     // --- air: legs push long, the board climbs nose first, knees gather one after the other, float, spot the water, reach down for it
@@ -137,6 +140,8 @@ export class Animator {
       const down = smoothstep(0, 0.2, this.landT), up = smoothstep(0.35, 0.8, this.landT), aR = 1.05 - 0.45 * down * this.fold - 0.1 * down, aU = 0.8 - 0.9 * down * this.fold - 0.25 * down, aF = 0.3 + 0.35 * down - 0.1 * up; P.lR = -aR; P.rR = aR; P.lU = P.rU = aU; P.lF = P.rF = aF; P.cl = P.cr = 0.25; P.sl = P.sr = 0.2; P.el = P.er = 0.1;
       if (this.looseGoal && (this.landT > 0.62 + 0.3 * this.hit + 0.12 * S.arm || Math.abs(r.edge) > 0.6 || r.crouch > 0.3)) this.looseGoal = 0;
     }
+    // --- getting up
+    if (this.upT < 2.2) { this.upT += dt; const u = this.upT, curl = 1 - smoothstep(0.35, 1.25, u), pull = 1 - smoothstep(0.7, 1.7, u); if (r.mode !== 'water') this.upT = 9; mixIn(P, { sb: 0.42, pp: low ? 0.34 : 0.1, k: 0.5, lp: 0.12, ss: 0, hf: -0.12, st: side ? 0.55 : 0 }, curl); if (low) P.h += (0.47 - P.h) * curl; P.rp += (side ? 0.5 : 0.62) * curl * dir; P.reach += 0.24 * pull; P.hu -= 0.04 * pull; P.hz += 0.1 * pull * dir; P.effort = Math.max(P.effort, 0.9 * pull); this.sunk = 0.62 * (1 - smoothstep(0.05, 0.85, u)); } else this.sunk = 0;
     // --- surface tricks, rails
     if (r.surface) this.surfId = r.surface; this.surfW = damp(this.surfW, r.surface ? 1 : 0, 9, dt);
     if (this.surfW > 0.01 && !this.seated) { const w = this.surfW, id = this.surfId; if (id === 'nosepress') mixIn(P, { hz: -0.34, h: 0.74, rp: -0.24, ry: 0.05, ss: -0.2 * sg, reach: 0.34, flex: 1 }, w); else if (id === 'tailpress') mixIn(P, { hz: 0.42, h: 0.72, rp: 0.26, ry: 0.05, reach: 0.66, flex: -1 }, w); else mixIn(P, { hz: 0.16, h: 0.68, rp: 0.12, st: (id === 'butterL' ? 0.5 : -0.5) * sg, ly: id === 'butterL' ? 0.8 : -0.8, hr: 0, rR: 0.85, rU: 0.62, rF: 0.1, cr: 0.1, sr: 0.5, flex: -0.6 }, w); P.smile = Math.max(P.smile, 0.7 * w); }
@@ -159,13 +164,13 @@ export class Animator {
     const K = this.springs, Q = this.pose, hipM = g.hipY, sig = r.sig !== null, stiff = sig ? 2.6 : this.wobT > 0.1 ? 1.5 : 1; if (this.fresh) { this.fresh = false; g.dt = 0; g.forget(); this.barOn = this.handsOn = false; for (let i = 0; i < KEYS.length; i++) K.put(i, P[KEYS[i]]); K.put(NY, ny); K.put(EDGE, r.edge); this.legs.h = P.h; this.legs.reset(r.vy); this.rawQ.identity(); this.groupP.copy(r.pos); this.fixP.set(0, 0, 0); this.fixQ.identity(); this.sinceJolt = -1; }
     if (dt > 1e-5) { for (let i = 0; i < KEYS.length; i++) { const k = KEYS[i]; Q[k] = DIRECT.has(k) ? P[k] : K.step(i, P[k], dt, stiff); } this.look1 = K.step(NY, ny, dt, spin > 0.5 ? 1.25 : 1); this.bodyEdge = K.step(EDGE, r.edge * (side && r.edge * sg * dir > 0 ? 0.68 : 0.94), dt); /* on the toe edge the board tips more than the body does */ this.loose = damp(this.loose, this.looseGoal, 9, dt); }
     if (sig && P.rf > 0.3) for (let i = 0; i < SPIN.length; i++) { const k = SPIN[i]; Q[k] = P[k]; K.put(KI[k], P[k]); }
-    const lg = this.legs; if (low) { lg.step(clamp(P.h, 0.42, 0.95), air ? 0 : r.vy, air, dt, hipM, 0.4, 0.97, sig ? 3 : air ? (r.airT < 0.2 ? 2.6 : 1.75) : 1.35); if (sig && P.h < 0.4) lg.h = P.h; Q.h = lg.h; this.susp = 0; } else { lg.step(0.5, air ? 0 : r.vy, air, dt, hipM, 0.26, 0.62, 2); this.susp = lg.h - 0.5; Q.h = P.h; Q.sb -= this.susp * 0.9; }
+    const lg = this.legs; if (low) { lg.step(clamp(P.h, 0.42, 0.95), air ? 0 : r.vy, air, dt, hipM, 0.4, 0.97, sig ? 3 : air ? (r.airT < 0.2 ? 2.6 : 1.75) : 1.35 + 2.1 * this.push); if (sig && P.h < 0.4) lg.h = P.h; Q.h = lg.h; this.susp = 0; } else { lg.step(0.5, air ? 0 : r.vy, air, dt, hipM, 0.26, 0.62, 2); this.susp = lg.h - 0.5; Q.h = P.h; Q.sb -= this.susp * 0.9; }
     g.dt = dt; this.apply(s, sg);
     // --- face
     { const P = this.goal;
     this.blinkT -= dt; const bl = this.blinkT < 0.14 ? Math.sin(clamp(this.blinkT / 0.14, 0, 1) * PI) : 0; if (this.blinkT < 0) this.blinkT = 1.6 + ((Math.sin(time * 91.7) + 1) / 2) * 3.6; const X = this.expr, pan = P.panic, jo = P.joy * (1 - pan); X[0] = Math.max(bl, P.blink) * (1 - pan * 0.9); X[1] = damp(X[1], P.effort * (1 - pan) * (1 - jo * 0.7), 12, dt); X[2] = damp(X[2], jo, 10, dt); X[3] = damp(X[3], pan, 14, dt); X[4] = damp(X[4], P.smile * (1 - pan) * (1 - jo) * (1 - X[1] * 0.6), 8, dt); }
   }
-  private climb = 0; private across = false; private handsOn = false; private wasL = V(); private wasR = V(); private dir = 1; private edgeShown = 0; private barOn = false; private palm = 0; private sinceJolt = -1; private jolt = 'water';
+  private upT = 9; private sunk = 0; private push = 0; private climb = 0; private across = false; private handsOn = false; private wasL = V(); private wasR = V(); private dir = 1; private edgeShown = 0; private barOn = false; private palm = 0; private sinceJolt = -1; private jolt = 'water';
   /** Limits of reach give a little all the time, so a limb at its limit never freezes. -1..1 */
   private lively(k: number, t: number) { return drift(k, t + this.style.phase) * 0.62; }
   /** Which way the chest points, seen from above, + = to the right of the ride's nose. */
@@ -178,7 +183,7 @@ export class Animator {
     this.groupQ.copy(r.quat).multiply(this.lq.setFromAxisAngle(this.a.set(0, 0, 1), (r.edge - this.edgeShown) * 0.62)).multiply(this.q.setFromAxisAngle(this.U, PI * this.sw * (this.goofy ? -1 : 1)));
     // the simulation changes its frame of reference when the ride leaves or meets the water; carry the difference over and let it melt away
     if (this.sinceJolt >= 0 && this.jolt !== r.mode) { this.q.copy(this.fixQ).multiply(this.rawQ); this.fixQ.copy(this.q).multiply(this.q2.copy(this.groupQ).invert()); if (this.fixQ.w < 0) this.fixQ.set(-this.fixQ.x, -this.fixQ.y, -this.fixQ.z, -this.fixQ.w); this.fixP.add(this.a.copy(this.lastP).sub(this.towP)); this.fixP.sub(this.b.copy(r.pos).sub(this.b2.copy(s.boatTow))); if (r.mode !== 'air') this.fixP.y = 0; if (this.fixP.lengthSq() > 1.2) this.fixP.set(0, 0, 0); }
-    this.jolt = r.mode; this.sinceJolt = 0; this.lastP.copy(r.pos); this.towP.copy(s.boatTow); this.rawQ.copy(this.groupQ); { const k = 1 - Math.exp(-this.dt * 9); this.fixQ.slerp(this.q.identity(), k); this.fixP.multiplyScalar(1 - k); } this.groupQ.premultiply(this.fixQ); this.groupP.copy(r.pos).add(this.fixP);
+    this.jolt = r.mode; this.sinceJolt = 0; this.lastP.copy(r.pos); this.towP.copy(s.boatTow); this.rawQ.copy(this.groupQ); { const k = 1 - Math.exp(-this.dt * 9); this.fixQ.slerp(this.q.identity(), k); this.fixP.multiplyScalar(1 - k); } this.groupQ.premultiply(this.fixQ); this.groupP.copy(r.pos).add(this.fixP); this.groupP.y -= this.sunk;
     this.invQ.copy(this.groupQ).invert(); this.tow.copy(s.boatTow).sub(this.groupP).applyQuaternion(this.invQ); // boat in ride space
     // body heading: sideways riders face the rail and open toward the boat
     const dir = this.dir, th = side ? -PI / 2 * sg * (1 - P.open * dir) : 0, lag = 0.42 * Math.tanh(((this.edgeShown - this.bodyEdge) * 0.62) / 0.42) * (r.mode === 'water' ? 1 : 0.5); this.body.setFromAxisAngle(this.U, th + P.byaw); this.F.set(0, 0, -1).applyQuaternion(this.body); this.R.set(1, 0, 0).applyQuaternion(this.body);
@@ -203,6 +208,7 @@ export class Animator {
     // --- hands: grabs may pull the ride toward the hand
     this.shift.set(0, 0, 0); const gw = this.seated ? 0 : this.grabW; let gSide: 'L' | 'R' = 'R'; const lead: 'L' | 'R' = this.goofy ? 'R' : 'L', trail: 'L' | 'R' = this.goofy ? 'L' : 'R';
     if (gw > 0.01) { gSide = this.grabId === 'indy' || this.grabId === 'tail' ? trail : lead; this.edge(this.grabId, sg, this.d); this.d.applyQuaternion(this.rideQ).add(this.rideP); g.clavicle(gSide, this.d); const S = g.pos[g.arm[gSide].up1]; this.c.copy(S).sub(this.d); const need = this.c.length() - arm * (0.89 + 0.045 * this.lively(37, s.time)); if (need > 0) this.shift.copy(this.c).normalize().multiplyScalar(need * gw); this.rideP.add(this.shift);
+      { this.a.set(0, 1, 0).applyQuaternion(this.rideQ); const room = leg * (0.53 - 0.12 * smoothstep(0.2, 0.6, r.grabT)) - this.b.copy(this.hip).sub(this.rideP).dot(this.a) + deck; if (room > 0) { this.rideP.addScaledVector(this.a, -room); this.shift.addScaledVector(this.a, -room); } } // the hips stay over the board, not on it
       for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.b.sub(g.pos[g.leg[k].up1]); const l = this.b.length(), short = leg * (0.47 + 0.045 * this.lively(k === 'L' ? 23 : 31, s.time)) - l; if (short > 0) { this.b.multiplyScalar(short / l); this.rideP.add(this.b); this.shift.add(this.b); } } this.d.add(this.shift); }
     this.rideM.compose(this.rideP, this.rideQ, this.a.set(1, 1, 1));
     // --- legs
@@ -237,7 +243,7 @@ export class Animator {
       if (w > 0.001) { this.d.copy(this.handle).addScaledVector(rail, sgn * 0.085); this.e.copy(this.c).addScaledVector(this.U, 0.25); this.a.copy(this.d).sub(g.pos[L.up1]).normalize(); this.e.addScaledVector(this.a, 0.9).normalize(); this.f.copy(this.U).negate().addScaledVector(this.c, 0.25); g.handRot(k, this.e, this.f, this.q3); if (this.palm > 0.01) { this.f.negate(); g.handRot(k, this.e, this.f, this.lq); this.q3.slerp(this.lq, this.palm); } this.b.lerp(this.d, w); this.q.slerp(this.q3, w); curl += (1 - curl) * w; spread *= 1 - w; }
       g.softHand(k, this.q); const useGrip = Math.max(w, grabbing ? gw : 0); this.a.copy(H.grip).applyQuaternion(this.q); this.b.addScaledVector(this.a, -(0.35 + 0.65 * useGrip)); g.clavicle(k, this.b);
       { const need = arm * 0.42 - this.a.copy(this.b).sub(g.pos[L.up1]).length(); if (need > 0) this.b.addScaledVector(this.a.set(sgn * 0.5, -0.2, -0.85).applyQuaternion(this.q2), need * 1.4 * (1 - w * w)); if (w > 0.01 && w < 0.99) this.b.addScaledVector(this.a.set(0, 0, -1).applyQuaternion(this.q2), arm * 0.3 * Math.sin(PI * w) * (1 - gw)); } // a hand never passes through its own shoulder
-      { const m = k === 'L' ? this.wasL : this.wasR; this.lq.copy(this.q2).invert(); this.a.copy(this.b).sub(this.hip).applyQuaternion(this.lq); if (this.handsOn && this.dt > 0) { const l = this.e.copy(this.a).sub(m).length(), most = 7.5 * this.dt; if (l > most) this.a.copy(m).addScaledVector(this.e, most / l); } m.copy(this.a); this.b.copy(this.a).applyQuaternion(this.q2).add(this.hip); } // nor moves faster than a real arm can
+      { const m = k === 'L' ? this.wasL : this.wasR; this.lq.copy(this.q2).invert(); this.a.copy(this.b).sub(this.hip).applyQuaternion(this.lq); if (this.handsOn && this.dt > 0) { const l = this.e.copy(this.a).sub(m).length(), most = 5.6 * this.dt; if (l > most) this.a.copy(m).addScaledVector(this.e, most / l); } m.copy(this.a); this.b.copy(this.a).applyQuaternion(this.q2).add(this.hip); } // nor moves faster than a real arm can
       { const S = g.pos[L.up1], l = this.a.copy(this.b).sub(S).length(), hi = arm * (0.94 + 0.03 * this.lively(k === 'L' ? 71 : 73, s.time)), lo = arm * 0.36; if (l > hi && w < 0.6 && !grabbing) this.b.copy(S).addScaledVector(this.a, hi / l); else if (l < lo && l > 1e-4) this.b.copy(S).addScaledVector(this.a, lo / l); }
       this.f.set(sgn * (0.55 + 0.6 * el), -0.9 + 0.8 * Math.max(0, el), 0.35).applyQuaternion(this.q2); g.solve(L, this.b, this.f.normalize()); g.endRot(L, this.q); if (k === 'R') this.handsOn = true; g.fingers(k, curl, spread, this.celebration === 'point' && this.celW > 0.5 && k === 'R' ? 1 : 0);
     }
