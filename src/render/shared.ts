@@ -116,4 +116,4 @@ export const aerial = Fn(([col, wpos]: N[]) => {
 });
 
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
-export const HEAT = { rest: false };
+export const HEAT = { rest: false, /** Automatic has lighter steps left. */ easing: false };

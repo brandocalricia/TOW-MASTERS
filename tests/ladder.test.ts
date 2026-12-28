@@ -55,4 +55,5 @@ test('pictures may line up while the chip keeps up; when it cannot, the line shr
   go(16.7, 60); assert.equal(b.most, 99); for (let i = 0; i < 20; i++) b.frame(40); go(16.7, 5); assert.equal(b.most, 99, 'one rough second is nothing');
   let last = 7; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 99) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
   go(16.7, 31); assert.equal(b.most, 99, 'tries again'); go(16.7, 60); assert.equal(b.most, 99, 'and stays when it keeps up');
+  go(21, 20); assert.equal(b.most, 2); b.open(); assert.equal(b.most, 99, 'long again as soon as the picture gets lighter');
 });

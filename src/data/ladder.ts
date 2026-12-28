@@ -109,6 +109,8 @@ export class Backlog {
     if (dt > 250) return; this.sum += dt; if (this.short && (this.left -= dt) <= 0) { this.short = false; this.most = OPEN; this.sum = this.n = 0; this.slow = 0; return; } this.n++; if (this.short) { if (this.most > SHORT && this.n % 12 === 0) this.most--; return; } if (this.n < 90) return;
     const mean = this.sum / this.n; this.sum = this.n = 0;
     if (mean < 18.5) { this.slow = 0; this.rest = 30000; return; } if (++this.slow < 3) return;
-    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(240000, this.rest * 2);
+    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(60000, this.rest * 2);
   }
+  /** The picture is still getting lighter: that comes first, and it needs the long line to show whether it is enough. */
+  open() { this.short = false; this.most = OPEN; this.sum = this.n = this.slow = 0; this.rest = 30000; }
 }

@@ -22,6 +22,7 @@ import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type 
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
 import { LADDER, REST, SIZES, Breather, Governor } from '../data/ladder.ts';
+import { HEAT } from '../render/shared.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
 import { loadout } from './loadout.ts';
@@ -107,6 +108,7 @@ export class App {
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
   private readonly breath = new Breather();
   private govern(raw: number) {
+    HEAT.easing = this.v.preset === 'auto' && Number(this.v.fpsLimit) !== 30 && this.breath.at < SIZES.length - 1;
     if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.rest(false); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; }
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();

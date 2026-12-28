@@ -33,7 +33,7 @@ export class Line {
   /** Room for one more picture. WebGL has no answer to wait for, there it always has. */
   room() { if (this.open < this.log.most) return true; if (performance.now() - this.since > 250) { this.open = 0; return true; } return false; }
   /** dt: seconds since the picture before. */
-  sent(dt: number) { if (!this.queue) return; this.log.frame(dt * 1000); if (this.open === 0) this.since = performance.now(); this.open++; this.queue.onSubmittedWorkDone().then(this.done, this.done); }
+  sent(dt: number) { if (!this.queue) return; if (HEAT.easing) this.log.open(); else this.log.frame(dt * 1000); if (this.open === 0) this.since = performance.now(); this.open++; this.queue.onSubmittedWorkDone().then(this.done, this.done); }
 }
 
 /** What a shader depends on besides the material: which data the geometry has, and how it is repeated. */
