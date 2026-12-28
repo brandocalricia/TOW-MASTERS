@@ -1,6 +1,6 @@
 // The Unhinged lines: adults only, on purpose. Used when the language setting is 'wild'; every line has a recording in
 // public/voice/<driver>-wild.pack. Limits kept: no slurs, no hate at any group, nothing sexual about minors, no real people.
-import type { LineTag } from './lines.ts';
+import type { Line, LineTag } from './lines.ts';
 import type { DriverId } from '../audio/audio.ts';
 
 export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
@@ -1769,3 +1769,14 @@ export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
     ],
   },
 };
+
+/** The recordings come in four packs per driver, loaded in this order, so that crashes are ready first and nothing big is fetched at once. */
+export const WILD_PARTS: readonly (readonly LineTag[])[] = [
+  ['fall:solid', 'fall:landing', 'fall:wobble', 'fall:signature', 'fall:rail', 'start'], ['bigair', 'perfect', 'combo', 'signature', 'nearmiss', 'sketchy', 'saved', 'respawn'],
+  ['hazard', 'hazardL', 'hazardR', 'rail', 'idle', 'record', 'goal', 'power', 'shield', 'smash'],
+  ['secret', 'show', 'monster', 'monsterfight', 'rareevent', 'map:pine', 'map:coral', 'map:redrock', 'map:neon', 'map:glacier', 'map:sunken', 'map:storm', 'rain', 'snow', 'fog', 'wind', 'squall', 'night', 'golden'],
+];
+const PART = new Map(WILD_PARTS.flatMap((tags, i) => tags.map((t) => [t, i + 1] as const)));
+/** Flat list; ids have a "w" before the number. */
+export const WILD_LINES: readonly Line[] = (Object.keys(WILD) as DriverId[]).flatMap((driver) =>
+  (Object.entries(WILD[driver]) as [LineTag, string[]][]).flatMap(([tag, list]) => list.map((text, i) => ({ id: `${driver}-${tag.replace(':', '_')}-w${i + 1}`, driver, tag, text, clean: null, part: PART.get(tag)! }))));

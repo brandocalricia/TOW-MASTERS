@@ -15,7 +15,7 @@ import type { MapId } from '../data/maps.ts';
 import type { PowerId } from '../sim/world.ts';
 export type Bus = 'master' | 'music' | 'engine' | 'effects' | 'reward' | 'ambience' | 'driver' | 'rider' | 'menu';
 export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick' | 'stamp' | 'toggle' | 'slider' | 'tab' | 'open' | 'close' | 'equip' | 'type' | 'paint' | 'pin' | 'error';
-export type DriverId = 'earl' | 'roxy' | 'nigel';
+export type DriverId = 'earl' | 'randy' | 'nigel';
 export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
 export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
 export type { Track } from './playlist.ts';
