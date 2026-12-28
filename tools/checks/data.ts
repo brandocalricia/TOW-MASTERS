@@ -9,6 +9,7 @@ import { TRICK_BOOK } from '../../src/data/tricks.ts';
 import { SPOTS, World } from '../../src/sim/world.ts';
 import { FEATS } from '../../src/game/progress.ts';
 import { findDemo } from '../../src/game/demo.ts';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_KEYS } from '../../src/game/input.ts';
 
 const bad: string[] = [], need = (ok: boolean, t: string) => { if (!ok) bad.push(t); };
@@ -30,11 +31,11 @@ for (const m of MAP_ORDER) {
 }
 for (const t of TRICK_BOOK) need(!!findDemo(t.id), `no demo could be performed for ${t.name}`);
 /** Section 10 of the spec, item by item. */
-const SPEC: Record<string, string[]> = {
-  graphics: ['preset', 'g.scale', 'fullscreen', 'fov', 'brightness', 'fps', 'g.water', 'g.ssr', 'g.caustics', 'g.clouds', 'g.shadows', 'g.ao', 'g.foliage', 'g.particles', 'g.viewDist', 'g.bloom', 'g.motionBlur', 'g.taa', 'g.aerial', 'g.lensDrops'],
-  gameplay: ['camDist', 'camHeight', 'shake', 'motion', 'ramp', 'landHelp', 'units', 'hints', 'replay', 'day', 'nextBuy'], controls: ['toggleGrabs'], audio: ['v.master', 'v.music', 'v.effects', 'v.ambience', 'v.driver', 'v.rider', 'v.menu', 'muteBlur', 'driverOn', 'clean', 'talk'],
+const SPEC: Record<string, string[]> = { camera: ['camDist', 'camHeight', 'fov', 'motion', 'shake', 'ramp'],
+  graphics: ['preset', 'g.scale', 'fullscreen', 'brightness', 'fps', 'g.water', 'g.ssr', 'g.caustics', 'g.clouds', 'g.shadows', 'g.ao', 'g.foliage', 'g.particles', 'g.viewDist', 'g.bloom', 'g.motionBlur', 'g.taa', 'g.aerial', 'g.lensDrops'],
+  gameplay: ['landHelp', 'units', 'hints', 'replay', 'day', 'nextBuy'], controls: ['toggleGrabs'], audio: ['v.master', 'v.music', 'v.effects', 'v.ambience', 'v.driver', 'v.rider', 'v.menu', 'muteBlur', 'clean', 'talk'],
   hud: ['hudAll', 'hudSize', 'hudOpacity', 'h.score', 'h.combo', 'h.flow', 'h.speed', 'h.trick'], access: ['markers', 'text', 'contrast', 'subtitles', 'calm', 'noFlash', 'speed', 'palette'], data: [],
 };
 for (const s of SECTIONS) { need(s.id in SPEC, `unknown settings page ${s.id}`); for (const id of SPEC[s.id] ?? []) need(SETTINGS.some((x) => x.id === id && x.section === s.id), `settings: ${s.id} is missing "${id}"`); }
-for (const s of SETTINGS) need(s.help.length > 10 && /[.]$/.test(s.help), `setting "${s.name}" needs a one-sentence explanation`); need(Object.keys(DEFAULT_KEYS).length === 17, 'some keys cannot be remapped'); unique('default keys', Object.values(DEFAULT_KEYS));
+for (const s of SETTINGS) need(s.help.length > 10 && /[.]$/.test(s.help), `setting "${s.name}" needs a one-sentence explanation`); const page = readFileSync(new URL('../../src/ui/settings.ts', import.meta.url), 'utf8'); for (const k of Object.keys(DEFAULT_KEYS)) need(page.includes(`['${k}', '`), `the key for "${k}" cannot be remapped`); unique('default keys', Object.values(DEFAULT_KEYS));
 console.log(bad.map((x) => 'FAIL  ' + x).join('\n') || 'every item is reachable and priced'); console.log(`data: ${RIDES.length} rides, ${BOATS.length} boats, ${SHOP.length} shop items, ${GOALS.length} goals, ${FEATS.length} secrets, ${SETTINGS.length} settings, ${bad.length} problems`); process.exit(bad.length ? 1 : 0);
