@@ -10,7 +10,7 @@ import { Clouds } from './clouds.ts';
 import { NightSky } from './stars.ts';
 type N = any;
 
-const EW = 1024, EH = 512;
+const EW = 768, EH = 384;
 export function fsq(name: string, frag: N): THREE.QuadMesh { const m = new THREE.NodeMaterial(); m.name = name; m.fragmentNode = frag; m.depthTest = m.depthWrite = false; const q = new THREE.QuadMesh(m); q.name = name; return q; }
 
 /** Reflections and soft sky light for every lit material, read straight from the live sky picture. */
@@ -30,7 +30,7 @@ export class Sky {
   private ground: N = uniform(new THREE.Color()); private night: N = uniform(new THREE.Color()); private city: N = uniform(0); private gloom: N = uniform(0); private discSun: N = uniform(new THREE.Color());
 
   constructor() {
-    G.envTex.value = this.env.texture; G.envMips.value = 7.5; G.irrTex.value = this.irr[0].texture;
+    G.envTex.value = this.env.texture; G.envMips.value = 7; G.irrTex.value = this.irr[0].texture;
     this.envIn = texture(this.env.texture);
   }
   private build() {
@@ -42,7 +42,7 @@ export class Sky {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.sub(0.5).mul(Math.PI), n = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar(), sum = vec4(0).toVar();
       Loop({ start: int(0), end: int(12), name: 'j' } as N, { start: int(0), end: int(24), name: 'i' } as N, (({ i, j }: N) => {
         const u = float(i).add(0.5).div(24), v = float(j).add(0.5).div(12), a = u.sub(0.5).mul(Math.PI * 2), e = v.sub(0.5).mul(Math.PI), ce = cos(e), d = vec3(cos(a).mul(ce), sin(e), sin(a).mul(ce)), w = max(d.dot(n), 0).mul(ce);
-        sum.addAssign(vec4(this.envIn.sample(vec2(u, v)).level(5.4).rgb.mul(w), w));
+        sum.addAssign(vec4(this.envIn.sample(vec2(u, v)).level(5).rgb.mul(w), w));
       }) as N);
       return vec4(sum.rgb.div(sum.a), 1);
     })());
@@ -58,10 +58,10 @@ export class Sky {
   /** Everything a mirror would see: sky above, a water-like ground below. Alpha: how much cloud is in the way. */
   private whole = Fn(([dir, crisp]: N[]) => {
     const up = normalize(vec3(dir.x, dir.y.abs().max(0.004), dir.z)).toVar(), clear = (this.open as N)(up).add((this.nights.glow as N)(up, crisp)).toVar();
-    If(crisp.greaterThan(0.5), () => { const m = (this.nights.moon as N)(up).toVar(); clear.addAssign(m.rgb); });
-    const flat = normalize(vec3(dir.x, 0.05, dir.z)), haze = (this.open as N)(flat), amb = (this.open as N)(vec3(0, 1, 0)).add((this.open as N)(normalize(vec3(0.7, 0.45, 0.3)))).add((this.open as N)(normalize(vec3(-0.7, 0.45, -0.3)))).div(3);
+    If(crisp.greaterThan(0.5).and(dir.y.greaterThan(-0.01)), () => { const m = (this.nights.moon as N)(up).toVar(); clear.addAssign(m.rgb); });
+    const flat = normalize(vec3(dir.x, 0.05, dir.z)), haze = (this.open as N)(flat), amb = (this.open as N)(vec3(0.42, 0.85, 0.3)).mul(1.15);
     const o = (this.clouds.over as N)(clear, up, haze, amb, crisp).toVar(), sky = o.rgb.add((this.nights.rainbow as N)(up).mul(float(1).sub(o.a.mul(0.55))));
-    const graze = pow(float(1).sub(dir.y.abs()), 6).mul(0.9).add(0.03), below = mix(vec3(this.ground), sky, graze);
+    const graze = pow(float(1).sub(dir.y.abs()), 6).mul(0.9).add(0.03), below = mix(vec3(this.ground), mix(clear, amb, 0.5), graze);
     return vec4(mix(below, sky, smoothstep(-0.012, 0.002, dir.y)), o.a);
   });
   private view = Fn(() => {
@@ -87,7 +87,7 @@ export class Sky {
     this.light.target.position.copy(G.focus.value); this.light.position.copy(G.focus.value).addScaledVector(G.sunDir.value, 100); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
     this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.place(ctx.camera);
     const C = G.sunColor.value, g = d.def.ground, e = (Math.max(0.05, G.sunDir.value.y) / Math.PI) * 1, amb = 0.22 * (1 - d.night) + 0.012; this.ground.value.setRGB(g[0] * (C.r * e + amb), g[1] * (C.g * e + amb), g[2] * (C.b * e + amb));
-    this.gloom.value = w.gloom; const n = 0.6 + 0.4 * d.night; this.night.value.setRGB(0.0075, 0.0125, 0.025).multiplyScalar(n * d.night); this.city.value = d.def.city * d.night;
+    this.gloom.value = w.gloom; const n = 0.6 + 0.4 * d.night; this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(n * d.night); this.city.value = d.def.city * d.night;
     this.discSun.value.copy(C).multiplyScalar(d.sun.y > -0.07 ? 26 / Math.max(0.05, w.sun) : 0);
     this.clouds.update(d, ctx.camera.position, v.dt); this.nights.update(d, v.dt, ctx.camera.position);
   }

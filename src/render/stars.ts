@@ -42,7 +42,7 @@ export class NightSky {
     const count = 5200, R = mulberry32(77), pos = new Float32Array(count * 12), cor = new Float32Array(count * 8), tint = new Float32Array(count * 16), idx = new Uint32Array(count * 6), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
       for (;;) { const y = R() * 2 - 1, p = R() * Math.PI * 2, s = Math.sqrt(1 - y * y); v.set(Math.cos(p) * s, y, Math.sin(p) * s); const g = v.dot(POLE); if (R() < 0.3 + 0.7 * Math.exp(-g * g * 22)) break; }
-      const m = Math.pow(R(), -0.62), lum = Math.min(m * 0.055, 2.4), size = 0.0016 + 0.0011 * Math.min(1.6, Math.sqrt(lum)), t = R(), warm = t < 0.22 ? 1 : t > 0.7 ? -1 : 0; // few bright, many faint
+      const m = Math.pow(R(), -0.62), lum = Math.min(m * 0.12, 5), size = 0.0016 + 0.0011 * Math.min(1.6, Math.sqrt(lum)), t = R(), warm = t < 0.22 ? 1 : t > 0.7 ? -1 : 0; // few bright, many faint
       a.set(0, 1, 0).cross(v).normalize(); b.crossVectors(v, a);
       for (let k = 0; k < 4; k++) {
         const x = k & 1 ? 1 : -1, y = k & 2 ? 1 : -1, o = i * 4 + k; pos[o * 3] = v.x + (a.x * x + b.x * y) * size; pos[o * 3 + 1] = v.y + (a.y * x + b.y * y) * size; pos[o * 3 + 2] = v.z + (a.z * x + b.z * y) * size; cor[o * 2] = x; cor[o * 2 + 1] = y;
@@ -65,7 +65,7 @@ export class NightSky {
     const col = vec3(0).toVar();
     If(this.on.greaterThan(0.003), () => {
       const d = dir.mul(this.turn).toVar(), at = vec2((atan as N)(d.z, d.x).div(Math.PI * 2).add(0.5), d.y.clamp(-1, 1).asin().div(Math.PI).add(0.5)); // vector * matrix = turned back
-      col.addAssign(this.bandTex.sample(at).level(float(1).sub(detail)).rgb.mul(0.05).mul(this.on).mul(smoothstep(0, 0.35, dir.y)));
+      col.addAssign(this.bandTex.sample(at).level(float(1).sub(detail)).rgb.mul(0.11).mul(this.on).mul(smoothstep(0, 0.35, dir.y)));
     });
     If(this.aurOn.greaterThan(0.003), () => { const el = dir.y.clamp(0, 1).asin(); col.addAssign(this.aurTex.sample(vec2((atan as N)(dir.z, dir.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2)))).level(0).rgb.mul(this.aurOn)); });
     return col;
@@ -88,7 +88,7 @@ export class NightSky {
   });
   update(d: DayNight, dt: number, cam: THREE.Vector3) {
     const w = d.w, clear = 1 - w.gloom; this.on.value = d.starsOn * clear * (1 - 0.65 * d.def.city); this.turn.value.setFromMatrix4(this.m4.makeRotationFromQuaternion(d.stars)); this.mesh.visible = this.on.value > 0.003; this.mesh.position.copy(cam); this.mesh.quaternion.copy(d.stars); this.mesh.updateMatrixWorld();
-    this.aurOn.value = d.def.aurora * d.starsOn * clear * 0.16; this.bow.value = w.bow * Math.max(0, Math.min(1, d.sun.y * 12)) * 0.11; this.moonGain.value = (0.35 + 0.75 * d.night) * (1 - 0.9 * w.gloom); void dt;
+    this.aurOn.value = d.def.aurora * d.starsOn * clear * 0.16; this.bow.value = w.bow * Math.max(0, Math.min(1, d.sun.y * 12)) * 0.11; this.moonGain.value = (0.35 + 0.9 * d.night) * (1 - 0.9 * w.gloom); void dt;
   }
   render(r: THREE.WebGPURenderer) { if (this.aurOn.value > 0.003) { r.setRenderTarget(this.aur); this.aurQuad.render(r); r.setRenderTarget(null); } }
   dispose() { this.mesh?.removeFromParent(); }

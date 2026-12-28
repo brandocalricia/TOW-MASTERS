@@ -7,7 +7,7 @@ import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 48 }, { w: 2560, h: 640, steps: 60, strips: 48 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 56, strips: 96 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -48,7 +48,7 @@ export class Clouds {
     const h = p.y.sub(this.base).div(this.thick).toVar(), out = float(0).toVar();
     If(h.greaterThan(0).and(h.lessThan(1)), () => {
       const big = this.n3(vec3(p.x.div(31), 0.37, p.z.div(31))).r.toVar(), mid = this.n3(vec3(p.x.div(11.3).add(big.mul(0.12)), 0.71, p.z.div(11.3))).r;
-      const local = this.cover.add(big.mul(0.6).add(mid.mul(0.4)).sub(0.5).mul(float(1).sub(this.cover).min(this.cover).mul(1.5))).clamp(0, 1).toVar(); // some parts of the sky are busier than others
+      const local = this.cover.add(big.mul(0.62).add(mid.mul(0.38)).sub(0.5).mul(float(1).sub(this.cover).min(this.cover.add(0.1)).mul(2.1))).clamp(0, 1).toVar(); // some parts of the sky are busier than others
       const top = mix(float(0.35), float(1), mid.mul(local.add(0.35)).clamp(0, 1)), prof = smoothstep(0, 0.1, h).mul(smoothstep(top, top.mul(0.45), h));
       const s = this.n3(vec3(p.x.div(4.3).add(mid.mul(0.12)), p.y.div(3.7), p.z.div(4.3).add(big.mul(0.15)))).r.mul(0.8).add(this.n3(vec3(p.x.div(1.9).add(0.3), p.y.div(1.7), p.z.div(1.9))).r.mul(0.2));
       const body = s.sub(float(1).sub(local.mul(prof))).toVar();
@@ -72,10 +72,10 @@ export class Clouds {
         const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
         If(m.greaterThan(0.01), () => {
           const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar();
-          Loop(6, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.62); });
+          Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });
           const lit = exp(od.negate()).mul(ph0).add(exp(od.mul(-0.28)).mul(ph1).mul(0.62)).add(exp(od.mul(-0.07)).mul(ph2).mul(0.42)), powder = float(1).sub(exp(m.mul(-0.09))).mul(0.65).add(0.35);
           const st = exp(m.mul(dt).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
-          sun.addAssign(got.mul(lit).mul(powder).mul(2.6)); amb.addAssign(got.mul(rel.mul(0.8).add(0.2))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
+          sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
         });
         If(T.lessThan(0.015), () => { T.assign(0); Break(); });
         t.addAssign(dt);
@@ -111,7 +111,7 @@ export class Clouds {
     const d: N = (this.dome as N)(dir).toVar(), al = d.a.toVar();
     // finer edges than the dome picture holds
     If(crisp.greaterThan(0.5).and(al.greaterThan(0.01)).and(al.lessThan(0.99)), () => { const q = vec3(this.live).add(dir.mul(d.b)).toVar(), e = this.n3(q.mul(vec3(3.1, 3.6, 3.1))).g.mul(0.6).add(this.n3(q.mul(vec3(8.3, 9.1, 8.3))).g.mul(0.4)); al.assign(al.sub(e.oneMinus().sub(0.35).mul(al.mul(al.oneMinus())).mul(1.9)).clamp(0, 1)); });
-    const c = vec3(this.light as N).mul(d.r).add(vec3(amb).mul(d.g.mul(0.85).add(0.12))), fade = exp(d.b.mul(-0.045));
+    const c = vec3(this.light as N).mul(d.r).add(vec3(amb).mul(d.g.mul(0.8).add(0.08))), fade = exp(d.b.mul(-0.045));
     col.assign(mix(col, mix(vec3(haze), c, fade), al.mul(smoothstep(0, 0.02, y))));
     return vec4(col, al);
   });
@@ -132,7 +132,7 @@ export class Clouds {
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
   render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 4 : 1; // redraws faster while the clock is gliding
+    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 6 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }

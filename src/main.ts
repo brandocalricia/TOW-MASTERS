@@ -1,4 +1,4 @@
-import { createRenderer, Frame } from './render/engine.ts';
+import { createPacer, createRenderer, Frame } from './render/engine.ts';
 import { Game, type RunOptions } from './game/game.ts';
 import { modules, greyModules } from './game/modules.ts';
 import { Keys } from './game/input.ts';
@@ -21,8 +21,8 @@ const keys = new Keys(game.input);
 keys.onAction = (a) => { if (a === 'restart') game.restart(opts()); if (a === 'pause') game.paused = !game.paused; };
 if (P.get('bot')) game.autopilot(true, P.get('bot') as 'strong');
 addEventListener('resize', () => frame.resize(game.ctx));
-let last = performance.now(), hold = false;
-renderer.setAnimationLoop((t: number) => { if (hold) return; const dt = Math.max(0, (t - last) / 1000); last = t; game.frame(dt); frame.render(game.ctx, game.view); });
+let last = performance.now(), hold = false; const pace = createPacer();
+renderer.setAnimationLoop((t: number) => { if (hold || !pace(t)) return; const dt = Math.max(0, (t - last) / 1000); last = t; game.frame(dt); frame.render(game.ctx, game.view); });
 /** Test hook: advance the game by exact time without waiting for it. */
 (window as any).__tm = {
   game, frame, ready: true, hold: (v: boolean) => { hold = v; last = performance.now(); },

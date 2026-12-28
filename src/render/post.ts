@@ -1,10 +1,11 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, sRGBTransferOETF, screenCoordinate, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { taau } from 'three/examples/jsm/tsl/display/TAAUNode.js';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
 import { G } from './shared.ts';
+import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
@@ -21,8 +22,19 @@ class MotionNode extends BaseVelocity {
   }
 }
 
+/** Water on the lens: beads that sit, a few that run down. Returns uv offset (xy) and how much drop is here (z). */
+const lensDrops = Fn(([at, aspect, wet]: N[]) => {
+  const out = vec3(0).toVar(), h2 = (p: N) => fract((sin as N)(vec2(p.dot(vec2(127.1, 311.7)), p.dot(vec2(269.5, 183.3)))).mul(43758.5453));
+  for (const [n, run, amt] of [[9, 0, 0.75], [19, 0, 0.6], [6, 1, 0.5]] as const) {
+    const p: N = vec2(at.x.mul(aspect), at.y).mul(n), col = p.x.floor(), fall = run ? G.time.mul(h2(vec2(col, 7)).x.mul(0.35).add(0.12)) : float(0), q: N = vec2(p.x, p.y.sub(fall)).toVar(), id = q.floor(), r: N = (h2(id.add(n)) as N).toVar(), k: N = (h2(id.add(n * 3.7)) as N).toVar();
+    const life = run ? float(1) : (sin as N)(G.time.mul(0.45).add(r.x.mul(6.28))).mul(0.5).add(0.5), size = k.x.mul(0.16).add(0.1).mul(smoothstep(k.y.mul(amt), k.y.mul(amt).add(0.25), wet)).mul(life.mul(0.35).add(0.65)), c = r.sub(0.5).mul(0.5).add(0.5), d: N = q.fract().sub(c).mul(vec2(1, run ? 0.7 : 0.88)).toVar(), l: N = d.length().div(size.max(1e-4)).toVar();
+    If(l.lessThan(1), () => { const bulge = l.mul(l).oneMinus().sqrt(); out.assign(vec3(d.div(size.max(1e-4)).mul(-0.045).mul(bulge.oneMinus().add(0.35)), smoothstep(1, 0.8, l))); });
+  }
+  return out;
+});
+
 export class Post {
-  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null;
+  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
   /** 0 AgX, 1 ACES. Only for comparing. */
@@ -42,14 +54,20 @@ export class Post {
     })());
   }
   build(ctx: Ctx, q: Quality) {
-    this.taa?.dispose?.(); this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
+    this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
     const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT(mrt({ output, velocity: new (MotionNode as N)() })); p.setResolutionScale(q.scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
-    let img: N = colour; this.taa = null; if (q.taa) { this.taa = (taau as N)(colour, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
+    let lit: N = colour;
+    if (q.ao) { // contact shading, only close to the camera so it never dirties the haze
+      const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
+      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; lit = this.litNode = (rtt as N)(vec4(colour.rgb.mul(mix(float(1), a.getTextureNode().r, mask.mul(0.85))), 1), null, null, { resolutionScale: q.scale });
+    }
+    let img: N = lit; this.taa = null; if (q.taa) { this.taa = (taau as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
-    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(img.mul(vec4(vec3(ev()), 1)), 0.16, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
+    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(img.rgb.mul(ev()).min(9), 1), 0.055, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
     this.pipeline.outputNode = Fn(() => {
-      const at = uv().toVar(), px = vec2(1).div(vec2(img.size())), e = ev().toVar();
+      const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { drop.assign((lensDrops as N)(at, this.aspect, G.lensWet)); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
+      const px = vec2(1).div(vec2(img.size())), e = ev().toVar();
       const mid = img.sample(at).rgb.toVar(), col = mid.toVar();
       // sharpen: only as much as the neighbours allow, so edges never ring
       const a = img.sample(at.add(vec2(px.x, 0))).rgb, b = img.sample(at.sub(vec2(px.x, 0))).rgb, c = img.sample(at.add(vec2(0, px.y))).rgb, d = img.sample(at.sub(vec2(0, px.y))).rgb, lo = min(min(a, b), min(min(c, d), mid)), hi = max(max(a, b), max(max(c, d), mid));
@@ -66,7 +84,7 @@ export class Post {
         });
       }
       col.mulAssign(e); if (this.bloomNode) col.addAssign(this.bloomNode.getTextureNode().sample(at).rgb);
-      const v = at.sub(0.5).mul(vec2(this.aspect, 1)), vig = float(1).sub(v.dot(v).mul(0.2)); col.mulAssign(vig);
+      if (q.lensDrops) col.mulAssign(float(1).add(drop.z.mul(0.12))); const v = uv().sub(0.5).mul(vec2(this.aspect, 1)), vig = float(1).sub(v.dot(v).mul(0.2)); col.mulAssign(vig);
       col.mulAssign(this.gain); const grey = luminance(col); col.assign(mix(vec3(grey), col, this.sat).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con)).mul(0.18));
       const mapped = mix((agxToneMapping as N)(col, float(1.25)), (acesFilmicToneMapping as N)(col, float(1)), this.tone).add(this.lift).clamp(0, 1);
       const noise = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(7.13))).sub(0.5).div(255);
@@ -79,6 +97,7 @@ export class Post {
     this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
     this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 5 : 1.6)); if (this.snap > 0) this.snap--;
     this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.passNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
+    G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
   }
   setScale(s: number) { this.passNode.setResolutionScale(s); }
