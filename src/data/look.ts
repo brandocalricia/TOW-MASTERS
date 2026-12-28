@@ -89,6 +89,8 @@ export const NEUTRAL_LOOK: RiderLook = makeLook({
   face: { eyeS: 0.12, mouthA: 0.15, browA: 0.1, cheekB: 0.12, headShape: 0.15 }, hair: { id: 'sidepart', color: '#46301f', tip: '#5d4229' }, brows: { id: 'natural', color: '#3a281b' },
   outfit: { top: W('lifevest', '#1f8fb0', '#17304a', '#f4f1e8'), bottom: W('boardshorts', '#17304a', '#25b7d3', '#f4f1e8') }, voice: 'v3', celebration: 'wave',
 });
+/** Short name for the same look. */
+export const NEUTRAL = NEUTRAL_LOOK;
 /** Test riders for the contact sheets in tools/rider. Not shown to players. */
 export const PRESETS: RiderLook[] = [
   makeLook({ name: 'Cody', base: [0, 0.1, 1], skin: '#e3b08a', eyes: '#4a7fb5', freckles: 0.25, body: { height: 0.6, weight: 0.42, muscle: 0.72 }, shape: { shoulders: 0.25, waist: -0.2 }, face: { jawW: 0.35, chinW: 0.2, browD: 0.2, eyeS: 0.1, noseW: -0.1, lipL: 0.15, cheekB: 0.25, headShape: 0.2 }, hair: { id: 'surfer', color: '#8f6237', tip: '#dcc08a' }, brows: { color: '#6b4527' }, beard: { id: 'stubble', color: '#6b4527' }, outfit: { top: W('impactvest', '#e2492f', '#16202c', '#f4f1e8'), bottom: W('boardshorts', '#17395c', '#f2a51e', '#f4f1e8') } }),

@@ -94,6 +94,10 @@ export const OUTFITS: Outfit[] = [
   o('full', 'discosuit', 'Disco Fever', 6800, 'Collars built for lift.', ['#f7f2e6', '#d6338a', '#e8b62c'], { silly: true, covers: BODY }),
   o('full', 'wrestler', 'Masked Wrestler', 4800, 'The Tidal Terror enters the ring.', ['#1f49c4', '#ffd23e', '#e23b2e'], { silly: true, covers: [...BODY, 'head', 'eyes', 'feet'] }),
   o('full', 'penguin', 'Penguin', 7800, 'Already dressed for the water.', ['#1a1d24', '#f6f4ee', '#ff9c1f'], { silly: true, covers: ALL }),
+  // found, never sold: ??? in the garage until then
+  o('full', 'secret_yeti', 'Yeti Suit', 0, 'Came down for the weekend. Never left.', [], { silly: true, covers: ALL, secret: 'Something big left prints where the snow meets the water.' }),
+  o('full', 'secret_diver', 'Old Diving Suit', 0, 'Made in 1924. Still mostly dry inside.', [], { silly: true, covers: ALL, secret: 'An air hose trails off into deep, dark water.' }),
+  o('full', 'secret_skeleton', 'Skeleton Suit', 0, 'The party outlived the last owner.', [], { silly: true, covers: ALL, secret: 'Dance until midnight, then a little longer.' }),
 ];
 /** Whole characters found through secrets, never bought. They replace the rider's look. */
 export interface SecretRider { id: string; name: string; blurb: string; hint: string }
@@ -115,7 +119,7 @@ export function visibleOutfit(l: RiderLook): Partial<Record<SlotId, Worn>> {
   return r;
 }
 export function randomOutfit(r: Rng, owned?: (id: string) => boolean): RiderLook['outfit'] {
-  const get = (s: SlotId, chance: number): Worn | undefined => { if (r() > chance) return undefined; const a = inSlot(s).filter((x) => !owned || owned(x.id)); if (!a.length) return undefined; const x = a[Math.floor(r() * a.length) % a.length]; return wear(x.id); };
+  const get = (s: SlotId, chance: number): Worn | undefined => { if (r() > chance) return undefined; const a = inSlot(s).filter((x) => (owned ? owned(x.id) : !x.secret)); if (!a.length) return undefined; const x = a[Math.floor(r() * a.length) % a.length]; return wear(x.id); };
   const wild = r() < 0.05, out: RiderLook['outfit'] = {}, put = (s: SlotId, c: number) => { const w = get(s, c); if (w) out[s] = w; };
   put('full', wild ? 1 : 0); if (!out.full) { put('suit', 0.45); if (!out.suit) { put('top', 0.8); put('bottom', 1); } put('vest', out.suit ? 0.25 : 0.1); }
   put('gloves', 0.2); put('feet', 0.2); put('head', wild ? 1 : 0.16); put('eyes', 0.14); put('neck', 0.08);

@@ -25,6 +25,6 @@ export const modules: ModuleSet = [
   { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() }, { name: 'areas', make: () => new Areas() },
   { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector() }, { name: 'monster', make: () => new SeaMonster() },
   { name: 'boat', make: () => new Boat({ id: loadout.boat, levels: loadout.levels }) },
-  { name: 'rider', make: () => new Rider({ look: loadout.look ?? undefined, secret: loadout.secret ?? undefined, ride: loadout.ride, graphic: loadout.graphic ? BOARD_GRAPHICS[loadout.graphic % BOARD_GRAPHICS.length].id : undefined, rope: loadout.rope }) },
+  { name: 'rider', make: () => new Rider({ look: loadout.look ?? undefined, ride: loadout.ride, graphic: loadout.graphic ? BOARD_GRAPHICS[loadout.graphic % BOARD_GRAPHICS.length].id : undefined, rope: loadout.rope }) },
   { name: 'driver', make: () => new Driver({ id: loadout.driver }) },
 ];
