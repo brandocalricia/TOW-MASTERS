@@ -89,5 +89,5 @@ export function pianoNote(k: Core, midi: number): AudioBuffer {
     for (const det of [0.9996, 1.0005]) { const w = (TAU * f * det) / sr, c2 = 2 * Math.cos(w), dc = E(-1 / (tau * sr)), dc2 = dc * dc; let y1 = 0, y2 = -S(w) / dc; for (let i = 0; i < n; i++) { const y = c2 * dc * y1 - dc2 * y2; d[i] += y * amp; y2 = y1; y1 = y; } }
   }
   let lp = 0, m = 0; for (let i = 0; i < n; i++) { if (i < sr * 0.03) { lp += (k.rnd() * 2 - 1 - lp) * 0.2; d[i] += lp * 0.5 * E(-i / (sr * 0.006)); } m = Math.max(m, Math.abs(d[i])); }
-  for (let i = 0; i < n; i++) d[i] *= (0.6 / m) * Math.min(1, (n - i) / (sr * 0.3)); return b;
+  for (let i = 0; i < n; i++) d[i] *= (0.6 / m) * Math.min(1, i / 48) * Math.min(1, (n - i) / (sr * 0.3)); return b;
 }

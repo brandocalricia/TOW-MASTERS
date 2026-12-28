@@ -59,7 +59,7 @@ export class Loops {
     let b = this.engines.get(boat); if (!b) { b = [engineLoop(this.k, spec, 0.25), engineLoop(this.k, spec, 1)]; this.engines.set(boat, b); }
     if (this.engine) { const old = this.engine; old.all.gain.setTargetAtTime(0, c.currentTime, 0.05); for (const s of old.src) s.stop(c.currentTime + 0.4); }
     const all = c.createGain(), cut = c.createBiquadFilter(), pan = c.createStereoPanner(), lo = c.createGain(), hi = c.createGain(); cut.type = 'lowpass'; cut.frequency.value = 800; cut.Q.value = 0.4; lo.gain.value = 0; hi.gain.value = 0;
-    lo.connect(cut); hi.connect(cut); cut.connect(pan).connect(all).connect(this.out); const src = [this.k.loop(b[0], lo), this.k.loop(b[1], hi)]; if (spec.twin) src.push(this.k.loop(b[1], hi));
+    lo.connect(cut); hi.connect(cut); cut.connect(pan).connect(all).connect(this.out); const src = [this.k.loop(b[0], lo, 0.001), this.k.loop(b[1], hi, 0.001)]; if (spec.twin) src.push(this.k.loop(b[1], hi));
     this.engine = { src, lo: new Knob(c, lo.gain), hi: new Knob(c, hi.gain), rate: src.map((s) => new Knob(c, s.playbackRate, 0.05)), cut: new Knob(c, cut.frequency), pan: new Knob(c, pan.pan), all, spec };
   }
   private humNodes: { o: OscillatorNode[]; g: GainNode } | null = null;

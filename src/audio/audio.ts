@@ -18,7 +18,7 @@ export interface Track { id: string; genre: string; file: string; artist: string
 /** sim is optional; with it the driver can warn about hazards ahead and the engine knows the boat's real top speed. */
 export interface RunSound { map: string; boat: string; ride: string; driver: DriverId; riderVoice: string; best: number; sim?: Sim }
 
-const vol: Record<Bus, number> = { master: 0.9, music: 0.7, effects: 0.85, ambience: 0.75, driver: 0.95, rider: 0.8, menu: 0.8 };
+const vol: Record<Bus, number> = { master: 0.9, music: 0.78, effects: 0.85, ambience: 0.75, driver: 0.95, rider: 0.8, menu: 0.8 };
 const ECHO: Record<string, [number, number, number]> = { pine: [1.1, 0.22, 0.31], coral: [0.6, 0.08, 0], redrock: [2.2, 0.62, 0.24], neon: [1.2, 0.26, 0.19], glacier: [2.4, 0.42, 0.52], sunken: [1.5, 0.36, 0.13], storm: [0.7, 0.06, 0] };
 const METAL = new Set(['redrock', 'neon', 'sunken']), WEATHER: Record<string, LineTag> = { rain: 'rain', sunshower: 'rain', downpour: 'rain', snow: 'snow', whiteout: 'snow', mist: 'fog', fog: 'fog', haze: 'fog', dust: 'wind', squall: 'squall', storm: 'squall' };
 const FAR: Record<string, [string, number, number][]> = { pine: [['loon', 0.3, 17], ['eagle', 0.1, 8]], redrock: [['eagle', 0.3, 7]], glacier: [['ice', 0.55, 0], ['eagle', 0.14, 9]], neon: [['horn1', 0.35, 0], ['horn2', 0.22, 0]], storm: [['horn1', 0.2, 0]], sunken: [], coral: [['horn2', 0.1, 9]] };

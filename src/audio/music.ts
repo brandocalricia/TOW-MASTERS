@@ -40,6 +40,6 @@ export class Music {
   /** under: 0..1 head under water. slow: slow motion. flow: 0..1. talk: driver speaking. pause: menu over the game. */
   mix(under: number, slow: boolean, flow: number, talk: boolean, pause: boolean) {
     if (!this.k) return; const m = Math.max(under, slow ? 0.62 : 0, pause ? 0.45 : 0); this.fk.set(20000 * (330 / 20000) ** m, under > 0.5 ? 0.05 : 0.14);
-    const f = Math.max(0, (flow - 0.55) / 0.45); this.sk.set(f * 4); this.duckK.set((0.72 + 0.28 * f) * (talk ? 0.5 : 1) * (pause ? 0.7 : 1), talk ? 0.08 : 0.3);
+    const f = Math.max(0, (flow - 0.55) / 0.45); this.sk.set(f * 4); this.duckK.set((0.88 + 0.22 * f) * (talk ? 0.5 : 1) * (pause ? 0.7 : 1), talk ? 0.08 : 0.3);
   }
 }
