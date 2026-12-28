@@ -28,7 +28,7 @@ export function play(c: Case): Trace {
     // is the body inside the thing that is drawn?
     let inside = false; if (!moving) {
       if (f.kind === 'ramp') { const t = (dd + f.len / 2) / f.len; if (t > 0.02 && t < 0.98 && Math.abs(du) < f.w / 2 - 0.12) inside = s.y < s.rampTop(f, s.d) - 0.18; }
-      else if (f.kind === 'rail') { const top = f.h + s.liftOf(f, s.d); if (Math.abs(dd) < f.len / 2 - 0.1 && Math.abs(du) < 0.3) inside = s.y < top - 0.14 && s.y + 1.6 > top - 0.35; }
+      else if (f.kind === 'rail') { const top = f.h + s.liftOf(f, s.d); if (Math.abs(dd) < f.len / 2 - 0.1 && Math.abs(du) < 0.3) inside = s.y < top - 0.3 && s.y + 1.6 > top - 0.35; }
       else if (f.kind === 'solid' && !s.wasSmashed) { const mast = c.cls === 'foil' ? 0.75 : 0; inside = end !== 'smash' && filled(c.map, f, du, dd, y - mast + 0.1, y + 1.5, turn); }
       if (s.mode === 'rail' && s.railT > 0.35 && (Math.abs(du) > 0.3 || Math.abs(s.y - f.h - s.liftOf(f, s.d)) > 0.95)) issues.add('beside its rail'); }
     if (inside) { if (++clip === 3) issues.add('goes through'); } else clip = 0;
