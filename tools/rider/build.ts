@@ -73,6 +73,7 @@ targets.x_blink = ex(both('eye-#-closure', 1));
 targets.x_effort = ex({ ...both('eyebrows-#-down', 0.9), ...both('eye-#-slit', 0.7), 'mouth-retraction': 0.7, 'mouth-parling': 0.7, 'nose-compression': 0.6, 'mouth-part-later': 0.4, ...both('nose-#-elevation', 0.4) });
 targets.x_joy = ex({ 'mouth-corner-puller': 1, 'mouth-open': 0.32, 'mouth-elevation': 0.45, ...both('eye-#-slit', 0.35), ...both('eyebrows-#-up', 0.35), ...both('nose-#-dilatation', 0.3) });
 targets.x_panic = ex({ ...both('eyebrows-#-inner-up', 1), ...both('eyebrows-#-up', 0.6), ...both('eye-#-opened-up', 1), 'mouth-open': 0.75, 'mouth-depression-retraction': 0.6 });
+targets.x_relax = ex({ ...both('eye-#-closure', 0.07), 'mouth-corner-puller': 0.24 }); // the resting face: lids over the top of the iris, mouth corners not hanging
 targets.x_smile = ex({ 'mouth-corner-puller': 0.6, ...both('eye-#-slit', 0.12) });
 
 // ---------- rig: 163 bones down to what a rider needs
@@ -83,8 +84,13 @@ const up = (b: string): string => { if (/^toe\d-/.test(b)) return 'toe2-1' + b.s
 const bones = keep.map((n) => { const p = rig.bones[n].parent; return { n, p: p ? keep.indexOf(up(p)) : -1, h: rig.joints[rig.bones[n].head] as number[], t: rig.joints[rig.bones[n].tail] as number[] }; });
 const acc: Map<number, number>[] = Array.from({ length: NV }, () => new Map());
 for (const [b, l] of Object.entries(rawW)) { const k = keep.indexOf(up(b)); for (const [i, w] of l) acc[i].set(k, (acc[i].get(k) ?? 0) + w); }
+{ // The rig's weights have small steps from point to point, which shows as torn-looking clothing edges once the arms come down: even them out, except in the hands and face.
+  const nb: Set<number>[] = Array.from({ length: NV }, () => new Set()); for (const q of base.f) if (q.g === 'body') q.q.forEach((c, i) => { const d = q.q[(i + 1) % q.q.length][0]; nb[c[0]].add(d); nb[d].add(c[0]); });
+  const fixed = acc.map((m, i) => !nb[i].size || base.v[i][1] > 6.3 || [...m.keys()].some((k) => /finger|wrist|eye/.test(keep[k])));
+  for (let it = 0; it < 12; it++) { const old = acc.map((m) => new Map(m)); for (let i = 0; i < NV; i++) { if (fixed[i]) continue; const m = new Map<number, number>(); for (const [k, w] of old[i]) m.set(k, w * 0.4); for (const j of nb[i]) for (const [k, w] of old[j]) m.set(k, (m.get(k) ?? 0) + (w * 0.6) / nb[i].size); acc[i] = m; } }
+}
 const skinI = new Uint8Array(NV * 4), skinW = new Uint8Array(NV * 4);
-acc.forEach((m, i) => { const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = l.reduce((q, x) => q + x[1], 0) || 1; let left = 255; l.forEach(([b, w], k) => { const v = k === l.length - 1 ? left : Math.round((w / s) * 255); left -= v; skinI[i * 4 + k] = b; skinW[i * 4 + k] = v; }); if (!l.length) skinW[i * 4] = 255; });
+acc.forEach((m, i) => { const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = l.reduce((q, x) => q + x[1], 0) || 1; let left = 255; l.forEach(([b, w], k) => { const v = k === l.length - 1 ? left : Math.min(left, Math.round((w / s) * 255)); left -= v; skinI[i * 4 + k] = b; skinW[i * 4 + k] = v; }); if (!l.length) skinW[i * 4] = 255; });
 
 // ---------- UV layout, same numbers in src/render/rider/atlas.ts
 const px = (t: number[]) => [t[0] * 2048, (1 - t[1]) * 2048], A = 2048;
@@ -104,6 +110,22 @@ const tri = (q: [number, number][]): [number, number][][] => {
   return q.slice(2).map((_, i) => [q[0], q[i + 1], q[i + 2]]);
 };
 
+/** How open each vertex is to the light, 0..255, from 160 rays up to 2.4 dm long. Finds nostrils, lips, eye sockets, ears, under the chin. */
+function openness(v: number[][], tris: number[][], used: Set<number>, NV2: number): Uint8Array {
+  type N3 = [number, number, number]; const sub = (a: number[], b: number[]): N3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr = (a: number[], b: number[]): N3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dt = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const C = 0.25, grid = new Map<number, number[]>(), key = (x: number, y: number, z: number) => (x + 100) * 65536 + (y + 100) * 256 + z + 100, nor = Array.from({ length: NV2 }, () => [0, 0, 0]);
+  tris.forEach((t, i) => { const [a, b, c] = t.map((q) => v[q]), n = cr(sub(b, a), sub(c, a)); for (const q of t) for (let k = 0; k < 3; k++) nor[q][k] += n[k]; const lo = [0, 1, 2].map((k) => Math.floor(Math.min(a[k], b[k], c[k]) / C)), hi = [0, 1, 2].map((k) => Math.floor(Math.max(a[k], b[k], c[k]) / C)); for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = key(x, y, z); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(i); } });
+  const out = new Uint8Array(NV2).fill(255), R = 160, MAX = 2.4, dirs = Array.from({ length: R }, (_, i) => { const u = (i + 0.5) / R, a = i * 2.39996, r = Math.sqrt(u); return [Math.cos(a) * r, Math.sin(a) * r, Math.sqrt(1 - u)]; });
+  const seen = new Uint32Array(tris.length); let ray = 0;
+  for (const i of used) {
+    const n = nor[i], l = Math.hypot(...n) || 1, N = n.map((x) => x / l), T = cr(N, Math.abs(N[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), tl = Math.hypot(...T), T1 = T.map((x) => x / tl), B = cr(N, T1), o = v[i].map((x, k) => x + N[k] * 0.012); let open = 0;
+    for (const d of dirs) {
+      const D = [0, 1, 2].map((k) => T1[k] * d[0] + B[k] * d[1] + N[k] * d[2]); let best = MAX; ray++;
+      for (let s = 0; s < best; s += C * 0.5) { const l2 = grid.get(key(Math.floor((o[0] + D[0] * s) / C), Math.floor((o[1] + D[1] * s) / C), Math.floor((o[2] + D[2] * s) / C))); if (l2) for (const t of l2) { if (seen[t] === ray) continue; seen[t] = ray; const [a, b, c] = tris[t].map((q) => v[q]), e1 = sub(b, a), e2 = sub(c, a), p = cr(D, e2), det = dt(e1, p); if (Math.abs(det) < 1e-9) continue; const q = sub(o, a), u = dt(q, p) / det; if (u < 0 || u > 1) continue; const w = cr(q, e1), vv = dt(D, w) / det; if (vv < 0 || u + vv > 1) continue; const h = dt(e2, w) / det; if (h > 0.004 && h < best) best = h; } }
+      open += best >= MAX ? 1 : Math.pow(best / MAX, 0.7);
+    } out[i] = Math.round((open / R) * 255);
+  } return out;
+}
 async function mesh() {
   await MeshoptSimplifier.ready;
   const map = new Map<string, number>(), vi: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -123,7 +145,7 @@ async function mesh() {
   const grp = (g: string) => [...new Set(base.f.filter((q) => q.g === g).flatMap((q) => q.q.map((c) => c[0])))];
   const shell = (g: string) => new Uint16Array(base.f.filter((q) => q.g === g).flatMap((q) => tri(q.q).flat().map((c) => c[0])));
   pack('base.bin', { bones, targets: T, eyes: { l: grp('helper-l-eye'), r: grp('helper-r-eye') } }, {
-    v: new Float32Array(base.v.flat()), skinI, skinW, rv: new Uint16Array(vi), uv: new Float32Array(uv), idxFull: new Uint32Array(idx), ...lods, ti: new Uint16Array(ids), td: dp, tights: shell('helper-tights'), skirt: shell('helper-skirt'),
+    v: new Float32Array(base.v.flat()), skinI, skinW, rv: new Uint16Array(vi), uv: new Float32Array(uv), idxFull: new Uint32Array(idx), ...lods, ti: new Uint16Array(ids), td: dp, ao: openness(base.v, base.f.filter((q) => q.g === 'body').flatMap((q) => tri(q.q).map((t) => t.map((c) => c[0]))), new Set(vi), NV), tights: shell('helper-tights'), skirt: shell('helper-skirt'),
   });
 }
 
