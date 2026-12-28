@@ -30,6 +30,7 @@ The simulation changes its frame of reference when the board leaves or meets the
 Moments with their own logic:
 - **Take-off**: `takeoffIn` in `motion.ts` works out the seconds to the wake crest or ramp lip from the view, only while Space is held. The legs start to push before the crest. Let go early and the push blends back out. The simulation is only read.
 - **Grabs**: hips stay above the board, and `miss` folds the body further until the hand has the edge. On skis the hand takes the edge beside the boot, because nobody reaches the tips.
+- **Tip grabs** (nose, tail): the hips slide toward the hand and the spine bends sideways, so the chest stays up; edge grabs fold.
 - **Limits**: `keepBar` keeps the bar within arm's reach, `limitHand` caps the wrist, `softHand` and `softWrist` cap how fast a hand turns. Every hard limit drifts a little (`lively`), otherwise a joint resting on it looks frozen.
 - **Falls** (`ragdoll.ts`): startle, then the wipeout style, then arms out or over the head before the hit, then limp, then up to the surface, treading water and waving. Muscles pull weighted points and push back on the trunk.
 - **Getting up**: `Animator.getUp()` plays a deep-water start for 2.2 s after a respawn in Free Ride.
@@ -40,4 +41,5 @@ Moments with their own logic:
 - `node tools/rider/lab.ts measure "gear=end&seconds=120"`: speed and stillness per joint.
 - `node tools/rider/pops.ts`, `node tools/rider/still.ts`: list every jump and every freeze with its moment.
 - Falls: add `fall=1.5&style=flail&why=solid` to the film. `node tools/rider/latency.ts 5209`: degrees the drawn board turned on the first frame after a key press.
+- Goal was 95 % of jumps without a joint still for 0.25 s. Reached: 97 % on start gear, 91 % mid, 81 % end. What is left are long grabs, where a real arm is quiet too. Natural movement beats the number; do not add twitching.
 - `tests/motion.test.ts` keeps the limits. "Still" means slower than 3 degrees per second.

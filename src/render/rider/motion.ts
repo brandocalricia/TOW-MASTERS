@@ -13,9 +13,16 @@ export class Springs {
     for (; n > 0; n--) { v = (v + w * w * h * (to - x)) / (1 + 2 * z * w * h + w * w * h * h); x += v * h; }
     this.v[i] = v; return (this.x[i] = x);
   }
+  /** Steps every number of `to` at once into `out`; `direct` ones are only copied. In one loop, so no number leaves a register. */
+  run(to: Float64Array, out: Float64Array, direct: Uint8Array, dt: number, stiff: number) {
+    const m = Math.max(1, Math.ceil(dt * 90)), h = dt / m; for (let i = 0; i < to.length; i++) { const T = to[i]; if (direct[i]) { out[i] = T; continue; } const w = this.w[i] * stiff, z = this.z[i], q = 1 + 2 * z * w * h + w * w * h * h; let x = this.x[i], v = this.v[i];
+      for (let n = m; n > 0; n--) { v = (v + w * w * h * (T - x)) / q; x += v * h; } this.v[i] = v; this.x[i] = x; out[i] = x; }
+  }
 }
 /** Slow, smooth, never repeating: -1.6..1.6. Each body part passes its own k, so no two move together. */
 export const drift = (k: number, t: number) => Math.sin(t * (2.6 + ((k * 0.754877) % 1) * 2.4) + k * 1.7) + 0.6 * Math.sin(t * (5.1 + ((k * 0.569841) % 1) * 2.2) + k * 4.1);
+/** The same for a whole list: adds amp * size * drift to the numbers `at` of `out`. */
+export function drifts(out: Float64Array, at: Uint8Array, amp: Float64Array, size: number, t: number) { for (let i = 0; i < at.length; i++) { const k = at[i]; out[k] += amp[i] * size * (Math.sin(t * (2.6 + ((k * 0.754877) % 1) * 2.4) + k * 1.7) + 0.6 * Math.sin(t * (5.1 + ((k * 0.569841) % 1) * 2.2) + k * 4.1)); } }
 
 /** What makes this jump different from the last one. All numbers -1..1 or 0..1 from a seed. */
 export interface Style { tuck: number; bone: number; twist: number; arm: number; free: boolean; chest: number; early: number; fold: number; poke: number; phase: number }
