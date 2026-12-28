@@ -4,6 +4,7 @@ import type { BoatId, RideId } from '../data/gear.ts';
 import { BOATS, RIDES } from '../data/gear.ts';
 import { MAP_ORDER } from '../data/maps.ts';
 import type { BoatStat } from '../data/stats.ts';
+import { FREE_ITEMS, shopItem } from '../data/cosmetics-shop.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 
 export const SAVE_VERSION = 1;
@@ -29,7 +30,7 @@ export const newLevels = (): Levels => ({ engine: 0, ballast: 0, tower: 0, hull:
 export function newSave(): Save {
   return {
     v: SAVE_VERSION, bucks: 0, earned: 0, spent: 0,
-    rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: ['rope-yellow', 'spray-white', 'graphic-stock'], drivers: ['earl'], riders: [],
+    rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: FREE_ITEMS.slice(), drivers: ['earl'], riders: [],
     pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
@@ -58,7 +59,7 @@ export function repair(raw: any): Save {
   n.bucks = Math.floor(num(s.bucks, 0)); n.earned = Math.floor(num(s.earned, n.bucks)); n.spent = Math.floor(num(s.spent, 0));
   n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
   if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
-  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics)])];
+  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x))])];
   n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[]; n.riders = strs(s.riders);
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;

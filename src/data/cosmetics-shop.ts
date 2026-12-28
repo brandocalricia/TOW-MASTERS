@@ -1,6 +1,8 @@
 // Everything in the shop that only changes looks. Colours here; clothes come from src/data/outfits.ts.
+import { OUTFITS } from './outfits.ts';
+import type { SlotId } from './look.ts';
 export type Slot = 'rope' | 'spray' | 'graphic' | 'outfit';
-export interface ShopItem { id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number }
+export interface ShopItem { id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId }
 
 const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price, color, color2, blurb });
 const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price, color, color2, blurb });
@@ -30,15 +32,10 @@ export const GRAPHICS: ShopItem[] = [
   G(3, 'three', 'Loud Shirt', 800, 'Worn by uncles everywhere.'), G(4, 'four', 'Night Bus', 1000, 'Last stop: the water.'), G(5, 'five', 'Static', 1200, 'Is this thing on?'),
   G(6, 'six', 'Bad Weather', 1700, 'Forecast: you.'), G(7, 'seven', 'Deep End', 2300, 'No lifeguard on duty.'), G(8, 'eight', 'Hot Sauce', 3000, 'Rinse eyes with water.'), G(9, 'nine', 'Signature Series', 3600, 'Signed by nobody famous.'),
 ];
-/** Stand-in clothes list with believable prices, used until src/data/outfits.ts is merged. */
-const plain = ['Rental Wetsuit', 'Short Suit', 'Board Shorts', 'Tie-Dye Tee', 'Rash Guard', 'Life Vest', 'Water Gloves', 'Neoprene Boots', 'Trucker Cap', 'Bucket Hat', 'Shades', 'Swim Goggles', 'Skate Helmet', 'Race Helmet', 'Pro Wetsuit', 'Pro Vest', 'Floral Shorts', 'Swim Top', 'Beanie', 'Mirror Goggles', 'Carbon Helmet', 'Team Jersey', 'Reef Boots', 'Dry Suit'];
-const silly = ['Shark Suit', 'Tuxedo', 'Astronaut', 'Inflatable Dinosaur', 'Knight Armour', 'Bee', 'Hot Dog', 'Sheriff', 'Disco Suit', 'Banana'];
-export const FALLBACK_OUTFITS: ShopItem[] = [
-  ...plain.map((name, i): ShopItem => ({ id: 'fit-' + i, name, slot: 'outfit', price: 300 + Math.round((i * i * 3.6 + i * 45) / 50) * 50, blurb: 'Fits every rider.' })),
-  ...silly.map((name, i): ShopItem => ({ id: 'silly-' + i, name, slot: 'outfit', price: 3600 + i * 420, silly: true, blurb: 'Worth every buck.' })),
-];
-let outfits: ShopItem[] = FALLBACK_OUTFITS;
-/** Called once at start by whoever owns the clothes data. */
-export function setOutfits(o: ShopItem[]) { outfits = o; }
-export const shopItems = (): ShopItem[] => [...ROPES, ...SPRAYS, ...GRAPHICS, ...outfits];
-export const shopItem = (id: string) => shopItems().find((i) => i.id === id);
+/** Clothes come straight from the wardrobe the character creator uses, so both always agree on names and prices. */
+export const CLOTHES: ShopItem[] = OUTFITS.filter((o) => !o.secret).map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot }));
+export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...CLOTHES];
+const byId = new Map(SHOP.map((i) => [i.id, i]));
+export const shopItem = (id: string) => byId.get(id);
+/** Owned from the first minute. */
+export const FREE_ITEMS = SHOP.filter((i) => i.price === 0).map((i) => i.id);

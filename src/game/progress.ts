@@ -5,7 +5,7 @@ import { GOALS, COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals
 import { TRICK_BOOK } from '../data/tricks.ts';
 import type { BoatStat, BoatStats } from '../data/stats.ts';
 import { MAX_LEVEL, PAY, upgradePrice } from '../data/economy.ts';
-import { shopItem, shopItems } from '../data/cosmetics-shop.ts';
+import { SHOP, shopItem } from '../data/cosmetics-shop.ts';
 import { newLevels, type DriverId, type Levels, type Save } from './save.ts';
 import type { RunFacts } from './facts.ts';
 
@@ -61,7 +61,7 @@ export function offers(s: Save): Offer[] {
     if (!l) { if (!b.secret) out.push({ kind: 'boat', id: b.id, name: b.name, price: b.price }); continue; }
     for (const k of Object.keys(l) as BoatStat[]) if (l[k] < MAX_LEVEL) out.push({ kind: 'upgrade', id: `${b.id}.${k}`, boat: b.id, stat: k, name: `${b.name} ${k} ${l[k] + 1}`, price: upgradePrice(b.upCost, l[k] + 1) });
   }
-  for (const c of shopItems()) if (!s.cosmetics.includes(c.id)) out.push({ kind: 'cosmetic', id: c.id, name: c.name, price: c.price });
+  for (const c of SHOP) if (!s.cosmetics.includes(c.id)) out.push({ kind: 'cosmetic', id: c.id, name: c.name, price: c.price });
   return out;
 }
 export const ridePower = (r: RideDef) => { const t = r.stats; return t.edge + t.pop * 1.5 + t.spin * 1.2 + t.stability + t.glide * 0.7 + r.bonus * 12; };
@@ -170,7 +170,7 @@ export function discover(s: Save, id: string): { first: boolean; pay: number; un
 }
 /** Share of everything there is to own or finish. */
 export function completion(s: Save): number {
-  const total = RIDES.length + BOATS.length * 21 + shopItems().length + GOALS.length + 14 + 3;
+  const total = RIDES.length + BOATS.length * 21 + SHOP.length + GOALS.length + 14 + 3;
   let up = 0; for (const b of Object.values(s.boats)) for (const v of Object.values(b!)) up += v;
   return Math.min(1, (s.rides.length + Object.keys(s.boats).length + s.cosmetics.length + s.goals.length + s.areas.length + s.drivers.length + up) / total);
 }

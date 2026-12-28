@@ -89,7 +89,7 @@ function choose(s: Save, r: () => number): Offer | null {
   if (big && big.price <= s.bucks) return big;
   const spare = big ? s.bucks < big.price * 0.55 || s.bucks > big.price : true;
   if (!spare) return null;
-  if (r() < 0.45) return can.filter((o) => o.kind === 'cosmetic' && (!big || o.price < big.price * 0.5)).sort((a, b) => a.price - b.price)[Math.floor(r() * 3)] ?? null;
+  if (r() < 0.45) return can.filter((o) => o.kind === 'cosmetic' && (!big || o.price < big.price * 0.6)).sort((a, b) => a.price - b.price)[Math.floor(r() * 3)] ?? null;
   const n = bestNextBuy(s); if (n && n.price <= s.bucks && (!big || n.price < big.price * 0.6)) return n;
   return big ? null : can.sort((a, b) => a.price - b.price)[0];
 }
