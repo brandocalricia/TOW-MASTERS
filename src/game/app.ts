@@ -298,12 +298,12 @@ export class App {
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }
   /** Spray colour goes to the water, softer lightning to the sky. Two-colour sprays drift between their colours. */
-  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } }
+  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } if (s.style === 'cycle') c.setHSL((this.game.view.time * 0.12) % 1, 0.95, 0.62); if (s.style) c.multiplyScalar(1 + (G.night.value as number) * (s.style === 'glow' ? 2.6 : 1.2)); }
   private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {
     const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.skin = shopItem(p.boatskin)?.id.slice(9) ?? ''; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
-    if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look();
+    if (r) l.rope = { color: r.color!, color2: r.color2!, style: r.style }; if (s) l.spray = { color: s.color!, color2: s.color2!, style: s.style }; l.look = this.look();
   }
   look(): RiderLook { return decent(cleanLook(this.save.look ?? NEUTRAL)); }
   /** The look with one item put on; anything that cannot be worn with it comes off. */
