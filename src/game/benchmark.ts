@@ -30,7 +30,8 @@ export async function run(game: Game, frame: FrameLike, o: { progress?: (part: n
   const ctx = game.ctx, r = game.renderer, target = o.target ?? TARGET_MS, search = new LadderSearch(o.start ?? RUNG_HIGH, target), steps: Step[] = [], total = Math.ceil(Math.log2(LADDER.length)) + 1;
   const stop = () => { if (o.signal?.aborted) throw new Error('stopped'); }, pause = () => new Promise<void>((f) => setTimeout(f, 0));
   const apply = (q: Quality) => { frame.setQuality?.(ctx, q); ctx.quality = q; for (const { m } of game.modules) m.setQuality?.(q, ctx); };
-  const draw = () => { game.frame(1 / 60); frame.render(ctx, game.view); };
+  // three.js draws a scene only once per picture, and it counts pictures in its own loop. Without a new count, five of every six pictures here would skip the world.
+  const frames = ((r as any)._nodes ?? (r as any)._nodeManager).nodeFrame, draw = () => { frames.update(); game.frame(1 / 60); frame.render(ctx, game.view); };
   /** Batches of 6 pictures. Each batch ends with a wait for the chip, so nothing is hidden in a queue. */
   const time = async (batches: number) => {
     const all: number[] = [], cpu: number[] = [];
