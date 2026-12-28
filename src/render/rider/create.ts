@@ -59,15 +59,15 @@ const breathe = () => new Promise<void>((f) => { const c = new MessageChannel();
 function fitOver(shells: Shell[], slots: SlotId[], cuff = -9): Shell[] {
   const of = (sh: Shell, x: number, y: number, z: number, arm: number, f: number) => (typeof sh.off === 'number' ? sh.off : sh.off(x, y, z, arm, f));
   return shells.map((sh, k) => {
-    const up = shells.filter((q, j) => j > k && slots[j] !== slots[k]), leg = cuff > -7.3 && !sh.flare && slots[k] !== 'feet' && slots[k] !== 'gloves'; if (!up.length && !leg) return sh;
-    return { ...sh, field: leg ? (x, y, z, arm) => { const f = sh.field(x, y, z, arm); return arm >= 0 ? f : Math.min(f, y - cuff + 0.35); } : sh.field, off: (x, y, z, arm, f) => { let o = of(sh, x, y, z, arm, f); for (const q of up) { const g = q.field(x, y, z, arm); if (g > -0.7) { const t = Math.min(o, Math.max(0.004, of(q, x, y, z, arm, Math.max(0, g)) * 0.7)); o += (t - o) * ss(-0.7, 0, g); } } if (leg && arm < 0) o = Math.min(o, 0.003 + 0.05 * ss(cuff + 0.02, cuff + 1.1, y) + (y > cuff + 1.1 ? 9 : 0)); return o; } };
+    const up = shells.filter((q, j) => j > k && slots[j] !== slots[k]), vest = slots[k] !== 'vest' && slots.includes('vest'), leg = cuff > -7.3 && !sh.flare && slots[k] !== 'feet' && slots[k] !== 'gloves'; if (!up.length && !leg) return sh;
+    return { ...sh, smooth: vest && sh.smooth > 9 && sh.field(0, 0, -0.9, -1) < 0 ? 9 : sh.smooth, field: leg ? (x, y, z, arm) => { const f = sh.field(x, y, z, arm); return arm >= 0 ? f : Math.min(f, y - cuff + 0.35); } : sh.field, off: (x, y, z, arm, f) => { let o = of(sh, x, y, z, arm, f); for (const q of up) { const g = q.field(x, y, z, arm); if (g > -0.7) { const t = Math.min(o, Math.max(0.004, of(q, x, y, z, arm, Math.max(0, g)) * 0.7)); o += (t - o) * ss(-0.7, 0, g); } } if (vest && o > 0.01) { const side = arm >= 0 ? 1 - ss(0.3, 1.2, arm) : ss(0.7, 1.15, Math.abs(x)) * ss(1.9, 2.9, y); o += (0.01 - o) * side; } /* a thick sleeve starts slim, or it bulges through the armhole */ if (leg && arm < 0) o = Math.min(o, 0.003 + 0.05 * ss(cuff + 0.02, cuff + 1.1, y) + (y > cuff + 1.1 ? 9 : 0)); return o; } };
   });
 }
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
 function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3) {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
   const deep = shells.map((sh) => (sh.hide ?? 0.12) + 0.32); // so far inside its edge a garment replaces the cloth below it
-  const under = (i: number) => { let n = 0; for (let k = 0; k < shells.length; k++) { if (F[k][i] > (shells[k].hide ?? 0.12)) return true; if (F[k][i] > 0.1) n += 10; else if (F[k][i] > -0.7) n++; } return n > 10; }; // deep inside one garment, or where another one meets it
+  const under = (i: number) => { let n = 0; for (let k = 0; k < shells.length; k++) { const h = shells[k].hide ?? 0.12, y = v[i * 3 + 1]; if (F[k][i] > (h > 0.42 && v[i * 3 + 2] < 0 && y > -0.2 && y < 1.3 ? 0.42 : h)) return true; /* the seat, where cloth spans hollows */ if (F[k][i] > 0.1) n += 10; else if (F[k][i] > -0.7) n++; } return n > 10; }; // deep inside one garment, or where another one meets it
   const map = new Int32Array(rv.length).fill(-1), weld = new Map<number, number>(), vert = (i: number) => { if (map[i] >= 0) return map[i]; const q = rv[i]; const k = m.add(q, q, q, 1, 0, 0, uv[i * 2], uv[i * 2 + 1], 0, 0, 0, 0, 0, -1, 1, weld.get(q) ?? -1); if (!weld.has(q)) weld.set(q, k); return (map[i] = k); };
   for (let t = 0; t < ix.length; t += 3) {
     const a = rv[ix[t]], c = rv[ix[t + 1]], d = rv[ix[t + 2]]; if (hidden[a] && hidden[c] && hidden[d]) continue;
@@ -139,7 +139,7 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
       });
     }
     if (stiff || thick) { bridge(m, pos, ids, lists, flat, edge); keepOut(m, pos, s, ids, need); } if (stiff) { ids.forEach((i, k) => { if (!flat[k]) return; const q = m.b[i * 3] * 3, x = m.base.v[q] / 1.65, y = (m.base.v[q + 1] - 3.7) / 1.6; pos[i * 3 + 2] -= 0.04 * Math.max(0, 1 - x * x) * Math.max(0, 1 - y * y); }); }
-    if (span) { seat(m, pos, ids, EDGE, 1); seat(m, pos, ids, EDGE, -1); keepOut(m, pos, s, ids, need); crease(m, pos, ids, lists, edge, EDGE); } stack(m, pos, s, ids, high); copyWelds(m, pos, start, end);
+    if (span) { seat(m, pos, ids, EDGE, 1); seat(m, pos, ids, EDGE, -1); keepOut(m, pos, s, ids, need, 0.0025); crease(m, pos, ids, lists, edge, EDGE); } stack(m, pos, s, ids, high); copyWelds(m, pos, start, end);
   }
   for (const [q, [i, th]] of m.rim) for (let a = 0; a < 3; a++) { const src = m.weld[i] * 3 + a; if (!th) pos[q * 3 + a] = pos[src]; else { const j = i * 3, skin = s.p[m.b[j] * 3 + a] * m.w[j] + s.p[m.b[j + 1] * 3 + a] * m.w[j + 1] + s.p[m.b[j + 2] * 3 + a] * m.w[j + 2], v = pos[src]; pos[q * 3 + a] = v + (skin - v) * 0.8; } }
 }
@@ -164,7 +164,7 @@ const copyWelds = (m: Mesher, pos: Float32Array, start: number, end: number) => 
 /** Height of one garment point over the skin it hangs on, and the way out. */
 const H = { d: 0, x: 0, y: 0, z: 0 };
 function height(m: Mesher, pos: Float32Array, s: Shaped, i: number) { const j = i * 3; let x = 0, y = 0, z = 0, bx = 0, by = 0, bz = 0; for (let t = 0; t < 3; t++) { const w = m.w[j + t]; if (!w) continue; const q = m.b[j + t] * 3; x += s.n[q] * w; y += s.n[q + 1] * w; z += s.n[q + 2] * w; bx += s.p[q] * w; by += s.p[q + 1] * w; bz += s.p[q + 2] * w; } const l = Math.hypot(x, y, z) || 1; H.x = x / l; H.y = y / l; H.z = z / l; H.d = (pos[j] - bx) * H.x + (pos[j + 1] - by) * H.y + (pos[j + 2] - bz) * H.z; }
-function keepOut(m: Mesher, pos: Float32Array, s: Shaped, ids: number[], need: Float32Array) { ids.forEach((i, k) => { if (!need[k]) return; height(m, pos, s, i); const q = need[k] - H.d; if (q > 0) { pos[i * 3] += H.x * q; pos[i * 3 + 1] += H.y * q; pos[i * 3 + 2] += H.z * q; } }); }
+function keepOut(m: Mesher, pos: Float32Array, s: Shaped, ids: number[], need: Float32Array, least = 0) { ids.forEach((i, k) => { const g = Math.max(need[k], least); if (!g) return; height(m, pos, s, i); const q = g - H.d; if (q > 0) { pos[i * 3] += H.x * q; pos[i * 3 + 1] += H.y * q; pos[i * 3 + 2] += H.z * q; } }); }
 function stack(m: Mesher, pos: Float32Array, s: Shaped, ids: number[], high: Float32Array) { for (const i of ids) { height(m, pos, s, i); for (let t = 0; t < 3; t++) if (m.w[i * 3 + t] > 0.15) { const b = m.b[i * 3 + t]; high[b] = Math.max(high[b], H.d); } } }
 /** Shoes and boots: melt the toes into one rounded shape, then blow it up again so the foot stays inside. */
 function round(m: Mesher, sn: Float32Array, pos: Float32Array, start: number, end: number, ids: number[], lists: number[][], edge: Uint8Array, it: number) {
