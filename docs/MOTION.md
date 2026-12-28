@@ -12,7 +12,7 @@ Times in seconds, 0 = the board leaves the water, T = it touches down again. Rea
 | [Heelside back roll](https://www.youtube.com/watch?v=QtqfWlFh_u8) (slow motion) | Body stays long while the board passes the head, knees come in when upside down, opens for the last quarter, spots the landing before the board is down, then absorbs. |
 | [Heel edge](https://www.youtube.com/watch?v=ZYjwrrqrFok), [toe edge](https://www.youtube.com/watch?v=MtJew4Ivn4o) lessons | Heel edge: sit over the heels, upper body quiet and upright. Toe edge: tall, hips over the toes, bar at the front hip. Movement starts at the board, the upper body follows. |
 
-Still to study: presses, rails, handle passes.
+Presses, rails, handle passes and signature tricks were not compared with footage; they were judged by eye on film.
 
 ## How the code does it
 `src/render/rider/pose.ts` runs three layers every frame:
@@ -36,10 +36,18 @@ Moments with their own logic:
 - **Getting up**: `Animator.getUp()` plays a deep-water start for 2.2 s after a respawn in Free Ride.
 - **Standing** (`idle.ts`): weight on one leg, changed about every 6 s, breathing, looking around, hand on the hip; eight whole-body celebrations with a dip first.
 
+- **Presses, butters, rails**: hips over one foot, that knee bent, the other leg long. With the back to the boat the shoulders wind open and the head looks over the front one.
+- **Signature tricks**: a board that travels to a hand swings around the front of the body, and has finished spinning before it returns to the feet. Without hands the bar goes to the teeth; it travels there, it never jumps.
+- **Boots**: `stiffBoot` moves the hips back (or the board forward) when the shin leans more than about 50 degrees. Extreme grabs still reach about 75.
+- **Changes of frame** (take-off, landing, rail): `fixP`/`fixQ` carry the difference and `relV` the speed. The picture lies between two simulation steps, so half of a change can arrive one frame late (`late`). Riding switch the frame is turned around: anything that leans needs `cos(PI * sw)`.
+- `reset()` must clear every value that lives longer than a frame, or a restart shows the last trick for a moment.
+- **Drivers** (`drivers.ts`): head, chest and hips follow a look back one after the other. A fall is seen, winced at, then regretted into the palm; `eyes` is measured from each head. Cheer style depends on the driver id: fist, wave, or both arms for anybody else.
+
 ## Tools
 - `node tools/rider/lab.ts film out.png "do=jump360&from=air:-0.4&view=side,chase&gear=start"`: stick film without a browser, with the real simulation, skeleton and pose code.
 - `node tools/rider/lab.ts measure "gear=end&seconds=120"`: speed and stillness per joint.
 - `node tools/rider/pops.ts`, `node tools/rider/still.ts`: list every jump and every freeze with its moment.
 - Falls: add `fall=1.5&style=flail&why=solid` to the film. `node tools/rider/latency.ts 5209`: degrees the drawn board turned on the first frame after a key press.
 - Goal was 95 % of jumps without a joint still for 0.25 s. Reached: 97 % on start gear, 91 % mid, 81 % end. What is left are long grabs, where a real arm is quiet too. Natural movement beats the number; do not add twitching.
+- `node tools/rider/glitch.ts "map=pine&bot=strong&gear=mid" 60 5209 0.5`: plays the real game frame by frame and lists every part that jumps, with uneven frame times.
 - `tests/motion.test.ts` keeps the limits. "Still" means slower than 3 degrees per second.

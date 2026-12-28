@@ -32,7 +32,7 @@ test('wipeouts stay a body: sticks keep their length, nothing explodes, every st
 });
 test('no trick puts the board through the rider', async () => {
   const { Vector3, Matrix4 } = await import('three/webgpu'), v = new Vector3(), m = new Matrix4();
-  for (const [d, most] of [['jump720', 0], ['back', 0], ['front', 0], ['indy', 0], ['melon', 0], ['nose', 0], ['tail', 0], ['press', 0], ['butter', 0], ['butterL', 0], ['rail', 0], ['sig_starfish', 3], ['sig_lawnchair', 3], ['sig_coffin', 3], ['sig_moonwalk', 3], ['sig_windmill', 3], ['sig_boardflip', 3], ['sig_helicopter', 12], ['sig_superman', 12]] as const) { let n = 0;
+  for (const [d, most] of [['jump720', 0], ['back', 0], ['front', 0], ['indy', 0], ['melon', 0], ['nose', 0], ['tail', 0], ['press', 0], ['butter', 0], ['butterL', 0], ['rail', 0], ['sig_starfish', 3], ['sig_lawnchair', 3], ['sig_coffin', 3], ['sig_moonwalk', 3], ['sig_windmill', 3], ['sig_airguitar', 9], ['sig_boardflip', 3], ['sig_helicopter', 12], ['sig_superman', 12]] as const) { let n = 0;
     for await (const f of run({ do: d, gear: 'mid' })) { if (f.t > 4.5) break; if (f.sim.mode === 'fall') continue; const g = f.rig, D = f.anim.dim; m.copy(f.anim.rideM).invert(); let hit = false; const seg = (a: number, b: number, to = 1) => { for (let k = 0; k <= 8; k++) { v.copy(g.pos[a]).lerp(g.pos[b], (to * k) / 8).applyMatrix4(m); if (Math.abs(v.x) < D.w && Math.abs(v.z) < D.l && v.y > -0.06 && v.y < 0.03) hit = true; } };
       for (const s of ['L', 'R'] as const) { const L = g.leg[s], R = g.arm[s]; seg(L.up1, L.lo1); seg(L.lo1, L.end, 0.8); seg(R.up1, R.lo1); seg(R.lo1, R.end, 0.8); } seg(g.id.root, g.id.head); if (hit) n++; }
     assert.ok(n <= most, `${d}: board inside the body in ${n} frames`); }
@@ -41,4 +41,9 @@ test('riding on the water, regular or switch, the head never jumps against the b
   const { Vector3 } = await import('three/webgpu'), h = [new Vector3(), new Vector3(), new Vector3()]; let same = 0, worst = 0, at = '', sw = 0;
   for (const gear of ['mid', 'end']) for await (const f of run({ bot: 'strong', gear })) { if (f.t > 100) break; const g = f.rig; h[0].copy(h[1]); h[1].copy(h[2]); h[2].copy(g.pos[g.id.head]).applyQuaternion(f.anim.groupQ).add(f.anim.groupP).sub(f.st.r.pos); same = f.sim.mode === 'water' ? same + 1 : 0; if (same < 4 || f.t < 0.5) continue; if (f.sim.switched) sw++; const k = h[2].clone().addScaledVector(h[1], -2).add(h[0]).length(); if (k > worst) { worst = k; at = `${gear} ${f.t.toFixed(2)}`; } }
   assert.ok(sw > 300, 'some of it switch'); assert.ok(worst < 0.16, `${worst.toFixed(2)} m in one frame at ${at}`); // it was 0.8 m
+});
+test('a restart in the middle of a grab starts from a clean stance', async () => {
+  let a: any = null; for await (const f of run({ do: 'nose' })) if (f.sim.grabT > 0.5) { a = f; break; }
+  a.anim.reset(); const r = a.st.r; Object.assign(r, { mode: 'water', grab: null, grabT: 0, yaw: 0, flip: 0, edge: 0, vy: 0, airT: 0, ttl: 0 }); a.anim.update(a.st);
+  const head = a.rig.pos[a.rig.id.head].y - a.rig.pos[a.rig.id.root].y; assert.ok(head > 0.5, `stands upright, head ${head.toFixed(2)} m over the hips`);
 });
