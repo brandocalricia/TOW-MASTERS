@@ -18,17 +18,21 @@ const listen = () => {
   const note = (x: any) => { const { label, layout: l, vertex, fragment, ...rest } = x; void label; w.__seen.push(JSON.stringify({ v: info.get(vertex.module), f: fragment ? info.get(fragment.module) : '', line: { g: info.get(l), v: { ...vertex, module: 0 }, f: fragment ? { ...fragment, module: 0 } : null, rest } })); };
   D.createRenderPipelineAsync = function (x: any) { note(x); return later.call(this, x); }; D.createRenderPipeline = function (x: any) { note(x); return now.call(this, x); };
 };
-const enter = (p: Page, map: string, preset: string) => p.evaluate(async ([map, preset]) => {
-  const w = window as any, a = w.__tm.app, s = a.save, from = w.__seen.length, t = performance.now(), raf = () => new Promise((ok) => requestAnimationFrame(ok)); s.flags.tutorial = true; s.goals.includes = () => true; s.pick.map = map; if (preset) a.v.preset = preset; a.play({ free: true });
-  while (!(a.state === 'run' && a.game.ctx.map.id === map)) { if (performance.now() - t > 100000) throw new Error('no start on ' + map); await raf(); } const ms = Math.round(performance.now() - t); if (preset) await new Promise((ok) => setTimeout(ok, 5000)); return { ms, seen: w.__seen.slice(from) as string[] };
-}, [map, preset]);
+/** Which buildings, areas and events come into view depends on the course, so the courses are fixed: the check rides the first, a recording both. */
+const COURSES = [777, 4242];
+const enter = (p: Page, map: string, preset: string, courses: number[]) => p.evaluate(async ([map, preset, courses]) => {
+  const w = window as any, a = w.__tm.app, s = a.save, from = w.__seen.length, t = performance.now(), raf = () => new Promise((ok) => requestAnimationFrame(ok)); s.flags.tutorial = true; s.goals.includes = () => true; s.pick.map = map; a.v.preset = preset; a.seed = courses[0]; a.play({ free: true });
+  while (!(a.state === 'run' && a.game.ctx.map.id === map)) { if (performance.now() - t > 100000) throw new Error('no start on ' + map); await raf(); } await new Promise((ok) => setTimeout(ok, 5000));
+  for (const c of courses.slice(1)) { const o = a.game.sim; a.seed = c; a.restart(); while (!(a.state === 'run' && a.game.sim !== o)) { if (performance.now() - t > 150000) throw new Error('no restart on ' + map); await raf(); } await new Promise((ok) => setTimeout(ok, 5000)); }
+  return w.__seen.slice(from) as string[];
+}, [map, preset, courses] as const);
 const menu = (p: Page) => p.evaluate(async () => { const a = (window as any).__tm.app; a.toMenu(); do await new Promise((ok) => setTimeout(ok, 100)); while (a.state !== 'menu' || a.busy); });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const open = async () => { const p = await browser.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('PAGE', e.message)); await p.addInitScript(listen); await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 120000 }); return p; };
 /** Rides every map once and returns the lines of each file. */
-async function record(preset: string): Promise<Map<string, { texts: string[]; lines: string[] }>> {
-  const p = await open(), got = new Map<string, Set<string>>(), out = new Map<string, { texts: string[]; lines: string[] }>(); for (const map of [...MAP_ORDER.slice(1), MAP_ORDER[0]]) { got.set(map, new Set((await enter(p, map, preset)).seen)); await menu(p); } await p.close();
+async function record(preset: string, courses: number[]): Promise<Map<string, { texts: string[]; lines: string[] }>> {
+  const p = await open(), got = new Map<string, Set<string>>(), out = new Map<string, { texts: string[]; lines: string[] }>(); for (const map of [...MAP_ORDER.slice(1), MAP_ORDER[0]]) { got.set(map, new Set(await enter(p, map, preset, courses))); await menu(p); } await p.close();
   const everywhere = (x: string) => [...got.values()].every((s) => s.has(x)); // the title has built those already
   for (const [map, seen] of got) {
     const texts: string[] = [], at = new Map<string, number>(), text = (s: string) => { let i = at.get(s); if (i === undefined) { at.set(s, (i = texts.length)); texts.push(JSON.stringify(s)); } return i; }, lines: string[] = [];
@@ -42,11 +46,11 @@ const load = (file: string) => { const l = gunzipSync(readFileSync(file)).toStri
 
 try {
   if (what === '--check') {
-    const now = await record('high'); let bad = 0;
+    const now = await record('high', COURSES.slice(0, 1)); let bad = 0;
     for (const [map, r] of now) { const f = `${DIR}/high-${map}.bin`, need = whole(r), old = existsSync(f) ? whole(load(f)) : new Set<string>(), hit = [...need].filter((x) => old.has(x)).length, share = hit / Math.max(1, need.size); if (share < 0.9) bad++; console.log(`${share < 0.9 ? 'FAIL' : 'PASS'}  ${map}: ${hit} of ${need.size} shaders are recorded as the game asks for them now`); }
     if (bad) { console.log('The recorded shaders are out of date. Build, serve dist/, run node tools/shaders.ts <port>, and build again.'); process.exitCode = 1; }
   } else {
     mkdirSync(DIR, { recursive: true });
-    for (const preset of what.split(',')) for (const [map, r] of await record(preset)) { const file = gzipSync([String(r.texts.length), ...r.texts, ...r.lines].join('\n'), { level: 9 }); writeFileSync(`${DIR}/${preset}-${map}.bin`, file); console.log(`${preset}-${map}: ${r.lines.length} shaders, ${Math.round(file.length / 1000)} kB`); }
+    for (const preset of what.split(',')) for (const [map, r] of await record(preset, COURSES)) { const file = gzipSync([String(r.texts.length), ...r.texts, ...r.lines].join('\n'), { level: 9 }); writeFileSync(`${DIR}/${preset}-${map}.bin`, file); console.log(`${preset}-${map}: ${r.lines.length} shaders, ${Math.round(file.length / 1000)} kB`); }
   }
 } finally { await browser.close(); }
