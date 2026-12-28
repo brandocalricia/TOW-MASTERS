@@ -1,7 +1,7 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
-import { G, skyIrradiance } from './shared.ts';
+import { G, rimLight, skyIrradiance } from './shared.ts';
 import { areaGlow } from './areaLight.ts';
 
 type N = any;
@@ -122,7 +122,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.aoNode = tint.a.mul(tint.a);
   const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
   const lamp = base.mul(e.x).mul((G.night as N).mul(4.6).add(0.35)).mul(lampBoost).mul(litU);
-  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.1)).mul(tint.a));
+  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.05)).mul(tint.a)).add((rimLight as N)(normalWorld, positionWorld).mul(tint.a).mul(0.35));
   if (o.ice) {
     const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
     const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
