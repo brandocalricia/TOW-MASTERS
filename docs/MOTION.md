@@ -51,3 +51,53 @@ Moments with their own logic:
 - Goal was 95 % of jumps without a joint still for 0.25 s. Reached: 97 % on start gear, 91 % mid, 81 % end. What is left are long grabs, where a real arm is quiet too. Natural movement beats the number; do not add twitching.
 - `node tools/rider/glitch.ts "map=pine&bot=strong&gear=mid" 60 5209 0.5`: plays the real game frame by frame and lists every part that jumps, with uneven frame times.
 - `tests/motion.test.ts` keeps the limits. "Still" means slower than 3 degrees per second.
+
+## Every trick on every ride
+`node tools/rider/possible.ts` plays the book's own keys for all 44 tricks on all 18 rides. `node tools/rider/audit.ts table` measures the picture of the same 792 combinations against the real model of the ride, without a browser: sole to foothold, grabbing hand to ride, hand to bar, seat to cushion, and bones that pass through the ride. `node tools/rider/audit.ts strip out.png "ride=couch&tricks=indy,nose&view=q&n=8"` draws them.
+
+**Possible.** With the best boat every trick up to 1080 lands on every ride. 1260 and 1440 did not on Wooden Skis and Slalom Ski, whose spin (2 of 10) turned 1126 to 1151 degrees in the longest jump; a high tower now helps slow rides (DECISIONS 23), so all 792 land. On the Rusty Skiff the big spins are out of reach on slow rides: from 900 on Wooden Skis and Slalom, from 1080 on Trick Skis, Kneeboard, Beginner Board and Barefoot, from 1260 on the Couch, 1440 on Wakeskate, Pro Board and the two foils.
+
+**Looks right, before the work.** Faulty = sole more than 4 cm off, hand more than 5 cm from what it grabs, seat more than 9 cm off, or a bone through the ride in more than one picture of the trick.
+
+| Ride | Spins 16 | Flips 7 | Grabs 4 | Surface 4 | Rails 2 | Passes 2 | Signature 9 | Faulty of 44 | What is wrong |
+|---|---|---|---|---|---|---|---|---|---|
+| Couch | 16 | 7 | 4 | 4 | 2 | 2 | 9 | 44 | shins in the seat, back and arms in the cushions, no grab, no press |
+| Bathtub | 16 | 7 | 4 | 4 | 2 | 2 | 9 | 44 | shins, thighs and back in the tub, no grab, no press |
+| Saucer | 16 | 7 | 4 | 4 | 2 | 2 | 9 | 44 | shins and thighs through the glass, grabs hold the shin 8 cm away |
+| Trolley | 16 | 7 | 4 | 0 | 2 | 2 | 9 | 40 | knees through the basket in the air |
+| Shark | 16 | 7 | 4 | 0 | 2 | 2 | 9 | 40 | shins in the flank in the air, hand 15 cm from anything, no press |
+| Kneeboard | 16 | 7 | 4 | 0 | 1 | 2 | 9 | 39 | shins in the pad, hand 31 cm from the edge, no press; signature tricks from standing legs |
+| Hydrofoil | 4 | 7 | 4 | 0 | 0 | 2 | 9 | 26 | shins through the strap or deck; mast through the body in the Helicopter |
+| Race Foil | 4 | 7 | 3 | 0 | 0 | 2 | 9 | 25 | the same |
+| Piano | 1 | 2 | 4 | 0 | 0 | 0 | 8 | 15 | hand 28 cm from the piano; lies inside it in signature tricks |
+| Slalom | 0 | 0 | 4 | 0 | 0 | 0 | 7 | 11 | shins through the ski in the nose grab |
+| Jet Foil, Hoverboard | 0 | 0 | 2 | 0 | 0 | 0 | 6 | 8 | melon and nose 8 to 11 cm short; Superman |
+| Wooden Skis | 0 | 0 | 1 | 0 | 0 | 0 | 6 | 7 | feet through the skis in Superman, Moonwalk |
+| Boards, Wakeskate | 0 | 0 | 1 to 2 | 0 | 0 | 0 | 4 to 5 | 6 | melon and nose 7 to 11 cm short; Superman |
+| Trick Skis | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 4 | Superman |
+| Barefoot | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 3 | hand 5 to 10 cm from the foot |
+
+Seen on the strips but not in the numbers: both skis move as one plate; presses and butters look the same as standing on all rides that face forward; the wakeskate rides like a strapped board; in Superman and Coffin the ride stands on edge at the soles; heavy rides float over the head in the Helicopter; seated riders stand up inside the ride.
+
+**After the work.** 11 of 792 are still over the limits (366 before under the same 3-picture rule), measured in one full run on the final code. The rule was made fairer on the way: three pictures of contact are allowed instead of one, feet and shins inside foot straps and ski bindings do not count, and a bare foot that is lifted on purpose is not "off its place". So the two totals are not measured in exactly the same way.
+
+| Ride | Faulty of 44 | What is left |
+|---|---|---|
+| Trolley | 5 | upper arm brushes the side rail for 4 pictures in FS 180, 540, 900 and 1260; shin at the basket for 4 pictures in Starfish |
+| Couch | 2 | forearm on the arm rest in the melon grab (5 pictures), heels 6 cm off for a moment in the tail press |
+| Piano | 1 | Coffin: shin at the lid for 5 pictures |
+| Bathtub | 1 | tail press: feet 4 cm off while they step up |
+| Jet Foil | 1 | Helicopter: 4 pictures |
+| Barefoot | 1 | tail grab, hand 5 cm from the heel |
+| the other 12 | 0 | |
+
+Goofy riders were checked with 12 tricks per ride, not with all 44, and before the last change to the Helicopter.
+
+**How it works.**
+- `holds.ts` says for each ride that is not a board where feet, seat and hands belong, in metres on the real model: one entry per grab, press and signature trick. `holdOn` in `pose.ts` moves the hand there and leans the body until the arm reaches.
+- `wall` lifts elbows and hands over the rim of the tub or the trolley; `room` keeps the hips inside the trolley; `gap` lets the ride fall away a little while the legs pass over it.
+- In the Helicopter the ride goes on an arc round the rider: down, out by its own half length, up over the head (`size` in `holds.ts`). The couch goes round the back, because the legs hang over its front.
+- Two skis are one plate for the game rules, but each is drawn under its own foot (`legsApart`, `placeSki`; `skis.ts` cuts the model in two). Bare feet use the same legs without a ski.
+- When the feet leave the bindings, the boots stay on the board and the rider is barefoot until he is back (`Animator.barefooted`, `Boots.wear`). Both looks live in one mesh; changing the mesh made the rider vanish for some pictures.
+- The Trick Book shows every trick on the player's own ride behind the best boat (`demoGear` in `src/game/demo.ts`).
+- A new pose number goes at the end of `ZERO` and into both `pack` and `unpack`.

@@ -7,7 +7,7 @@ import { BOATS, RIDES, boat as boatDef, ride as rideDef, type BoatDef, type Ride
 import { BOAT_STAT_INFO, RIDE_STAT_INFO, type BoatStat, type RideStat } from '../data/stats.ts';
 import { CLOTHES, forSale, GRAPHICS, ROPES, SPRAYS, type ShopItem } from '../data/cosmetics-shop.ts';
 import { outfit } from '../data/outfits.ts';
-import { bestNextBuy, boatStats, buy, FEATS, levelsOf, type Offer } from '../game/progress.ts';
+import { bestNextBuy, boatStats, buy, claimSponsor, FEATS, levelsOf, type Offer } from '../game/progress.ts';
 import { MAX_LEVEL, upgradePrice } from '../data/economy.ts';
 
 type Tab = 'rides' | 'boats' | 'clothes' | 'colours';
@@ -31,14 +31,14 @@ export function garage(a: App): Screen {
   const tryBuy = (o: Offer, then: () => void) => {
     if (o.price > s.bucks) { a.sound('deny'); return note(`You need ${(o.price - s.bucks).toLocaleString('en-US')} more Tow Bucks.`); }
     if (armed !== o.id) { armed = o.id; draw(cur); return; }
-    armed = ''; if (buy(s, o) === 'ok') { a.sound('buy'); then(); a.equip(); a.persist(); purseEl(); draw(cur); } else a.sound('deny');
+    armed = ''; if (buy(s, o) === 'ok') { a.sound('buy'); then(); a.equip(); a.persist(); purseEl(); draw(cur); const up = claimSponsor(s); if (up) { a.sound('unlock'); note(`${up.name} sponsors you now. ${up.why}`); } } else a.sound('deny');
   };
   const msg = h('p', { class: 'warn', style: 'display:none', role: 'status' }); let mt = 0; const note = (t: string) => { msg.textContent = t; msg.style.display = ''; clearTimeout(mt); mt = window.setTimeout(() => { msg.style.display = 'none'; }, 2600); };
   const tail = (id: string, price: number, owned: boolean, on: boolean, feat = ''): Kid => (owned ? (on ? h('span', { class: 'stamp' }, 'In use') : h('span', { class: 'tick' }, icon('check'))) : feat ? icon('lock') : armed === id ? h('span', { class: 'stamp' }, 'Enter to buy') : buck(price, price > s.bucks));
   const row = (id: string, name: Kid, end: Kid, show: () => void, act: () => void, lead?: Kid) => h('button', { class: 'row', 'data-row': id, onfocus: () => { if (cur !== id) { if (armed && armed !== id) { armed = ''; } cur = id; } show(); }, onclick: act }, lead, h('b', { class: 'grow' }, name), end);
   const hint = (id: string) => (best()?.id === id ? h('span', { class: 'stamp', style: 'align-self:flex-start' }, 'Best next buy') : null);
 
-  const prize = (i: ShopItem) => { const f = FEATS.find((x) => x.kind === 'outfit' && x.id === i.id), q = f?.progress(s); return h('p', null, h('b', null, i.earn), q && q[0] > 0 ? ` ${q[0]} of ${q[1]} so far.` : ''); };
+  const prize = (i: ShopItem) => { const f = FEATS.find((x) => x.id === i.id), q = f?.progress(s); return h('p', null, h('b', null, i.earn), q && q[0] > 0 ? ` ${q[0]} of ${q[1]} so far.` : ''); };
   function rideInfo(r: RideDef) {
     const now = rideDef(s.pick.ride), own = s.rides.includes(r.id), sec = !!r.secret && !own; void a.stage.show(sec ? null : { kind: 'ride', id: r.id, graphic: String(a.save.pick.graphic === 'graphic-stock' ? 0 : GRAPHICS.findIndex((g) => g.id === s.pick.graphic)) });
     info.replaceChildren(...kids(h('h2', null, sec ? 'Secret ride' : r.name), h('p', null, sec ? FEATS.find((f) => f.id === r.id)?.hint : r.blurb), hint(r.id), !sec && (Object.keys(r.stats) as RideStat[]).map((k) => statBar(RIDE_STAT_INFO[k].name, RIDE_STAT_INFO[k].what, r.stats[k], now.stats[k])), !sec && h('p', null, h('b', null, `Score x${r.bonus} `), h('span', { class: 'dim' }, r.bonus >= 1.5 ? 'Hard to trick on, so every trick counts for more.' : 'Every trick is multiplied by this.')), !sec && r.id !== now.id && h('p', { class: 'dim' }, `Compared with your ${now.name}.`), msg));

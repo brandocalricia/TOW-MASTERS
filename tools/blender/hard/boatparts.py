@@ -37,7 +37,7 @@ def tuck(o, bv, z, gap=.04):
 def topside(m, h, S, coam, crown=.05, deck=('gel', WHITE), lip=('gel', WHITE), liner=('gel', '#d9dcda'), zf=.12, slope=.06, k=5, floormat=('deck', '#9a8a70'), rows=None, rail=('rubber', BLK), coamz=0):
     """Deck from the sheer to the cockpit edge, inner liner and floor. coam: half outline (x, y) stern -> bow."""
     bv = m.bv = BVHTree.FromBMesh(h.bm); n = len(S); C = [V((max(0, p.x), p.y, zat(S, p.y) + crown + coamz)) for p in spline([(x, y, 0) for x, y in coam], n)]; C[-1].x = 0 if coam[-1][0] == 0 else C[-1].x
-    d = rings(between(ring(S), ring(C), k, crown * .35) + [ring(C)], rows or [deck] * k, 'up'); m.add('base', d)
+    d = rings(between(ring(S), ring(C), k, crown * .35) + [ring(C)], rows or [deck] * k, 'up'); d.skin = 'hull'; m.add('base', d)
     l1 = [p + V((0, 0, .018)) for p in C]; l2 = [V((max(0, p.x - .02), lerp(p.y, sum(q.y for q in C) / n, .012), p.z + .018)) for p in C]; cy = sum(q.y for q in C) / n
     def inside(q): # pull a ring inside the hull: shorten it where the bow is too narrow, then narrow it. Corners keep their order, so it cannot fold
         def wide(y, z): h = bv.ray_cast(V((4, y, z)), V((-1, 0, 0))); return h[0].x if h[0] else 0
@@ -131,7 +131,7 @@ def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff
     for f in c.bm.faces:
         f.normal_update()
         if f.normal.y > 0: f.normal_flip()
-    c.paint(M, K_); m.add('up_hull_2', mir(p, c))
+    c.paint(M, K_); p.skin = c.skin = 'hull'; m.add('up_hull_2', mir(p, c))
     if guard: m.add('up_hull_3', mir(box(.09, .07, top - .2, .02, 2, 'chrome', SS, (W - .035, y - .012, (top + .16) / 2)), box(.03, .014, top - .32, .005, 1, 'lens', '#ff3a20', (W - .035, y - .052, (top + .16) / 2)), box(.34, .06, .05, .014, 2, 'chrome', SS, (W - .2, y - .01, top - .05))))
     o = fillet([(-.3, 0), (.34, 0), (.02, .34), (-.2, .46), (-.34, .46)], [.02, .02, .1, .04, .04], 4, True); f = ext([(q.x, q.y) for q in o], .036, .013, 2, 'yz', M, K_); f.paint('gel', '#f4f3ee', lambda q: q.calc_center_median().z > .33); f.paint('gel', '#f4f3ee', lambda q: False)
     m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, (finz or top) + .002), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, (finz or top) + .004))))

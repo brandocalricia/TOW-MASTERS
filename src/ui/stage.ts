@@ -95,19 +95,19 @@ export class Stage {
   private demoKey = ''; private queue: Promise<void> = Promise.resolve();
   /** The little world for demos: made once, its rider and boat swapped when the player's choice changes. */
   private async demoGame(seed: number, look: RiderLook | null): Promise<Game> {
-    const key = JSON.stringify([look, loadout.rope, loadout.graphic, loadout.boat, loadout.levels]), keep = { look: loadout.look, ride: loadout.ride }; let g = this.demo;
-    if (g && key === this.demoKey) return g; loadout.look = look; loadout.ride = 'proboard';
+    const key = JSON.stringify([look, loadout.rope, loadout.graphic, loadout.boat, loadout.levels, loadout.ride]), keep = { look: loadout.look, ride: loadout.ride }; let g = this.demo;
+    if (g && key === this.demoKey) return g; loadout.look = look;
     try {
-      if (!g) { g = this.demo = new Game(this.r, [{ name: 'water', make: () => new StudioWater() }, ...this.set.filter((x) => x.name === 'boat' || x.name === 'rider')]); await g.load(demoOptions(seed)); g.freeCam = true; const s = g.ctx.scene; s.background = new THREE.Color(0x2aa7b0); s.environment = this.scene.environment; s.environmentIntensity = 0.55; s.fog = new THREE.Fog(0x15193d, 16, 70); const sun = new THREE.DirectionalLight(0xfff0d0, 3.4); sun.position.set(20, 30, 10); s.add(sun, new THREE.HemisphereLight(0xe2f6ff, 0x2a6f86, 1.4)); }
+      if (!g) { g = this.demo = new Game(this.r, [{ name: 'water', make: () => new StudioWater() }, ...this.set.filter((x) => x.name === 'boat' || x.name === 'rider')]); await g.load(demoOptions(seed, loadout.ride)); g.freeCam = true; const s = g.ctx.scene; s.background = new THREE.Color(0x2aa7b0); s.environment = this.scene.environment; s.environmentIntensity = 0.55; s.fog = new THREE.Fog(0x15193d, 16, 70); const sun = new THREE.DirectionalLight(0xfff0d0, 3.4); sun.position.set(20, 30, 10); s.add(sun, new THREE.HemisphereLight(0xe2f6ff, 0x2a6f86, 1.4)); }
       else for (const x of g.set) if (x.name !== 'water') { const n = g.modules.findIndex((m) => m.name === x.name), m = x.make(); await m.init(g.ctx); g.modules[n].m.dispose(); g.modules[n] = { name: x.name, m }; }
       this.demoKey = key;
     } finally { Object.assign(loadout, keep); } return g;
   }
   private showTrick(id: string, t: number, look: RiderLook | null = loadout.look): Promise<void> {
-    return (this.queue = this.queue.then(async () => { if (t !== this.ticket) return; const c = findDemo(id); if (!c) return; await this.demoGame(c.seed, look); if (t !== this.ticket) return; this.trick = id; this.clip = c; this.rewind(); this.demoOn = true; }).catch((e) => { this.error = String(e); console.error('stage', e); }));
+    return (this.queue = this.queue.then(async () => { if (t !== this.ticket) return; const c = findDemo(id, demoOptions(1, loadout.ride)); if (!c) return; await this.demoGame(c.seed, look); if (t !== this.ticket) return; this.trick = id; this.clip = c; this.rewind(); this.demoOn = true; }).catch((e) => { this.error = String(e); console.error('stage', e); }));
   }
   /** Plays silently up to the start of the clip, then lets it run in view. */
-  private rewind() { const g = this.demo!, c = this.clip!; g.restart(demoOptions(c.seed)); const b = new DemoBot(this.trick); g.bot = b as any; for (let n = 0; n < c.from; n++) { g.sim.step(b.step(g.sim)); g.sim.events.length = 0; g.sim.fresh.length = 0; } g.frame(1 / 60); g.frame(1 / 60); this.step = c.from + 4; this.side = g.sim.u > 0 ? -1 : 1; this.demoCam.set(0, 0, 0); this.hold = 0; }
+  private rewind() { const g = this.demo!, c = this.clip!; g.restart(demoOptions(c.seed, loadout.ride)); const b = new DemoBot(this.trick); g.bot = b as any; for (let n = 0; n < c.from; n++) { g.sim.step(b.step(g.sim)); g.sim.events.length = 0; g.sim.fresh.length = 0; } g.frame(1 / 60); g.frame(1 / 60); this.step = c.from + 4; this.side = g.sim.u > 0 ? -1 : 1; this.demoCam.set(0, 0, 0); this.hold = 0; }
   render(dt: number) {
     const w = innerWidth, h = innerHeight; dt = Math.min(dt, 0.05);
     const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };

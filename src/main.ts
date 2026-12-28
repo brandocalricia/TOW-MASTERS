@@ -1,3 +1,4 @@
+import { shopItem } from './data/cosmetics-shop.ts';
 import './ui/style.css';
 import * as Engine from './render/engine.ts';
 import { Game, type RunOptions } from './game/game.ts';
@@ -44,9 +45,10 @@ async function direct(renderer: any) {
   });
   // ?boat=offshore&lv=3&ride=couch pick the gear that is drawn
   const lv = Number(P.get('lv') ?? 0), byClass: Record<string, RideId> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' };
+  const line = shopItem('rope-' + P.get('rope')); if (line) loadout.rope = { color: line.color!, color2: line.color2!, style: line.style };
   loadout.boat = (P.get('boat') ?? 'skiff') as BoatId; loadout.levels = { engine: lv, ballast: lv, tower: lv, hull: lv }; loadout.ride = (P.get('ride') ?? byClass[P.get('cls') ?? 'board']) as RideId;
-  await game.load(opts(), QUALITY[(P.get('q') ?? 'high') as QualityName]); await frame.setup(game.ctx, game.view);
-  const keys = new Keys(game.input); keys.onAction = (a) => { if (a === 'restart') game.restart(opts()); if (a === 'pause') game.paused = !game.paused; }; if (P.get('bot')) game.autopilot(true, P.get('bot') as 'strong');
+  await game.load(opts(), QUALITY[(P.get('q') ?? 'high') as QualityName]); game.frame(1 / 60); await frame.setup(game.ctx, game.view);
+  const keys = new Keys(game.input); game.onStepped = () => keys.seen(); keys.onAction = (a) => { if (a === 'restart') game.restart(opts()); if (a === 'pause') game.paused = !game.paused; }; if (P.get('bot')) game.autopilot(true, P.get('bot') as 'strong');
   window.addEventListener('resize', () => frame.resize(game.ctx)); const setTime = (h: number) => { game.hour = h; frame.setHour?.(h); }, dbg = P.get('debug') === '1' ? debugBox({ game, frame, map: (m) => { P.set('map', m); location.search = P.toString(); }, time: setTime }) : null;
   loop(renderer, (dt) => { game.frame(dt); frame.render(game.ctx, game.view); dbg?.(dt); });
   /** Test hook: advance the game by exact time without waiting for it. */

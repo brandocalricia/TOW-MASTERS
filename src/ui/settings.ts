@@ -52,6 +52,7 @@ export function settings(a: App): Screen {
   const one = (id: string, name: string) => { if (!a.changed(id)) return; remember(id, name); a.reset(id); a.sound('ok'); refresh(); show(id); };
   function takeBack() { const u = undo.pop(); if (!u) { a.sound('deny'); return; } if (u.id.startsWith('key.')) a.bind(u.id.slice(4) as Action, u.was as string); else if (u.id === 'preset' || u.id.startsWith('g.')) { Object.assign(a.v, JSON.parse(u.was as string)); a.applySettings(); a.persist(); } else a.set(u.id, u.was); a.sound('back'); const s = setting(u.id), at = rows.find((r) => r.id === u.id); if (!at && !find) go(s ? s.section : 'controls'); refresh(); const r = rows.find((x) => x.id === u.id); if (r) a.nav.focus(r.el); }
   const refresh = () => { if (cur === 'preset') show('preset'); for (const r of rows) { r.draw(); r.el.classList.toggle('changed', a.changed(r.id)); } heads(); display(); requestAnimationFrame(place); back1.replaceChildren(undo.length ? `Undo ${undo.at(-1)!.name}` : 'Undo'); (back1 as HTMLButtonElement).disabled = !undo.length; };
+  window.addEventListener('tm-lang', () => refresh(), { once: true });
 
   // ---------- one line
   const line = (id: string, name: string, ctl: Kid[], main: () => void, adjust: ((n: number) => void) | null, draw: () => void, lead?: Kid): Row => {

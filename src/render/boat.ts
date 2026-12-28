@@ -6,10 +6,11 @@ import { boat as boatDef, type BoatId } from '../data/gear.ts';
 import type { BoatStat } from '../data/stats.ts';
 import { G } from './shared.ts';
 import { assemble, loadKit, materialSet, type Assembly } from './hard.ts';
+import { BOAT_SKINS, boatSkinTexture } from './boatskins.ts';
 import type { Ctx, RenderModule, View } from './types.ts';
 
 export type Levels = Record<BoatStat, number>;
-export interface BoatOptions { id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation; /** exact tow eye height; default follows the tower level */ towY?: number }
+export interface BoatOptions { id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation; /** id from BOAT_SKINS; none = as delivered */ skin?: string; /** exact tow eye height; default follows the tower level */ towY?: number }
 const WEAR: Record<BoatId, number> = { skiff: 0.85, bowrider: 0.14, eighties: 0.12, wakeboat: 0.04, offshore: 0.05, hydroplane: 0.08, duckboat: 0.05 };
 const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xc80f1a, hydroplane: 0xffb21a, duckboat: 0xffb808 };
 /** Tow eye height for a tower stat of 1..10. Same line as Game.fillView. */
@@ -29,9 +30,13 @@ export interface BoatModel {
   /** Points the spotlight at a world position. */
   aim(x: number, y: number, z: number): void; dispose(): void;
 }
+/** Test switch: ?skin=shark */
+const SKIN_TEST = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('skin');
+/** Size of the painted outer skin without upgrades, from the waterline (y = 0) up. */
+function hullBox(src: THREE.Group, id: BoatId): THREE.Box3 { const b = new THREE.Box3(), v = new THREE.Vector3(); src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !/^hull/.test((m.material as THREE.Material).name) || /up_|__/.test(m.name + (m.parent?.name ?? ''))) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)); }); b.min.y = Math.max(b.min.y, -0.08); if (id === 'hydroplane') b.max.y = Math.min(b.max.y, 0.8); return b; }
 /** A finished boat, for the game and for menus. Lights follow G.night on their own once animate runs. */
 export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
-  const src = await loadKit(`boats/${o.id}`), lv: Levels = { engine: 0, ballast: 0, tower: 0, hull: 0, ...o.levels }, mats = materialSet({ tint: new THREE.Color(o.color ?? TINT[o.id]), wear: WEAR[o.id], waterline: true });
+  const src = await loadKit(`boats/${o.id}`), lv: Levels = { engine: 0, ballast: 0, tower: 0, hull: 0, ...o.levels }, skin = BOAT_SKINS.find((k) => k.id === o.skin), art = skin && boatSkinTexture(skin, o.id), box = art && hullBox(src, o.id), mats = materialSet({ tint: new THREE.Color(o.color ?? skin?.tint ?? TINT[o.id]), wear: skin ? Math.min(0.12, WEAR[o.id]) : WEAR[o.id], waterline: true, ...(art && { graphic: art, aspect: 5, fx: skin.fx === 'mirror' && o.id === 'duckboat' ? 'mirrorball' : skin.fx, wrap: { lo: box!.min, hi: box!.max, on: ['gel', 'flake', 'rust'], split: true, ink: new THREE.Color(skin.ink), rough: skin.rough, metal: skin.metal, coat: skin.coat } }) });
   const y0 = src.getObjectByName('tower')?.position.y ?? 0.6, rise = (o.towY ?? towHeight(o.id, lv.tower)) - 2.15, stretch = (2.15 + rise - y0) / (2.15 - y0), S = new THREE.Matrix4();
   // Ballast sinks the stern: everything turns about the tow eye, so the rope still starts there.
   const ty = 2.15 + rise, trim = new THREE.Matrix4().makeTranslation(0, ty, 0.4).multiply(S.makeRotationX((TRIM[o.id] * lv.ballast * Math.PI) / 180)).multiply(S.makeTranslation(0, -ty, -0.4)), keep = new THREE.Matrix4();
@@ -54,7 +59,7 @@ export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
     },
     setLod: a.setLod,
     aim(x, y, z) { g.worldToLocal(inv.set(x, y, z)); spot.target.position.copy(inv); cone.lookAt(x, y, z); cone.scale.z = Math.min(18, inv.distanceTo(from)); },
-    dispose() { a.dispose(); mats.dispose(); lamp.dispose(); spot.dispose(); cone.geometry.dispose(); (cone.material as THREE.Material).dispose(); gm.geometry.dispose(); glowMat.dispose(); },
+    dispose() { a.dispose(); mats.dispose(); art?.dispose(); lamp.dispose(); spot.dispose(); cone.geometry.dispose(); (cone.material as THREE.Material).dispose(); gm.geometry.dispose(); glowMat.dispose(); },
   };
 }
 
@@ -63,7 +68,7 @@ export class Boat implements RenderModule {
   constructor(o: Partial<BoatOptions> = {}) { this.opts = { id: 'skiff', ...o }; }
   get driverSeat() { return this.model.driverSeat; }
   get wheel() { return this.model.wheel; }
-  async init(ctx: Ctx) { this.model = await makeBoat({ ...this.opts, towY: 2.15 + (0.6 * (1 - ctx.sim.tun.ropeG)) / 0.24 }); // the rope starts exactly at the tow eye
+  async init(ctx: Ctx) { this.model = await makeBoat({ ...this.opts, skin: SKIN_TEST ?? this.opts.skin, towY: 2.15 + (0.6 * (1 - ctx.sim.tun.ropeG)) / 0.24 }); // the rope starts exactly at the tow eye
     ctx.scene.add(this.model.group); }
   update(v: View, ctx: Ctx) {
     const m = this.model, g = m.group, away = ctx.camera.position.distanceTo(v.boat.pos), k = this.lod;

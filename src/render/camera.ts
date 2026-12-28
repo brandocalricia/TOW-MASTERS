@@ -32,6 +32,7 @@ export class ChaseCam {
     else if (e.t === 'land') { const a = clamp(e.trick.air / 3, 0, 1); this.kick(0.25 + 0.5 * a); this.fovKick(3 + 6 * a); }
     else if (e.t === 'railon') { this.fovKick(5); this.pullV += 3; }
     else if (e.t === 'sig') { this.fovKick(12); this.pullV += 6; }
+    else if (e.t === 'bump') this.kick(0.12 + 0.04 * e.v);
     else if (e.t === 'near') { this.fovKick(4); this.kick(0.18); }
     else if (e.t === 'power' && e.id === 'boost') { this.fovKick(10); this.pullV += 6; }
     else if (e.t === 'fall') { this.kick(0.9); this.fovKick(8); }

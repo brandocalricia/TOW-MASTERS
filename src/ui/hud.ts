@@ -55,7 +55,8 @@ export class Hud {
     // combo
     const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);
     if (this.on.combo) { if (has) { this.pts.set(num(sc.combo)); this.mult.set('x' + sc.mult); } this.p.combo.style.opacity = String(this.comboT); if (sc.mult !== this.lastMult) { this.lastMult = sc.mult; this.bumpT = 1; } this.bumpT = Math.max(0, this.bumpT - dt * 6); this.mult.el.style.transform = this.calm ? '' : `rotate(-4deg) scale(${(1 + this.bumpT * 0.28).toFixed(3)})`; this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sc.hold / 1.5)).toFixed(3)})`; }
-    if (this.on.flow) { const f = Math.round(sim.flow * 200) / 200; if (f !== this.lastFlow) { this.lastFlow = f; this.flowBar.style.transform = `scaleX(${f})`; const full = f >= 1; this.p.flow.classList.toggle('full', full); this.flowLab.set(full ? `${keyLabel(this.bind.sig)} in the air for a signature trick` : 'Flow'); } }
+    if (this.flowNo > 0 && (this.flowNo -= dt) <= 0) { this.p.flow.classList.remove('no'); this.lastFlow = -1; }
+    if (this.on.flow) { const f = Math.round(sim.flow * 200) / 200; if (f !== this.lastFlow) { this.lastFlow = f; this.flowBar.style.transform = `scaleX(${f})`; const full = f >= 1; this.p.flow.classList.toggle('full', full); this.flowLab.set(full ? `${keyLabel(this.bind.sig)} in the air for a signature trick` : this.flowNo > 0 ? 'Flow not full yet' : 'Flow'); } }
     if (this.on.speed) { const [n, u] = speed(sim.speed, this.units); this.spd.set(n); this.unit.set(u); }
     if (this.on.power) { const w = sim.power ? POWER[sim.power] : null; this.pow.style.opacity = w || sim.shield ? '1' : '0'; if (w) { this.power.set(sim.shield ? `${w[0]} and shield` : w[0]); this.powBar.style.transform = `scaleX(${(sim.powerT / w[1]).toFixed(3)})`; } else if (sim.shield) { this.power.set('Shield: one free hit'); this.powBar.style.transform = 'scaleX(1)'; } }
     if (this.on.hints) this.hints(live ? sim.mode + (sim.wobble > 0 ? 'w' : '') : 'none');
@@ -64,6 +65,9 @@ export class Hud {
   }
   /** Real frames per second, counted from drawn frames. */
   countFrame(raw: number) { this.fpsN++; this.fpsT += raw; if (this.fpsT > 0.5) { this.fps.set(`${Math.round(this.fpsN / this.fpsT)} fps`); this.fpsN = 0; this.fpsT = 0; } }
+  /** The signature key was pressed too soon: say why nothing happened. */
+  noFlow() { this.flowNo = 1.4; this.lastFlow = -1; this.p.flow.classList.remove('no'); void this.p.flow.offsetWidth; this.p.flow.classList.add('no'); }
+  private flowNo = 0;
   private fade(q: Timed, dt: number, punch: boolean) {
     if (q.left <= 0) return; q.left = Math.max(0, q.left - dt); const age = q.len - q.left, o = Math.min(1, age * 14, q.left * 5);
     q.el.style.opacity = o.toFixed(2); if (punch && !this.calm) q.el.style.transform = `rotate(-2deg) scale(${(1 + Math.max(0, 0.45 - age * 4.5)).toFixed(3)})`; else if (!punch && !this.calm) q.el.style.transform = `translateX(${(Math.max(0, 1 - age * 7) * 40).toFixed(1)}px)`;

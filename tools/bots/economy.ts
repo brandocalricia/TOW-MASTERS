@@ -11,15 +11,16 @@ import { MAPS, MAP_ORDER, type MapId } from '../../src/data/maps.ts';
 import { BOATS, RIDES, type BoatId, type RideId } from '../../src/data/gear.ts';
 import { FactTracker, type RunFacts } from '../../src/game/facts.ts';
 import { newSave, type Save } from '../../src/game/save.ts';
-import { bestNextBuy, boatStats, buy, claimFeats, discover, finishRun, levelsOf, mapOpen, offers, ridePower, type Offer } from '../../src/game/progress.ts';
+import { bestNextBuy, boatStats, buy, claimFeats, discover, finishRun, levelsOf, mapOpen, offers, ridePower, starsOf, type Offer } from '../../src/game/progress.ts';
 import { goalsOf, GOALS } from '../../src/data/goals.ts';
 import { OUTFITS } from '../../src/data/outfits.ts';
-import { PAY } from '../../src/data/economy.ts';
+import { lookPrice, PAY, SPONSORS } from '../../src/data/economy.ts';
 import { mulberry32 } from '../../src/core/rng.ts';
 
 type SkillName = keyof typeof SKILLS;
 type Slim = Omit<RunFacts, 'free' | 'boat' | 'hour'>;
 interface Job { map: MapId; skill: SkillName; tier: number; seed: number }
+const N = Number(process.env.N ?? 9);
 const SEEDS = 12, TIERS = [1, 2, 3, 4, 5], CAP = 420;
 const key = (m: MapId, k: SkillName, t: number) => `${m}/${k}/${t}`;
 
@@ -43,7 +44,7 @@ async function runs(): Promise<Record<string, Slim[]>> {
   writeFileSync(file, JSON.stringify({ id, runs: out })); console.log(`${jobs.length} bot runs in ${((Date.now() - t0) / 1000).toFixed(0)} s`); return out;
 }
 
-interface Career { hours: number; done: boolean; firstBuy: number; early: number[]; late: number[]; big: number[]; small: number[]; prize: number[]; log: string[]; earned: number; runs: number; perMap: Record<string, { pay: number; min: number; n: number }>; share: Record<string, number>; mapsAt: Record<string, number>; goals: number }
+interface Career { hours: number; done: boolean; firstBuy: number; early: number[]; late: number[]; big: number[]; small: number[]; prize: number[]; log: string[]; earned: number; runs: number; perMap: Record<string, { pay: number; min: number; n: number }>; share: Record<string, number>; mapsAt: Record<string, number>; goals: number; /** end of each run in minutes, its length with the menus, all it paid, stars */ pays: [number, number, number, number][] }
 /** Minutes between runs for looking at results, menus and the garage. */
 const MENU_MIN = 0.75;
 const FOCUS: Record<SkillName, number> = { weak: 0.15, average: 0.28, strong: 0.55 };
@@ -59,13 +60,13 @@ const avgOf = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.leng
 
 function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, maxH = 150): Career {
   const s: Save = newSave(), r = mulberry32(seed * 97 + 5), perMap: Career['perMap'] = {}, share: Record<string, number> = {}, mapsAt: Record<string, number> = {}, log: string[] = [];
-  let min = 3, runsN = 0, firstBuy = -1, lastNew = 3; const early: number[] = [], late: number[] = [], big: number[] = [], small: number[] = [], prize: number[] = [];
+  let min = 3, runsN = 0, firstBuy = -1, lastNew = 3; const pays: Career['pays'] = [], early: number[] = [], late: number[] = [], big: number[] = [], small: number[] = [], prize: number[] = [];
   const fresh = (what: string, isNew = true, o?: Offer) => { if (isNew) { const gap = min - lastNew; if (gap > 0.01) (min < 120 ? early : late).push(gap); lastNew = min; (isHeadline(what, o) ? big : small).push(min); if (/^outfit /.test(what) && !COSTUME_NAMES.has(what.slice(7))) prize.push(min); } log.push(`${(min / 60).toFixed(1)} h  ${what}`); };
   let done = false;
   while (min < maxH * 60) {
     // Where to ride: mostly where goals are open, and never the same place three times running.
     const open = MAP_ORDER.filter((m) => mapOpen(s, m)), todo = open.filter((m) => goalsOf(m).some((g) => !s.goals.includes(g.id)));
-    const pool = (r() < 0.75 && todo.length ? todo : open).filter((m) => open.length < 2 || !(s.recent[0]?.map === m && s.recent[1]?.map === m)); const map = (pool.length ? pool : open)[Math.floor(r() * (pool.length || open.length))];
+    const pool = (r() < 0.75 && todo.length ? todo : open).filter((m) => open.length < 2 || !(s.recent[0]?.map === m && s.recent[1]?.map === m)); const map = byPay(pool.length ? pool : open, r);
     const owned = RIDES.filter((x) => s.rides.includes(x.id)).sort((a, b) => ridePower(b) - ridePower(a)), ride = owned[Math.min(owned.length - 1, Math.floor(r() * r() * Math.min(5, owned.length)))];
     const boat = BOATS.filter((b) => s.boats[b.id]).sort((a, b) => avg(boatStats(b, levelsOf(s, b.id))) - avg(boatStats(a, levelsOf(s, a.id))))[0], bl = avg(boatStats(boat, levelsOf(s, boat.id)));
     const tier = Math.max(1, Math.min(5, Math.round((ride.tier + (1 + (bl - 1) / 2)) / 2 + (r() - 0.5) * 0.6)));
@@ -77,7 +78,7 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     else if (f.stats.time > 90 && r() < FOCUS[skill] * 0.25) { const a = MAPS[map].areas.find((x) => !s.areas.includes(x)); if (a) f.stats.secrets.push(a); }
     if (f.stats.time > 60 && r() < 0.25) for (const i of [0, 1, 2, 3, 4]) if (!s.items[map]?.includes(i)) { f.items.push(i); break; }
     runsN++; min += f.stats.time / 60 + MENU_MIN;
-    const p = finishRun(s, f); for (const l of p.lines) share[l.label] = (share[l.label] ?? 0) + l.amount;
+    const p = finishRun(s, f); pays.push([min, f.stats.time / 60 + MENU_MIN, p.total, starsOf(s)]); for (const l of p.lines) { const k = l.label.replace(/ x[\d.]+$/, ''); share[k] = (share[k] ?? 0) + l.amount; }
     const pm = (perMap[map] ??= { pay: 0, min: 0, n: 0 }); pm.pay += p.lines.filter((l) => l.kind === 'base' || l.kind === 'cut' || l.label === 'Mixed it up').reduce((a, l) => a + l.amount, 0); pm.min += f.stats.time / 60 + MENU_MIN; pm.n++;
     for (const u of p.unlocks) { fresh(`${u.kind} ${u.name}`); if (u.kind === 'map') mapsAt[u.id] = min; }
     // Rare events: one about every 4 runs, from a pool of 9 kinds. The monster is rarer.
@@ -89,8 +90,10 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     }
     if (!offers(s).length && GOALS.filter((x) => s.goals.includes(x.id)).length >= GOALS.length * 0.9) { done = true; break; }
   }
-  return { hours: min / 60, done, firstBuy, early, late, log, big, small, prize, earned: s.earned, runs: runsN, perMap, share, mapsAt, goals: s.goals.length };
+  return { hours: min / 60, done, firstBuy, early, late, log, big, small, prize, earned: s.earned, runs: runsN, perMap, share, mapsAt, goals: s.goals.length, pays };
 }
+/** People like the places that pay better, without staying in one. */
+function byPay(l: MapId[], r: () => number): MapId { const w = l.map((m) => PAY.map[m] ** 1.5); let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) if ((x -= w[i]) < 0) return l[i]; return l[l.length - 1]; }
 const avg = (o: Record<string, number>) => { const v = Object.values(o); return v.reduce((a, b) => a + b, 0) / v.length; };
 /** Shops like a person: usually the sensible upgrade, sometimes something pretty, saves up for the next big thing. */
 function choose(s: Save, r: () => number): Offer | null {
@@ -107,7 +110,7 @@ const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[
 const p90 = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * 0.9)] ?? 0; };
 
 async function main() {
-  const all = await runs(), N = 9, lines: string[] = [], ok: [string, boolean, string][] = [], res = {} as Record<SkillName, Career[]>;
+  const all = await runs(), lines: string[] = [], ok: [string, boolean, string][] = [], res = {} as Record<SkillName, Career[]>;
   for (const k of Object.keys(SKILLS) as SkillName[]) res[k] = Array.from({ length: N }, (_, i) => career(k, i + 1, all));
   const A = res.average, H = med(A.map((c) => c.hours));
   const pc = (k: SkillName, f: (c: Career) => number[]): [number, number] => { const l = res[k].map((c) => pace(f(c), c.hours * 60)); return [avgOf(l.map((x) => x[0])), avgOf(l.map((x) => x[1]))]; };
@@ -121,12 +124,18 @@ async function main() {
   ok.push(['A new thing every 30 to 45 min later', within(bigL, 30, 45), `every ${bigL.toFixed(1)} min`]);
   const [strE, strL] = pc('average', (c) => c.big.filter((x) => { const n = c.prize.filter((y) => y === x).length; return c.big.filter((y) => y === x).length > n; })), nBig = med(A.map((c) => c.big.length)), nAll = nBig + med(A.map((c) => c.small.length)), nE = med(A.map((c) => c.big.filter((x) => x < 120).length));
   const drought = A.map((c) => { const b = [3, ...c.big]; return Math.max(...b.slice(1).map((x, k) => x - b[k])); });
+  // income by stage of the career
+  // Tenths of each career, so that quick and slow careers count the same at every stage.
+  const inc = Array.from({ length: 10 }, (_, k) => { let pay = 0, mn = 0, st = 0, n = 0, at = 0; for (const c of A) { const T = c.pays[c.pays.length - 1][0]; for (const [t, d, p, q] of c.pays) if (Math.min(9, Math.floor((t / T) * 10)) === k) { pay += p; mn += d; st += q; n++; } at += T / 60; } const H1 = at / A.length; return { a: ((H1 * k) / 10).toFixed(1), b: ((H1 * (k + 1)) / 10).toFixed(1), perHour: (pay / mn) * 60, stars: st / n }; });
+  console.log('Tow Bucks per hour by stage, average player'); for (const x of inc) console.log(`  ${String(x.a).padStart(4)} to ${String(x.b).padEnd(3)} h ${x.perHour.toFixed(0).padStart(8)}   ${x.stars.toFixed(0)} stars`);
+  ok.push(['Income per hour rises at every stage', inc.every((x, i) => !i || x.perHour > inc[i - 1].perHour), inc.map((x) => `${(x.perHour / 1000).toFixed(1)}k`).join(', ')]);
   // best map
-  const rate: [string, number][] = MAP_ORDER.map((m) => { let pay = 0, mn = 0; for (const t of TIERS) for (const f of all[key(m, 'average', t)]) { pay += PAY.scale * (f.stats.score / PAY.par[m]) ** PAY.power + f.stats.coins * PAY.coin + Math.min(PAY.kindMax, f.stats.kinds) * PAY.kind; mn += f.stats.time / 60 + MENU_MIN; } return [m, pay / mn]; });
+  const rate: [string, number][] = MAP_ORDER.map((m) => { let pay = 0, mn = 0; for (const t of TIERS) for (const f of all[key(m, 'average', t)]) { pay += PAY.map[m] * (PAY.scale * (f.stats.score / PAY.par[m]) ** PAY.power + f.stats.coins * PAY.coin + Math.min(PAY.kindMax, f.stats.kinds) * PAY.kind); mn += f.stats.time / 60 + MENU_MIN; } return [m, pay / mn]; });
   const mean = rate.reduce((a, [, v]) => a + v, 0) / rate.length, spread = Math.max(...rate.map(([, v]) => Math.abs(v / mean - 1)));
-  ok.push(['No map pays more than 15% above or below the others', spread <= 0.15, rate.map(([m, v]) => `${m} ${v.toFixed(0)}`).join(', ') + ' per minute']);
+  ok.push(['Every map pays clearly more than the one before', rate.every(([, v], k) => !k || v >= rate[k - 1][1] * 1.08), rate.map(([m, v]) => `${m} ${v.toFixed(0)}`).join(', ') + ' per minute, before the sponsor']);
+  ok.push(['No old map can be farmed better than switching between the newest two', rate.every(([, v], k) => k < 2 || rate.slice(0, k - 1).every(([, o]) => o * (1 + PAY.fresh * 0.8) < (v + rate[k - 1][1]) / 2)), 'also with the bonus for a change of scenery']);
   const repeatPay = PAY.repeat[PAY.repeat.length - 1], best = Math.max(...rate.map(([, v]) => v));
-  ok.push(['Repeating the best map is worse than switching', best * repeatPay < mean * (1 + PAY.fresh * 0.5), `${(best * repeatPay).toFixed(0)} against ${(mean * (1 + PAY.fresh * 0.5)).toFixed(0)} per minute`]);
+  ok.push(['Repeating the best map is worse than switching between the best two', best * repeatPay < (rate[5][1] + rate[6][1]) / 2 * (1 + PAY.fresh * 0.5), `${(best * repeatPay).toFixed(0)} against ${((rate[5][1] + rate[6][1]) / 2 * (1 + PAY.fresh * 0.5)).toFixed(0)} per minute`]);
   const tierPay = TIERS.map((t) => med(all[key('pine', 'average', t)].map((f) => PAY.scale * (f.stats.score / PAY.par.pine) ** PAY.power)).toFixed(0));
   const share: Record<string, number> = {}; for (const c of A) for (const k in c.share) share[k] = (share[k] ?? 0) + c.share[k]; const tot = Object.values(share).reduce((a, b) => a + b, 0);
   console.log(lines.join('\n')); for (const [n, y, d] of ok) console.log(`${y ? 'PASS' : 'FAIL'}  ${n}: ${d}`);
@@ -136,7 +145,7 @@ async function main() {
   if (process.argv.includes('--big')) for (const c of A.slice(0, 3)) console.log(c.big.map((x) => (x / 60).toFixed(1)).join(' '));
   if (process.argv.includes('--log')) console.log(A[0].log.join('\n'));
   const l0 = A[0];
-  writeFileSync(new URL('../../ECONOMY.md', import.meta.url), `# Economy\n\nWritten by \`npm run economy\` (tools/bots/economy.ts). It plays ${N} whole careers for each kind of player, with run results from ${Object.values(all).flat().length} real autopilot runs, then checks the targets.\n\n${lines.join('\n')}\n\n## Targets\n\n${ok.map(([n, y, d]) => `- ${y ? 'Met' : '**Missed**'}: ${n} (${d})`).join('\n')}\n\n## What counts as a new thing\n\nThe same rule early and late: a map, a ride, a boat, a driver, a full costume, or an outfit won as a prize or found. Bought single clothes, ropes, spray colours, board graphics and boat upgrades are extras and do not count. Every wait is included: the numbers are the time divided by the number of new things.\n\nThe sum: ${nBig} new things in ${H.toFixed(1)} hours, ${nE} of them in the first 2 hours. That leaves ${nBig - nE} for ${((H - 2) * 60).toFixed(0)} minutes, about one every ${(((H - 2) * 60) / (nBig - nE)).toFixed(0)}.\n\nWhat this rule hides:\n\n- Six prizes are one piece of clothing (shorts, hats, shades, a wetsuit). Without them the average player waits ${strE.toFixed(1)} min early and ${strL.toFixed(1)} min later${strL > 45 ? ', which misses the target of 30 to 45' : ''}.\n- Counting every shop item, it is ${allE.toFixed(1)} min early and ${allL.toFixed(1)} min later, which is **not** 10 to 15 and 30 to 45. It cannot be: ${nAll} items in 30 hours is one every ${((30 * 60) / nAll).toFixed(0)} min, and 45 min each would take ${((nAll * 45) / 60).toFixed(0)} hours.\n- These are averages. The longest single wait in a typical average career is ${med(drought).toFixed(0)} min.\n- The targets are checked for the average player only; the weak and strong rows above fall outside some of them.\n\n## How a run pays\n\nScore pay is \`${PAY.scale} x (score / map average) ^ ${PAY.power}\`: a ten times better score pays about ${(10 ** PAY.power).toFixed(1)} times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: ${tierPay.join(', ')} Tow Bucks.\n\nWhere an average player's money comes from: ${Object.entries(share).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.toLowerCase()} ${((v / tot) * 100).toFixed(0)}%`).join(', ')}.\n\nRiding the same map with the same ride pays 100, 100, 90, 80, then 70%. Changing maps adds ${PAY.fresh * 100}%.\n\n## One average career\n\n${l0.log.filter((x) => !/upgrade|saw /.test(x)).map((x) => '- ' + x).join('\n')}\n\n## What this cannot know\n\nThe autopilot does not aim at goals, so the script gives each run a chance to finish one open goal (${FOCUS.average * 100}% divided by difficulty for an average player). It assumes ${MENU_MIN * 60} seconds in menus between runs. Whether the 30 hours feel fun can only be judged by playing.\n`);
+  if (!process.env.N) writeFileSync(new URL('../../ECONOMY.md', import.meta.url), `# Economy\n\nWritten by \`npm run economy\` (tools/bots/economy.ts). It plays ${N} whole careers for each kind of player, with run results from ${Object.values(all).flat().length} real autopilot runs, then checks the targets.\n\n${lines.join('\n')}\n\n## Targets\n\n${ok.map(([n, y, d]) => `- ${y ? 'Met' : '**Missed**'}: ${n} (${d})`).join('\n')}\n\n## What counts as a new thing\n\nThe same rule early and late: a map, a ride, a boat, a driver, a full costume, or an outfit won as a prize or found. Bought single clothes, ropes, spray colours, board graphics and boat upgrades are extras and do not count. Every wait is included: the numbers are the time divided by the number of new things.\n\nThe sum: ${nBig} new things in ${H.toFixed(1)} hours, ${nE} of them in the first 2 hours. That leaves ${nBig - nE} for ${((H - 2) * 60).toFixed(0)} minutes, about one every ${(((H - 2) * 60) / (nBig - nE)).toFixed(0)}.\n\nWhat this rule hides:\n\n- Six prizes are one piece of clothing (shorts, hats, shades, a wetsuit). Without them the average player waits ${strE.toFixed(1)} min early and ${strL.toFixed(1)} min later${strL > 45 ? ', which misses the target of 30 to 45' : ''}.\n- Counting every shop item, it is ${allE.toFixed(1)} min early and ${allL.toFixed(1)} min later, which is **not** 10 to 15 and 30 to 45. It cannot be: ${nAll} items in 30 hours is one every ${((30 * 60) / nAll).toFixed(0)} min, and 45 min each would take ${((nAll * 45) / 60).toFixed(0)} hours.\n- These are averages. The longest single wait in a typical average career is ${med(drought).toFixed(0)} min.\n- The targets are checked for the average player only; the weak and strong rows above fall outside some of them.\n\n## How a run pays\n\nScore pay is \`${PAY.scale} x (score / map average) ^ ${PAY.power}\`: a ten times better score pays about ${(10 ** PAY.power).toFixed(1)} times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: ${tierPay.join(', ')} Tow Bucks.\n\nWhere an average player's money comes from: ${Object.entries(share).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.toLowerCase()} ${((v / tot) * 100).toFixed(0)}%`).join(', ')}.\n\nRiding the same map with the same ride pays 100, 100, 90, 80, then 70%. Changing maps adds ${PAY.fresh * 100}%.\n\nThen everything on the payslip except goals and rare sights is multiplied twice. First by the map: ${MAP_ORDER.map((m) => `${MAPS[m].name} x${PAY.map[m]}`).join(', ')}. Then by the sponsor, who comes with stars (one for every goal, ride, boat, boat upgrade and hidden place): ${SPONSORS.slice(1).map((x) => `${x.stars} stars x${x.pay}`).join(', ')}.\n\n## Income through the career\n\n| Hours played | Tow Bucks per hour | Stars |\n|---|---|---|\n${inc.map((x) => `| ${x.a} to ${x.b} | ${Math.round(x.perHour / 100) * 100} | ${x.stars.toFixed(0)} |`).join('\n')}\n\nPrices follow it. A look worth 600 in the shop lists costs ${lookPrice(600)}, one worth 1,000 ${lookPrice(1000)}, 3,000 ${lookPrice(3000)}, and the dearest costume ${lookPrice(9600)}. Early things become small change, and the last rides and boats take ${Math.round((Math.max(...RIDES.map((x) => x.price)) / inc[inc.length - 1].perHour) * 60)} minutes of late income at most.\n\n## One average career\n\n${l0.log.filter((x) => !/upgrade|saw /.test(x)).map((x) => '- ' + x).join('\n')}\n\n## What this cannot know\n\nThe autopilot does not aim at goals, so the script gives each run a chance to finish one open goal (${FOCUS.average * 100}% divided by difficulty for an average player). It assumes ${MENU_MIN * 60} seconds in menus between runs. Whether the 30 hours feel fun can only be judged by playing.\n`);
   if (ok.some((o) => !o[1])) process.exitCode = 1;
 }
 if (!isMainThread) { parentPort!.postMessage((workerData as Job[]).map((j) => ({ j, f: play(j) }))); }

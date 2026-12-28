@@ -187,6 +187,8 @@ export const audio = {
       case 'secret': play(M); talk('secret', 1); break;
       case 'show': play(SHOWS[e.id], 0.5, 0, 1); talk('show', 0.4); break;
       case 'near': play(M, clamp((1.35 - e.gap) / 1.35), r.vu > 0 ? -0.6 : 0.6); shout('panic', 0.3, 0.8, 0.08); talk('nearmiss', 0.35); break;
+      case 'nosig': play(M); break;
+      case 'bump': play(M, clamp(e.v / 5), e.side * 0.4); break;
       case 'shield': play(M); talk('shield', 0.4); break;
       case 'smash': play(M); talk('smash', 0.4); break;
       case 'saved': play(M); talk('saved', 0.2); shout('cheer', 0.3, 0.8, 0.1); break;

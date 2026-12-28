@@ -23,6 +23,8 @@ Moments marked `*` are found by the audio code itself. "nothing" is a decision, 
 | `secret` | A hidden area is found | harp notes opening up, then the driver | harpC, riseAir | reward |
 | `show` | A showpiece begins | depends on the showpiece, see "Showpieces" | see the section named | effects |
 | `near` | An obstacle passes within an arm | a hard, low whoosh past the ear | flyby1, flyby2, whoosh2, wh3 | effects |
+| `nosig` | The signature key is pressed before the Flow meter is full | a short, dull knock | hollow1, hollow2 | effects |
+| `bump` | The rider brushes along something and stumbles | one dull knock and a scrub of the board | drop1, drop2, drop3, grab2, cloth1, splashSmall1, splashSmall2, plop1, plop2, plop3 | effects |
 | `shield` | The shield saves the rider | the bubble bursts, a knock behind it | balloon, drop1, drop2, drop3, splashMid1, splashMid2, splashMid3 | effects |
 | `fall` | The rider falls | depends on what was hit; then flight, a big splash and water over the ears | see the section named | effects |
 | `respawn` | Free ride: the rider is back up | water running off | plunge1, plunge2, splashSmall1, splashSmall2, plop1, plop2, plop3 | effects |

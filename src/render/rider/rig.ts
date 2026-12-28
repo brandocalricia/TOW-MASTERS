@@ -10,6 +10,8 @@ export interface Hand { fingers: number[][]; /** index to little finger */ knuck
 
 export const SIDES = ['L', 'R'] as const; // shared, so loops in update() make no garbage
 const FOLLOW1 = ['eye.L', 'eye.R', 'clavicle.L', 'clavicle.R'], FOLLOW2 = ['shoulder01.L', 'shoulder01.R'], FOLLOW3 = ['toe2-1.L', 'toe2-1.R'];
+/** Cosine of the tightest an elbow folds, 26 degrees. */
+const FOLDED = 0.899;
 export class Rig {
   readonly p: RiderParts; readonly n: number; readonly q: THREE.Quaternion[]; readonly pos: THREE.Vector3[]; readonly rest: THREE.Vector3[]; readonly off: THREE.Vector3[];
   readonly arm: { L: Limb; R: Limb }; readonly leg: { L: Limb; R: Limb }; readonly hand: { L: Hand; R: Hand }; readonly spine: number[]; readonly neck: number[]; readonly id: Record<string, number>;
@@ -73,7 +75,7 @@ export class Rig {
   private da = V(); private db = V(); private nn = V(); private mid = V(); private tt = V();
   /** Two-bone IK. pole = direction the elbow or knee should point. Returns how far the target is out of reach. */
   solve(L: Limb, target: THREE.Vector3, pole: THREE.Vector3): number {
-    const S = this.pos[L.up1], d = this.tt.copy(target).sub(S); let len = d.length(); const max = (L.l1 + L.l2) * 0.998, min = Math.abs(L.l1 - L.l2) * 1.05 + 0.02, over = len - max; len = Math.min(max, Math.max(min, len)); d.normalize();
+    const S = this.pos[L.up1], d = this.tt.copy(target).sub(S); let len = d.length(); const max = (L.l1 + L.l2) * 0.998, min = L === this.arm.L || L === this.arm.R ? Math.sqrt(L.l1 * L.l1 + L.l2 * L.l2 - 2 * L.l1 * L.l2 * FOLDED) : Math.abs(L.l1 - L.l2) * 1.05 + 0.02, over = len - max; len = Math.min(max, Math.max(min, len)); d.normalize();
     const ca = (L.l1 * L.l1 + len * len - L.l2 * L.l2) / (2 * L.l1 * len), h = L.l1 * Math.sqrt(Math.max(0, 1 - ca * ca)); this.nn.copy(pole).addScaledVector(d, -pole.dot(d)); const strong = this.nn.length(); if (strong < 1e-3) this.nn.set(d.y, -d.x, 0.01); this.nn.normalize(); this.swing(L, d, strong);
     this.mid.copy(S).addScaledVector(d, L.l1 * ca).addScaledVector(this.nn, h); this.e.copy(S).addScaledVector(d, len); this.points(L, this.mid, this.e, this.nn); return Math.max(0, over);
   }

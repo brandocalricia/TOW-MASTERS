@@ -37,6 +37,8 @@ export const EVENTS: Record<SimEvent['t'], Moment> = {
   secret: M('A hidden area is found', 'harp notes opening up, then the driver', L('harpC', 0.6, { echo: 0.6 }), L('harpC', 0.55, { r: 1.26, d: 0.12, echo: 0.6 }), L('harpC', 0.5, { r: 1.498, d: 0.24, echo: 0.6 }), L('harpC', 0.55, { r: 2, d: 0.38, echo: 0.7 }), L('riseAir', 0.35, { r: 0.8 })),
   show: M('A showpiece begins', 'depends on the showpiece, see "Showpieces"', ...[]),
   near: M('An obstacle passes within an arm', 'a hard, low whoosh past the ear', L('flyby1 flyby2', 1, { k: 0.4, j: 0.08 }), L('whoosh2 wh3', 0.35, { r: 0.65, j: 0.05 })),
+  nosig: M('The signature key is pressed before the Flow meter is full', 'a short, dull knock', L('hollow1 hollow2', 0.3, { r: 0.7 })),
+  bump: M('The rider brushes along something and stumbles', 'one dull knock and a scrub of the board', L(THUD, 0.6, { k: 0.5, r: 0.95, j: 0.1 }), L('grab2 cloth1', 0.4, { r: 0.8, j: 0.1 }), L(SMALL, 0.3, { d: 0.04 })),
   shield: M('The shield saves the rider', 'the bubble bursts, a knock behind it', L('balloon', 0.7, { r: 0.85 }), L(THUD, 0.5, { d: 0.02 }), L(MID, 0.4, { d: 0.05 })),
   fall: M('The rider falls', 'depends on what was hit; then flight, a big splash and water over the ears', ...[]),
   respawn: M('Free ride: the rider is back up', 'water running off', L('plunge1 plunge2', 0.5, { r: 1.1 }), L(SMALL, 0.4, { d: 0.18 })),
