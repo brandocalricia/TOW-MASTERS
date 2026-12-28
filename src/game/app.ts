@@ -184,7 +184,8 @@ export class App {
     if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, t.tip)); }
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
-  restart() { if (this.state === 'loading' || this.busy) return; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; if (this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
+  /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; if (calm && this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -205,7 +206,7 @@ export class App {
   private skipKey(e: KeyboardEvent) {
     if (e.repeat || e.metaKey || e.ctrlKey) return;
     if (this.state === 'wipeout') { if (e.code === this.binds.restart) { e.preventDefault(); e.stopImmediatePropagation(); this.settle(); this.restart(); } else if (e.code === 'Enter' && this.fallT > 0.25) { e.preventDefault(); e.stopImmediatePropagation(); this.afterFall(); } }
-    else if (this.state === 'replay') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === this.binds.restart) { this.state = 'results'; this.game.replay = null; this.restart(); } else this.game.stopReplay(); }
+    else if (this.state === 'replay') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === this.binds.restart) { this.state = 'results'; this.game.replay = null; this.restart(true); } else this.game.stopReplay(); }
   }
   private action(a: string) { if (this.busy) return; if (this.state === 'run') { if (a === 'pause') this.pause(); if (a === 'restart') this.restart(); if (a === 'camera') { const c = this.game.cam.s, near = c.distance > 1.15 * Number(this.v.camDist); c.distance = Number(this.v.camDist) * (near ? 0.85 : c.distance < 0.95 * Number(this.v.camDist) ? 1 : 1.35); } } this.songKey(a); if (a === 'mute') { this.mute(); this.hud.message(this.muted ? 'Sound off' : 'Sound on', this.muted ? `Press ${keyLabel(this.binds.mute)} to hear it again.` : ''); } }
   /** The mute key silences everything without touching the sliders. */
@@ -321,5 +322,6 @@ const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((
 const sprayB = new THREE.Color();
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
-function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }
+function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (!gl && (navigator as any).brave) return 'high'; // Brave makes both numbers up to protect its users. Too heavy? Automatic steps down before the next run.
+  if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }
 void QUALITY;
