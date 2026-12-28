@@ -1,36 +1,44 @@
-// The 60 fps test. Runs the real game in a visible Chrome window at the screen's real resolution and logs every late frame.
-//   node tools/perf.ts <map|all> <seconds> [port] [extra query]
-// The clock is sped up so each run covers a full day and night. Results are merged into docs/perf.json.
+// The 60 fps test. Plays the real game in a visible Chrome window at the screen's real resolution, with display, sound and music, and logs every late frame.
+//   node tools/perf.ts <map,map|all> <seconds> [port] [preset]      (run it on a built version: npm run build, npx vite preview --port 4173)
+// The clock is sped up so each map gets a full day and night, and every weather of the map comes in turn. Results are merged into docs/perf.json.
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { MAP_ORDER } from '../src/data/maps.ts';
-const [which = 'pine', secs = '60', port = '4173', extra = ''] = process.argv.slice(2);
-const S = Number(secs), file = 'docs/perf.json';
+import { loadavg } from 'node:os';
+import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
+import { newLevels, newSave, SAVE_KEY } from '../src/game/save.ts';
+import { NEUTRAL } from '../src/data/look.ts';
+import { RIDES } from '../src/data/gear.ts';
+import { sourceHash } from './checks/source-hash.ts';
+const [which = 'pine', secs = '60', port = '4173', preset = 'high'] = process.argv.slice(2);
+const S = Number(secs), file = 'docs/perf.json', src = sourceHash();
 const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 const power = execSync('pmset -g batt').toString().includes('AC Power') ? 'plugged in' : 'battery';
-const b = await chromium.launch({ channel: 'chrome', headless: false, args: ['--enable-unsafe-webgpu', '--start-maximized', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
-for (const map of which === 'all' ? MAP_ORDER : which.split(',')) {
-  const c = await b.newContext({ viewport: null }), p = await c.newPage(); const errs: string[] = [];
+const b = await chromium.launch({ channel: 'chrome', headless: false, args: ['--enable-unsafe-webgpu', '--start-maximized', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+for (const map of which === 'all' ? MAP_ORDER : which.split(',') as (typeof MAP_ORDER)[number][]) {
+  const s = newSave(); s.flags = { intro: true, tutorial: true, adult: true }; s.look = { ...NEUTRAL }; s.settings = { preset, autoPause: false, replay: false } as never; s.rides = RIDES.map((r) => r.id); const lv = newLevels(); for (const k in lv) (lv as unknown as Record<string, number>)[k] = 5;
+  s.boats = { ...s.boats, hydroplane: lv } as never; s.pick = { ...s.pick, map, ride: 'proboard', boat: 'hydroplane', hour: 5 } as never; s.clock = 5; for (let g = 1; g <= 8; g++) for (const m of MAP_ORDER) s.goals.push(`${m}${g}`);
+  const c = await b.newContext({ viewport: null }), p = await c.newPage(), errs: string[] = []; await p.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [SAVE_KEY, JSON.stringify(s)]);
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); }); p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(`http://localhost:${port}/?map=${map}&bot=strong&gear=end&${extra}`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 120000 }); await p.bringToFront(); await p.waitForTimeout(3000);
-  const r = await p.evaluate(async ([S]) => {
-    const tm = (window as any).__tm, g = tm.game; g.dayMinutes = Math.max(0.5, (S as number) / 60); g.hour = 5;
-    const late: { at: number; ms: number; hour: number; d: number; long: string }[] = [], dts: number[] = [], cpu: number[] = []; const longs: PerformanceEntry[] = [];
+  await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 120000 }); await p.bringToFront(); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
+  const load0 = loadavg()[0];
+  const r = await p.evaluate(async ([S, weathers]) => {
+    const tm = (window as any).__tm, a = tm.app, g = a.game, wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), pickOptions = a.options.bind(a); let n = 0; const used: string[] = [];
+    a.options = () => { const w = (weathers as string[])[n++ % (weathers as string[]).length]; used.push(w); return { ...pickOptions(), weather: w }; };
+    a.play({}); while (a.state !== 'run') await wait(50); g.dayMinutes = Math.max(0.5, (S as number) / 60); g.hour = 5; g.autopilot(true, 'strong'); await wait(2500);
+    const late: { at: number; ms: number; hour: number; d: number; weather: string; long: string }[] = [], dts: number[] = [], cpu: number[] = [], change: number[] = [], longs: PerformanceEntry[] = [];
     try { new PerformanceObserver((l) => longs.push(...l.getEntries())).observe({ entryTypes: ['longtask'] }); } catch { /* not supported */ }
-    let gpu: any = null; const t0 = performance.now(); let prev = 0, falls = 0;
+    const t0 = performance.now(), turn = Math.max(45, (S as number) / ((weathers as string[]).length * 2)) * 1000; let prev = 0, falls = 0, since = t0, quietUntil = 0, going = false, fellAt = 0;
+    const again = () => { if (going) return; going = true; const hour = g.hour; fellAt = 0; a.restart(true); (async () => { await wait(150); while (a.state !== 'run') await wait(20); g.hour = hour; g.autopilot(true, 'strong'); quietUntil = performance.now() + 600; since = performance.now(); going = false; })(); };
     await new Promise<void>((res) => { const f = (t: number) => {
-      if (prev) { const ms = t - prev; dts.push(ms); if (ms > 25) late.push({ at: +((t - t0) / 1000).toFixed(2), ms: +ms.toFixed(1), hour: +g.hour.toFixed(2), d: Math.round(g.sim.bd), long: longs.filter((e) => e.startTime + e.duration > prev - 40 && e.startTime < t).map((e) => e.duration.toFixed(0) + 'ms').join(',') }); }
-      prev = t; let c = 0; for (const k in g.cost) c += g.cost[k]; cpu.push(c);
-      if (g.sim.mode === 'fall' && g.sim.fallT > 2) { falls++; g.restart({ ...g.opts, seed: g.opts.seed + 1 }); g.autopilot(true, 'strong'); }
+      if (prev) { const ms = t - prev; if (a.state === 'run' && !going && t > quietUntil && !fellAt) { dts.push(ms); let c = 0; for (const k in g.cost) c += g.cost[k]; cpu.push(c); if (ms > 25) late.push({ at: +((t - t0) / 1000).toFixed(2), ms: +ms.toFixed(1), hour: +g.hour.toFixed(2), d: Math.round(g.sim.bd), weather: used[used.length - 1], long: longs.filter((e) => e.startTime + e.duration > prev - 40 && e.startTime < t).map((e) => e.duration.toFixed(0) + 'ms').join(',') }); } else change.push(ms); }
+      prev = t; if (g.sim.mode === 'fall' && !fellAt) { fellAt = t; falls++; } if ((fellAt && t - fellAt > 1500) || t - since > turn) again();
       if (t - t0 < (S as number) * 1000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
-    try { gpu = await tm.frame.gpuTimes?.(); } catch { /* optional */ }
-    const s = [...dts].sort((a, b) => a - b), q = (x: number) => +s[Math.floor(s.length * x)].toFixed(2), minute = (a: number[]) => a.filter((v) => v > 25).length;
-    const per = Math.round(dts.length / Math.max(1, (S as number) / 60));
-    return { frames: dts.length, fps: +(1000 * dts.length / dts.reduce((a, b) => a + b, 0)).toFixed(2), p50: q(0.5), p99: q(0.99), p999: q(0.999), max: +s.at(-1)!.toFixed(1), late: late.length, lateList: late.slice(0, 40), firstMinuteLate: minute(dts.slice(0, per)), lastMinuteLate: minute(dts.slice(-per)), cpuMs: +(cpu.reduce((a, b) => a + b, 0) / cpu.length).toFixed(2), cost: g.cost, gpu, falls, size: [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio] };
-  }, [S]);
-  all[map] = { ...r, seconds: S, power, errors: errs, when: new Date().toISOString(), commit: execSync('git rev-parse --short HEAD').toString().trim() };
-  console.log(`${map}: ${r.fps} fps, p99 ${r.p99} ms, worst ${r.max} ms, late frames ${r.late}/${r.frames}, cpu ${r.cpuMs} ms, ${r.size.join('x')}, ${power}, errors ${errs.length}`); if (r.late) console.log('  ' + r.lateList.slice(0, 8).map((l) => `${l.at}s ${l.ms}ms hour ${l.hour} d ${l.d} [${l.long}]`).join('\n  '));
-  await c.close();
+    const s = [...dts].sort((x, y) => x - y), q = (x: number) => +(s[Math.floor(s.length * x)] ?? 0).toFixed(2), sum = (x: number[]) => x.reduce((i, j) => i + j, 0), minute = (x: number[]) => x.filter((v) => v > 25).length, per = Math.round(dts.length / Math.max(1, (S as number) / 60));
+    return { frames: dts.length, fps: +(1000 * dts.length / sum(dts)).toFixed(2), p50: q(0.5), p99: q(0.99), p999: q(0.999), max: +(s.at(-1) ?? 0).toFixed(1), late: late.length, lateList: late.slice(0, 40), firstMinuteLate: minute(dts.slice(0, per)), lastMinuteLate: minute(dts.slice(-per)), cpuMs: +(sum(cpu) / cpu.length).toFixed(2), cost: g.cost, falls, runs: used.length, weathers: [...new Set(used)], betweenRuns: { frames: change.length, worst: +Math.max(0, ...change).toFixed(1) }, music: !a.dead && !!document.querySelector('audio') || undefined, preset: a.v?.preset, size: [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio] };
+  }, [S, MAPS[map].weather] as const);
+  all[map] = { ...r, asked: preset, seconds: S, power, load: [+load0.toFixed(1), +loadavg()[0].toFixed(1)], errors: errs, when: new Date().toISOString(), commit: execSync('git rev-parse --short HEAD').toString().trim(), source: src };
+  console.log(`${map}: ${r.fps} fps, p99 ${r.p99} ms, worst ${r.max} ms, late frames ${r.late}/${r.frames}, cpu ${r.cpuMs} ms, ${r.size.join('x')}, ${preset}, ${r.runs} runs in ${r.weathers.join(' and ')}, ${power}, load ${load0.toFixed(1)}, errors ${errs.length}`); if (r.late) console.log('  ' + r.lateList.slice(0, 8).map((l) => `${l.at}s ${l.ms}ms hour ${l.hour} d ${l.d} ${l.weather} [${l.long}]`).join('\n  '));
+  writeFileSync(file, JSON.stringify(all, null, 1)); await c.close();
 }
-await b.close(); writeFileSync(file, JSON.stringify(all, null, 1));
+await b.close();

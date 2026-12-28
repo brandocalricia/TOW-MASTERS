@@ -13,7 +13,7 @@ import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
 
 export const SAVE_VERSION = 4;
-export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
+export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken', /** which tab writes, see keeper.ts */ TAB_KEY = 'towmasters.tab';
 export type DriverId = 'earl' | 'randy' | 'nigel';
 export type Levels = Record<BoatStat, number>;
 export interface Mix { name: string; outfit: RiderLook['outfit'] }
@@ -28,6 +28,7 @@ export interface Save {
   records: Partial<Record<MapId, MapRecord>>;
   totals: { runs: number; time: number; distance: number; coins: number; saves: number; tricks: number; sigs: number; nears: number; perfects: number; rails: number; falls: number; night: number };
   recent: { map: MapId; ride: RideId }[]; clock: number;
+  /** hidden places found in Free Ride: known, but their first pay still waits for a real run */ owed: string[];
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
   music: MusicSave;
@@ -52,7 +53,7 @@ export function newSave(): Save {
     pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', boatskin: 'boatskin-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
-    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, sponsor: 0, mixes: [], fresh: [], flags: { tutorial: false, intro: false }, bench: null,
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, sponsor: 0, mixes: [], fresh: [], owed: [], flags: { tutorial: false, intro: false }, bench: null,
   };
 }
 
@@ -96,6 +97,8 @@ export function migrate(raw: any, steps = MIGRATIONS, to = SAVE_VERSION): any {
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, d: number, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, max) : d);
 const strs = (v: unknown, ok?: (s: string) => boolean): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 80 && (!ok || ok(x))))] : []);
+/** A saved rider. Its picture may only be one that is contained in the save itself: a save code from somebody else must not load anything. */
+const slotOf = (q: unknown): unknown => { if (!isObj(q) || !isObj(q.look)) return null; const img = typeof q.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.img) ? q.img : undefined; return img ? { look: q.look, img } : { look: q.look }; };
 /** Keeps every good field and replaces every damaged one, so one bad value never costs a player their progress. */
 export function repair(raw: any): Save {
   const n = newSave(), s = isObj(raw) ? raw : {};
@@ -118,11 +121,11 @@ export function repair(raw: any): Save {
   if (isObj(s.records)) for (const m of MAP_ORDER) { const r = s.records[m]; if (isObj(r)) n.records[m] = { score: num(r.score, 0), combo: num(r.combo, 0), air: num(r.air, 0), runs: num(r.runs, 0) }; }
   if (isObj(s.totals)) for (const k of Object.keys(n.totals) as (keyof Save['totals'])[]) n.totals[k] = num(s.totals[k], 0);
   if (Array.isArray(s.recent)) n.recent = s.recent.filter((r: any) => isObj(r) && mapOk(r.map) && rideOk(r.ride)).slice(0, 6);
-  n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12) : [];
+  n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12).map(slotOf) : [];
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
-  n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
+  n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.owed = strs(s.owed, (x) => n.areas.includes(x)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
   if (Array.isArray(s.mixes)) n.mixes = s.mixes.filter((m: any) => isObj(m) && isObj(m.outfit)).slice(0, MIX_MAX).map((m: any, i: number) => ({ name: (typeof m.name === 'string' && m.name.trim().slice(0, 24)) || `Mix ${i + 1}`, outfit: cleanLook({ ...NEUTRAL, outfit: m.outfit }).outfit }));
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
   if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) n.bench = { rung: s.bench.rung, name: LADDER[s.bench.rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use };
@@ -156,8 +159,10 @@ export function loadSave(st: Store): LoadResult {
   const b = read(BACKUP_KEY); if (b && typeof b === 'object') return { save: b, note: 'backup' };
   return { save: newSave(), note: a === 'newer' ? 'newer' : a === 'bad' ? 'reset' : 'new' };
 }
-/** Writes the save and moves the previous good one to the backup slot. Returns false when the browser refuses. */
+/** Writes the save and moves the previous good one to the backup slot. Returns false when the browser refuses. The save itself matters more than the backup, so a full storage costs the old copies first. */
 export function storeSave(st: Store, s: Save): boolean {
-  try { const old = st.getItem(SAVE_KEY); if (old) { let good = false; try { good = JSON.parse(old)?.v >= 1; } catch { /* damaged: keep the older backup */ } if (good) st.setItem(BACKUP_KEY, old); } st.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; }
+  const text = JSON.stringify(s); try { const old = st.getItem(SAVE_KEY); let good = false; if (old) try { good = JSON.parse(old)?.v >= 1; } catch { /* damaged: keep the older backup */ } if (old && good) st.setItem(BACKUP_KEY, old); } catch { /* no room for the backup */ }
+  const put = () => { try { st.setItem(SAVE_KEY, text); return st.getItem(SAVE_KEY) === text; } catch { return false; } }; if (put()) return true;
+  for (const k of [BROKEN_KEY, BACKUP_KEY]) { try { if (st.getItem(k) === null) continue; st.removeItem(k); } catch { return false; } if (put()) return true; } return false;
 }
 export function wipeSave(st: Store) { for (const k of [SAVE_KEY, BACKUP_KEY, BROKEN_KEY]) st.removeItem(k); }

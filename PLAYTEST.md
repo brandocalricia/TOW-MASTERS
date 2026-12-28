@@ -28,7 +28,7 @@ Every key can be changed in Settings. The Trick Book shows each trick with its e
 | 0 to 3 | Press Play as a new player and do the tutorial. Do not read anything first. | Did you land a trick within a minute? Was anything unclear? |
 | 3 to 6 | Ride Pine Hollow. Cut across the wake, let go of Space right at the top, spin, land. Fall on purpose once. | Does the jump come when you expect it? Is the fall funny? Is the restart fast enough? |
 | 6 to 8 | Buy something in the Garage, try on a few clothes (T keeps a piece on, X saves the mix), paint the boat, look at one trick in the Trick Book and press Try it. | Do the menus answer at once? Can you see and feel what you bought? Does the trick come when you do what the book says? |
-| 8 to 11 | Free Ride: change the time and the weather from the pause menu. Steer into a rail from the side. Restart three times. | Light, water, sun rays, night. Is the scenery complete from the first moment? Does the rail stop you? |
+| 8 to 11 | Free Ride: pick another weather before you start, and change the time from the pause menu. Steer into a rail from the side. Restart three times. | Light, water, sun rays, night. Is the scenery complete from the first moment? Does the rail stop you? |
 | 11 to 14 | Ride one more map and go for your best score. | Do you see dangers early enough? Do you want one more run? |
 | 14 to 15 | Press M, line up two songs you like. In the pause menu mute the driver, then turn off the subtitles. In Settings pick his language: Clean, Medium or Unhinged 18+. | Is the player easy? Any moment that should make a sound but does not? |
 

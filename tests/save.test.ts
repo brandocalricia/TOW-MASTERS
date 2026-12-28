@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NEUTRAL } from '../src/data/look.ts';
 import { TEST_LOOKS } from '../tools/rider/testLooks.ts';
-import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, type Store } from '../src/game/save.ts';
+import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, TAB_KEY, type Store } from '../src/game/save.ts';
+import { Keeper } from '../src/game/keeper.ts';
 
 const mem = (): Store & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
 const rich = () => { const s = newSave(); s.bucks = 1234; s.rides.push('kneeboard'); s.pick.ride = 'kneeboard'; s.goals.push('pine1'); s.book.fs360 = { n: 3, best: 500, paid: true }; s.look = { hair: 'Zoë ✂️' }; return s; };
@@ -52,4 +53,32 @@ test('version 2 saves: Roxy becomes Randy, and the clean-language switch becomes
 test('version 4: saved money still buys what it bought, whatever was owned', () => {
   const old = { slalom: 350, trickskis: 1500, kneeboard: 2400, piano: 24500, bowrider: 3000, hydroplane: 24000 } as Record<string, number>, all = [...RIDES, ...BOATS];
   for (const bucks of [0, 200, 900, 2600, 7000, 25000, 90000]) for (const owned of [['woodskis'], ['woodskis', 'slalom', 'trickskis', 'kneeboard']]) { const s: any = newSave(); s.v = 3; s.bucks = bucks; s.rides = owned; const n = repair(migrate(s)); assert.ok(n.bucks >= bucks); for (const id in old) if (!owned.includes(id) && old[id] <= bucks) assert.ok(n.bucks >= all.find((x) => x.id === id)!.price, `${id} with ${bucks}`); }
+});
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+test('pictures of saved riders may only be pictures inside the save', () => {
+  const s: any = rich(), look = { hair: 'x' }; s.slots = [{ look, img: PNG }, { look, img: 'https://example.com/a.png' }, { look, img: 'data:image/svg+xml;base64,AAAA' }, { look, img: 'data:text/html;base64,AAAA' }, { img: PNG }, null, 'x'];
+  assert.deepEqual(importCode(exportCode(s)).slots, [{ look, img: PNG }, { look }, { look }, { look }, null, null, null]);
+});
+/** A keeper whose waiting is done by hand. */
+const kept = (st: Store & { memory?: boolean }, id: string, s = rich()) => { const wait: (() => void)[] = [], log: string[] = [], k = new Keeper(st, { save: () => s, onRefused: () => log.push('refused'), onTaken: () => log.push('taken'), later: (f) => wait.push(f), idle: (f) => f() }, id); return { k, s, log, run: () => { for (const f of wait.splice(0)) f(); } }; };
+test('a change is written soon, several changes only once, and nothing is written in the moment of the change', () => {
+  const st = mem(); let writes = 0; const set = st.setItem; st.setItem = (k, v) => { if (k === SAVE_KEY) writes++; set(k, v); }; const a = kept(st, 'a'); a.k.claim();
+  a.s.bucks = 5; a.k.soon(); a.s.bucks = 6; a.k.soon(); a.k.soon(); assert.equal(writes, 0); a.run(); assert.equal(writes, 1); assert.equal(loadSave(st).save.bucks, 6); a.run(); assert.equal(writes, 1);
+  a.s.bucks = 7; a.k.soon(); assert.ok(a.k.now()); assert.equal(loadSave(st).save.bucks, 7); a.run(); assert.equal(writes, 2, 'written already'); a.s.bucks = 8; a.k.soon(); a.run(); assert.equal(loadSave(st).save.bucks, 8, 'the next change is written again');
+});
+test('a full or blocked storage is told once, and a save code that cannot be stored changes nothing', () => {
+  const st = mem(), set = st.setItem; let full = false; st.setItem = (k, v) => { if (full && k !== TAB_KEY) throw new Error('full'); set(k, v); }; const a = kept(st, 'a'); a.k.claim(); assert.ok(a.k.now()); full = true;
+  a.s.bucks = 99; assert.equal(a.k.now(), false); assert.equal(a.k.now(), false); assert.deepEqual(a.log, ['refused']); const other = rich(); other.bucks = 5; assert.equal(a.k.replace(other), false); assert.equal(a.k.shut, false); full = false; assert.ok(a.k.now(), 'it tries again'); assert.equal(loadSave(st).save.bucks, 99);
+  assert.ok(a.k.replace(other)); assert.equal(a.k.now(), false, 'the closing page must not write over it'); assert.equal(loadSave(st).save.bucks, 5);
+  const m = kept(Object.assign(mem(), { memory: true }), 'm'); m.k.now(); m.k.now(); assert.deepEqual(m.log, ['refused'], 'a storage that is only pretended'); assert.equal(m.k.replace(other), false);
+});
+test('a nearly full storage gives up the old copies before the progress', () => {
+  const st = mem(), s = rich(), set = st.setItem; storeSave(st, s); storeSave(st, s); st.setItem(BROKEN_KEY, 'x'.repeat(50)); const room = [...st.m.values()].reduce((n, v) => n + v.length, 0); st.setItem = (k, v) => { let n = v.length; for (const [q, w] of st.m) if (q !== k) n += w.length; if (n > room) throw new Error('full'); set(k, v); };
+  s.goals.push('coral1', 'coral2'); assert.ok(storeSave(st, s)); assert.deepEqual(loadSave(st).save.goals, s.goals);
+});
+test('two tabs: the newer one writes, the older one stops and never overwrites it', () => {
+  const st = mem(), a = kept(st, 'a'), b = kept(st, 'b'); a.k.claim(); a.s.bucks = 10; assert.ok(a.k.now()); b.k.claim(); b.s.bucks = 20; assert.ok(b.k.now());
+  a.s.bucks = 11; a.k.soon(); a.run(); assert.equal(a.k.now(), false); assert.deepEqual(a.log, ['taken']); assert.equal(loadSave(st).save.bucks, 20); assert.deepEqual(b.log, []); assert.equal(a.k.replace(rich()), false);
+  const c = kept(st, 'c'); c.k.claim(); assert.equal(b.k.check(), false); assert.ok(c.k.now(), 'the first tab, loaded again, takes it back');
 });

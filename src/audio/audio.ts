@@ -18,8 +18,8 @@ export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick
 export type DriverId = 'earl' | 'randy' | 'nigel';
 /** How the driver talks: 'clean' no swearing, 'medium' some, 'wild' the Unhinged set (adults only). */
 export type { Lang } from './director.ts';
-export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
-export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
+export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold' | 'squeaky' | 'posh';
+export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold', squeaky: 'Squeaky', posh: 'Posh' };
 export type { Track } from './playlist.ts';
 /** sim is optional; with it the driver can warn about hazards ahead and the engine knows the boat's real top speed. */
 export interface RunSound { map: string; boat: string; ride: string; driver: DriverId; riderVoice: string; best: number; sim?: Sim }
@@ -67,6 +67,8 @@ function shout(kind: string, chance = 1, gain = 1, delay = 0) {
 }
 let meeting: { s: AudioBufferSourceNode; g: GainNode } | null = null, lastMeet = '';
 const stopMeet = () => { if (meeting && core) { meeting.g.gain.setTargetAtTime(0, now(), 0.03); meeting.s.stop(now() + 0.15); meeting = null; } };
+let heard: { s: AudioBufferSourceNode; g: GainNode } | null = null, heardVoice = '', heardId = '', heardAt = -9, heardN = 0;
+const stopHeard = () => { if (heard && core) { heard.g.gain.setTargetAtTime(0, now(), 0.015); heard.s.stop(now() + 0.08); heard = null; } };
 const hush = () => { if (speech && core) { speech.g.gain.setTargetAtTime(0, now(), 0.03); try { speech.src.stop(now() + 0.15); } catch { /* over */ } speech = null; } };
 /** Ask the driver for a line on this subject. delay: seconds to wait, for timing the joke after the splash. */
 function talk(tag: LineTag, delay = 0, sure = false) {
@@ -221,6 +223,14 @@ export const audio = {
     else if (b === 'menu') { hold(0.25); play(UI.ok); } else if (b === 'rider') { hold(1); const v = run?.riderVoice ?? 'chill'; void loadRider(v).then(() => { const set = riderBufs[v]; if (set?.['cheer-1'] ?? Object.values(set ?? {})[0]) k.shot(set['cheer-1'] ?? Object.values(set)[0], { ...o, bus: b, gain: 1 }); }); }
     else if (b === 'driver') { if (speech && t < talkEnd) return; hold(4); const l = pick(dir.lines('perfect')), id = l.clean && dir.lang === 'clean' ? l.id + 'c' : l.id; void getPack(packOf(l, id)).then(async (p) => { const x = p && (await k.clip(p, id)); if (x) { hold(x.duration); k.shot(x, { ...o, bus: b, gain: 1 }); } }); }
     else if (b === 'music') { if (music.playing) return; hold(4); music.play(); setTimeout(() => music.pause(), 4000); /* already playing: the slider is heard at once */ } else { hold(1); play(UI.unlock); }
+  },
+  /** One cheer in a rider's voice, for the creator: call it when a voice is picked or only highlighted. The one before it stops; the click right after a highlight does not start it again. Works in menus and while paused. */
+  hearVoice(v: string): void {
+    const c = core, voice = v in RIDER_VOICE_NAMES ? v : 'chill'; if (!c?.live('rider') || (heardVoice === voice && now() - heardAt < 0.7)) return; heardVoice = voice; heardAt = now(); const mine = ++heardN; stopHeard();
+    void getPack('rider').then(async (p) => {
+      const ids = p ? Object.keys(p.idx).filter((x) => x.startsWith(`rider_${voice}-cheer-`) && x !== heardId) : []; if (!ids.length || mine !== heardN) return; heardId = pick(ids); const b = await c.clip(p!, heardId); if (!b || mine !== heardN) return;
+      const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.trial.rider); s.start(); heard = { s, g }; s.onended = () => { if (heard?.s === s) heard = null; };
+    });
   },
   /** A driver introduces himself with one short line at the chosen language level, also one who is not unlocked or loaded yet. Stops whoever was talking. For menus; works while paused. */
   meet(who: DriverId): void {

@@ -33,10 +33,27 @@ test('trick book entries follow the name on screen', () => {
   assert.ok(f.book.bs540 && f.book.indy && f.book.cork360 && f.book.pass2 && f.book.railspin); assert.ok(!f.book.fs360);
   assert.deepEqual(bookIds({ name: 'Switch Frontside 540', key: '', pts: 1, grade: '', air: air({ spin: 540, switched: true }), spot: '', extra: '' }), ['fs540']);
 });
+/** A real run: long enough and with a landed trick. */
+const ridden = (map: RunFacts['map'] = 'pine', score = 20000): RunFacts => { const f = facts(map, [air({ spin: 180 })], score); f.stats.time = 60; return f; };
 test('payout: lines add up, first tricks pay once, repeats pay less, a new map pays more', () => {
-  const s = newSave(), run = () => facts('pine', [air({ spin: 180 })], 20000); const a = finishRun(s, run()); assert.equal(a.total, a.lines.reduce((x, l) => x + l.amount, 0)); assert.equal(s.bucks, a.total); assert.ok(a.firstTricks.includes('bs180'));
+  const s = newSave(), run = () => ridden(); s.rides.push('slalom'); const a = finishRun(s, run()); assert.equal(a.total, a.lines.reduce((x, l) => x + l.amount, 0)); assert.equal(s.bucks, a.total); assert.ok(a.firstTricks.includes('bs180'));
   const pays = [0, 0, 0, 0].map(() => finishRun(s, run()).lines.filter((l) => l.kind !== 'goal').reduce((x, l) => x + l.amount, 0)); assert.ok(pays[3] < pays[0]); assert.ok(!finishRun(s, run()).firstTricks.length);
-  s.goals.push(...goalsOf('pine').map((g) => g.id)); const c = finishRun(s, facts('coral', [], 20000)); assert.ok(c.lines.some((l) => l.label === 'Change of scenery'));
+  s.goals.push(...goalsOf('pine').map((g) => g.id)); const c = finishRun(s, ridden('coral')); assert.ok(c.lines.some((l) => l.label === 'Change of scenery'));
+});
+test('a quick restart is not a run: it uses up no bonus, counts as no repeat and warms no hint', () => {
+  const s = newSave(), has = (p: ReturnType<typeof finishRun>, l: string) => p.lines.some((x) => x.label === l); s.rides.push('slalom'); s.goals = GOALS.slice(0, 16).map((g) => g.id);
+  const short = ridden('coral', 300); short.stats.time = 6; const none = facts('coral', [], 900); none.stats.time = 45;
+  for (const f of [short, none, short, none]) { const p = finishRun(s, f); for (const l of ['New map', 'Change of scenery', 'Different ride', 'Same run again']) assert.ok(!has(p, l), l); } assert.deepEqual(s.recent, []); assert.equal(s.records.coral, undefined);
+  assert.ok(has(finishRun(s, ridden('coral')), 'New map')); assert.equal(s.records.coral!.runs, 1); finishRun(s, short); assert.equal(s.records.coral!.runs, 1); assert.equal(s.records.coral!.score, 20000);
+  assert.ok(!has(finishRun(s, ridden('coral')), 'Same run again')); assert.ok(has(finishRun(s, ridden('coral')), 'Same run again'), 'the third real one in a row'); for (let i = 0; i < 3; i++) finishRun(s, { ...short, map: 'pine' }); assert.ok(has(finishRun(s, ridden('coral')), 'Same run again'), 'short runs elsewhere are no trick around it');
+});
+test('nobody is punished for repeating while there is nothing else to ride', () => {
+  const s = newSave(); for (let i = 0; i < 6; i++) assert.ok(!finishRun(s, ridden()).lines.some((l) => l.kind === 'cut')); s.rides.push('slalom'); assert.ok(finishRun(s, ridden()).lines.some((l) => l.kind === 'cut'));
+});
+test('Free Ride keeps what is found, and its first pay waits for a real run', () => {
+  const s = newSave(), area = MAPS.pine.areas[0], find = (free: boolean) => { const f = ridden(); f.free = free; f.stats.secrets = [area]; f.items = [2]; return f; }, line = (p: ReturnType<typeof finishRun>) => p.lines.find((l) => l.label === 'Hidden places')?.amount;
+  const p = finishRun(s, find(true)); assert.equal(p.total, 0); assert.equal(s.bucks, 0); assert.deepEqual(s.areas, [area]); assert.deepEqual(s.items.pine, [2]); assert.deepEqual(s.owed, [area]); finishRun(s, find(true)); assert.deepEqual(s.areas, [area]);
+  assert.equal(line(finishRun(s, find(false))), PAY.secretFirst); assert.deepEqual(s.owed, []); assert.equal(line(finishRun(s, find(false))), PAY.secretAgain); assert.deepEqual(s.areas, [area]);
 });
 test('ten times the score never pays ten times the money', () => assert.ok(10 ** PAY.power < 5));
 test('goals open maps, never money', () => {

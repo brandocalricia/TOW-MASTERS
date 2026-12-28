@@ -18,7 +18,8 @@ import { TrickDemo } from './trickdemo.ts';
 import { SoundLinks } from './soundlinks.ts';
 import type { DriverId } from './save.ts';
 import { audio, type Bus, type UiSound } from '../audio/audio.ts';
-import { loadSave, newSave, storeSave, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
+import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
+import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
 import { LADDER, Governor } from '../data/ladder.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
@@ -51,9 +52,9 @@ const DRIVER_NAME = { earl: 'Earl', randy: 'Randy', nigel: 'Captain Nigel' };
 export class App {
   state: State = 'boot'; save: Save; loaded: LoadResult['note']; v: Values; binds: Bindings; readonly ui: HTMLElement; readonly nav = new Nav(); readonly hud = new Hud(); readonly stage: Stage; readonly keys: Keys;
   readonly game: Game; readonly frame: any; readonly renderer: THREE.WebGPURenderer; private readonly guess: QualityName; private readonly store: Store; private stack: { make: Make; s: Screen; stage: boolean; name: string; last?: HTMLElement }[] = []; private wipeEl = h('div', { class: 'wipe' });
-  tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private saveT = 0; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
+  tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
-    this.renderer = renderer; this.ui = ui; this.store = store; const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
+    this.renderer = renderer; this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
     this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
@@ -61,8 +62,8 @@ export class App {
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
     window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('blur', () => { if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => this.masterVolume());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
+    window.addEventListener('blur', () => { this.stopCount(); if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.keeper.check(); this.masterVolume(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stopCount(); if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true)); window.addEventListener('storage', (e) => { if (e.key === TAB_KEY || e.key === null) this.keeper.check(); });
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
     let px = 0, py = 0, drag = false; ui.addEventListener('pointerdown', (e) => { if (this.stage.active && (e.target as HTMLElement).closest('.gap')) { drag = true; px = e.clientX; py = e.clientY; } }); window.addEventListener('pointermove', (e) => { if (!drag) return; this.stage.drags(true, e.clientX - px, e.clientY - py); px = e.clientX; py = e.clientY; }); window.addEventListener('pointerup', () => { drag = false; this.stage.drags(false); });
   }
@@ -83,11 +84,11 @@ export class App {
   /** The Trick Book's moving picture. */
   readonly demo: TrickDemo = new TrickDemo({ game: () => this.game, ride: () => this.save.pick.ride, swap: async (o) => { this.equip(); await this.swapGear(o); }, setHour: (h) => { this.game.hour = h; this.frame.setHour?.(h, true); } });
   private async loadMap(o: RunOptions, progress: (share: number, what: string) => void = IDLE) {
-    const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
+    const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; const none = !this.mapKey; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
     // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
-    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || !this.mapKey) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
+    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || none) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
     const t = progress === IDLE ? 0 : window.setInterval(step, 60);
-    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
+    try { const q = qualityFrom(this.v, this.auto); this.mapKey = ''; await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
   }
 
   // ---------- graphics on Automatic
@@ -119,12 +120,12 @@ export class App {
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
     if (this.testing || this.state !== 'menu') return null; this.testing = true; const g = this.game, look = { ...loadout }; let r: BenchResult | null = null;
     try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[3].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
-    Object.assign(loadout, look); this.quality = ''; g.bot = null; await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; return r;
+    Object.assign(loadout, look); this.quality = ''; g.bot = null; try { await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; } catch (e) { this.testing = false; await this.safely(() => Promise.reject(e), () => this.toMenu()); } return r;
   }
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
   // ---------- screens. Never more than two deep under the main menu.
-  private mount(make: Make, stage: boolean, name = '') { dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
+  private mount(make: Make, stage: boolean, name = '') { if (this.keeper.taken) make = S.otherTab; dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
   /** Replaces everything on screen. */
   show(make: Make, stage = false) { this.clear(); if (stage) this.stage.open(); this.mount(make, stage); }
   /** Opens a page over the current one. `name` is the button to return to. */
@@ -158,7 +159,7 @@ export class App {
   peek(r: DOMRect | null, mini = false) { const c = this.renderer.domElement.style; if (!r) { c.transform = ''; return; } c.transformOrigin = '0 0'; c.transform = mini ? `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})` : `translateX(${Math.round(r.left + r.width / 2 - innerWidth / 2)}px)`; }
 
   // ---------- runs
-  play(kind: RunKind = {}) { if (this.busy) return; this.cover(() => this.begin(kind)); }
+  play(kind: RunKind = {}) { if (this.busy) return; this.cover(() => this.safely(() => this.begin(kind), () => this.play(kind))); }
   /** The seed of the run after this one, known early so its land can be built ahead. */
   private seed = 1 + Math.floor(Math.random() * 1e6); private land() { return this.game.modules.find((m) => m.name === 'land')?.m as unknown as { whole: boolean; hurry: boolean; prepared(seed: number): boolean; prepare(seed: number): void } | undefined; }
   /** Whoever starts again within the first seconds rides the same course once more: its land still stands, the next one is not built yet. */
@@ -175,6 +176,17 @@ export class App {
     if (p.hour !== null) { s.clock = p.hour; p.hour = null; }
     return { map: p.map, seed: this.nextSeed(p.map), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock };
   }
+  /** Which change of the world is the newest. An older one that finishes late must not touch the state. */
+  private turnNo = 0; private moving: Promise<void> = Promise.resolve();
+  /** A part of the world did not arrive, for example because the connection broke. Nothing hangs: the player tries again or goes back. */
+  private async safely(change: () => Promise<void>, again: () => void) {
+    const n = ++this.turnNo; await this.moving; if (n !== this.turnNo) return;
+    try { await change(); this.failures = 0; } catch (e) {
+      console.warn('the world could not be loaded', e); this.failures++; this.ui.querySelectorAll('.load').forEach((x) => x.remove()); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.game.bot = null; this.game.paused = false; this.keys.enabled = false; this.hud.root.style.display = 'none'; audio.stopRun(); audio.setPaused(false);
+      this.show(S.failed(() => { if (this.failures > 2) location.reload(); else again(); }, () => this.toMenu()));
+    }
+  }
+  private failures = 0;
   private async begin(kind: RunKind) {
     this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
     this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.demo.close(); await this.settleQuality(); this.equip(); let o = this.options(); const g = this.game;
@@ -196,14 +208,14 @@ export class App {
   }
   private startRun() {
     const g = this.game, p = this.save.pick; this.payout = null; this.paid = []; this.extras = []; this.found = []; this.ending = false; this.recordSaid = false; this.openAt = MAP_ORDER.filter((m) => mapOpen(this.save, m)); this.tracker = new FactTracker(g.score, { map: g.opts.map, ride: p.ride, boat: p.boat, hour: g.hour, free: !!this.run.free });
-    this.guide.start(this.run.free ? [] : goalsOf(p.map), this.save, this.tracker.f, this.binds); g.paused = false; g.timeScale = Number(this.v.speed); this.hud.reset(); this.hud.teach(); dropPopup(); this.hud.root.style.display = ''; this.keys.clear(); this.keys.enabled = true; this.nav.close(); this.state = 'run'; this.camera();
+    this.guide.start(this.run.free ? [] : goalsOf(p.map), this.save, this.tracker.f, this.binds); g.paused = false; g.timeScale = Number(this.v.speed); this.hud.reset(); this.hud.teach(); dropPopup(); this.hud.root.style.display = ''; this.hud.root.style.opacity = String(this.v.hudOpacity); /* pausing hides it, and a run can start from there */ this.keys.clear(); this.keys.enabled = true; this.nav.close(); this.state = 'run'; this.camera();
     audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: VOICE[loadout.look?.voice ?? 'v3'] ?? 'chill', ...{ sim: g.sim }, best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
     this.tut = null; if (this.run.tutorial) { const t = (this.tut = new Tutorial(this.hud, this.binds)); t.mult = () => g.score.mult; t.onStep = () => audio.cue('tutorialstep'); t.done = () => { audio.cue('tutorialdone'); this.save.flags.tutorial = true; this.persist(); this.tut = null; this.hud.message('You are ready', 'Now ride for real.'); this.play({}); }; t.start(); }
     if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, ...keyText(t.tip, this.binds))); }
-    if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
+    if (this.keeper.taken) { this.sleep(); return; } if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(() => this.safely(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...demoGear(this.save.pick.ride) } : o); await this.whole(); this.startRun(); }, () => this.play(this.run))); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -212,13 +224,15 @@ export class App {
   pause(make: Make = S.pause) { if (this.state !== 'run') return; this.state = 'paused'; this.game.paused = true; this.keys.clear(); audio.setPaused(true); this.hud.root.style.opacity = '.0'; this.over(make); }
   resume(counted = false) {
     if (this.state !== 'paused') return; if (this.demo.on) { void this.demo.close().then(() => this.resume(counted)); return; } const n = counted ? 0 : Number(this.v.countIn); if (n) { this.clear(); this.hud.root.style.opacity = String(this.v.hudOpacity); this.count(n); return; } if (!counted) this.clear(); this.state = 'run'; this.game.paused = false; this.game.timeScale = Number(this.v.speed); this.keys.clear(); this.keys.enabled = true; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); }
+  /** Looked away while it counted: back to the pause menu, so nobody rides unseen. */
+  private stopCount() { const e = this.ui.querySelector('.countin'); if (!e || this.state !== 'paused') return; e.remove(); this.hud.root.style.opacity = '0'; this.over(S.pause); }
   /** 3, 2, 1 over the standing game. */
-  private count(n: number) { const e = h('div', { class: 'countin' }, String(n)); this.ui.append(e); const step = () => { if (this.state !== 'paused' || this.stack.length) { e.remove(); return; } if (--n < 1) { e.remove(); audio.cue('go'); this.resume(true); return; } e.textContent = String(n); audio.cue('countdown'); setTimeout(step, 700); }; audio.cue('countdown'); setTimeout(step, 700); }
+  private count(n: number) { const e = h('div', { class: 'countin' }, String(n)); this.ui.append(e); const step = () => { if (!e.isConnected || this.state !== 'paused' || this.stack.length) { e.remove(); return; } if (--n < 1) { e.remove(); audio.cue('go'); this.resume(true); return; } e.textContent = String(n); audio.cue('countdown'); setTimeout(step, 700); }; audio.cue('countdown'); setTimeout(step, 700); }
   /** Leaves the run. Banked points are paid; an open combo is banked too. */
-  quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
+  quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; audio.setPaused(false); if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
   /** From the pause menu straight into practising a trick. */
   quitTo(kind: RunKind) { if (this.demo.on) { void this.demo.close().then(() => this.quitTo(kind)); return; } this.settle(); this.game.paused = false; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); this.play(kind); }
-  toMenu(to: Make = S.menu) { this.persist(); this.cover(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'loading'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } await this.whole(); this.state = 'menu'; this.game.autopilot(true, 'strong'); this.show(to); }); }
+  toMenu(to: Make = S.menu) { this.persist(); this.cover(() => this.safely(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'loading'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); if (this.mapKey) await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); else { const l = S.loading(this, o.map); this.ui.append(l.el); await this.loadMap(this.failures > 1 ? { ...o, map: 'pine', weather: MAPS.pine.weather[0] } : o, l.set); l.el.remove(); } } await this.whole(); this.state = 'menu'; this.game.autopilot(true, 'strong'); this.show(to); }, () => this.toMenu(to))); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
   private skipKey(e: KeyboardEvent) {
@@ -232,7 +246,7 @@ export class App {
   mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
   /** Clean language passes over songs with swearing. One that is on right now stops too, and a paused one does not come back. */
   private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (on !== was) p.respread(); if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
-  private masterVolume() { audio.setVolume('master', this.muted ? 0 : Number(this.v['v.master'])); }
+  private masterVolume() { audio.setVolume('master', this.muted || this.keeper.taken ? 0 : Number(this.v['v.master'])); }
   /** The music keys work while riding and in every menu. */
   private songKey(a: string) {
     const M = audio.music, top = this.top?.name;
@@ -288,17 +302,25 @@ export class App {
     g.frame(raw); const v = g.view;
     if (this.state === 'run') { this.govern(raw); this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); this.links.tick(g, this.frame.sky?.dn, v.dt); this.guide.tick(g.sim, v.dt); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
-    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.state = 'loading'; g.restart({ ...this.attractOptions(), hour: g.hour }); void this.whole().then(() => { this.state = 'menu'; g.autopilot(true, 'strong'); }); } }
-    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
+    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.newCourse(); } }
+    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v);
   }
+  /** The demo ride behind the menu came to its end and starts on a new course. Whoever presses Play meanwhile wins: that change waits for this one and then sets the state alone. */
+  private newCourse() { const n = ++this.turnNo; this.state = 'loading'; this.game.restart({ ...this.attractOptions(), hour: this.game.hour }); this.moving = this.whole(IDLE).then(() => { if (n === this.turnNo && this.state === 'loading') { this.state = 'menu'; this.game.autopilot(true, 'strong'); } }, (e) => { console.warn(e); if (n === this.turnNo) this.state = 'menu'; }); }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 
   // ---------- settings and save
-  private dirty = false;
-  persist(now = false) { this.dirty = true; if (!now) { this.saveT ||= window.setTimeout(() => { this.saveT = 0; if (this.dirty) (window.requestIdleCallback ?? setTimeout)(() => { if (this.dirty) this.persist(true); }); }, 500); return; } clearTimeout(this.saveT); this.saveT = 0; this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; if (this.wiped) return; storeSave(this.store, this.save); this.dirty = false; }
-  private wiped = false;
-  wipeAll() { this.wiped = true; wipeSave(this.store); location.reload(); }
-  replaceSave(s: Save) { this.save = s; storeSave(this.store, s); this.wiped = true; location.reload(); }
+  /** Something changed. It is written within a second, or at once when it must not get lost. */
+  persist(now = false) { if (now) this.keeper.now(); else this.keeper.soon(); }
+  private keeper: Keeper;
+  private packed(): Save { this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; return this.save; }
+  /** The browser keeps nothing. Said once, as soon as nobody is riding. */
+  private refused() { const ask = () => { if (this.keeper.taken) return; if ((this.state === 'menu' || this.state === 'results') && this.stack.length && this.top?.name !== 'title' && !this.top?.el.classList.contains('dialog')) this.over(S.notKept); else setTimeout(ask, 700); }; ask(); }
+  /** Another tab took over: this one stops and writes nothing any more. */
+  private sleep() { this.keys.clear(); this.keys.enabled = false; this.game.paused = true; this.covered = true; audio.setPaused(true); this.masterVolume(); this.hud.root.style.display = 'none'; this.show(S.otherTab); }
+  wipeAll() { this.keeper.shut = true; wipeSave(this.store); location.reload(); }
+  /** False: the browser could not store it, and the old save is still in place. */
+  replaceSave(s: Save): boolean { if (!this.keeper.replace(s)) return false; location.reload(); return true; }
   set(id: string, value: boolean | number | string) {
     if (id === 'lang' && value === 'wild' && !this.save.flags.adult) { // asked once
       this.over(S.ask('Adults only', 'Unhinged drivers swear nonstop and tell filthy jokes. Only turn this on if you are 18 or older.', 'I am 18 or older', () => { this.save.flags.adult = true; this.back(); this.set('lang', 'wild'); window.dispatchEvent(new Event('tm-lang')); })); return;
@@ -352,8 +374,9 @@ export class App {
   private hint(s: UiSound) { const t = window.event?.timeStamp ?? performance.now(); setTimeout(() => { if (this.said < t) audio.ui(s); }, 0); }
   get night() { return isNight(this.game.hour); }
 }
-/** The creator offers six voices, the recordings have four. */
-const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'bright', v6: 'bold' };
+/** The voices of the creator and their recordings. */
+const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'squeaky', v6: 'posh' };
+addEventListener('tm-voice', (e) => audio.hearVoice(VOICE[(e as CustomEvent<string>).detail])); // picked or only highlighted in the creator
 const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((e) => [e.id, e.name]));
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */

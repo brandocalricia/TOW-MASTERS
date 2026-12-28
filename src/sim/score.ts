@@ -44,28 +44,38 @@ export class Scorer {
   banked: number[] = []; lost = 0;
   s: RunStats = { score: 0, bestCombo: 0, bestTrick: '', bestTrickPts: 0, longestAir: 0, coins: 0, tricks: 0, perfects: 0, nears: 0, items: 0, rails: 0, surfaceTime: 0, railTime: 0, spins: 0, flips: 0, grabs: 0, sigs: 0, saves: 0, distance: 0, time: 0, maxMult: 0, secrets: [], shows: [], topSpeed: 0, passes: 0, switchTricks: 0, longestJump: 0, kinds: 0 };
   readonly rideBonus: number;
+  /** 2 while the score boost runs, else 1. */
+  boost = 1;
+  /** The part of the combo earned without the boost. It is doubled if the combo is banked while the boost runs, so nothing is ever doubled twice. */
+  private plain = 0;
+  /** What the combo would bring right now, before its multiplier. */
+  get worth() { return this.combo + (this.boost > 1 ? this.plain : 0); }
+  private see(sim: Sim) { this.boost = sim.power === 'boost' ? 2 : 1; }
+  /** Points that go straight to the score. */
+  private pay(n: number) { this.s.score += n * this.boost; }
   constructor(rideBonus = 1) { this.rideBonus = rideBonus; }
 
   private add(name: string, key: string, base: number, grade: string, air: AirTrick | null, spot: string, extra = '') {
     const n = this.counts.get(key) ?? 0; this.counts.set(key, n + 1);
-    const pts = Math.round(base * REPEAT[Math.min(3, n)] * this.rideBonus);
-    this.combo += pts; this.mult++; this.hold = 1.5; this.last = name; this.lastPts = pts; this.lastGrade = grade; this.lastT = this.s.time; this.comboNames.push(name);
+    const pts = Math.round(base * REPEAT[Math.min(3, n)] * this.rideBonus) * this.boost;
+    this.combo += pts; if (this.boost === 1) this.plain += pts; this.mult++; this.hold = 1.5; this.last = name; this.lastPts = pts; this.lastGrade = grade; this.lastT = this.s.time; this.comboNames.push(name);
     this.s.tricks++; this.s.maxMult = Math.max(this.s.maxMult, this.mult); this.s.kinds = this.counts.size;
     if (pts > this.s.bestTrickPts) { this.s.bestTrickPts = pts; this.s.bestTrick = name; }
     this.done.push({ name, key, pts, grade, air, spot, extra });
   }
   private bank() {
-    if (this.mult > 0) { const v = Math.round(this.combo * this.mult); this.s.score += v; this.s.bestCombo = Math.max(this.s.bestCombo, v); this.banked.push(v); }
+    if (this.mult > 0) { const v = Math.round(this.worth * this.mult); this.s.score += v; this.s.bestCombo = Math.max(this.s.bestCombo, v); this.banked.push(v); }
     this.clear();
   }
-  private clear() { this.combo = 0; this.mult = 0; this.hold = 0; this.comboNames = []; }
+  private clear() { this.combo = this.plain = 0; this.mult = 0; this.hold = 0; this.comboNames = []; }
 
   handle(e: SimEvent, sim: Sim) {
     const s = this.s, speedBonus = 1 + Math.max(0, sim.speed - 10) * 0.022;
+    this.see(sim);
     switch (e.t) {
       case 'land': {
         const a = e.trick; s.longestAir = Math.max(s.longestAir, a.air); s.longestJump = Math.max(s.longestJump, a.dist);
-        if (a.grade === 'sketchy') { this.lost = Math.round(this.combo * this.mult); this.clear(); this.lastGrade = 'sketchy'; this.lastT = s.time; return; }
+        if (a.grade === 'sketchy') { this.lost = Math.round(this.worth * this.mult); this.clear(); this.lastGrade = 'sketchy'; this.lastT = s.time; return; }
         if (a.grade === 'perfect') s.perfects++;
         const name = trickName(a);
         if (!name) return;
@@ -75,19 +85,19 @@ export class Scorer {
         break;
       }
       case 'surface': s.surfaceTime += e.time; this.add(SURFACE[e.id].name, e.id, (SURFACE[e.id].pts + Math.min(e.time, 3) * 90) * speedBonus, 'clean', null, e.spot, e.id); break;
-      case 'railoff': s.railTime += e.time; if (e.fell) { this.lost = Math.round(this.combo * this.mult); this.clear(); break; } if (e.time > 0.15) { s.rails++; this.add('Rail Slide', 'rail', (RAIL_PTS + e.time * 170) * speedBonus, 'clean', null, e.spot, 'rail'); } break;
-      case 'near': s.nears++; if (this.mult) { this.combo += 40; this.hold = Math.max(this.hold, 0.8); } else s.score += 40; break;
+      case 'railoff': s.railTime += e.time; if (e.fell) { this.lost = Math.round(this.worth * this.mult); this.clear(); break; } if (e.time > 0.15) { s.rails++; this.add('Rail Slide', 'rail', (RAIL_PTS + e.time * 170) * speedBonus, 'clean', null, e.spot, 'rail'); } break;
+      case 'near': s.nears++; if (this.mult) { this.combo += 40 * this.boost; if (this.boost === 1) this.plain += 40; this.hold = Math.max(this.hold, 0.8); } else this.pay(40); break;
       case 'coin': s.coins += e.n; break;
       case 'item': if (!this.itemSet.has(e.variant)) { this.itemSet.add(e.variant); s.items = this.itemSet.size; } break;
-      case 'secret': if (!s.secrets.includes(e.area)) s.secrets.push(e.area); s.score += 2500; break;
+      case 'secret': if (!s.secrets.includes(e.area)) s.secrets.push(e.area); this.pay(2500); break;
       case 'show': if (!s.shows.includes(e.id)) s.shows.push(e.id); break;
       case 'saved': s.saves++; break;
-      case 'smash': s.score += 150; break;
-      case 'fall': this.lost = Math.round(this.combo * this.mult); this.clear(); break;
+      case 'smash': this.pay(150); break;
+      case 'fall': this.lost = Math.round(this.worth * this.mult); this.clear(); break;
     }
   }
   tick(sim: Sim, dt: number) {
-    this.s.time += dt; this.s.distance = sim.distance; this.s.topSpeed = sim.topSpeed;
+    this.s.time += dt; this.s.distance = sim.distance; this.s.topSpeed = sim.topSpeed; this.see(sim);
     if (this.mult === 0) return;
     // Air, rails and surface tricks keep the combo alive. Clean riding counts it down and banks it.
     if (sim.mode === 'water' && !sim.surface) { this.hold -= dt; if (this.hold <= 0) this.bank(); }

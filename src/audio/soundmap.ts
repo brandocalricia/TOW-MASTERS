@@ -98,7 +98,7 @@ export const RAILS: Record<RailSkin | 'monster', Rail> = {
 /** on = picked up, off = runs out. */
 export const POWERS: Record<PowerId, { on: Moment; off: Moment }> = {
   magnet: { on: M('Coin magnet starts', 'a clank and a hum of small coins', L('clip', 0.8, { r: 0.8 }), L('coinsFloor', 0.45, { d: 0.12, dur: 1.2 })), off: M('Coin magnet ends', 'one coin drops', L('coinCup', 0.45)) },
-  boost: { on: M('Super pop starts', 'something ignites', L('fireWhoosh', 0.9), L('rocket', 0.35, { dur: 1.4 })), off: M('Super pop ends', 'it fizzles out', L('sizzle', 0.5, { dur: 1.2 })) },
+  boost: { on: M('Score boost starts', 'something ignites', L('fireWhoosh', 0.9), L('rocket', 0.35, { dur: 1.4 })), off: M('Score boost ends', 'it fizzles out', L('sizzle', 0.5, { dur: 1.2 })) },
   slowmo: { on: M('Slow motion pick-up starts', 'a tape machine slows; music and world go dull', L('tapeStop', 0.8), L('suck', 0.5)), off: M('Slow motion pick-up ends', 'the tape comes back up to speed', L('scratch1', 0.5), L('whoosh2', 0.4, { d: 0.05 })) },
   shield: { on: M('Shield bubble appears', 'a big soft bubble', L('mouthPop', 0.8, { r: 0.6 }), L('plop2', 0.5, { r: 0.7, d: 0.05 })), off: none('Shield bubble used up', 'the shield event already bursts it') },
 };

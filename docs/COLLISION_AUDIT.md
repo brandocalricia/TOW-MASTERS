@@ -2,7 +2,7 @@
 
 **Status: done, 28 Dec 2026. All 23 issues fixed, with small leftovers listed at the end.** Tools: `npm run collide` runs everything (about a minute), `node tools/bots/collide.ts [-v] [ramp|rail|solid|world]` drives every pair, `node tools/bots/shapes.ts [-v]` compares colliders with the drawn models, `tools/bots/cost.ts` measures a step.
 
-## The request, word for word
+## The request
 > Audit and fix the collision physics across the ENTIRE game: every vehicle, rider, mode, map, obstacle, and surface. I've seen clipping through rails and ramps when jumping onto them, but treat those as examples and assume there are more problems I haven't noticed.
 >
 > 1. Inventory: go through the code and list every vehicle and every object or surface that can collide, and how each combination should interact.

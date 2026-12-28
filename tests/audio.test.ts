@@ -39,7 +39,7 @@ test('the three levels: wild uses the unhinged lines, falls back to medium, and 
   d.addWild(WILD_LINES.filter((l) => l.tag !== 'goal')); assert.ok(d.ask('fall:solid', 1000, true)!.line.part); assert.equal(d.ask('goal', 2000, true)!.line.part, undefined, 'no wild line for this tag: medium');
   for (const lang of ['clean', 'medium'] as const) { d.lang = lang; for (let t = 3000; t < 30000; t += 40) { const p = d.ask('fall:solid', t + (lang === 'clean' ? 0 : 1e5)); if (p) assert.equal(p.line.part, undefined); } }
 });
-test('rider voices have every kind of shout', () => { const idx = Object.keys(json('public/voice/rider.json')); for (const v of ['chill', 'gruff', 'bright', 'bold']) for (const k of ['pop', 'cheer', 'big', 'panic', 'scream', 'hit', 'up']) assert.ok(idx.filter((x) => x.startsWith(`rider_${v}-${k}-`)).length >= (k === 'scream' ? 1 : 2), `${v} ${k}`); });
+test('rider voices have every kind of shout', () => { const idx = Object.keys(json('public/voice/rider.json')); for (const v of ['chill', 'gruff', 'bright', 'bold', 'squeaky', 'posh']) for (const k of ['pop', 'cheer', 'big', 'panic', 'scream', 'hit', 'up']) assert.ok(idx.filter((x) => x.startsWith(`rider_${v}-${k}-`)).length >= (k === 'scream' ? 1 : 2), `${v} ${k}`); });
 
 /** Three hours of a busy player: random events every second or so. */
 function ride(d: Director, hours = 3, seed = 5) {
