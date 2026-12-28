@@ -61,7 +61,7 @@ m.add('base', bill(hd.z - .1, .24, .72, .5, .16, OR, True), bill(hd.z - .24, .13
 for sx in (-1, 1):
     d = V((sx * .47, .8, .3)).normalized(); q = bh.ray_cast(hd + d * 3, -d); p, nn = q[0], q[1]
     e = ball(.2, 26, 16, 'gel', '#fbfaf4', (0, 0, -.03), (.92, 1.12, .5)); e.add(ball(.118, 22, 12, 'gel', '#0a0a0c', (0, -.0, .035), (.92, 1.1, .38)), ball(.034, 10, 7, 'gel', '#ffffff', (.045, .06, .07), (1, 1, .5))); m.add('base', e.aim(nn).move(*p))
-    m.add('base', tube([p + nn * .1 + V((sx * a * .19, 0, .27 + .05 * (1 - a * a) + (.05 * a if sx > 0 else 0))) - V((0, abs(a) * .05, 0)) for a in (-1, -.5, 0, .5, 1)], [.012, .03, .036, .03, .012], 9, mat='gel', col='#6b3a12'))
+    m.add('base', tube([(lambda u: bh.ray_cast(hd + u * 3, -u)[0] + u * .03)((p + V((sx * a * .19, 0, .27 + .05 * (1 - a * a) + (.05 * a if sx > 0 else 0))) - hd).normalized()) for a in (-1, -.5, 0, .5, 1)], [.012, .03, .036, .03, .012], 9, mat='gel', col='#6b3a12'))
     if sx > 0:
         mo = torus(.235, .024, 40, 10, mat='steel', col=BR).aim(nn).move(*(p + nn * .11)); m.add('base', mo); c0 = p + nn * .11 + V((.17, 0, -.17)); m.add('base', tube(spline([tuple(c0), (.92, 2.1, 2.05), (.98, 1.9, 1.75), (.9, 1.95, 1.52)], 24), .012, 6, mat='steel', col=BR))
 # top hat, tipped

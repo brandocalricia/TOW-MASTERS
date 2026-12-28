@@ -43,7 +43,9 @@ def topside(m, h, S, coam, crown=.05, deck=('gel', WHITE), lip=('gel', WHITE), l
         def wide(y, z): h = bv.ray_cast(V((4, y, z)), V((-1, 0, 0))); return h[0].x if h[0] else 0
         top, y1 = q[-1].y, q[-1].y
         while y1 > cy + .2 and wide(y1, q[-1].z) < .17: y1 -= .01
-        k_ = (y1 - cy) / max(1e-6, top - cy); r = [V((p.x, cy + (p.y - cy) * k_ if p.y > cy else p.y, p.z)) for p in q]; return [V((min(p.x, max(0, (wide(p.y, p.z) or 9) - .035)), p.y, p.z)) for p in r]
+        k_ = (y1 - cy) / max(1e-6, top - cy); r = [V((p.x, cy + (p.y - cy) * k_ if p.y > cy else p.y, p.z)) for p in q]; r = [V((min(p.x, max(0, (wide(p.y, p.z) or 9) - .035)), p.y, p.z)) for p in r]
+        def under(p): h = bv.ray_cast(V((p.x + .002, p.y, -3)), V((0, 0, 1))); return h[0].z if h[0] else -9
+        return [V((p.x, p.y, max(p.z, under(p) + .03))) for p in r]
     dn = [[V((max(0, p.x - .025 - slope * t), lerp(p.y, cy, .015 + .04 * t), lerp(p.z, zf, t))) for p in C] for t in (.02, .3, .6, .9, 1)]; dn = dn[:1] + [inside(q) for q in dn[1:]]
     m.add('base', rings([ring(C), ring(l1), ring(l2)] + [ring(q) for q in dn], [lip, lip] + [liner] * 5, 'in', c=(0, cy, zf + .5)), floor(dn[-1], 10, mat=floormat[0], col=floormat[1]))
     lid(m, [p + V((0, 0, .004)) for p in C])
