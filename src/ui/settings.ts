@@ -1,0 +1,61 @@
+// Settings, built from src/data/settings.ts. Everything applies at once and saves itself.
+import { h, type Kid } from './dom.ts';
+import { btn, foot, slider } from './controls.ts';
+import { Hud, HUD_PARTS } from './hud.ts';
+import { ask } from './screens.ts';
+import type { App } from '../game/app.ts';
+import type { Screen } from './nav.ts';
+import { SECTIONS, SETTINGS, type SectionId, type Setting } from '../data/settings.ts';
+import { keyLabel } from '../game/input.ts';
+import { exportCode, importCode } from '../game/save.ts';
+import type { Action } from '../data/tricks.ts';
+
+const KEYS: [string, [Action, string, string][]][] = [
+  ['Riding', [['left', 'Left', 'Cut left on the water, spin left in the air.'], ['right', 'Right', 'Cut right on the water, spin right in the air.'], ['fwd', 'Forward', 'Lean in on the water, front flip in the air.'], ['back', 'Back', 'Brake on the water, back flip in the air.'], ['jump', 'Jump', 'Hold to load up, let go to pop.']]],
+  ['Tricks', [['gUp', 'Nose', 'Nose press on the water, nosegrab in the air.'], ['gDown', 'Tail', 'Tail press on the water, tailgrab in the air.'], ['gLeft', 'Left hand', 'Left butter on the water, melon in the air.'], ['gRight', 'Right hand', 'Right butter on the water, indy in the air.'], ['alt', 'Switch and pass', 'Switch stance on the water, handle pass during a spin.'], ['sig', 'Signature', 'Signature trick in the air when Flow is full.']]],
+  ['Other', [['restart', 'Restart', 'Starts the run again at once.'], ['pause', 'Pause', 'Stops the game. Esc always works in menus.'], ['music', 'Next song', 'Skips to the next track.'], ['camera', 'Camera', 'Closer, normal or further away.']]],
+];
+let sec: SectionId = 'graphics';
+export function settings(a: App): Screen {
+  const el = h('div', { class: 'page settings scrim' }), vals = h('div', { class: 'scroll', style: 'flex:1' }), help = h('div', { class: 'help' }), secs = h('div', { class: 'secs tm-panel' });
+  const say = (t: string) => { help.textContent = t; };
+  const row = (id: string, name: string, about: string, ctl: Kid, click: () => void, adjust?: (n: number) => void) => { const b = h('button', { class: 'row', 'data-set': id, 'data-adjust': adjust ? 1 : undefined, onfocus: () => say(about), onclick: click }, h('b', { class: 'grow' }, name), h('span', { class: 'ctl' }, ctl)); if (adjust) b.addEventListener('adjust', (e) => adjust((e as CustomEvent).detail)); return b; };
+  const one = (s: Setting): HTMLElement => {
+    if (s.type === 'toggle') { const sw = h('span', { class: 'switch' + (a.v[s.id] ? ' on' : '') }), n = h('span', { class: 'n' }, a.v[s.id] ? 'On' : 'Off'), flip = () => { a.set(s.id, !a.v[s.id]); sw.className = 'switch' + (a.v[s.id] ? ' on' : ''); n.textContent = a.v[s.id] ? 'On' : 'Off'; link(s); }; return row(s.id, s.name, s.help, [n, sw], flip, flip); }
+    if (s.type === 'range') { const n = h('span', { class: 'n' }, s.show(Number(a.v[s.id]))), sl = slider(() => Number(a.v[s.id]), (v) => { a.set(s.id, v); n.textContent = s.show(v); link(s); }, s.min, s.max, s.step); return row(s.id, s.name, s.help, [sl.el, n], () => {}, (d) => sl.by(d)); }
+    const v = h('span', { class: 'v' }, s.options.find((o) => o[0] === a.v[s.id])![1]), go = (d: number) => { const i = s.options.findIndex((o) => o[0] === a.v[s.id]), o = s.options[(i + Math.sign(d) + s.options.length) % s.options.length]; a.set(s.id, o[0]); v.textContent = o[1]; link(s); };
+    return row(s.id, s.name, s.help, h('span', { class: 'stepper' }, h('i', { 'data-d': -1 }, '◀'), v, h('i', { 'data-d': 1 }, '▶')), () => go((window.event?.target as HTMLElement | null)?.closest?.('[data-d]')?.getAttribute('data-d') === '-1' ? -1 : 1), go);
+  };
+  /** The preset and its details change each other, so redraw that page after either moves. */
+  const link = (s: Setting) => { if (s.id === 'preset' || (s.id.startsWith('g.') && a.v.preset === 'custom')) { const y = vals.scrollTop, id = s.id; if (s.id === 'preset' || shownPreset !== 'custom') { body(); vals.scrollTop = y; (vals.querySelector(`[data-set="${id}"]`) as HTMLElement).focus({ preventScroll: true }); } } }; let shownPreset = '';
+  function keyRows(): Kid[] {
+    const out: Kid[] = []; const other = (k: Action) => (Object.keys(a.binds) as Action[]).find((x) => x !== k && a.binds[x] === a.binds[k]);
+    for (const [g, l] of KEYS) { out.push(h('h3', { class: 'group' }, g)); for (const [k, n, about] of l) { const clash = other(k), key = h('span', { class: 'key' }, keyLabel(a.binds[k])); out.push(row('key.' + k, n, clash ? `${keyLabel(a.binds[k])} is also used for ${KEYS.flatMap((x) => x[1]).find((x) => x[0] === clash)?.[1]}. Only one of them will work. Pick another key.` : about, [clash && h('span', { class: 'warn' }, 'Used twice'), key], () => { key.textContent = 'Press a key'; say('Press the new key, or Esc to keep the old one.'); a.nav.trap = (e) => { if (e.repeat) return true; a.nav.trap = null; if (e.code !== 'Escape' && !/^(Meta|F\d|Control)/.test(e.code)) a.bind(k, e.code === 'ShiftRight' ? 'ShiftLeft' : e.code); const y = vals.scrollTop; body(); vals.scrollTop = y; const f = vals.querySelector(`[data-set="key.${k}"]`) as HTMLElement; f.focus({ preventScroll: true }); if (other(k)) a.sound('deny'); return true; }; })); } }
+    return out;
+  }
+  function data(): Kid[] {
+    const code = h('textarea', { rows: 4, style: 'width:100%', 'aria-label': 'Save code', spellcheck: 'false' }) as HTMLTextAreaElement, msg = h('p', { style: 'min-height:1.6rem;margin:.4rem 0' });
+    return [h('div', { style: 'padding:.6rem .8rem' }, h('p', { style: 'margin-bottom:.6rem' }, 'Your progress lives in this browser. A save code lets you keep a copy or move it to another computer.'), code, msg, h('div', { class: 'btns' }, btn('Make a save code', () => { code.value = exportCode(a.save); code.select(); void navigator.clipboard?.writeText(code.value).then(() => { msg.textContent = 'Copied. Paste it somewhere safe.'; }, () => { msg.textContent = 'Select the code above and copy it.'; }); msg.textContent = 'Here is your code.'; }, '', { onfocus: () => say('Turns your whole save into text and copies it.') }), btn('Load this code', () => { try { const s = importCode(code.value); a.over(ask('Replace your save?', `The code has ${s.bucks.toLocaleString('en-US')} Tow Bucks and ${s.goals.length} goals. Your current progress will be replaced.`, 'Replace it', () => a.replaceSave(s))); } catch (e) { msg.textContent = (e as Error).message; a.sound('deny'); } }, '', { onfocus: () => say('Paste a code above first. You are asked before anything is replaced.') })),
+      h('div', { class: 'btns', style: 'margin-top:2rem' }, btn('Reset all settings', () => a.over(ask('Reset all settings?', 'Every setting and key goes back to normal. Your progress stays.', 'Reset settings', () => { for (const s of SECTIONS) a.resetSection(s.id); a.back(); })), '', { onfocus: () => say('Puts every setting back to normal. Progress stays.') }), btn('Delete my save', () => a.over(ask('Delete everything?', 'All Tow Bucks, gear, goals and riders in this browser will be gone. This cannot be undone. Make a save code first if you are not sure.', 'Delete my save', () => a.wipeAll())), 'danger', { onfocus: () => say('Erases all progress in this browser. You are asked first.') })))];
+  }
+  function body() {
+    shownPreset = String(a.v.preset); const out: Kid[] = []; let g = '';
+    if (sec === 'data') out.push(data()); else for (const s of SETTINGS) if (s.section === sec) { if (s.group && s.group !== g) { g = s.group; out.push(h('h3', { class: 'group' }, g)); } out.push(one(s)); if (s.id === 'brightness') out.push(h('div', { class: 'calib', 'aria-hidden': 'true' }, [70, 26, 7, 2].map((v) => h('div', { style: `width:3rem;height:3.8rem;background:rgb(${v},${v},${v});clip-path:polygon(50% 0,72% 60%,100% 66%,88% 100%,12% 100%,0 66%,28% 60%)` })))); }
+    if (sec === 'controls') out.push(keyRows()); if (sec === 'hud') out.push(h('div', { style: 'padding:.8rem' }, btn('Move things around', () => a.go('move', hudEditor), '', { onfocus: () => say('Drag each part of the display to where you want it.'), 'data-go': 'move' })));
+    if (sec !== 'data') out.push(h('div', { style: 'padding:1rem .8rem' }, btn(`Reset ${SECTIONS.find((x) => x.id === sec)!.name.toLowerCase()}`, () => { a.resetSection(sec); body(); (vals.querySelector('.row') as HTMLElement)?.focus(); }, '', { onfocus: () => say('Puts this page back to normal.') })));
+    vals.replaceChildren(...(out.flat(4).filter(Boolean) as Node[]));
+  }
+  const draw = () => { secs.replaceChildren(...SECTIONS.map((x) => h('button', { class: 'row' + (x.id === sec ? ' on' : ''), 'data-sec': x.id, 'data-hover': 'no', onclick: () => { pick(x.id); (vals.querySelector('button,textarea') as HTMLElement)?.focus(); }, onfocus: () => pick(x.id) }, h('b', null, x.name)))); };
+  const pick = (id: SectionId) => { if (sec === id) return; sec = id; for (const b of secs.children) b.classList.toggle('on', (b as HTMLElement).dataset.sec === id); say(''); vals.scrollTop = 0; body(); };
+  draw(); body(); el.append(h('header', null, h('h1', null, 'Settings')), h('div', { class: 'body' }, secs, h('div', { class: 'vals tm-panel' }, vals, help)), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Enter', 'Open or switch'], ['Esc', 'Back']));
+  return { el, name: 'settings', first: secs.querySelector(`[data-sec="${sec}"]`) as HTMLElement, back: () => a.back(), closed: () => { a.nav.trap = null; }, key: (e) => { const f = document.activeElement as HTMLElement; if ((e.code === 'ArrowRight' || e.code === 'KeyD') && secs.contains(f)) { (vals.querySelector('button,textarea') as HTMLElement)?.focus(); return true; } if (e.code === 'ArrowLeft' && vals.contains(f) && !f.dataset.adjust && f.tagName !== 'TEXTAREA') { (secs.querySelector('.on') as HTMLElement).focus(); return true; } return false; } };
+}
+/** Every part of the display as a movable frame: arrows nudge it, the mouse drags it. */
+function hudEditor(a: App): Screen {
+  const hud = new Hud(), pos = a.save.hud, el = h('div', { class: 'hudedit scrim' }, hud.root), pins = a.save.pins.length ? a.save.pins : ['fs360', 'indy']; hud.apply({ ...a.v, hudAll: true }, a.binds, pos, pins); hud.sample(); let held = '';
+  const spots = new Map<string, HTMLElement>(), place = () => { for (const [id, b] of spots) { const r = hud.part(id).getBoundingClientRect(); b.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; } }, move = (id: string, x: number, y: number) => { const q = pos[id] ?? [0, 0]; pos[id] = [Math.max(-95, Math.min(95, q[0] + x)), Math.max(-95, Math.min(95, q[1] + y))]; hud.part(id).style.translate = `${pos[id][0]}vw ${pos[id][1]}vh`; place(); };
+  const tip = h('div', { class: 'stamp big', style: 'position:absolute;left:50%;top:46%;transform:translateX(-50%)' }, 'Pick a part');
+  for (const [id, name] of HUD_PARTS) { if (hud.part(id).style.display === 'none') continue; const b = h('button', { class: 'spot', 'aria-label': name, onfocus: () => { tip.textContent = held ? `${name}: arrows move it, Enter puts it down` : `${name}: Enter picks it up`; }, onclick: () => { held = held === id ? '' : id; b.focus(); b.onfocus!(null as any); } }); let x = 0, y = 0; b.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; b.setPointerCapture(e.pointerId); }); b.addEventListener('pointermove', (e) => { if (!b.hasPointerCapture(e.pointerId)) return; move(id, ((e.clientX - x) / innerWidth) * 100, ((e.clientY - y) / innerHeight) * 100); x = e.clientX; y = e.clientY; }); spots.set(id, b); el.append(b); }
+  el.append(tip, foot(['Enter', 'Pick up or put down'], ['↑ ↓ ← →', 'Move'], ['Delete', 'Back to normal'], ['Esc', 'Done'])); requestAnimationFrame(place);
+  return { el, name: 'move', back: () => { if (held) { held = ''; return; } a.applySettings(); a.persist(); a.back(); }, key: (e) => { const id = [...spots].find(([, b]) => b === document.activeElement)?.[0]; if (e.code === 'Delete' && id) { delete pos[id]; hud.part(id).style.translate = ''; place(); return true; } if (held && e.code.startsWith('Arrow')) { const k = e.shiftKey ? 5 : 1; move(held, e.code === 'ArrowLeft' ? -k : e.code === 'ArrowRight' ? k : 0, e.code === 'ArrowUp' ? -k : e.code === 'ArrowDown' ? k : 0); return true; } return false; } };
+}

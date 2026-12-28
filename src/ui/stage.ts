@@ -36,7 +36,7 @@ function greyRide(id: RideId): THREE.Group {
 }
 function greyBoat(id: BoatId): THREE.Group { const d = boatDef(id), g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, -d.len * 0.1); s.quadraticCurveTo(d.beam * 0.42, -d.len * 0.42, 0, -d.len / 2); s.quadraticCurveTo(-d.beam * 0.42, -d.len * 0.42, -d.beam / 2, -d.len * 0.1); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 4 }).rotateX(Math.PI / 2).translate(0, 0.9, 0), std(0xeef2ee, 0.25)); m.castShadow = true; g.add(m); return g; }
 
-export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | null;
+export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | { kind: 'rider'; wear: string } | null;
 export class Stage {
   active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
   private spin = 0.6; private vel = 0; private pitch = 0.2; private dist = 4; private want = 4; private target = 0.3; private ty = 0.3; private drag = false; private dispose: (() => void) | null = null; private tone: THREE.ToneMapping = THREE.NoToneMapping;
@@ -59,7 +59,7 @@ export class Stage {
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
     try {
-      if (w.kind === 'trick') { await this.showTrick(w.id, t); return; }
+      if (w.kind === 'trick' || w.kind === 'rider') { await this.showTrick(w.kind === 'trick' ? w.id : 'nosepress', t); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
       if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.holder.add(o.g); const b = new THREE.Box3().setFromObject(o.g), size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = Math.max(size.x, size.y * 1.3, size.z);
