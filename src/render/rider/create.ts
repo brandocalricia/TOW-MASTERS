@@ -25,9 +25,9 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of items) await GEAR[w.id]?.(ctx, w.c.map((c) => rgb(c).map((x) => Math.pow(x, 2.2)) as [number, number, number]), w);
   if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
-  eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
-  const pos = m.positions(s); relax(m, pos, s);
-  const geo = m.geometry(s, pos, true), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, shells, stamps, opt.reuse?.atlas);
+  await breathe(); eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
+  const pos = m.positions(s); relax(m, pos, s); await breathe();
+  const geo = m.geometry(s, pos, true), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas);
   const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
   if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
@@ -44,6 +44,8 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, cache: { m, gm, hm, mr, ctx, n0, i0 }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
+/** Lets a frame through between the heavy steps. */
+const breathe = () => new Promise<void>((f) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); f(); }; c.port2.postMessage(0); });
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
 function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx) {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });

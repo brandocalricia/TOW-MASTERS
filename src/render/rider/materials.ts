@@ -33,7 +33,7 @@ export function bodyMaterial(a: Atlas, u: RiderUniforms): THREE.MeshPhysicalNode
   const rough: N = mix(orm.g, mix(orm.g.mul(0.62), 0.12, smoothstep(0.1, 0.5, drop).mul(skin)), wet);
   m.roughnessNode = mix(max(rough, 0.05), float(0.7), eye); m.metalnessNode = orm.b;
   const albedo: N = col.rgb.mul(mix(float(1), mix(float(0.62), float(0.93), skin), wet)); // Openness baked from the real shape: creases go dark and red on skin, neutral on cloth.
-  const ao: N = (attribute as N)('ao', 'float').toVarying(), shut: N = float(1).sub(smoothstep(0.12, 0.8, ao)).mul(float(1).sub(eye)), crease: N = mix(vec3(float(1).sub(shut.mul(0.4))), vec3(float(1).sub(shut.mul(0.3)), float(1).sub(shut.mul(0.62)), float(1).sub(shut.mul(0.66))), skin); m.colorNode = albedo.mul(crease); m.aoNode = mix(float(1), smoothstep(0.0, 0.75, ao), float(1).sub(eye).mul(0.85));
+  const ao: N = (attribute as N)('ao', 'float').toVarying(), shut: N = float(1).sub(smoothstep(0.12, 0.8, ao)).mul(float(1).sub(eye)), crease: N = mix(vec3(float(1).sub(shut.mul(0.4))), vec3(float(1).sub(shut.mul(0.28)), float(1).sub(shut.mul(0.5)), float(1).sub(shut.mul(0.54))), skin); m.colorNode = albedo.mul(crease); m.aoNode = mix(float(1), smoothstep(0.0, 0.75, ao), float(1).sub(eye).mul(0.85));
   m.specularIntensityNode = mix(float(0.9), float(0.75), skin).mul(float(1).sub(eye)); m.clearcoatNode = eye.mul(0.65); m.clearcoatRoughnessNode = float(0.03);
   // Light that enters skin and comes out nearby: a wide, red-shifted terminator, plus glow through thin parts against the sun.
   m.emissiveNode = Fn(() => {

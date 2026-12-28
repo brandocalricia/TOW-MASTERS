@@ -1,7 +1,7 @@
 // Fetches the compact rider files made by tools/rider/build.ts and keeps them for the session.
 export interface Pack { [k: string]: any }
 const T: Record<string, any> = { Float32Array, Uint32Array, Uint16Array, Int16Array, Uint8Array, Int8Array };
-const base = () => (import.meta as any).env?.BASE_URL ?? '/';
+let root = ''; /** a worker's own address is not the page's, so the page tells it where the files are */ export const setRoot = (r: string) => { root = r; }; export const base = () => root || ((import.meta as any).env?.BASE_URL ?? '/');
 const packs = new Map<string, Promise<Pack>>(), images = new Map<string, Promise<ImageData>>(), bitmaps = new Map<string, Promise<ImageBitmap>>();
 
 export function loadPack(name: string): Promise<Pack> {
