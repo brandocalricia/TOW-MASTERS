@@ -154,7 +154,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     });
     const lace = lA.mul(0.55).add(lB.mul(0.27)).add(lC.mul(0.18)).toVar(), lit = lA.sub(lit0).mul(0.88).toVar();
     const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, depth.add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
-    const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.3), smoothstep(8, 60, dist)).toVar();
+    const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.5), smoothstep(0.03, 0.5, foot)).toVar();
     const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.sub(0.5).mul(0.55)).add(lA.sub(0.5).mul(0.3))).toVar();
     // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
     const film = lacy.mul(lB.mul(0.45).add(0.3)).mul(mix(float(0.75), float(1.25), cover)), rim = smoothstep(0.35, 1, lacy).mul(0.42), fa2 = max(film.add(rim), solid.mul(lB.mul(0.22).add(0.76))).clamp(0, 0.97).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));

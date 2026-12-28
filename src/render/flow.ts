@@ -57,7 +57,7 @@ export class FlowMap {
     // slow boils and eddies that belong to the river bed
     const n = pattern.sample(W.div(41)).rg.sub(0.5).toVar(); v.addAssign(vec2(n.y, n.x.negate()).mul(FLOW.swirl).mul(2).mul(rim));
     const rap = rapidsAt(W.y.negate(), u, W).toVar(); v.mulAssign(rap.mul(0.45).add(1)); turb.assign(rap.mul(0.55));
-    const v0 = v.toVar(), sp = length(v0).max(0.02).toVar(), dir = v0.div(sp).toVar(), strong = smoothstep(0.25, 1.6, sp).toVar(), add = vec2(0).toVar(), hold = float(1).toVar();
+    const v0 = v.toVar(), sp = length(v0).max(0.02).toVar(), dir = v0.div(sp).toVar(), strong = smoothstep(0.2, 1.3, sp).toVar(), add = vec2(0).toVar(), hold = float(1).toVar();
     // Around a rock: the flow parts, speeds up at the sides, and leaves a calm V with slow whirls and two foam lines behind
     for (let i = 0; i < ROCKS; i++) {
       const s = this.rocks.element(i), p = L.sub(s.xy).toVar(), R = s.z.max(0.2).toVar(), l = length(p).max(1e-3).toVar(), nr = p.div(l).toVar(), k = R.mul(R).div(l.max(R).pow(2)).mul(s.w).toVar();
@@ -66,12 +66,12 @@ export class FlowMap {
       hold.mulAssign(lee.mul(-0.82).add(1)); calm.assign(max(calm, lee.mul(strong)));
       add.addAssign(vec2(dir.y.negate(), dir.x).mul(al.div(R.mul(1.4)).sub(FLOW.time.mul(sp).div(R).mul(0.55)).add(i * 2.1).sin()).mul(lee).mul(sp).mul(0.6));
       const arm = exp(abs(ac).sub(R.mul(0.95).add(al.mul(0.3))).div(R.mul(0.2).add(0.16)).pow(2).negate()).mul(smoothstep(R.negate(), R.mul(0.2), al)).mul(exp(al.max(0).div(R.mul(-6)))), pillow = exp(l.sub(R.mul(1.08)).div(0.35).pow(2).negate()).mul(smoothstep(0, -0.7, al.div(l)));
-      turb.assign(max(turb, max(arm.mul(0.8), pillow).mul(strong).mul(s.w)));
+      turb.assign(max(turb, max(arm, pillow).mul(strong).mul(s.w)));
     }
     v.assign(v0.mul(hold).add(add));
     // The boat: a jet straight back from the propeller, water shouldered outward by the wake
     const run = G.boatSpeed.div(12).toVar(), jet = exp(au.div(r.max(0).mul(0.05).add(0.5)).pow(2).negate()).mul(smoothstep(-0.4, 0.3, r)).mul(exp(r.max(0).div(-6))), wall = wakeWallN(r), sh = exp(au.sub(wall).div(1.1).pow(2).negate()).mul(smoothstep(0.5, 3, r)).mul(exp(r.max(0).div(-13)));
-    v.addAssign(fw.mul(jet.mul(run).mul(-2.6))); v.addAssign(side.mul(u.sign()).mul(sh).mul(run).mul(G.wakeH).mul(1.3)); turb.assign(max(turb.mul(float(1).sub(jet)), 0));
+    v.addAssign(fw.mul(jet.mul(run).mul(-1.9))); v.addAssign(side.mul(u.sign()).mul(sh).mul(run).mul(G.wakeH).mul(1.3)); turb.assign(max(turb.mul(float(1).sub(jet)), 0));
     // landings shove it aside for a moment
     for (let i = 0; i < PUSHES; i++) { const s = this.pushes.element(i), p = L.sub(s.xy).toVar(), l = length(p).max(0.05).toVar(); v.addAssign(p.div(l).mul(exp(l.sub(s.z.mul(0.7)).div(s.z.mul(0.55).add(0.1)).pow(2).negate())).mul(s.w).mul(3)); }
     // carry both pattern copies; new water at the front edge starts where the plain current would have put it

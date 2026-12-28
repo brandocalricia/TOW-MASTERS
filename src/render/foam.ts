@@ -66,7 +66,7 @@ export class FoamMap {
     for (let i = 0; i < RINGS; i++) { const s = this.rings.element(i), d = L.sub(s.xy).length().sub(s.z).toVar(), lap = (G.time as N).mul(1.7).add(i * 1.9).sin().mul(0.1); const k = smoothstep(lap.add(0.55), 0.02, d.add(nb.sub(0.5).mul(0.5))).mul(smoothstep(-0.6, -0.1, d)).mul(s.w).toVar(); put(k.mul(na.mul(0.6).add(0.2)), k.mul(0.35)); }
     if (this.flow) {
       // White water where the river breaks: V arms and cushions round rocks, rapids. The current then carries it off.
-      const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(smoothstep(0.75, 0.2, boil.mul(-0.55).add(na.mul(0.5)).add(nb.mul(0.5)).add(0.05))).mul(0.85), smoothstep(0.35, 0.95, boil.add(nb.mul(0.5)).sub(0.3)).mul(boil).mul(0.75));
+      const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(na.mul(0.55).add(0.5)), smoothstep(0.3, 0.8, boil.add(nb.sub(0.5).mul(0.5))).mul(0.8));
       // Thin lines of old foam drift down the river; the source moves with the water, so they do not crawl
       const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.8, 0.98, sl.r).mul(sl.g.mul(0.6).add(0.4)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(0.55), 0);
     }
