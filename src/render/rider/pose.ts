@@ -95,7 +95,7 @@ export class Animator {
       case 'boardflip': { const f = smoothstep(0.1, 0.77, t); P.h += (0.66 - P.h) * e; P.open += (0.1 - P.open) * e; P.sb += (0.3 - P.sb) * e; P.hl += (1 - P.hl) * e; P.hr += (0 - P.hr) * e; P.rR += (0.95 - P.rR) * e; P.rU += (0.95 - P.rU) * e; P.rF += (0.1 - P.rF) * e; P.cr += (0 - P.cr) * e; P.sr += (1 - P.sr) * e; P.fl += (1 - P.fl) * e; P.fr += (1 - P.fr) * e; P.llR += (-0.24 - P.llR) * e; P.llU += (-0.6 - P.llU) * e; P.llF += (0.16 - P.llF) * e; P.rrR += (0.24 - P.rrR) * e; P.rrU += (-0.6 - P.rrU) * e; P.rrF += (0.16 - P.rrF) * e; P.k += (0.9 - P.k) * e; P.rf += (1 - P.rf) * e; P.gR += (0 - P.gR) * e; P.gU += (-0.98 - 0.15 * s(f * PI) - P.gU) * e; P.gF += (0.02 - P.gF) * e; P.rr += (turn(f * PI * 6) - P.rr) * e; P.rw += (turn(f * PI * 2) - P.rw) * e; P.lp += (-0.75 - P.lp) * e; P.joy += (0.6 - P.joy) * e; P.panic += (0.25 - P.panic) * e; break; }
     }
     // on its way from the feet to its place and back the board swings around the front of the body, never through it
-    if (id === 'helicopter' || id === 'airguitar') { const move = 4 * e * (1 - e); P.gF += (id === 'helicopter' ? 1.5 : 1.3) * move; P.rf = Math.max(P.rf, smoothstep(0, 0.12, e)); } else if (id === 'superman' || id === 'coffin' || id === 'moonwalk') P.gU -= 0.7 * e * (1 - e);
+    if (id === 'helicopter' || id === 'airguitar') { const move = 4 * e * (1 - e); P.gF += this.H ? 2.5 * Math.pow(move, 0.42) : (id === 'helicopter' ? 1.5 : 1.3) * move; P.rf = Math.max(P.rf, smoothstep(0, 0.12, e)); } else if (id === 'superman' || id === 'coffin' || id === 'moonwalk') P.gU -= 0.7 * e * (1 - e);
   }
   private feetTo(f: readonly [P3, P3]) { for (let i = 0; i < 2; i++) this.footTo[i].set(f[i][0], f[i][1], f[i][2]); }
   /** Moves the body toward a grip or a press with weight w: hips, spine, angle of the ride. */
@@ -113,7 +113,7 @@ export class Animator {
   /** Signature tricks on something heavy: the ride stays below, the rider climbs, lies or runs on it. Arms and face come from signature(). */
   private solo(H: Hold, id: string, t: number, P: Pose) {
     const e = env(t, 0.2, 0.22), s = H.solo[id]; if (this.seated) P.h = 0; if (id === 'airguitar') P.gF += 0.1; if (id === 'windmill' || !s) return;
-    this.hipTo.set(s.hip[0], s.hip[1], s.hip[2]); this.soloSpin = s.spin ?? ''; P.rf = 0; P.rw = P.rp = P.rr = P.rx = P.rz = 0; P.ry = -(s.drop ?? 0) * e; P.sh = smoothstep(0, 0.8, e); P.byaw = (s.byaw ?? 0) * e; if (s.btip !== undefined) P.btip = s.btip * e; if (s.pp !== undefined) P.pp = s.pp; if (s.sb !== undefined) P.sb = s.sb;
+    this.hipTo.set(s.hip[0], s.hip[1], s.hip[2]); this.soloSpin = s.spin ?? ''; P.rf = 0; P.rw = P.rp = P.rr = P.rx = P.rz = 0; P.ry = -(s.drop ?? 0) * e - (H.gap ?? 0) * 4 * e * (1 - e); P.sh = smoothstep(0, 0.8, e); P.byaw = (s.byaw ?? 0) * e; if (s.btip !== undefined) P.btip = s.btip * e; if (s.pp !== undefined) P.pp = s.pp; if (s.sb !== undefined) P.sb = s.sb;
     if (s.feet) { P.fl = P.fr = 0; this.feetTo(s.feet); P.sf = e; if (id === 'airguitar') { P.k = 0.35; P.btip = 0; } } else if (id === 'moonwalk' && s.stride) { P.llF *= s.stride; P.rrF *= s.stride; } else if (id === 'boardflip') { P.llU = P.rrU = -0.56; P.llF = P.rrF = 0.26; } P.spin = s.spin ? smoothstep(0.12, 0.8, t) * PI * 2 * (s.turns ?? 1) : 0;
   }
   /** The signature tricks as they look on what is really under the feet. */
@@ -282,6 +282,7 @@ export class Animator {
     // the ride tips first, the heavy body follows a moment later
     this.lq.setFromAxisAngle(this.a.set(0, 0, 1), lag); this.hip.applyQuaternion(this.lq); this.body.premultiply(this.lq);
     if (!this.seated && P.fl < 0.5 && P.rf < 0.3) { for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.c.copy(this.hip); this.c.addScaledVector(this.R, k === 'L' ? -0.09 : 0.09); this.b.sub(this.c); const over = this.b.length() - leg * 0.972; if (over > 0) this.hip.addScaledVector(this.b.normalize(), over); else { const deep = over + leg * (0.51 - 0.07 * this.lively(k === 'L' ? 61 : 67, s.time)); if (deep < 0) this.hip.addScaledVector(this.b.normalize(), deep); } } { const back = Math.max(this.stiffBoot('L', sg, side), this.stiffBoot('R', sg, side)); if (back > 0) this.hip.addScaledVector(this.toes, -back); } } // knees never lock straight and never fold flat
+    if (H?.room && P.sh < 0.99 && P.rf < 0.3) this.within(H.room, 1 - P.sh);
     // pelvis, spine and head rotations
     this.q2.copy(this.body).multiply(this.q.setFromAxisAngle(this.a.set(1, 0, 0), -(P.pp + P.btip))).multiply(this.q.setFromAxisAngle(this.a.set(0, 0, 1), -(P.pr + P.broll)));
     this.q3.setFromAxisAngle(this.a.set(0, 1, 0), P.st * (side ? sg : 1)).multiply(this.q.setFromAxisAngle(this.a.set(1, 0, 0), -P.sb)).multiply(this.q.setFromAxisAngle(this.a.set(0, 0, 1), -P.ss));
@@ -306,7 +307,7 @@ export class Animator {
       if (st === 'kneel') { // shins on the pad, sitting on the heels
         // worked out in the space of the ride, so the shins stay on the pad when it tips
         const pad = this.ride.feet.l[1]; this.invR.copy(this.rideQ).invert(); this.foot(k, this.c); this.c.y += 0.045; this.d.copy(g.pos[L.up1]).sub(this.rideP).applyQuaternion(this.invR); { const drop = clamp(this.d.y - (pad + 0.075), -0.98 * L.l1, 0.98 * L.l1), out = Math.sqrt(L.l1 * L.l1 - drop * drop), x = this.c.x - this.d.x, z = Math.min(-0.05, this.c.z - this.d.z), n = Math.hypot(x, z); this.e.set(this.d.x + (x / n) * out, this.d.y - drop, this.d.z + (z / n) * out); this.f.set(this.e.x, this.e.y + 0.02, this.e.z + L.l2 * 0.99); } this.e.applyQuaternion(this.rideQ).add(this.rideP); this.f.applyQuaternion(this.rideQ).add(this.rideP); this.a.set(0, 0.25, -1).normalize().applyQuaternion(this.rideQ); g.points(L, this.e, this.f, this.a); this.q.copy(this.rideQ).multiply(this.lastQ.setFromAxisAngle(this.a.set(1, 0, 0), -1.25)); if (fr > 0.001) { // the knees leave the pad for a trick
-          const p = k === 'L' ? [P.llR, P.llU, P.llF, P.tl] : [P.rrR, P.rrU, P.rrF, P.tr]; this.d.copy(this.hip).addScaledVector(this.a.set(1, 0, 0).applyQuaternion(this.q2), p[0] * leg).addScaledVector(this.a.set(0, 1, 0).applyQuaternion(this.q2), p[1] * leg).addScaledVector(this.a.set(0, 0, -1).applyQuaternion(this.q2), p[2] * leg); this.f.lerp(this.d, fr); this.q.slerp(this.q3.copy(this.q2).multiply(this.lastQ.setFromAxisAngle(this.a.set(1, 0, 0), -p[3])), fr);
+          const p = k === 'L' ? [P.llR, P.llU, P.llF, P.tl] : [P.rrR, P.rrU, P.rrF, P.tr]; this.d.copy(this.hip).addScaledVector(this.a.set(1, 0, 0).applyQuaternion(this.q2), p[0] * leg).addScaledVector(this.a.set(0, 1, 0).applyQuaternion(this.q2), p[1] * leg).addScaledVector(this.a.set(0, 0, -1).applyQuaternion(this.q2), p[2] * leg); this.f.lerp(this.d, fr).addScaledVector(this.a.set(0, 1, 0).applyQuaternion(this.rideQ), 0.7 * fr * (1 - fr)); this.q.slerp(this.q3.copy(this.q2).multiply(this.lastQ.setFromAxisAngle(this.a.set(1, 0, 0), -p[3])), fr);
           this.d.set(0, 0.25 * (1 - fr), -1).applyQuaternion(this.q2).addScaledVector(this.a.set(sgn, 0, 0).applyQuaternion(this.q2), P.k * 0.6).normalize(); g.solve(L, this.f, this.d); g.endRot(L, this.q); g.q[g.id[k === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(this.q); continue; }
         g.q[L.end].copy(this.q); const t = g.id[k === 'L' ? 'toe2-1.L' : 'toe2-1.R']; g.q[t].copy(this.q); continue;
       }
@@ -347,11 +348,16 @@ export class Animator {
   /** Grab points in ride space. sg = -1 for goofy. Toe edge is +x for regular riders. */
   private edge(id: string, sg: number, out: THREE.Vector3) { if (this.ride.stance === 'stand') { const p = this.ride.feet.l; return out.set((id === 'indy' || id === 'tail' ? 1 : -1) * sg * (Math.abs(p[0]) + 0.1), p[1] + 0.3, p[2] - 0.02); } /* standing in a trolley or a saucer there is no edge to take: tuck and hold the shin */ const { w, t } = this.dim, front = this.ride.stance !== 'side', l = front ? Math.min(this.dim.l, 0.2 * this.rig.legLen / 0.86) : this.dim.l; /* nobody reaches the tips of long skis: the hand takes the edge beside the boot */ if (id === 'indy') out.set(w * sg, t * 0.4, 0.1); else if (id === 'melon') out.set(-w * sg, t * 0.4, -0.06); else if (id === 'tail') out.set((front ? w : 0.02) * sg, t, l * 0.97); else out.set((front ? -w : 0.02 * sg) * (front ? sg : 1), t, -l * 0.97); return out.setY(out.y + this.ride.feet.l[1] * 0.4); }
   /** The hold on a bare foot, given back in ride space: toes, heel or the outer edge. */
+  /** Hips between walls: back to the middle, and up by what that takes away. */
+  private within(m: P3, w: number) {
+    const p = this.wv.copy(this.hip).sub(this.rideP).applyQuaternion(this.wq.copy(this.rideQ).invert()), low = w * (1 - smoothstep(m[1], m[1] + 0.12, p.y)); const x = p.x - clamp(p.x, -m[0], m[0]), z = p.z - clamp(p.z, -m[2], m[2]); if (low <= 0 || (!x && !z)) return;
+    p.x -= x * low; p.z -= z * low; p.y += (Math.abs(x) + Math.abs(z)) * 0.6 * low; this.hip.copy(p.applyQuaternion(this.rideQ).add(this.rideP));
+  }
   /** Lifts elbow and hand (this.b, this.f) until the arm clears the wall of the ride. */
   private overWall(el: number, wr: number, L: Parameters<Rig['solve']>[0], hand: number) {
     const g = this.rig, W = this.H!.wall!, u = this.wu.set(0, 1, 0).applyQuaternion(this.rideQ); this.wq.copy(this.rideQ).invert();
     for (let it = 0; it < 4; it++) {
-      let e = 0, w = 0; for (let i = 0; i < 4; i++) { this.wv.copy(g.pos[el]).lerp(g.pos[wr], i / 3).sub(this.rideP).applyQuaternion(this.wq); const r = Math.hypot(this.wv.x / W[0], this.wv.z / W[1]), miss = (W[2] - this.wv.y) * smoothstep(0.62, 0.8, r) * (1 - smoothstep(1.3, 1.6, r)) * smoothstep(0.1, 0.3, this.wv.y); if (miss > 0) { e = Math.max(e, miss * (1 - i / 3)); w = Math.max(w, miss * i / 3); } }
+      let e = 0, w = 0; for (let i = 0; i < 4; i++) { this.wv.copy(g.pos[el]).lerp(g.pos[wr], i / 3).sub(this.rideP).applyQuaternion(this.wq); const r = this.H!.box ? Math.max(Math.abs(this.wv.x) / W[0], Math.abs(this.wv.z) / W[1]) : Math.hypot(this.wv.x / W[0], this.wv.z / W[1]), miss = (W[2] - this.wv.y) * smoothstep(0.62, 0.8, r) * (1 - smoothstep(1.3, 1.6, r)) * smoothstep(0.1, 0.3, this.wv.y); if (miss > 0) { e = Math.max(e, miss * (1 - i / 3)); w = Math.max(w, miss * i / 3); } }
       if (e < 0.004 && w * hand < 0.004) return; this.f.addScaledVector(u, e * 5); this.f.normalize(); this.b.addScaledVector(u, w * hand + e * 0.5 * hand); g.solve(L, this.b, this.f);
     }
   }
