@@ -117,10 +117,10 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   })();
   m.colorNode = colour as N;
   m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(1.1), float(0.5), wet))), coords);
-  m.roughnessNode = mix(n.z.mul(e.z.mul(2)).clamp(0.06, 1), float(0.13), wet.mul(0.8));
+  const dry = n.z.mul(e.z.mul(2)).clamp(0.06, 1); m.roughnessNode = mix(o.noWaterline ? dry : mix(dry, dry.min(0.42), (G.wet as N).mul(0.8)), float(0.13), o.noWaterline ? wet.mul(0.8) : wetLine.mul(0.8)); // rain wets, it does not turn rock into a mirror
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
-  const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
+  const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4).mul(float(1).sub(smoothstep(0.55, 0.92, (normalWorld as N).y).mul(0.85))); // not on decks: seen flat they would glow all over, like glass
   const lamp = base.mul(e.x).mul((G.night as N).mul(4.6).add(0.35)).mul(lampBoost).mul(litU);
   let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.1)).mul(tint.a));
   if (o.ice) {
