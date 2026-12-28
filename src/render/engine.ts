@@ -23,15 +23,26 @@ export function createPacer(target = 60) {
 }
 
 export class Frame {
+  private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
+  /** Smoothed GPU milliseconds: sky (tables, clouds, reflection map), picture (shadows, scene, post). Set timing = true first. skyBest and pictureBest are the lowest seen, the honest number when other programs share the GPU. Zero where the browser has no timestamps. */
+  gpuTimes() { return this.times; }
+  private measure(r: THREE.WebGPURenderer, name: string, work: () => void) {
+    if (!this.timing || this.busy) { work(); return; }
+    this.timer ??= new (THREE as any).GPUTimer(r) as THREE.GPUTimer; this.busy = true; this.timer.begin(); work();
+    (this.timer.end() as Promise<any>).then((v) => { this.busy = false; const ms = v?.delta ?? 0; if (ms > 0) { const k = name + 'Best'; this.times[k] = Math.min(this.times[k] || 1e9, ms); } if (ms > 0) this.times[name] = this.times[name] ? this.times[name] * 0.9 + ms * 0.1 : ms; }, () => { this.busy = false; this.timing = false; });
+  }
   sky!: Sky; post!: Post;
   async setup(ctx: Ctx, view: View) {
     this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
     await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality); this.resize(ctx);
-    this.sky.update(view, ctx); this.sky.render(ctx.renderer); await this.post.compile(ctx.renderer);
+    this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.post.compile(ctx.renderer);
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); this.post.build(ctx, q); }
+  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
-  render(ctx: Ctx, view: View) { this.sky.update(view, ctx); this.sky.render(ctx.renderer); this.post.render(ctx, this.sky.dn, view.dt); }
+  render(ctx: Ctx, view: View) {
+    const r = ctx.renderer; this.sky.update(view, ctx); this.slot ^= 1;
+    if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky.dn, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky.dn, view.dt)); }
+  }
 }
