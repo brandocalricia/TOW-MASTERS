@@ -5,7 +5,7 @@ from common import *
 from redrock_pal import B
 def isle(m, layer, col, r=9, h=1.1, seed=1, paint=None, n=48, squash=.9, hole=0):
     def f(u, v):
-        x, y = (u - .5) * 2.6 * r, (v - .5) * 2.6 * r; d = math.hypot(x, y / squash) / r * (1 + .14 * fbm((x * .15, y * .15, seed), 1, 3, seed)); z = h * (1 - max(0, d - .25) ** 2 * 1.9) + .22 * fbm((x * .4, y * .4, 0), 1, 4, seed) - (hole * math.exp(-(d * 2.4) ** 4) if hole else 0); return (x, y, max(z, -2.5))
+        x, y = (u - .5) * 2.6 * r, (v - .5) * 2.6 * r; d = math.hypot(x, y / squash) / r * (1 + .14 * fbm((x * .15, y * .15, seed), 1, 3, seed)); z = h * (1 - max(0, d - .25) ** 2 * 1.9) + .22 * fbm((x * .4, y * .4, 0), 1, 4, seed) - (hole * math.exp(-(d * 2.4) ** 4) if hole else 0); return (x, y, max(z, -2.5) if d < .8 else max(z * (3.2 if z < 0 else 1) - 6 * smooth(1.05, 1.25, d), -9))  # dives under the bed all round, so its square edge never shows
     m.add(surf(f, n, n), layer, col, paint=paint, jit=0); return lambda x, y: f(x / 2.6 / r + .5, y / 2.6 / r + .5)[2]
 def cabin(m, M, w=3.4, l=4.4, h=2.4, wall=(.2, .13, .08), roof=(.1, .1, .1), glow=(1, .6, .2)):
     for z in range(int(h / .28)): [m.add(tube([(sx * w / 2, -l / 2 - .2, .14 + z * .28), (sx * w / 2, l / 2 + .2, .14 + z * .28)], .145, 8), 'bark', wall, m=M) for sx in (-1, 1)]; [m.add(tube([(-w / 2 - .2, sy * l / 2, .14 + z * .28 + .02), (w / 2 + .2, sy * l / 2, .14 + z * .28 + .02)], .145, 8), 'bark', wall, m=M) for sy in (-1, 1)]
@@ -21,6 +21,7 @@ def crystals(m, x, y, z, n, l, col, emis=.6, spread=.6, layer='plain'):
 def palm(m, x, y, z, h=5):
     P0 = [(x + .9 * (t / 8) ** 2, y, z + h * t / 8) for t in range(9)]; m.add(tube(P0, lambda t: .17 * (1 - .4 * t), 10, True, .1, 6), 'bark', (.26, .2, .14)); e = Vector(P0[-1])
     for k in range(11): a = k * 2.4; d = Vector((math.cos(a), math.sin(a), 0)); m.add(surf(lambda u, v, d=d: e + d * (2.5 * v) + Vector((-d.y, d.x, 0)) * ((u - .5) * .75 * math.sin(pi * min(1, .1 + .9 * v)) ** .7) + Vector((0, 0, .9 * math.sin(v * 1.9) - 1.5 * v * v - abs(u - .5) * .35)), 4, 9, thick=.012), 'plain', (.1, .2, .04), jit=.2)
+def smooth(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t)
 def done(P, m, tri=False, r=.55): P.add(m, (r,), tri=tri, ao=2.5)
 def guide(P, k):  # one of the six markers that lead round the headland into the pocket; its foot is at 0, the river side is -x
     m = Model('guide'); R.seed(11)
@@ -58,26 +59,47 @@ def coral():
     R.seed(5); m = Model('area1')  # Shipwreck Lagoon
     z = isle(m, 'sand', SAND, 10, .8, 9, None, 50, .85)
     def hu(u, v): t = v; a = u * pi; w = 2.6 * min(1, (1 - t) * 3) ** .6 * min(1, .7 + t * 1.5); d = 3.2 + .8 * (2 * t - 1) ** 2; return (math.cos(a) * w, -7 + 14 * t, 1.6 + .8 * (2 * t - 1) ** 2 - math.sin(a) ** .75 * d)
-    W = T(1.5, .5, 1.6) @ Rot(.12, .5, .5)
-    for j in range(28):
-        if j % 9 == 4: continue
-        for i in range(12):
-            if R.random() < .2: continue
-            p = [Vector(hu((i + .04) / 12, (j + q) / 28)) for q in (.02, .98)] + [Vector(hu((i + .96) / 12, (j + q) / 28)) for q in (.98, .02)]; bm = bmesh.new(); bm.faces.new([bm.verts.new(q) for q in p]); bmesh.ops.solidify(bm, geom=bm.faces[:] + bm.edges[:] + bm.verts[:], thickness=.07); m.add(bm, 'wood', tuple(c * R.uniform(.7, 1.2) for c in (.24, .17, .11)), m=W)
+    W = T(2.2, .5, 2.1) @ Rot(.13, -.38, .45)  # heeled over, broken back to the sea, masts still up
+    for i in range(12):  # long strakes, some sprung loose, a hole torn in the side
+        j = R.randint(-3, 0)
+        while j < 28:
+            n = R.randint(5, 9); a0, a1 = max(j, 0) / 28 + .004, min(j + n, 28) / 28 - .004; j += n
+            if a1 - a0 < .05 or R.random() < .12 or (1 < i < 6 and .3 < (a0 + a1) / 2 < .52): continue
+            lift = R.choice((0, 0, 0, .14)); m.add(surf(lambda u, v, i=i, a0=a0, a1=a1, lift=lift: Vector(hu((i + .04 + .92 * u) / 12, a0 + (a1 - a0) * v)) * (1 + lift * .3 * v * v), 2, 7, thick=.07), 'wood', tuple(c * R.uniform(.65, 1.25) for c in (.24, .17, .11)), m=W)
+    for q in (0, 1): m.add(tube([Vector(hu(q, k / 28)) + Vector((0, 0, .06)) for k in range(29)], .13, 7), 'wood', (.3, .21, .12), m=W)
+    m.add(tube([Vector(hu(.5, k / 28)) * 1.03 for k in range(29)], .17, 7), 'wood', DARK, m=W); m.add(tube([(0, 6.6, 1.9), (0, 8.8, 3), (0, 11, 3.6)], lambda t: .17 * (1 - .5 * t), 8), 'wood', (.25, .18, .12), m=W)
+    for k in range(9): m.add(plank(.42, 4.4 - .3 * abs(k - 4), .07, .02, 2), 'wood', GREY, m=W @ T(0, -6.2 + k * .46, 1.5) @ Rot(z=pi / 2))  # what is left of the deck
     for j in range(0, 29, 2): m.add(tube([Vector(hu(i / 14, j / 28)) * .97 for i in range(15)], .1, 6), 'wood', DARK, m=W)
-    for y, h in ((-2, 8), (3, 5.5)): m.add(tube([(0, y, -1), (.2, y, h)], .2, 9), 'wood', (.25, .18, .12), m=W); m.add(tube([(-2.6, y, h * .75), (2.6, y, h * .8)], .1, 7), 'wood', (.25, .18, .12), m=W); m.add(surf(lambda u, v, y=y, h=h: ((u - .5) * 4.6, y + .4 * math.sin(v * 3), h * .74 - 2.2 * v * (1 - .5 * max(0, fbm((u * 4, y, 0), 1, 3)))), 14, 8, thick=.015), 'plain', (.5, .45, .36), m=W)
+    for y, h in ((-2.6, 9.5), (3, 7)): m.add(tube([(0, y, -1), (.2, y, h)], .2, 9), 'wood', (.25, .18, .12), m=W); m.add(tube([(-2.6, y, h * .75), (2.6, y, h * .8)], .1, 7), 'wood', (.25, .18, .12), m=W); m.add(surf(lambda u, v, y=y, h=h: ((u - .5) * 4.6, y + .4 * math.sin(v * 3), h * .74 - 2.2 * v * (1 - .5 * max(0, fbm((u * 4, y, 0), 1, 3)))), 14, 8, thick=.015), 'plain', (.5, .45, .36), m=W)
     m.add(box(1.0, .65, .5, .04), 'wood', (.25, .13, .06), at=(-3.6, -3, z(-3.6, -3) + .25)); [m.add(cyl(.09, .02, 10, .004), 'steel', (1, .62, .13), m=T(-3.6 + R.gauss(0, .6), -3 + R.gauss(0, .5), z(-3.6, -3) + R.uniform(.02, .7)) @ Rot(R.random(), R.random(), 0), emis=.35, jit=0) for _ in range(70)]
     [palm(m, x, y, z(x, y), R.uniform(4, 6)) for x, y in ((7, 5), (7.5, -4), (-2, 7.5))]; lantern(m, (-2.4, -4.4, z(-2.4, -4.4)), 3); done(P, m); guide(P, 'coral'); P.save()
 def redrock():
     P = Pack('areas_redrock.bin'); R.seed(3); col = strata(B, 8); GL = ((1, .55, .15), (.95, .85, .6), (.3, .9, .8)); m = Model('area0')  # Painted Cave
-    def cave(u, v): a = -1.9 + 3.8 * u; r = 8.5 - 8.2 * v ** 4; return (math.cos(a) * r, math.sin(a) * r * 1.1, -2 + 11.5 * math.sin(v * pi / 2) + .6 * fbm((a * 2, v * 3, 0), 1, 4, 3))
-    m.add(surf(lambda u, v: cave(1 - u, v), 90, 50, thick=.0), 'redrock', B[1], paint=lambda c: col(c * .5), jit=0); big = lambda c: col(Vector((c.x * .25, c.y * .12, c.z * .36)))
-    def mark(a, h, pts, g, s=1.0, w=.07):  # paintings on the wall
-        q = []; [q.append(Vector(cave((a + 1.9 + x * s / 8) / 3.8, max(.02, h + y * s / 16))) * .965) for x, y in pts]; m.add(tube(q, w, 6), 'plain', g, emis=.75, jit=0)
-    for k in range(5): a = -1.2 + k * .55; mark(a, .3, [(0, 0), (.1, 1), (0, 2)], GL[1]); mark(a, .3, [(-.6, 1.8), (0, 1.3), (.6, 1.9)], GL[1]); mark(a, .3, [(-.4, -.9), (0, 0), (.4, -.9)], GL[1]); mark(a, .3, [(.28 * math.cos(t), 2.4 + .3 * math.sin(t)) for t in [i * .7 for i in range(10)]], GL[1])
-    mark(.3, .56, [(1.3 * (1 - i / 34) * math.cos(i * .5), 1.3 * (1 - i / 34) * math.sin(i * .5)) for i in range(32)], GL[0], 1.5, .1); mark(-.75, .55, [(-2, 0), (-1, .8), (0, .2), (1, .9), (2, .1)], GL[2], 1, .1); [mark(-.1 + .1 * k, .7, [(0, 0), (.05, .3)], GL[2], 1, .12) for k in range(9)]
-    for k in range(3): m.add(tube([(2 + .5 * math.cos(k * 2.1), .5 * math.sin(k * 2.1), .5), (2, 0, 1.0)], .09, 7), 'bark', (.1, .07, .05))
-    m.add(lathe(smooth_profile([(.32, .5), (.4, .8), (.2, 1.3), (0, 1.9)], 5), 12, False, .4, 2), 'plain', (1, .42, .08), at=(2, 0, 0), emis=1, jit=0); done(P, m, True)
+    big = lambda c: col(Vector((c.x * .25, c.y * .12, c.z * .33 + .02 * c.y)))
+    A0, A1 = -.32, pi + .32
+    def face(f, toward, nu, nv, **k):  # shows the side that looks along `toward`
+        p = Vector(f(.5, .5)); n = (Vector(f(.51, .5)) - p).cross(Vector(f(.5, .51)) - p); g = f if n.dot(Vector(toward)) > 0 else (lambda u, v: f(1 - u, v)); m.add(surf(g, nu, nv), 'redrock', B[1], jit=0, **k)
+    def rim(a): return 1 + .13 * fbm((math.cos(a) * 1.7, math.sin(a) * 1.7, 3), 1, 3, 4)
+    def crag(u, v):  # thick rock round the mouth, running back into the canyon wall
+        a = A0 + (A1 - A0) * u; q = v ** .8; w = rim(a) * (1 - q) + (1 + .2 * fbm((math.cos(a) * 1.3, math.sin(a) * 1.3, 9), 1, 3, 7)) * q; y, z = math.cos(a) * (4.7 + 12.3 * q) * w, math.sin(a) * (6.2 + 12.5 * q) * w; x = -6.3 - 1.5 * math.sin(pi * min(1, v * 2.2)) * (v < .455) + 21 * v ** 2.3
+        e = smooth(0, .1, v); b = z * .75 + fbm((x * .1, y * .1, z * .1), 1, 3, 3) * 2.4; d = e * (.7 * n3((math.floor(b) * 5.3, y * .12, 1), 1) + .45 * (b % 1) ** 3 + 1.5 * fbm((x * .14, y * .14, z * .14), 1, 4, 5)); return (x - d, y * (1 + .03 * d), z + .25 * d)
+    def cave(a, t):  # the chamber: opens wide behind the mouth and closes in a tall back wall
+        f = (rim(a) * (1 - smooth(0, .3, t)) + smooth(0, .3, t)) * (1 + .75 * smooth(0, .4, t)) * math.sqrt(max(0, 1 - t ** 6)); return Vector((-6.3 + 15 * t + .5 * fbm((math.cos(a) * f * 2, math.sin(a) * f * 2, t * 3), 1, 4, 2) * smooth(0, .15, t), 4.7 * math.cos(a) * f, 6.2 * math.sin(a) * f * (1 - .1 * t)))
+    face(crag, (-1, 0, .3), 150, 70, paint=lambda c: (tuple(x * y for x, y in zip(big(c)[0], (.86, .74, .68))),)); face(lambda u, v: cave(A0 + (A1 - A0) * u, v), (0, 0, -1), 110, 70, paint=lambda c: (tuple(x * .42 for x in big(c)[0]),))
+    def mark(y0, z0, pts, g, s=1.0, w=.075):  # paintings on the back wall
+        q = []
+        for x, y in pts:
+            Y, Z = y0 + x * s, z0 + y * s; a = math.atan2(Z / 5.6, Y / 4.7); r = math.hypot(Z / 5.6, Y / 4.7); lo, hi = .5, 1
+            for _ in range(24): t = (lo + hi) / 2; lo, hi = (t, hi) if 1.75 * math.sqrt(max(0, 1 - t ** 6)) > r else (lo, t)
+            q.append(cave(a, lo) + Vector((-.14, 0, 0)))
+        m.add(tube(q, w, 6), 'plain', g, emis=.75, jit=0)
+    for k in range(5): y = -5 + k * 2.4; [mark(y, 1.6, q, GL[1]) for q in ([(0, 0), (.1, 1), (0, 2)], [(-.6, 1.8), (0, 1.3), (.6, 1.9)], [(-.4, -.7), (0, 0), (.4, -.7)], [(.28 * math.cos(t), 2.4 + .3 * math.sin(t)) for t in [i * .7 for i in range(10)]])]
+    mark(-1.6, 6.6, [(1.5 * (1 - i / 34) * math.cos(i * .5), 1.5 * (1 - i / 34) * math.sin(i * .5)) for i in range(32)], GL[0], 1, .11); mark(3, 6, [(-2, 0), (-1, .8), (0, .2), (1, .9), (2, .1)], GL[2], 1, .1); [mark(-3 + .7 * k, 4.9 + .1 * math.sin(k), [(0, 0), (.05, .3)], GL[2], 1, .1) for k in range(9)]
+    isle(m, 'redrock', B[3], 6.6, .5, 2)
+    for k in range(3): m.add(tube([(1 + .5 * math.cos(k * 2.1), .5 * math.sin(k * 2.1), .5), (1, 0, 1.0)], .09, 7), 'bark', (.1, .07, .05))
+    m.add(lathe(smooth_profile([(.32, .5), (.4, .8), (.2, 1.3), (0, 1.9)], 5), 12, False, .4, 2), 'plain', (1, .42, .08), at=(1, 0, 0), emis=1, jit=0)
+    for k in range(9): s_ = (-1) ** k; m.add(rock(k + 60, R.uniform(.8, 1.9), R.uniform(.8, 1.8), R.uniform(.7, 1.5), 3, 13, .72), 'redrock', B[1], paint=big, at=(R.uniform(-8, -5.5), s_ * R.uniform(6, 13), R.uniform(-.3, .2)), jit=0)
+    bmesh.ops.transform(m.bm, matrix=Rot(z=-.6), verts=m.bm.verts); P.add(m, (.6,), tri=True, ao=7)
     R.seed(9); m = Model('area1'); isle(m, 'redrock', B[3], 9, .6, 6)  # Echo Basin
     for k in range(7):
         a = -1.9 + k * .63; x, y = math.cos(a) * 8, math.sin(a) * 8.5; h = 5 + 3 * math.sin(k * 2.1) ** 2; b = a + .32; x2, y2 = math.cos(b) * 8, math.sin(b) * 8.5

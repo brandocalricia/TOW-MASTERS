@@ -7,10 +7,9 @@ import { RARE_EVENTS, planEvent, type EventId, type PlannedEvent, type RareEvent
 import { G } from './shared.ts';
 import { Puffs, hash, pack, still, swimMaterial } from './fx.ts';
 import { makePropMaterial, type PropModel } from './propbank.ts';
-import { loadout } from '../game/loadout.ts';
 type N = any;
-/** 1 = lights may flicker, 0 = reduced flashing (the player's setting, read when an event begins) */
-const flash = uniform(1);
+/** 1 = lights may flicker, near 0 = reduced flashing (the player's setting) */
+const flash = G.flashAmt;
 /** The sea's own glow, so the glowing tide can turn it up and put it back */
 export interface Plankton { get(): number; set(v: number): void }
 
@@ -121,7 +120,7 @@ export class EventDirector implements RenderModule {
     if (!this.planned && v.rider.d > 60) { this.planned = true; this.plan = ctx.sim.free ? null : planEvent(ctx.map.id, v.hour, v.weather, ctx.seed); }
     if (!this.active) {
       const f = this.forced, go = f ? RARE_EVENTS.find((e) => e.id === f)! : this.plan && v.rider.d > this.plan.at ? this.plan.event : null; if (!go) return;
-      this.side = f ? 1 : this.plan!.side; this.plan = null; this.forced = null; this.active = go; this.k = 0; this.told = false; flash.value = loadout.noFlash ? 0 : 1; if (go.id === 'leviathan') ctx.sim.summon(); else this.shows.get(go.id)?.begin(v, ctx, this.side); this.onStart(go);
+      this.side = f ? 1 : this.plan!.side; this.plan = null; this.forced = null; this.active = go; this.k = 0; this.told = false; if (go.id === 'leviathan') ctx.sim.summon(); else this.shows.get(go.id)?.begin(v, ctx, this.side); this.onStart(go);
     }
     const a = this.active!; this.k += v.dt; const e = ss(0, 3, this.k) * (1 - ss(a.seconds - 4, a.seconds, this.k)), s = this.shows.get(a.id);
     if (s) { s.root.visible = true; s.step(this.k, e, v, ctx, this.side); } if (!this.told && this.k > 5) { this.told = true; this.onSeen(a.id); }

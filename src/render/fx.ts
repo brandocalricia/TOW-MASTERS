@@ -67,10 +67,10 @@ export function fallGeometry(lip: (s: number, o: THREE.Vector3) => void, foot: (
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('edge', new THREE.Float32BufferAttribute(E, 1)); g.setIndex(I); return g;
 }
 /** Dusty beams of light. Each shaft is two crossed quads; uv.y runs down the beam. */
-export function shaftMaterial(color: THREE.ColorRepresentation, k = 1, own: N = 0): THREE.MeshBasicNodeMaterial {
+export function shaftMaterial(color: THREE.ColorRepresentation, k = 1): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), u = uv() as N, c = new THREE.Color(color), across = float(1).sub(abs(u.x.sub(0.5)).mul(2)).max(0);
   const dust = mx_fractal_noise_float((positionWorld as N).mul(vec3(0.5, 0.35, 0.5)).add(vec3(0, (G.time as N).mul(-0.12), (G.time as N).mul(0.08))) as N, 3) as N, near = smoothstep(1, 9, length((cameraPosition as N).sub(positionWorld)));
-  m.colorNode = (G.sunColor as N).mul(0.09).add(skyIrradiance(up).mul(0.06)).add(own).mul(vec3(c.r, c.g, c.b)).mul(across.pow(1.5)).mul(smoothstep(0, 0.08, u.y)).mul(float(1).sub(u.y).pow(1.2)).mul(dust.mul(0.7).add(0.75)).mul(near).mul(k) as N; m.fog = false; return m;
+  m.colorNode = (G.sunColor as N).mul(0.09).add(skyIrradiance(up).mul(0.06)).mul(vec3(c.r, c.g, c.b)).mul(across.pow(1.5)).mul(smoothstep(0, 0.08, u.y)).mul(float(1).sub(u.y).pow(1.2)).mul(dust.mul(0.7).add(0.75)).mul(near).mul(k) as N; m.fog = false; return m;
 }
 export function shaftGeometry(list: { a: [number, number, number]; b: [number, number, number]; w: number }[]): THREE.BufferGeometry {
   const P: number[] = [], U: number[] = [], I: number[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), s1 = new THREE.Vector3(), s2 = new THREE.Vector3(); let k = 0;
