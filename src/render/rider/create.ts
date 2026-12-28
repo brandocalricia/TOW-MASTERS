@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { RiderLook, SlotId, Worn } from '../../data/look.ts';
 import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
-import { A, IRIS, TEETH, bakeAtlas, clothUV, type Atlas, type Stamp } from './atlas.ts';
+import { A, IRIS, TEETH, bakeAtlas, paintKey, clothUV, type Atlas, type Stamp } from './atlas.ts';
 import { rgb, shellsFor, type Shell } from './garments.ts';
 import { bodyFur, buildHair, hairTexture } from './hair.ts';
 import { bodyMaterial, gearMaterial, hairMaterial, makeUniforms, type RiderUniforms } from './materials.ts';
@@ -13,27 +13,28 @@ import { GEAR, type GearCtx } from './gear.ts';
 
 /** Extra bones after the 68 body bones: two for swinging hair, three for tails and other dangling costume parts. */
 export const EXTRA = ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3'] as const;
-export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; /** kept so sliders only move vertices */ cache: { m: Mesher; gm: Mesher; hm: Mesher; mr: number[]; ctx: GearCtx; n0: number; i0: number }; dispose(): void }
+export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; /** kept so sliders only move vertices */ cache: { m: Mesher; gm: Mesher; hm: Mesher; mr: number[]; ctx: GearCtx; n0: number; i0: number; wear: string; head: string; skin: string }; dispose(): void }
 export interface BuildOptions { /** 0 = full detail, 1 = distant or background rider */ lod?: 0 | 1; reuse?: RiderParts | null; hash?: boolean; rawHair?: string; /** only the shape changed: keep the baked textures */ keepAtlas?: boolean }
 
 export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promise<RiderParts> {
   const base = await loadBase(), [teeth, lash, hairTex] = await Promise.all([loadPack('teeth'), loadPack('lashes'), hairTexture()]), t0 = performance.now(), s = shapeBody(base, look), worn = visibleOutfit(look), order: SlotId[] = ['suit', 'bottom', 'top', 'full', 'gloves', 'feet', 'vest'];
   const nb = base.bones.length, id: Record<string, number> = { ...base.boneId }; EXTRA.forEach((n, i) => (id[n] = nb + i));
-  const old = opt.keepAtlas ? opt.reuse?.cache : undefined; const shells: Shell[] = []; const items: Worn[] = []; for (const k of order) { const w = worn[k]; if (w) { items.push(w); shells.push(...shellsFor(w)); } } for (const k of ['head', 'eyes', 'neck'] as SlotId[]) if (worn[k]) items.push(worn[k]!);
+  const wear = JSON.stringify(worn), head = JSON.stringify([look.hair, look.beard]), prev = opt.reuse?.cache, old = prev && prev.wear === wear && !opt.lod ? prev : undefined; // same clothes: only move what is already there
+  const shells: Shell[] = []; const items: Worn[] = []; for (const k of order) { const w = worn[k]; if (w) { items.push(w); shells.push(...shellsFor(w)); } } for (const k of ['head', 'eyes', 'neck'] as SlotId[]) if (worn[k]) items.push(worn[k]!);
   const m = old?.m ?? new Mesher(base), hidden = new Uint8Array(base.nv), stamps: Stamp[] = [], costume = !!worn.full; const gm = old && !costume ? old.gm : new Mesher(base), mr: number[] = old && !costume ? old.mr : [];
   const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of items) await GEAR[w.id]?.(ctx, w.c.map((c) => rgb(c).map((x) => Math.pow(x, 2.2)) as [number, number, number]), w);
-  const atlasP = opt.keepAtlas && opt.reuse ? Promise.resolve(opt.reuse.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
+  const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
   if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); relax(m, pos, s); await breathe();
   const geo = m.geometry(s, pos, true);
-  const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
-  if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
+  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
+  if (!keepHair && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
-  const atlas = await atlasP;
+  const atlas = old && opt.reuse ? opt.reuse.atlas : await atlasP; // a new skin colour arrives in the same pictures a moment later
   // skeleton: every rest rotation is the identity, so bones are just positions
   const N = nb + EXTRA.length, rest = new Float32Array(N * 3), parent = new Int16Array(N); rest.set(s.heads); base.bones.forEach((b, i) => (parent[i] = b.p)); parent[nb] = id.head; parent[nb + 1] = nb; parent[nb + 2] = id.root; parent[nb + 3] = nb + 2; parent[nb + 4] = nb + 3;
   const hd = [s.heads[id.head * 3], s.heads[id.head * 3 + 1], s.heads[id.head * 3 + 2]], tie: Record<string, [number, number]> = { ponytail: [0.075, 0.115], highpony: [0.14, 0.1] }, hp = tie[look.hair.id] ?? [0.01, 0.05]; rest.set([hd[0], hd[1] + hp[0], hd[2] + hp[1]], nb * 3); rest.set([hd[0], hd[1] + hp[0] - 0.12, hd[2] + hp[1] + 0.03], (nb + 1) * 3);
@@ -43,7 +44,7 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.SkinnedMesh(g, mat); o.bindMode = 'detached'; o.bind(skeleton, I); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; group.add(o); return o; };
   const keep = opt.reuse, bodyM = mk(geo, keep && keep.atlas === atlas || keep?.atlas.col === atlas.col ? (keep!.body.material as THREE.Material) : bodyMaterial(atlas, uni)), hairM = mk(hgeo, keep ? (keep.hair.material as THREE.Material) : hairMaterial(hairTex, uni, !!opt.hash)), gearM = ggeo ? mk(ggeo, keep?.gear ? (keep.gear.material as THREE.Material) : gearMaterial(uni)) : null;
   const tris = (geo.index!.count + hgeo.index!.count + (ggeo?.index!.count ?? 0)) / 3;
-  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, cache: { m, gm, hm, mr, ctx, n0, i0 }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
+  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, cache: { m, gm, hm, mr, ctx, n0, i0, wear, head, skin }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
 /** Lets a frame through between the heavy steps. */

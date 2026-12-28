@@ -83,6 +83,13 @@ export function makeLook(p: Part = {}): RiderLook {
 }
 const W = (id: string, ...c: string[]): Worn => ({ id, c });
 
+/** Where a new player starts: a plain, friendly face with everything still to be decided. */
+export const NEUTRAL_LOOK: RiderLook = makeLook({
+  name: 'Rider', base: [0.35, 0.35, 0.6], skin: '#c98f66', eyes: '#5f3a1c', blush: 0.45, body: { height: 0.5, weight: 0.42, muscle: 0.6, gender: 0.55, age: 0.06 },
+  face: { eyeS: 0.12, mouthA: 0.15, browA: 0.1, cheekB: 0.12, headShape: 0.15 }, hair: { id: 'sidepart', color: '#46301f', tip: '#5d4229' }, brows: { id: 'natural', color: '#3a281b' },
+  outfit: { top: W('lifevest', '#1f8fb0', '#17304a', '#f4f1e8'), bottom: W('boardshorts', '#17304a', '#25b7d3', '#f4f1e8') }, voice: 'v3', celebration: 'wave',
+});
+/** Test riders for the contact sheets in tools/rider. Not shown to players. */
 export const PRESETS: RiderLook[] = [
   makeLook({ name: 'Cody', base: [0, 0.1, 1], skin: '#e3b08a', eyes: '#4a7fb5', freckles: 0.25, body: { height: 0.6, weight: 0.42, muscle: 0.72 }, shape: { shoulders: 0.25, waist: -0.2 }, face: { jawW: 0.35, chinW: 0.2, browD: 0.2, eyeS: 0.1, noseW: -0.1, lipL: 0.15, cheekB: 0.25, headShape: 0.2 }, hair: { id: 'surfer', color: '#8f6237', tip: '#dcc08a' }, brows: { color: '#6b4527' }, beard: { id: 'stubble', color: '#6b4527' }, outfit: { top: W('impactvest', '#e2492f', '#16202c', '#f4f1e8'), bottom: W('boardshorts', '#17395c', '#f2a51e', '#f4f1e8') } }),
   makeLook({ name: 'Marisol', base: [0.15, 0.2, 0.9], skin: '#c08256', eyes: '#5f3a1c', body: { gender: 0, height: 0.45, weight: 0.42, muscle: 0.62 }, shape: { hips: 0.15, waist: -0.2 }, face: { eyeS: 0.25, lipU: 0.3, lipL: 0.35, cheekB: 0.35, noseW: -0.05, headShape: 0.5, eyeOut: 0.25, jawW: -0.1 }, hair: { id: 'wavy', color: '#2a1c14', tip: '#6b4527' }, brows: { id: 'arched', color: '#2a1c14' }, outfit: { suit: W('springsuit', '#0e7f86', '#141a20', '#ff7a4d') }, voice: 'v2', celebration: 'dance' }),
@@ -101,22 +108,24 @@ export const PRESETS: RiderLook[] = [
 ];
 
 const pick = <T,>(r: Rng, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
-/** A random adult that still looks like a person: strong choices in a few places, small variation elsewhere. */
+const weighted = <T,>(r: Rng, a: readonly (readonly [T, number])[]): T => { let q = r() * a.reduce((s, x) => s + x[1], 0); for (const [x, w] of a) if ((q -= w) <= 0) return x; return a[a.length - 1][0]; };
+const HAIR_M: [string, number][] = [['buzz', 3], ['crew', 5], ['fade', 4], ['undercut', 3], ['messy', 5], ['sidepart', 5], ['quiff', 3], ['surfer', 3], ['curly', 3], ['shaved', 1], ['mullet', 1], ['bun', 1.5], ['long', 0.7]], HAIR_F: [string, number][] = [['ponytail', 5], ['highpony', 4], ['bun', 4], ['long', 4], ['wavy', 5], ['bob', 4], ['bangs', 3], ['plait', 3], ['pixie', 3], ['surfer', 1], ['curly', 1.5], ['curlylong', 3]], HAIR_C: [string, number][] = [['afro', 3], ['twists', 2], ['locs', 2], ['locslong', 1], ['braids', 3], ['cornrows', 2], ['curlylong', 2], ['fade', 2], ['hitop', 0.6]];
+/** A random adult you could meet on a dock: parts that belong together, small differences in the face. About one in twenty is wild. */
 export function randomLook(r: Rng, outfits?: (r: Rng) => RiderLook['outfit']): RiderLook {
-  const tri = () => (r() + r() + r()) / 1.5 - 1, base: [number, number, number] = [r() ** 2, r() ** 2, r() ** 2];
-  base[Math.floor(r() * 3) % 3] += 0.8;
-  const dark = base[0] / (base[0] + base[1] + base[2]), tone = Math.max(0, Math.min(SKIN_NATURAL.length - 1, Math.round(1.5 + dark * 6 + tri() * 2)));
-  const gender = r() < 0.12 ? r() : r() < 0.5 ? r() * 0.12 : 1 - r() * 0.12, age = r() < 0.7 ? r() * 0.3 : r() * 0.95, face: Record<string, number> = {}, shape: Record<string, number> = {};
-  for (const id of FACE_IDS) face[id] = Math.round(tri() * 38) / 100;
-  for (const id of SHAPE_IDS) shape[id] = Math.round(tri() * 45) / 100;
-  const natural = r() < 0.82, hc = age > 0.6 && r() < 0.7 ? pick(r, ['#8b8b8b', '#e8e8e6', '#c9c9c6']) : natural ? HAIR_COLORS[Math.min(11, Math.floor(r() * (tone > 4 ? 4 : 10)))] : pick(r, HAIR_COLORS.slice(12)), hair = pick(r, HAIR).id;
+  const wild = r() < 0.05, tri = () => (r() + r() + r()) / 1.5 - 1, base: [number, number, number] = [r() * 0.25, r() * 0.25, r() * 0.25], mostly = Math.floor(r() * 3) % 3; base[mostly] += 0.75; if (r() < 0.3) base[Math.floor(r() * 3) % 3] += 0.5;
+  const total = base[0] + base[1] + base[2], b0 = base[0] / total, b1 = base[1] / total, b2 = base[2] / total, tone = Math.max(0, Math.min(SKIN_NATURAL.length - 1, Math.round(1.6 + b0 * 6.6 + (1 - b2) * 1.4 + tri() * 1.4)));
+  const gender = r() < 0.06 ? 0.3 + r() * 0.4 : r() < 0.5 ? r() * 0.1 : 1 - r() * 0.12, male = gender > 0.5, age = r() < 0.75 ? r() * 0.25 : 0.25 + r() * 0.6, k = wild ? 60 : 27, face: Record<string, number> = {}, shape: Record<string, number> = {};
+  for (const id of FACE_IDS) face[id] = Math.round(tri() * k) / 100; for (const id of SHAPE_IDS) shape[id] = Math.round(tri() * (wild ? 60 : 30)) / 100;
+  if (!wild) { for (const id of ['eyeX', 'eyeY', 'mouthY', 'mouthD', 'earPoint', 'chin2', 'eyeBag']) face[id] = Math.round((face[id] ?? 0) * 50) / 100; face.mouthA = Math.max(0, face.mouthA); face.browA = Math.max(-0.08, face.browA); }
+  const dark = tone > 5, grey = age > 0.5 && r() < 0.75, hc = grey ? pick(r, ['#8b8b8b', '#e8e8e6', '#b5b2ac']) : wild ? pick(r, HAIR_COLORS.slice(12)) : HAIR_COLORS[weighted(r, dark ? [[0, 6], [1, 3], [2, 1]] : tone > 3 || b1 > 0.5 ? [[0, 5], [1, 5], [2, 3], [3, 1]] : [[0, 1], [1, 3], [2, 4], [3, 4], [4, 3], [5, 3], [6, 2], [8, 1], [9, 1]])];
+  const hair = wild ? pick(r, HAIR).id : age > 0.55 && male && r() < 0.45 ? 'bald' : b0 > 0.5 && r() < 0.7 ? weighted(r, HAIR_C) : weighted(r, male ? HAIR_M : HAIR_F), brow = grey ? '#a8a49c' : wild ? '#2a1c14' : hc === '#dcc08a' || hc === '#b98d54' ? '#8f6237' : hc, eye = dark || b1 > 0.5 ? weighted(r, [[0, 6], [1, 4], [2, 1]]) : weighted(r, [[1, 3], [2, 2], [3, 2], [4, 2], [5, 1], [6, 3], [7, 2], [8, 1]]);
   return makeLook({
     name: pick(r, ['Ace', 'Bee', 'Chip', 'Dot', 'Echo', 'Finn', 'Gus', 'Hex', 'Indigo', 'Jett', 'Koa', 'Lux', 'Moss', 'Nix', 'Oz', 'Pip', 'Quinn', 'Remy', 'Sky', 'Taz']),
-    body: { height: Math.min(1, Math.max(0, 0.5 + tri() * 0.5)), weight: Math.min(1, Math.max(0, 0.48 + tri() * 0.5)), muscle: Math.min(1, Math.max(0.1, 0.6 + tri() * 0.4)), gender, age }, shape, base, face,
-    skin: r() < 0.05 ? pick(r, SKIN_FANTASY) : SKIN_NATURAL[tone], eyes: EYE_COLORS[Math.min(9, Math.floor(r() ** (tone > 4 ? 3 : 1) * 10))], freckles: r() < 0.25 ? r() : 0, wrinkles: Math.max(0, age - 0.2) * r(), blush: 0.2 + r() * 0.4, scar: r() < 0.1 ? pick(r, SCARS).id : 'none',
-    hair: { id: hair, color: hc, tip: r() < 0.2 ? pick(r, HAIR_COLORS) : hc }, beard: { id: gender > 0.5 && r() < 0.55 ? pick(r, BEARDS).id : 'none', color: hc }, brows: { id: pick(r, BROWS.slice(0, 6)).id, color: natural ? hc : '#2a1c14' },
-    paint: { id: r() < 0.12 ? pick(r, PAINTS).id : 'none', color: pick(r, PAINT_COLORS), color2: pick(r, PAINT_COLORS) }, tattoos: r() < 0.35 ? Array.from({ length: 1 + Math.floor(r() * 3) }, () => ({ design: pick(r, TATTOOS).id, spot: pick(r, TATTOO_SPOTS).id, color: '#1b2430', size: 0.8 + r() * 0.5 })) : [],
-    outfit: outfits?.(r) ?? pick(r, PRESETS).outfit, goofy: r() < 0.4, celebration: pick(r, CELEBRATIONS).id, wipeout: pick(r, WIPEOUTS).id, voice: pick(r, VOICES).id,
+    body: { height: Math.min(1, Math.max(0, (male ? 0.56 : 0.46) + tri() * 0.35)), weight: Math.min(1, Math.max(0, 0.45 + tri() * 0.36 + age * 0.12)), muscle: Math.min(1, Math.max(0.15, 0.58 + tri() * 0.3 - age * 0.15)), gender, age }, shape, base, face,
+    skin: wild && r() < 0.4 ? pick(r, SKIN_FANTASY) : SKIN_NATURAL[tone], eyes: EYE_COLORS[eye], freckles: tone < 4 && r() < 0.25 ? 0.3 + r() * 0.6 : 0, wrinkles: Math.max(0, age - 0.25) * (0.5 + r() * 0.6), blush: 0.25 + r() * 0.35, scar: r() < 0.04 ? pick(r, SCARS).id : 'none',
+    hair: { id: hair, color: hc, tip: wild ? pick(r, HAIR_COLORS) : hc }, beard: { id: male && gender > 0.8 && r() < 0.5 ? (wild ? pick(r, BEARDS).id : weighted(r, [['stubble', 6], ['short', 4], ['goatee', 2], ['moustache', 1.5], ['full', 2], ['long', 0.4]])) : 'none', color: hc }, brows: { id: male ? weighted(r, [['natural', 5], ['thick', 2], ['straight', 2], ['bushy', age > 0.5 ? 2 : 0.3]]) : weighted(r, [['natural', 5], ['thin', 1.5], ['arched', 3], ['straight', 1]]), color: brow },
+    paint: { id: wild || r() < 0.02 ? pick(r, PAINTS).id : 'none', color: pick(r, PAINT_COLORS), color2: pick(r, PAINT_COLORS) }, tattoos: r() < 0.25 ? Array.from({ length: 1 + Math.floor(r() * 2) }, () => ({ design: pick(r, TATTOOS).id, spot: pick(r, TATTOO_SPOTS).id, color: '#1b2430', size: 0.8 + r() * 0.4 })) : [],
+    outfit: outfits?.(r) ?? NEUTRAL_LOOK.outfit, goofy: r() < 0.4, celebration: pick(r, CELEBRATIONS).id, wipeout: pick(r, WIPEOUTS).id, voice: pick(r, VOICES).id,
   });
 }
 

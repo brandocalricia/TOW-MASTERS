@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { G } from '../../src/render/shared.ts';
 import { buildRider } from '../../src/render/rider/create.ts';
-import { PRESETS, makeLook, randomLook } from '../../src/data/look.ts';
+import { NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESETS, makeLook, randomLook } from '../../src/data/look.ts';
 import { mulberry32 } from '../../src/core/rng.ts';
 import * as outfits from '../../src/data/outfits.ts';
 import { DriverBody, type DriverId, type Reaction } from '../../src/render/rider/drivers.ts';
@@ -48,4 +48,4 @@ async function drivers(list: [DriverId, any, Reaction | null, number, number, nu
   }
   return log;
 }
-Object.assign(window as any, { sheet, drivers, portraits, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });
+Object.assign(window as any, { sheet, drivers, portraits, NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });
