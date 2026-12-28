@@ -65,8 +65,10 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
     col = mix(col, cap.rgb, w); rough = mix(rough, float(0.62), w); bump = mix(bump, bump.mul(0.35), w);
   }
   if (land === 'ice') {
-    const ice: N = aux.x.mul(sst(0.18, 0.5, geo.y.oneMinus())).toVar(), deep: N = sst(0.3, 0.9, d2.z.add(rockC.w.mul(0.3)).sub(0.25)), blue: N = mix(vec3(0.06, 0.34, 0.52), vec3(0.6, 0.8, 0.9), deep.mul(0.75).add(sst(8, 34, y).mul(0.35)).clamp(0, 1));
-    const dirt: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.004), y.mul(0.006))).w; col = mix(col, blue.mul(mix(float(1), float(0.72), sst(0.6, 0.9, dirt))), ice); rough = mix(rough, float(0.22), ice); extra = blue.mul(vec3(0.03, 0.09, 0.12)).mul(ice).mul((G.sunColor as N).length().mul(0.25).add(0.05));
+    // old ice: white and bubbly where the sun has worked on it, deep blue in the cracks and fresh breaks, dirt bands near the foot
+    const ice: N = aux.x.mul(sst(0.18, 0.5, geo.y.oneMinus())).toVar(), grain: N = rockC.w, face: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.0016), y.mul(0.0011))).toVar(), fresh: N = sst(0.25, 0.75, face.w.add(d2.z.sub(0.8)).add(grain.mul(0.2))), deep: N = aux.y.mul(1.4).add(fresh.mul(0.45)).add(sst(0.4, 0.1, grain).mul(0.35)).clamp(0, 1);
+    const blue: N = mix(vec3(0.66, 0.8, 0.87), mix(vec3(0.22, 0.56, 0.72), vec3(0.015, 0.17, 0.33), deep), deep.mul(1.15).add(0.12).clamp(0, 1)), dirt: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.0006), y.mul(0.009))).w;
+    col = mix(col, blue.mul(mix(float(1), float(0.6), sst(0.62, 0.9, dirt).mul(sst(26, 6, y)))), ice); rough = mix(rough, mix(float(0.62), float(0.3), deep), ice); extra = vec3(0.012, 0.075, 0.12).mul(ice).mul(deep.mul(0.8).add(0.2)).mul((G.sunColor as N).length().mul(0.22).add(0.04));
   }
   // under water: tint and light nets; above: a dark wet band
   const under: N = sst(0.05, -0.25, y), wetTop: N = land === 'quay' ? 0.9 : land === 'islets' ? 0.34 : 0.42, wet: N = sst(wetTop, wetTop * 0.35, y.add(wob.mul(0.35))).max(G.wet.mul(0.75)).toVar();
@@ -75,7 +77,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   if (caustics) col = col.mul(caustics(P).mul(under).add(1));
   void night; void tslStep;
   m.colorNode = col; m.roughnessNode = rough.clamp(0.08, 1); m.metalnessNode = float(0);
-  m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? 0.35 : 0.8)))) as N;
+  m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? 0.75 : 0.8)))) as N;
   m.aoNode = mix(float(1), macro.z, A.div(500).clamp(0, 1)).mul(mix(float(1), rockC.w.mul(0.5).add(0.62).min(1), wRock.mul(near)));
   if (land === 'ice') m.emissiveNode = extra;
   return m;

@@ -53,7 +53,7 @@ export const BIOMES: Record<MapId, Biome> = {
   },
   glacier: {
     land: 'ice', lat: 69,
-    layers: [['snow_02', 7, [0.8, 0.84, 0.9], 0.25], ['snow_field_aerial', 16, [0.62, 0.66, 0.72], 0.5], ['ganges_river_pebbles', 3, [0.09, 0.09, 0.095], 0.6], ['rock_face_04', 11, [0.085, 0.082, 0.085], 0.4], ['snow_02', 9, [0.82, 0.86, 0.92], 0.2]],
+    layers: [['snow_02', 7, [0.8, 0.84, 0.9], 0.25], ['snow_field_aerial', 27, [0.7, 0.74, 0.8], 0.2], ['ganges_river_pebbles', 3, [0.09, 0.09, 0.095], 0.6], ['rock_face_04', 11, [0.085, 0.082, 0.085], 0.4], ['snow_02', 9, [0.82, 0.86, 0.92], 0.2]],
     rock: [0.3, 0.44], cap: [2, 30, 0.46], beach: [0.5, 1.2], bedTint: [0.5, 0.7, 0.8], forest: [0.5, 0.55, 0.6], wetDark: 0.5,
     trees: [], treeStep: 20, farTreeStep: 40, treeLine: 0, small: [],
     rocks: [{ per: 0.005, s: [-4, 14], r: [0.6, 2.6] }], rockTint: [0.08, 0.078, 0.082], moss: 0,

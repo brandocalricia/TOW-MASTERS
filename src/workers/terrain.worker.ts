@@ -82,7 +82,7 @@ export function plants(d0: number, outer: boolean) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
         const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * r(), a = r(), c = r(), e = r(); if (noise(d / 22, q / 22, land.seed + 5) < -0.15 + 0.3 * e || clear(d, side, q)) continue;
-        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || ((can || b.land === 'ice') && (y > 6 || sp.wet > 0)) || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
+        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || ((can || b.land === 'ice') && (y > 6 || (can ? sp.wet > 0 : sp.veg > 0.02 && sp.B > 1))) || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
       }
     }
   }
