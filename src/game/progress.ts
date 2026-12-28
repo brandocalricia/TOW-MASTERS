@@ -4,8 +4,8 @@ import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { GOALS, COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import type { BoatStat, BoatStats } from '../data/stats.ts';
-import { MAX_LEVEL, PAY, upgradePrice } from '../data/economy.ts';
-import { SHOP, forSale, shopItem } from '../data/cosmetics-shop.ts';
+import { MAX_LEVEL, PAY, SPONSORS, upgradePrice, type Sponsor } from '../data/economy.ts';
+import { LOOK_PRIZES, SHOP, forSale, shopItem } from '../data/cosmetics-shop.ts';
 import { comesWith, outfit } from '../data/outfits.ts';
 import { newLevels, type DriverId, type Levels, type Save } from './save.ts';
 import type { RunFacts } from './facts.ts';
@@ -21,9 +21,18 @@ export function mapNeeds(m: MapId): string { const i = MAP_ORDER.indexOf(m); ret
 export const rideSetup = (s: Save) => { const r = RIDES.find((x) => x.id === s.pick.ride) ?? RIDES[0], b = BOATS.find((x) => x.id === s.pick.boat) ?? BOATS[0]; return { ride: r.stats, cls: r.cls, rideBonus: r.bonus, boat: boatStats(b, levelsOf(s, b.id)) }; };
 export const boatStats = (b: BoatDef, l: Levels): BoatStats => { const o = {} as BoatStats; for (const k of Object.keys(b.base) as BoatStat[]) o[k] = Math.min(10, b.base[k] + l[k] * b.perLevel); return o; };
 export const levelsOf = (s: Save, b: BoatId): Levels => s.boats[b] ?? newLevels();
-export interface Unlock { kind: 'map' | 'ride' | 'boat' | 'driver' | 'outfit'; id: string; name: string; why: string }
+/** One star for every goal, ride, boat, boat upgrade and hidden place. */
+export function starsOf(s: Save): number { let up = 0; for (const b of Object.values(s.boats)) for (const v of Object.values(b!)) up += v; return s.goals.length + s.rides.length - 1 + Object.keys(s.boats).length - 1 + up + s.areas.length; }
+/** The sponsor who pays now, the next one, and the stars so far. */
+export function sponsorOf(s: Save): { now: Sponsor; next: Sponsor | null; stars: number } { const stars = starsOf(s); let i = 0; while (i + 1 < SPONSORS.length && stars >= SPONSORS[i + 1].stars) i++; return { now: SPONSORS[i], next: SPONSORS[i + 1] ?? null, stars }; }
+/** A better sponsor since the last time it was said, once each. */
+export function claimSponsor(s: Save): Unlock | null { const n = sponsorOf(s).now, i = SPONSORS.indexOf(n); if (i <= s.sponsor) return null; s.sponsor = i; return { kind: 'sponsor', id: 'sponsor', name: n.name, why: `Every run now pays ${times(n.pay)}.` }; }
+/** A multiplier in words: x1, x1.35. */
+export const times = (n: number) => 'x' + String(Math.round(n * 100) / 100);
 
-export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'outfit'; id: string; name: string; hint: string; done: (s: Save) => boolean; progress: (s: Save) => [number, number] }
+export interface Unlock { kind: 'map' | 'ride' | 'boat' | 'driver' | 'outfit' | 'look' | 'sponsor'; id: string; name: string; why: string }
+
+export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'outfit' | 'look'; id: string; name: string; hint: string; done: (s: Save) => boolean; progress: (s: Save) => [number, number] }
 const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s: Save) => number, need: number): Feat => ({ kind, id, name, hint, done: (s) => n(s) >= need, progress: (s) => [Math.min(need, n(s)), need] });
 /** Clothes for finishing a whole map. */
 export const MAP_PRIZE: Record<MapId, string> = { pine: 'checkshorts', coral: 'captain', redrock: 'heartshades', neon: 'discosuit', glacier: 'viking', sunken: 'knight', storm: 'carbonsuit' };
@@ -39,6 +48,7 @@ export const FEATS: Feat[] = [
   feat('outfit', 'secret_diver', 'Old Diving Suit', 'Somebody is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
   feat('outfit', 'secret_skeleton', 'Skeleton Suit', 'It only comes out after dark, and it stays out late.', (s) => Math.floor(s.totals.night / 60), 400),
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
+  ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.cosmetics.includes(id); }
@@ -120,7 +130,7 @@ export function claimGoals(s: Save, f: RunFacts): Goal[] {
 }
 
 // ---------- payout
-export interface PayLine { label: string; note: string; amount: number; kind: 'base' | 'bonus' | 'goal' | 'cut' }
+export interface PayLine { label: string; note: string; amount: number; kind: 'base' | 'bonus' | 'boost' | 'goal' | 'cut' }
 export interface Payout { lines: PayLine[]; total: number; goals: Goal[]; unlocks: Unlock[]; firstTricks: string[]; record: { score: boolean; combo: boolean; air: boolean }; items: string }
 export const repeatsOf = (s: Save, map: MapId, ride: RideId) => { let n = 0; for (const r of s.recent) { if (r.map === map && r.ride === ride) n++; else break; } return n; };
 export const isNight = (h: number) => h < 5.5 || h > 20.5;
@@ -164,6 +174,9 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   out.goals.push(...claimGoals(s, f));
   const had = s.items[f.map]?.length ?? 0, all = [...new Set([...(s.items[f.map] ?? []), ...f.items])]; s.items[f.map] = all;
   if (all.length > had) out.items = `${all.length} of ${ITEMS_PER_MAP} ${COLLECT[f.map].many}`;
+  // The two multipliers, on everything above.
+  const run = Math.max(0, lines.reduce((a, l) => a + l.amount, 0)), mapX = PAY.map[f.map], sp = sponsorOf(s).now, withMap = Math.round(run * mapX);
+  add(`Map pays ${times(mapX)}`, MAPS[f.map].name, withMap - run, 'boost'); add(`Sponsor pays ${times(sp.pay)}`, sp.name, Math.round(withMap * sp.pay) - withMap, 'boost');
   const runPay = Math.max(0, lines.reduce((a, l) => a + l.amount, 0)); earn(s, runPay);
   for (const g of out.goals) lines.push({ label: 'Goal', note: g.name, amount: g.pay, kind: 'goal' });
   for (const x of extras) lines.push({ label: 'Rare sight', note: x.note, amount: x.amount, kind: 'goal' });
@@ -171,11 +184,11 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   s.recent.unshift({ map: f.map, ride: f.ride }); s.recent.length = Math.min(s.recent.length, 6);
   for (const m of MAP_ORDER) if (mapOpen(s, m) && !openAtStart.includes(m)) out.unlocks.push({ kind: 'map', id: m, name: MAPS[m].name, why: MAPS[m].tagline });
   out.unlocks.push(...claimFeats(s));
-  return out;
+  const news = claimSponsor(s); if (news) out.unlocks.push(news); return out;
 }
 /** Something rare was seen, or the monster was survived ('leviathan'). The first time pays well and may unlock a secret; surviving the monster again still pays a little. */
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
-  const first = !s.seen.includes(id), n = id === 'leviathan' ? (first ? PAY.monster : PAY.monsterAgain) : first ? PAY.event : 0;
+  const first = !s.seen.includes(id), n = Math.round((id === 'leviathan' ? (first ? PAY.monster : PAY.monsterAgain) : first ? PAY.event : 0) * sponsorOf(s).now.pay);
   if (first) s.seen.push(id); if (n) earn(s, n); return { first, pay: n, unlocks: first ? claimFeats(s) : [] };
 }
 /** Share of everything there is to own or finish. */

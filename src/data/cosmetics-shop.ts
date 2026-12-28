@@ -1,12 +1,13 @@
 // Everything in the shop that only changes looks. Colours here; clothes come from src/data/outfits.ts.
 import { OUTFITS } from './outfits.ts';
 import type { SlotId } from './look.ts';
+import { lookPrice } from './economy.ts';
 export type Slot = 'rope' | 'spray' | 'graphic' | 'boatskin' | 'outfit';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
 
-const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price, color, color2, blurb });
-const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price, color, color2, blurb });
+const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price: lookPrice(price), color, color2, blurb });
+const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price: lookPrice(price), color, color2, blurb });
 export const ROPES: ShopItem[] = [
   rope('yellow', 'Marina Yellow', 0, 0xffe14a, 0x222222, 'Came with the boat.'),
   rope('red', 'Lifeguard Red', 620, 0xe8323c, 0xffffff, 'Easy to spot. Easy to grab.'),
@@ -28,7 +29,7 @@ export const SPRAYS: ShopItem[] = [
   spray('rainbow', 'Full Rainbow', 3200, 0xff5fa8, 'Every colour at once.', 0x37d5ff),
 ];
 /** `index` is the place in BOARD_GRAPHICS (src/render/rides.ts): the art fits all 18 rides, printed on boards and wrapped around everything else. */
-const G = (i: number, id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'graphic-' + id, name, slot: 'graphic', rarity, price, blurb, index: i, ...more });
+const G = (i: number, id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'graphic-' + id, name, slot: 'graphic', rarity, price: lookPrice(price), blurb, index: i, ...more });
 const MOVES = { moves: true };
 export const GRAPHICS: ShopItem[] = [
   G(0, 'stock', 'Factory Fresh', 'common', 0, 'How it left the shed.'),
@@ -43,7 +44,7 @@ export const GRAPHICS: ShopItem[] = [
   G(28, 'lava', 'Floor Is Lava', 'legendary', 0, 'Keep both feet on the board.', { ...MOVES, earn: 'Finish 30 goals.' }), G(34, 'aurora', 'Northern Lights', 'legendary', 0, 'Bring a warm hat.', { ...MOVES, earn: 'Ride for two hours at night.' }),
   G(30, 'galaxy', 'Deep Space', 'legendary', 0, 'In space nobody hears you fall.', { ...MOVES, earn: 'Land 1500 tricks.' }), G(31, 'mercury', 'Liquid Chrome', 'legendary', 0, 'It never quite sits still.', { ...MOVES, earn: 'Land 150 tricks perfectly.' }),
 ];
-const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', rarity, price, blurb, ...more });
+const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', rarity, price: lookPrice(price), blurb, ...more });
 /** Paint for the boat, bought once and good for all seven. The id after "boatskin-" is the one in src/render/boatskins.ts. */
 export const BOATSKINS: ShopItem[] = [
   B('stock', 'Dealer Paint', 'common', 0, 'The colours it was sold in.'), B('racing', 'Sunday Racer', 'common', 1400, 'Two stripes, twice the opinion.'), B('jungle', 'Where Did I Park', 'common', 1500, 'Works a little too well.'),
