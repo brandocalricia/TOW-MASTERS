@@ -109,6 +109,6 @@ export class DayNight {
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     // camera and grade
     const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * night - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night;
-    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = s.con;
+    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = 1.17 * s.con;
   }
 }

@@ -7,7 +7,7 @@ import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 48 }, { w: 2560, h: 640, steps: 60, strips: 48 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 56, strips: 96 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -72,7 +72,7 @@ export class Clouds {
         const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
         If(m.greaterThan(0.01), () => {
           const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar();
-          Loop(6, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.62); });
+          Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });
           const lit = exp(od.negate()).mul(ph0).add(exp(od.mul(-0.28)).mul(ph1).mul(0.62)).add(exp(od.mul(-0.07)).mul(ph2).mul(0.42)), powder = float(1).sub(exp(m.mul(-0.09))).mul(0.65).add(0.35);
           const st = exp(m.mul(dt).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
           sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
@@ -132,7 +132,7 @@ export class Clouds {
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
   render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 4 : 1; // redraws faster while the clock is gliding
+    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 6 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }

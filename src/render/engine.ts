@@ -24,12 +24,12 @@ export function createPacer(target = 60) {
 
 export class Frame {
   private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
-  /** Smoothed GPU milliseconds: sky (tables, clouds, reflection map), picture (shadows, scene, post). Set timing = true first. Zero where the browser has no timestamps. */
+  /** Smoothed GPU milliseconds: sky (tables, clouds, reflection map), picture (shadows, scene, post). Set timing = true first. skyBest and pictureBest are the lowest seen, the honest number when other programs share the GPU. Zero where the browser has no timestamps. */
   gpuTimes() { return this.times; }
   private measure(r: THREE.WebGPURenderer, name: string, work: () => void) {
     if (!this.timing || this.busy) { work(); return; }
     this.timer ??= new (THREE as any).GPUTimer(r) as THREE.GPUTimer; this.busy = true; this.timer.begin(); work();
-    (this.timer.end() as Promise<any>).then((v) => { this.busy = false; const ms = v?.delta ?? 0; if (ms > 0) this.times[name] = this.times[name] ? this.times[name] * 0.9 + ms * 0.1 : ms; }, () => { this.busy = false; this.timing = false; });
+    (this.timer.end() as Promise<any>).then((v) => { this.busy = false; const ms = v?.delta ?? 0; if (ms > 0) { const k = name + 'Best'; this.times[k] = Math.min(this.times[k] || 1e9, ms); } if (ms > 0) this.times[name] = this.times[name] ? this.times[name] * 0.9 + ms * 0.1 : ms; }, () => { this.busy = false; this.timing = false; });
   }
   sky!: Sky; post!: Post;
   async setup(ctx: Ctx, view: View) {
