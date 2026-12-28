@@ -1,39 +1,69 @@
-// Converts the downloaded music to the shipped files: -14 LUFS, true peak under -1 dB, AAC. Writes credits.json and tracks.json.
-//   node tools/audio/music.ts   (sources in ~/.cache/towmasters-vet/music/raw)
+// Turns the raw song downloads into the shipped files, and writes credits.json, tracks.json and the music rows of CREDITS.md.
+//   node tools/audio/music.ts            convert what is missing
+//   node tools/audio/music.ts --part 1/4   convert a quarter of the list
+//   node tools/audio/music.ts --check    measure every shipped file again, change nothing
+// The list is tools/audio/songs.json. Raw files go to .scratch/songs/raw/ (fetched from "url" when missing).
+// Each song: silence cut at both ends, -14 LUFS, true peak under -1 dB, AAC stereo at about 112 kbit/s.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-const RAW = `${homedir()}/.cache/towmasters-vet/music/raw/`, OUT = 'public/music/';
-const BY4 = 'CC BY 4.0', BY3 = 'CC BY 3.0', CC0 = 'CC0 1.0', OGA = 'https://opengameart.org/content/', KM = 'https://incompetech.com/music/royalty-free/index.html?isrc=', X3 = OGA + '7-pop-punk-chiptune-tracks';
-const T: [string, string, string, string, string, string][] = [
-  ['house/funky-house', 'funky-house.mp3', 'Of Far Different Nature', 'Funky House', CC0, OGA + 'funky-house'],
-  ['house/electric-dream', 'electric-dream.mp3', 'Of Far Different Nature', 'Electric Dream', BY4, OGA + 'electric-dream'],
-  ['house/vengeance', 'vengeance-electro.mp3', 'Of Far Different Nature', 'Vengeance', CC0, OGA + 'vengeance-electro'],
-  ['house/bouncer', 'bouncer-0.mp3', 'Of Far Different Nature', 'Bouncer', CC0, OGA + 'bouncer-0'],
-  ['house/slampe', 'slampe-synthwave-house.ogg', 'Fupi', 'Slampe', CC0, OGA + 'slampe-synthwave-house'],
-  ['surf/surf-shimmy', 'km-Surf_Shimmy.mp3', 'Kevin MacLeod', 'Surf Shimmy', BY4, KM],
-  ['surf/happy-bee-surf', 'km-Happy_Bee_-_Surf.mp3', 'Kevin MacLeod', 'Happy Bee - Surf', BY4, KM],
-  ['surf/bummin-on-tremelo', 'km-Bummin_on_Tremelo.mp3', 'Kevin MacLeod', 'Bummin on Tremelo', BY4, KM],
-  ['surf/surf-inspector', 'km-Surf_Inspector.mp3', 'Kevin MacLeod', 'Surf Inspector', BY4, KM],
-  ['surf/sock-hop', 'km-Sock_Hop.mp3', 'Kevin MacLeod', 'Sock Hop', BY4, KM],
-  ['punk/now-this-is-a-waterpark', '3x/3xBlast - Now This Is A Waterpark! (Looped).ogg', '3xBlast', 'Now This Is A Waterpark!', CC0, X3],
-  ['punk/the-best-move', '3x/3xBlast - The Best Move Is To Keep Going (Looped).ogg', '3xBlast', 'The Best Move Is To Keep Going', CC0, X3],
-  ['punk/lets-go-olive-boy', "3x/3xBlast - Let's Go, Olive Boy! (Looped).ogg", '3xBlast', "Let's Go, Olive Boy!", CC0, X3],
-  ['punk/poggers-tonight', '3x/3xBlast - Babe, You Look Poggers Tonight! (Looped).ogg', '3xBlast', 'Babe, You Look Poggers Tonight!', CC0, X3],
-  ['punk/the-wreck', 'wreck/Zander Noriega - The Wreck.mp3', 'Zander Noriega', 'The Wreck', BY3, OGA + 'the-wreck'],
-  ['punk/flesh-and-blood', 'punk-hardcore.mp3', 'Pro Sensory', 'Flesh and Blood', CC0, OGA + 'punk-hardcore'],
-];
-const isrc: Record<string, string> = { 'Bummin on Tremelo': 'USUAN1700032', 'Surf Shimmy': 'USUAN1700018', 'Happy Bee - Surf': 'USUAN1300015', 'Surf Inspector': 'USUAN1100497', 'Sock Hop': 'USUAN1100495' };
-const credits: Record<string, object> = {}; let sum = 0;
-for (const [out, src, artist, title, licence, source] of T) {
-  const file = `${OUT}${out}.m4a`; mkdirSync(file.replace(/\/[^/]+$/, ''), { recursive: true });
-  if (!existsSync(file)) {
-    const log = spawnSync('ffmpeg', ['-hide_banner', '-i', RAW + src, '-map', '0:a', '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
-    const I = Number([...log.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].at(-1)![1]);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', RAW + src, '-map', '0:a', '-map_metadata', '-1', '-af', `volume=${(-14 - I).toFixed(2)}dB,aresample=176400,alimiter=limit=${out.includes("tremelo") ? 0.6 : 0.84}:attack=${out.includes("tremelo") ? 0.5 : 4}:release=60:level=0,aresample=44100`, '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', file]);
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { MUSIC, musicRows } from './music-rows.ts';
+export type Song = { file: string; raw: string; url: string; title: string; artist: string; album?: string; year: number; bpm?: number; mood: string[]; vocals: boolean; explicit: boolean; licence: string; source: string; fade?: number };
+const RAW = '.scratch/songs/raw/', OUT = 'public/music/', TARGET = -14, PEAK = -1;
+const songs: Song[] = JSON.parse(readFileSync('tools/audio/songs.json', 'utf8'));
+const run = (args: string[]): string => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status) throw new Error(r.stderr.slice(-400)); return r.stderr; };
+const last = (log: string, re: RegExp): number => Number([...log.matchAll(re)].at(-1)?.[1] ?? NaN);
+const measure = (file: string): { lufs: number; peak: number; seconds: number } => {
+  const log = run(['-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-']);
+  const [h, m, s] = [...log.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].at(-1)!.slice(1).map(Number);
+  return { lufs: last(log, /I:\s+(-?[\d.]+) LUFS/g), peak: last(log, /Peak:\s+(-?[\d.]+) dBFS/g), seconds: h * 3600 + m * 60 + s };
+};
+const cut = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.03';
+
+function convert(s: Song): void {
+  const src = RAW + s.raw, dst = OUT + s.file, cutFile = `${RAW}${s.raw}.cut.wav`;
+  if (!existsSync(src)) { if (!/\.(mp3|ogg|wav|flac|m4a)$/i.test(s.url)) throw new Error(`save the song from ${s.source} as ${src}`); mkdirSync(RAW, { recursive: true }); execFileSync('curl', ['-sfL', '--retry', '3', '-o', src, s.url]); }
+  // Cut the silence once and keep the result, then only the loudness steps repeat.
+  run(['-v', 'error', '-y', '-i', src, '-map', '0:a:0', '-map_metadata', '-1', '-af', `${cut},areverse,${cut},afade=t=in:d=${s.fade ?? 0.06},areverse,afade=t=in:d=0.005`, '-ac', '2', '-ar', '44100', '-c:a', 'pcm_f32le', cutFile]);
+  let gain = TARGET - measure(cutFile).lufs, limit = 0.84;
+  for (let pass = 0; pass < 10; pass++) {
+    // The limiter works at four times the sample rate, so it sees the peaks between samples too.
+    run(['-v', 'error', '-y', '-i', cutFile, '-af', `volume=${gain.toFixed(2)}dB,aresample=176400,alimiter=limit=${limit.toFixed(3)}:attack=2:release=60:level=0,aresample=44100`, '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', dst]);
+    const o = measure(dst), quiet = TARGET - o.lufs;
+    if (Math.abs(quiet) <= 0.4 && o.peak <= PEAK) break;
+    if (Math.abs(quiet) > 0.4) gain += quiet;
+    if (o.peak > PEAK) limit *= 0.88 * 10 ** ((PEAK - o.peak) / 20); // a clear step: AAC adds small peaks of its own
   }
-  sum += statSync(file).size;
-  credits[`${out}.m4a`] = { artist, title, licence, source: source === KM ? `https://incompetech.com/music/royalty-free/index.html?isrc=${isrc[title]}` : source };
+  unlinkSync(cutFile);
 }
-writeFileSync(OUT + 'credits.json', JSON.stringify(credits, null, 1) + '\n');
-console.log(T.length, 'tracks', (sum / 1e6).toFixed(1), 'MB');
+
+// "--part 2/4" converts only every fourth song, so four copies can share the work. The last run, without it, writes the lists.
+const part = (process.argv[process.argv.indexOf('--part') + 1] ?? '').match(/^(\d+)\/(\d+)$/);
+const problems: string[] = [];
+for (const [n, s] of songs.entries()) {
+  if (part && n % Number(part[2]) !== Number(part[1]) - 1) continue;
+  const file = OUT + s.file; mkdirSync(file.replace(/\/[^/]+$/, ''), { recursive: true });
+  const fresh = !existsSync(file);
+  if (fresh && !process.argv.includes('--check')) { try { convert(s); } catch (e) { problems.push(`${s.file}: ${String(e)}`); continue; } }
+  if (fresh || process.argv.includes('--check')) {
+    const o = measure(file);
+    if (Math.abs(o.lufs - TARGET) > 0.6 || o.peak > PEAK) problems.push(`${s.file}: ${o.lufs} LUFS, peak ${o.peak} dB`);
+    if (o.seconds < 100 || o.seconds > 345) problems.push(`${s.file}: ${o.seconds} s long`);
+    console.log(`${n + 1}/${songs.length} ${s.file} ${o.lufs} LUFS ${o.peak} dB ${o.seconds.toFixed(0)} s`);
+  }
+}
+
+if (part) { console.log(problems.join('\n') || 'part done'); process.exit(problems.length ? 1 : 0); }
+
+const facts: Record<string, object> = {};
+for (const s of songs) {
+  if (!existsSync(OUT + s.file)) continue;
+  const seconds = Math.round(Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', OUT + s.file], { encoding: 'utf8' })));
+  const { file, raw: _raw, url: _url, fade: _fade, ...rest } = s;
+  facts[file] = { ...rest, seconds };
+}
+writeFileSync(OUT + 'credits.json', JSON.stringify(facts, null, 1) + '\n');
+execFileSync('node', ['tools/build-music.ts'], { stdio: 'inherit' });
+const md = readFileSync('CREDITS.md', 'utf8'), from = md.indexOf(MUSIC), to = md.indexOf('\n## ', from + 5);
+if (from >= 0) writeFileSync('CREDITS.md', md.slice(0, from) + [MUSIC, ...musicRows()].join('\n') + (to < 0 ? '' : md.slice(to)));
+console.log(`${Object.keys(facts).length} songs, ${(songs.reduce((a, s) => a + (existsSync(OUT + s.file) ? statSync(OUT + s.file).size : 0), 0) / 1e6).toFixed(1)} MB`);
+if (problems.length) { console.log('PROBLEMS\n' + problems.join('\n')); process.exitCode = 1; }
