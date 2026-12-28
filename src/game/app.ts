@@ -24,7 +24,7 @@ import { LADDER, Governor } from '../data/ladder.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
 import { loadout } from './loadout.ts';
-import { DEMO_GEAR } from './demo.ts';
+import { DEMO_GEAR, demoGear } from './demo.ts';
 import { RARE_EVENTS } from '../data/events.ts';
 import { G } from '../render/shared.ts';
 import type { SimEvent } from '../sim/rider.ts';
@@ -79,7 +79,7 @@ export class App {
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: 3 + Math.floor(Math.random() * 500), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
   private readonly links = new SoundLinks(); /** The signs and counts for open goals during a ride. */ private guide!: Guide;
   /** The Trick Book's moving picture. */
-  readonly demo: TrickDemo = new TrickDemo({ game: () => this.game, swap: async (o, demo) => { this.equip(); if (demo) loadout.ride = 'proboard'; await this.swapGear(o); }, setHour: (h) => { this.game.hour = h; this.frame.setHour?.(h, true); } });
+  readonly demo: TrickDemo = new TrickDemo({ game: () => this.game, ride: () => this.save.pick.ride, swap: async (o) => { this.equip(); await this.swapGear(o); }, setHour: (h) => { this.game.hour = h; this.frame.setHour?.(h, true); } });
   private async loadMap(o: RunOptions, progress: (share: number, what: string) => void = IDLE) {
     const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
     // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
@@ -160,7 +160,7 @@ export class App {
   private async begin(kind: RunKind) {
     this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
     this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.demo.close(); await this.settleQuality(); this.equip(); let o = this.options(); const g = this.game;
-    if (kind.trick) o = { ...o, ...DEMO_GEAR, cls: 'board', rideBonus: 1 };
+    if (kind.trick) o = { ...o, ...demoGear(this.save.pick.ride) };
     g.bot = null; g.freeCam = false; const q = JSON.stringify(qualityFrom(this.v, this.auto));
     if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); l.el.remove(); } else { await this.swapGear(o); this.frame.setHour?.(o.hour, true); }
     this.startRun();

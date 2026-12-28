@@ -13,6 +13,7 @@ import { Animator, type AnimState } from './pose.ts';
 import { Flyer, Ragdoll, fallStart } from './ragdoll.ts';
 import { Bumpers } from './bumpers.ts';
 import { Boots, hasBoots } from './boots.ts';
+import { Skis } from './skis.ts';
 import { FarSwap, lensDistance } from './far.ts';
 import { Rig } from './rig.ts';
 import { takeoffIn } from './motion.ts';
@@ -67,7 +68,7 @@ export class Rider implements RenderModule {
   parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private bumpers = new Bumpers(); private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
   private st!: AnimState; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private s = new THREE.Vector3(1, 1, 1); private hq = new THREE.Quaternion(); private look: RiderLook; private seed = 1; private shift = 0; private extra: ((v: View, r: Rider) => void) | null = null;
   /** World position of the body, also during a wipeout. The camera and the driver can follow it. */ readonly where = new THREE.Vector3();
-  private swap: FarSwap | null = null; private boots: Boots | null = null;
+  private swap: FarSwap | null = null; private boots: Boots | null = null; private skis: Skis | null = null;
   constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? LOADOUT?.look ?? NEUTRAL; }
   async init(ctx: Ctx) {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
@@ -75,7 +76,7 @@ export class Rider implements RenderModule {
     this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.anim.seed = ctx.seed; this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
     this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2, rope.style); this.rope = new Rope(rope.color, rope.color2, rope.style); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
     const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130, 0.35, looseHair(this.look.hair.id))]; if (parts.swings.cape) { const k = R.id.cape1; this.chains.push(new Chain(R, [k, k + 1, k + 2], R.rest[k + 2].clone().multiplyScalar(2).sub(R.rest[k + 1]), 70, 0.4, 0.45)); } if (parts.swings.tail) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
-    this.boots = hasBoots(id) ? await Boots.make(parts, R, this.def, this.look.goofy) : null; if (this.boots) this.board.add(this.boots.mesh); this.swap = new FarSwap(parts, ctx.camera); this.extra = (parts as any).tick ?? null;
+    this.boots = hasBoots(id) ? await Boots.make(parts, R, this.def, this.look.goofy) : null; if (this.boots) this.board.add(this.boots.mesh); if (id === 'woodskis' || id === 'trickskis') this.skis = new Skis(this.board); this.swap = new FarSwap(parts, ctx.camera); this.extra = (parts as any).tick ?? null;
     if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
   }
   reset(ctx: Ctx) { this.seed = this.anim.seed = ctx.seed; this.getUp(); this.anim.reset(); for (const c of this.chains) c.reset(); this.wet = 0.35; }
@@ -100,13 +101,13 @@ export class Rider implements RenderModule {
       const x = A.expr, calm = Math.min(1, this.doll.settled); x[0] = damp(x[0], 0, 9, dt); x[1] = damp(x[1], 0, 9, dt); x[3] = damp(x[3], 1 - calm, 12, dt); x[2] = damp(x[2], calm * 0.8, 6, dt); x[4] = 0; this.face(x);
       this.b.set(v.boat.stern.x - v.boat.tow.x, 0, 0); this.shift = Math.min(18, this.shift + dt * 14); const hz = v.boat.stern.z + 15.5; this.a.set(v.boat.stern.x + (this.handle.position.x - v.boat.stern.x) * Math.exp(-dt * 0.7), 0, hz); this.a.y = ctx.waterY(this.a.x, this.a.z) + 0.05 + 0.12 * Math.abs(Math.sin(v.time * 6)); this.handle.position.lerp(this.a, 1 - Math.exp(-dt * 5)); this.handle.quaternion.slerp(this.q.setFromAxisAngle(this.b.set(0, 0, 1), Math.sin(v.time * 5) * 0.5), 1 - Math.exp(-dt * 6)); this.where.copy(g.position);
     } else {
-      this.shift = 0; A.update(this.st); g.position.copy(A.groupP); g.quaternion.copy(A.groupQ); this.face(A.expr); this.m.compose(g.position, g.quaternion, this.s); this.board.matrix.multiplyMatrices(this.m, A.rideM);
+      this.shift = 0; A.update(this.st); g.position.copy(A.groupP); g.quaternion.copy(A.groupQ); this.face(A.expr); this.m.compose(g.position, g.quaternion, this.s); this.board.matrix.multiplyMatrices(this.m, A.rideM); this.skis?.follow(A);
       this.hq.copy(g.quaternion).multiply(A.handleQ); this.a.copy(A.handle).applyQuaternion(g.quaternion).add(g.position); this.handle.position.copy(this.a); this.handle.quaternion.copy(this.hq); this.where.copy(this.a.set(0, 1, 0).applyQuaternion(g.quaternion)).add(g.position);
     }
-    const wind = v.speed * v.speed * 0.045 * (this.falling ? 0.1 : 1); for (const c of this.chains) c.update(this.rig, g, dt, wind, v.time); this.extra?.(v, this); this.rig.write(); if (!this.falling) this.boots?.follow(this.rig, A.rideQ, A.rideP);
+    const wind = v.speed * v.speed * 0.045 * (this.falling ? 0.1 : 1); for (const c of this.chains) c.update(this.rig, g, dt, wind, v.time); this.extra?.(v, this); this.rig.write(); if (!this.falling && this.boots) { this.boots.wear(!A.barefooted); if (this.skis) this.boots.follow(this.rig, A.skiQ, A.skiP); else this.boots.follow(this.rig, A.rideQ, A.rideP); }
     // rope from the front of the handle to the boat
     this.a.set(0, 0, -0.37).applyQuaternion(this.handle.quaternion).add(this.handle.position); this.rope.mesh.position.copy(this.a); (this.rope.to.value as THREE.Vector3).copy(v.boat.tow).sub(this.a); const slack = this.falling ? 0.55 : r.mode === 'air' ? 0.22 : 0.3 * (1 - r.tension) + 0.04; this.rope.sag.value = damp(this.rope.sag.value, slack, 5, dt || 0.001); this.rope.wave.value = damp(this.rope.wave.value, r.mode === 'air' ? 0.05 : 0.02 + 0.05 * r.landImpact, 6, dt || 0.001); this.rope.set(v.time); { const cam = ctx.camera as THREE.PerspectiveCamera; (this.rope.eye.value as THREE.Vector3).copy(cam.position).sub(this.a); this.rope.px.value = (0.95 * Math.tan((cam.fov * Math.PI) / 360) * 2) / Math.max(360, innerHeight); }
     this.wet = damp(this.wet, this.falling ? 1 : 0.42 + 0.2 * Math.abs(r.edge), this.falling ? 6 : 0.25, dt); P.uni.wet.value = this.wet; this.swap?.at(this.hatFly.on ? 0 : lensDistance(ctx.camera as THREE.PerspectiveCamera, g.position));
   }
-  dispose() { this.swap?.dispose(); this.boots?.dispose(); this.parts.dispose(); this.parts.atlas.dispose(); this.ride.userData.dispose?.(); for (const o of [this.board, this.handle, this.rope.mesh, this.hat]) o?.removeFromParent(); this.handle.geometry.dispose(); (this.handle.material as THREE.Material).dispose(); this.rope.mesh.geometry.dispose(); (this.rope.mesh.material as THREE.Material).dispose(); }
+  dispose() { this.swap?.dispose(); this.skis?.dispose(); this.boots?.dispose(); this.parts.dispose(); this.parts.atlas.dispose(); this.ride.userData.dispose?.(); for (const o of [this.board, this.handle, this.rope.mesh, this.hat]) o?.removeFromParent(); this.handle.geometry.dispose(); (this.handle.material as THREE.Material).dispose(); this.rope.mesh.geometry.dispose(); (this.rope.mesh.material as THREE.Material).dispose(); }
 }

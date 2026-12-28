@@ -3,10 +3,13 @@ import { Sim, DT, noInput, type Input, type SimEvent } from '../sim/rider.ts';
 import { TRICK_BOOK, type Action, type BookTrick } from '../data/tricks.ts';
 import { MAPS } from '../data/maps.ts';
 import { wakeWall } from '../sim/wake.ts';
+import { ride as rideDef, type RideId } from '../data/gear.ts';
 import type { RunOptions } from './game.ts';
 
 export const DEMO_GEAR = { ride: { edge: 9, pop: 10, spin: 10, stability: 7, glide: 10 }, boat: { engine: 9, ballast: 10, tower: 10, hull: 9 } };
-export const demoOptions = (seed: number): RunOptions => ({ map: 'pine', seed, ...DEMO_GEAR, cls: 'board', rideBonus: 1, hazards: false, freeRide: true, hour: 15 });
+/** The player's own ride behind the best boat: every trick in the book can be landed on every ride (tests/everytrick.test.ts). */
+export const demoGear = (id: RideId) => { const r = rideDef(id); return { ride: r.stats, boat: { engine: 10, ballast: 10, tower: 10, hull: 10 }, cls: r.cls, rideBonus: 1 }; };
+export const demoOptions = (seed: number, id: RideId = 'proboard'): RunOptions => ({ map: 'pine', seed, ...demoGear(id), hazards: false, freeRide: true, hour: 15 });
 
 export class DemoBot {
   readonly t: BookTrick; private i: Input = noInput(); private side = 1; private passes = 0; private railId = -1; private n = 0; private was = 'water';
@@ -21,7 +24,7 @@ export class DemoBot {
       const f = s.world.features.find((q) => q.kind === 'rail' && q.d > s.d + (q.id === this.railId ? -40 : 14));
       if (s.mode === 'rail') { const lead = s.railB + s.railBV * 0.15; i.left = lead > 0.1; i.right = lead < -0.1; if (m.railspin) i.jump = s.railT > 0.1 && s.railT < 0.7; }
       else if (s.mode === 'air') { if (m.railspin && s.airRail) i.left = Math.abs(s.yaw) < 2.2; }
-      else if (f) { this.railId = f.id; const du = f.u - s.u; i.right = du > 0.3; i.left = du < -0.3; const tt = (f.d - f.len / 2 - s.speed * 0.2 - s.d) / s.speed; i.jump = tt < 0.1 && tt > 0.02; }
+      else if (f) { this.railId = f.id; const du = f.u - s.u; i.right = du > 0.3; i.left = du < -0.3; const tt = (f.d - f.len / 2 - s.speed * 0.4 - s.d) / s.speed; i.jump = tt < 0.1 && tt > 0.02; }
       return i;
     }
     if (s.mode === 'air') {
@@ -60,7 +63,7 @@ export interface DemoClip { seed: number; from: number; to: number }
 const found = new Map<string, DemoClip | null>();
 /** Finds a clean landing by playing ahead without drawing. A few milliseconds; remembered. */
 export function findDemo(id: string, base: RunOptions = demoOptions(1)): DemoClip | null {
-  const key = `${id} ${base.map} ${base.seed} ${base.weather ?? ""}`;
+  const key = `${id} ${base.map} ${base.seed} ${base.weather ?? ""} ${base.cls} ${Object.values(base.ride ?? {}).join()}`;
   const had = found.get(key); if (had !== undefined) return had;
   let out: DemoClip | null = null; const sec = (n: number) => Math.round(n / DT);
   for (const seed of [base.seed, 1, 2, 3, 4, 5, 6, 7, 8]) { if (out) break;
