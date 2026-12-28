@@ -83,7 +83,9 @@ export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-lay
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 /** mesh.userData.lit scales the lamps of one object (hidden areas wake up this way). */
 const litU = uniform(1).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.lit ?? 1; }) as N;
-const BLACK = new THREE.Color(0, 0, 0);
+const BLACK = new THREE.Color(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
+/** mesh.userData.tint multiplies the colours of one object, for hazards that would melt into their map (tools/hazard-contrast.ts). */
+const tintU = uniform(new THREE.Color(1, 1, 1)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.tint ?? WHITE); }) as N;
 export const lampBoost = uniform(1);
 /** Hook for water caustics on hulls and undersides: set by the integrator to `caustics` from water.ts. */
 export const causticHook: { fn: ((p: N) => N) | null } = { fn: null };
@@ -112,7 +114,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
     const macro = (texture(bk.col, positionWorld.xz.mul(0.07) as N) as N).depth(int(0)).g; a = a.mul(macro.mul(0.5).add(0.75));
-    return a.mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), wet));
+    return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), wet));
   })();
   m.colorNode = colour as N;
   m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(1.1), float(0.5), wet))), coords);
@@ -125,7 +127,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   if (o.ice) {
     const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
     const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
-    em = em.add(deep.mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
+    em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
   }
   if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
   if (o.glow) { const v = (areaLight.at as N).xyz.sub(positionWorld) as N, d = v.length(), k = float(1).sub(d.div((areaLight.at as N).w)).max(0), nl = dot(normalWorld as N, v.div(d.max(0.1))).mul(0.6).add(0.4).max(0); em = em.add(colour.mul(areaLight.color as N).mul(k.mul(k)).mul(nl).mul(tint.a)); }

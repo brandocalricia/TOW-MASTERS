@@ -44,5 +44,5 @@ export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
   const dens = n.mul(0.9).add(0.5).clamp(0, 1), edge = abs(dot(normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)), normalize((cameraPosition as N).sub(positionWorld)))).pow(0.8), rim = smoothstep(-0.4, 0.5, y);
   const spray = float(1).sub(smoothstep(0.4, 4, y)).mul(smoothstep(1.5, 2, shell));
   m.opacityNode = dens.mul(edge).mul(mix(float(0.94), float(0.7), smoothstep(2, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
-  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.06), float(0.33), dens)).add((G.sunColor as N).mul(0.03)).add(vec3(0.02, 0.05, 0.055)) as N; return m;
+  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.03), float(1.25), smoothstep(0.42, 0.72, dens))).add((G.sunColor as N).mul(smoothstep(0.42, 0.72, dens).mul(0.05).add(0.004))).add(vec3(0.004, 0.012, 0.014)) as N; return m;
 }

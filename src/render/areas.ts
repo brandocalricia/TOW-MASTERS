@@ -65,7 +65,7 @@ export class Areas implements RenderModule {
     }
     this.birds.end();
     if (best) {
-      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); areaLight.at.value.set(p.x, 4.5, p.z, 26); const L = areaLight.color.value, tgt = flash * (0.35 + 2.1 * night) * 1.5; L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
+      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); areaLight.at.value.set(p.x, 4.5, p.z, 26); const L = areaLight.color.value, tgt = flash * (0.5 + 0.95 * night); L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
       this.beamK.value = e * flash * (0.13 + 0.2 * night); this.poolK.value = e * flash * (0.12 + 0.42 * night); this.poolC.value.copy(s.color); areaCue.id = ctx.map.areas[s.f!.variant % 2]; areaCue.x = p.x; areaCue.z = p.z; areaCue.level = ss(130, 15, bd); areaCue.awake = awake;
     } else { areaCue.id = ''; areaCue.level = 0; }
     this.motes.update(v.dt, 0, 0.2);

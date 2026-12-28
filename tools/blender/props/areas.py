@@ -74,7 +74,6 @@ def redrock():
     m.add(surf(lambda u, v: cave(u, v), 90, 50, thick=.0), 'redrock', B[1], paint=lambda c: col(c * .5), jit=0); big = lambda c: col(Vector((c.x * .25, c.y * .12, c.z * .36)))
     def crag(u, v): a = -1.9 + 3.8 * u; r = (8.5 - 8.4 * v ** 2.6) * 1.42; q = Vector((math.cos(a) * r, math.sin(a) * r * 1.1, -2 + 15 * math.sin(v * pi / 2))); k = 1 - v ** 3; b = q.z * .7 + fbm(q, .12, 3, 3) * 1.6; d = (1.1 * fbm(q, .16, 4, 5) + .5 * n3((math.floor(b) * 5.3, a, 1), 1) + .3 * (b % 1) ** 3) * k; return (q.x + math.cos(a) * d, q.y + math.sin(a) * d, q.z + .5 * fbm((q.x * .2, q.y * .2, 2), 1, 3, 8) * v)
     m.add(surf(lambda u, v: crag(1 - u, v), 110, 60), 'redrock', B[1], paint=big, jit=0)
-    for e in (0, 1): m.add(surf(lambda u, v, e=e: Vector(cave(e, v)).lerp(Vector(crag(e, v)), u if e else 1 - u) + Vector((-.9 * math.sin(u * pi), .25 * fbm((u * 3, v * 6, e), 1, 3, 2), 0)), 10, 40), 'redrock', B[1], paint=big, jit=0); isle(m, 'redrock', B[3], 8, .5, 2)
     def mark(a, h, pts, g, s=1.0, w=.07):  # paintings on the wall
         q = []; [q.append(Vector(cave((a + 1.9 + x * s / 8) / 3.8, max(.02, h + y * s / 16))) * .965) for x, y in pts]; m.add(tube(q, w, 6), 'plain', g, emis=.75, jit=0)
     for k in range(5): a = -1.2 + k * .55; mark(a, .3, [(0, 0), (.1, 1), (0, 2)], GL[1]); mark(a, .3, [(-.6, 1.8), (0, 1.3), (.6, 1.9)], GL[1]); mark(a, .3, [(-.4, -.9), (0, 0), (.4, -.9)], GL[1]); mark(a, .3, [(.28 * math.cos(t), 2.4 + .3 * math.sin(t)) for t in [i * .7 for i in range(10)]], GL[1])

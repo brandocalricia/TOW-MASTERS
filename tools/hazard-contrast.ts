@@ -1,7 +1,7 @@
 // node tools/hazard-contrast.ts [port] [map,map] [off|shape|high]
 // Can every hazard be seen in time? Puts each hazard skin of each map exactly 2.5 seconds ahead of the rider at dawn, noon, dusk and night,
 // photographs it through the ride camera, cuts out its true outline, and compares its colours with the ring of picture around it (CIELAB).
-// stands = how far the hazard's pixels are from the ring's average colour; noise = how far the ring's own pixels are from it (glitter, foam).
+// stands = how far the hazard's pixels are from the ring's average colour at the same height; noise = how far the ring's own pixels are from it (glitter, foam).
 // Pass: stands is 14 or more and at least 1.2 times the noise. Pictures go to .scratch/hz.
 import { chromium } from 'playwright'; import { spawnSync } from 'node:child_process'; import { mkdirSync, writeFileSync } from 'node:fs';
 import { MAPS, MAP_ORDER, type MapId } from '../src/data/maps.ts'; import { SOLID_SHAPE } from '../src/sim/world.ts';
@@ -27,8 +27,9 @@ for (const map of maps) {
       for (const skin of new Set([...MAPS[map].solids.map((s) => s[0]), ...MAPS[map].movers])) {
         const sh = SOLID_SHAPE[skin], h = Math.min(sh.h, 9), o = await p.evaluate(([s, r, e]) => (window as any).__one(s, r, e, 1, 22), [skin, sh.r, h] as const), { W, H, mask } = o, A = await p.screenshot({ clip: { x: o.x0, y: o.y0, width: W, height: H } }), a = raw(A);
         const near = (i: number) => { const X = i % W, Y = (i / W) | 0; for (let e = 0; e < 32; e++) { const R = 3 + (e & 3) * 4, t = (e * Math.PI) / 16, X2 = Math.round(X + Math.cos(t) * R), Y2 = Math.round(Y + Math.sin(t) * R); if (X2 >= 0 && Y2 >= 0 && X2 < W && Y2 < H && mask[Y2 * W + X2] === '1') return true; } return false; };
-        const px = [...mask].map((c, i) => (c === '1' ? 1 : near(i) ? 2 : 0)), L = px.map((k, i) => (k ? lab(a, i * 3) : null)), ring = [0, 0, 0]; let rn = 0; px.forEach((k, i) => { if (k === 2) { rn++; for (let j = 0; j < 3; j++) ring[j] += L[i]![j]; } }); for (let j = 0; j < 3; j++) ring[j] /= rn;
-        let st = 0, m = 0, no = 0; px.forEach((k, i) => { if (!k) return; const v = L[i]!, e = Math.hypot(v[0] - ring[0], v[1] - ring[1], v[2] - ring[2]); if (k === 1) { st += e; m++; } else no += e; }); st /= m || 1; no /= rn || 1;
+        const px = [...mask].map((c, i) => (c === '1' ? 1 : near(i) ? 2 : 0)), L = px.map((k, i) => (k ? lab(a, i * 3) : null)), band = Math.max(5, Math.round(H / 12)), rows = Array.from({ length: H }, () => [0, 0, 0, 0]); px.forEach((k, i) => { if (k === 2) { const q = rows[(i / W) | 0]; for (let j = 0; j < 3; j++) q[j] += L[i]![j]; q[3]++; } });
+        const ring = rows.map((_, y) => { const q = [0, 0, 0, 0]; for (let w = band; w <= H && q[3] < 12; w += band) { q.fill(0); for (let e = Math.max(0, y - w); e <= Math.min(H - 1, y + w); e++) for (let j = 0; j < 4; j++) q[j] += rows[e][j]; } return q.map((v) => v / (q[3] || 1)); }); // average of the surroundings at about the same height, so sky is compared with sky and sea with sea
+        let st = 0, m = 0, no = 0, rn = 0; px.forEach((k, i) => { if (!k) return; const v = L[i]!, r = ring[(i / W) | 0], e = Math.hypot(v[0] - r[0], v[1] - r[1], v[2] - r[2]); if (k === 1) { st += e; m++; } else { no += e; rn++; } }); st /= m || 1; no /= rn || 1;
         const ok = m > 20 && st >= MIN_DE && st >= MIN_RATIO * no; n++; if (!ok) bad++; writeFileSync(`.scratch/hz/${map}_${hn}_${skin}.png`, A); const last = `${ok ? 'ok  ' : 'FAIL'} ${map.padEnd(8)} ${hn.padEnd(5)} ${skin.padEnd(12)} stands ${st.toFixed(0).padStart(3)}  noise ${no.toFixed(0).padStart(3)}  ${m} px at ${(SECONDS * o.speed).toFixed(0)} m`; console.log(last);
       }
     }
