@@ -123,22 +123,39 @@ export function loadKit(path: string): Promise<THREE.Group> {
 }
 const MOVING = /^(prop|wheel|tail|jaw|key|spin|sway|fin)\d*/;
 function kindOf(g: THREE.BufferGeometry, k: Surface): Surface { const e = GROUP[k]; if (!e) return k; if (!g.attributes.aS) g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(e[1] * 255), 4, true)); return e[0]; }
-export interface Assembly { group: THREE.Group; node(name: string): THREE.Object3D | undefined; dispose(): void }
+export interface Assembly { group: THREE.Group; node(name: string): THREE.Object3D | undefined; /** 0 close up, 1 from the chase camera, 2 far away. Rides only have level 0 shown. */ setLod(level: 0 | 1 | 2): void; dispose(): void }
+/** Fills the cockpit opening in the depth buffer only, after everything solid and before the water: lake water behind it is never drawn inside the boat. */
+const lidMat = (() => { let m: THREE.MeshBasicNodeMaterial | null = null; return () => { if (!m) { m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false }); m.colorWrite = false; m.name = 'cockpit lid'; } return m; }; })();
+/** Casts the shadow of the whole machine in one draw and leaves no mark in the picture. */
+const casterMat = (() => { let m: THREE.MeshBasicNodeMaterial | null = null; return () => { if (!m) { m = new THREE.MeshBasicNodeMaterial({ fog: false }); m.colorWrite = false; m.depthWrite = false; m.name = 'shadow caster'; } return m; }; })();
 /** Picks the wanted nodes, bakes them together by surface, keeps moving parts and marker empties as their own objects. */
-export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) => boolean = () => true, place?: (name: string, m: THREE.Matrix4) => void, alias?: (surface: string) => string | undefined): Assembly {
-  const group = new THREE.Group(), named = new Map<string, THREE.Object3D>(), pile = new Map<string, THREE.BufferGeometry[]>(), geos: THREE.BufferGeometry[] = [], mtx = new THREE.Matrix4();
-  const mesh = (g: THREE.BufferGeometry, k: string) => { const m = new THREE.Mesh(g, mats(k as Surface)); m.name = k; m.castShadow = k !== 'glass'; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 5; return m; };
+export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) => boolean = () => true, place?: (name: string, m: THREE.Matrix4) => void, alias?: (surface: string) => string | undefined, oneShadow = false): Assembly {
+  type Piece = { g: THREE.BufferGeometry; far: (THREE.BufferAttribute | null)[] };
+  const group = new THREE.Group(), named = new Map<string, THREE.Object3D>(), pile = new Map<string, Piece[]>(), geos: THREE.BufferGeometry[] = [], mtx = new THREE.Matrix4(), levels: THREE.Mesh[][] = [[], [], []];
+  const mesh = (g: THREE.BufferGeometry, k: string) => { const m = new THREE.Mesh(g, mats(k as Surface)); m.name = k; m.castShadow = k !== 'glass' && !oneShadow; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 5; return m; };
+  /** Same vertices, other triangles: joins the index lists of one level. */
+  const levelOf = (l: Piece[], full: THREE.BufferGeometry, lv: number) => { let n = 0, off = 0; for (const p of l) n += p.far[lv]?.count ?? 0; if (!n) return null; const ix = new Uint32Array(n); let q = 0; for (const p of l) { const a = p.far[lv]; if (a) for (let i = 0; i < a.count; i++) ix[q++] = a.getX(i) + off; off += p.g.attributes.position.count; } const g = new THREE.BufferGeometry(); for (const k of Object.keys(full.attributes)) g.setAttribute(k, full.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; };
+  const emit = (l: Piece[], k: string, to: THREE.Object3D) => {
+    const g = l.length > 1 ? mergeGeometries(l.map((p) => p.g))! : l[0].g; if (g !== l[0].g || to === group) geos.push(g); const m = mesh(g, k); to.add(m); if (l.every((p) => !p.far.length)) { for (const lv of levels) lv.push(m); return g; }
+    levels[0].push(m); for (const i of [0, 1]) { const f = levelOf(l, g, i); if (!f) continue; geos.push(f); const w = mesh(f, k); w.visible = false; to.add(w); levels[i + 1].push(w); } return g;
+  };
   src.updateMatrixWorld(true);
+  const meshesOf = (o?: THREE.Object3D) => { const l: THREE.Mesh[] = []; o?.traverse((c) => { if ((c as THREE.Mesh).isMesh) l.push(c as THREE.Mesh); }); return l; };
   for (const o of src.children) {
-    if (!want(o.name)) continue;
-    const parts: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) parts.push(c as THREE.Mesh); });
+    if (o.name.includes('__') || !want(o.name)) continue;
+    const parts = meshesOf(o), far = [1, 2].map((i) => src.children.find((c) => c.name === `${o.name}__${i}`)), known = far.some(Boolean), farMeshes = far.map(meshesOf);
+    const pieceOf = (p: THREE.Mesh, g: THREE.BufferGeometry): Piece => ({ g, far: known ? farMeshes.map((l) => (l.find((x) => (x.material as THREE.Material).name === (p.material as THREE.Material).name)?.geometry.index as THREE.BufferAttribute) ?? null) : [] });
     mtx.copy(o.matrix); place?.(o.name, mtx);
+    if (o.name === 'lid') { const g = parts[0].geometry.clone().applyMatrix4(mtx), m = new THREE.Mesh(g, lidMat()); geos.push(g); m.name = 'lid'; m.renderOrder = 4; m.userData.fx = true; group.add(m); continue; }
     if (!parts.length || MOVING.test(o.name)) {
       const h = new THREE.Object3D(); h.name = o.name; h.userData = { ...o.userData }; mtx.decompose(h.position, h.quaternion, h.scale); group.add(h); named.set(o.name, h);
-      const own = new Map<string, THREE.BufferGeometry[]>(); for (const p of parts) { const k = kindOf(p.geometry, (p.material as THREE.Material).name as Surface); if (!own.has(k)) own.set(k, []); own.get(k)!.push(p.geometry); }
-      for (const [k, l] of own) { const g = l.length > 1 ? mergeGeometries(l)! : l[0]; if (l.length > 1) geos.push(g); h.add(mesh(g, k)); }
-    } else for (const p of parts) { const k = alias?.((p.material as THREE.Material).name) ?? kindOf(p.geometry, (p.material as THREE.Material).name as Surface), g = p.geometry.clone().applyMatrix4(mtx); if (!pile.has(k)) pile.set(k, []); pile.get(k)!.push(g); }
+      const own = new Map<string, Piece[]>(); for (const p of parts) { const k = kindOf(p.geometry, (p.material as THREE.Material).name as Surface); if (!own.has(k)) own.set(k, []); own.get(k)!.push(pieceOf(p, p.geometry)); }
+      for (const [k, l] of own) emit(l, k, h);
+    } else for (const p of parts) { const k = alias?.((p.material as THREE.Material).name) ?? kindOf(p.geometry, (p.material as THREE.Material).name as Surface), g = p.geometry.clone().applyMatrix4(mtx); if (!pile.has(k)) pile.set(k, []); pile.get(k)!.push(pieceOf(p, g)); }
   }
-  for (const [k, l] of pile) { const g = l.length > 1 ? mergeGeometries(l)! : l[0]; if (l.length > 1) for (const x of l) x.dispose(); geos.push(g); group.add(mesh(g, k)); }
-  return { group, node: (n) => named.get(n), dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); } };
+  const solid: THREE.BufferGeometry[] = [];
+  for (const [k, l] of pile) { const n = levels[1].length; emit(l, k, group); if (oneShadow && k !== 'glass') { const q = levels[1][n] ?? levels[0][levels[0].length - 1], b = new THREE.BufferGeometry(); b.setAttribute('position', q.geometry.attributes.position); b.setIndex(q.geometry.index); solid.push(b); } for (const p of l) if (l.length > 1) p.g.dispose(); }
+  if (solid.length) { const g = mergeGeometries(solid)!; geos.push(g); const m = new THREE.Mesh(g, casterMat()); m.castShadow = true; m.name = 'shadow'; m.userData.fx = true; group.add(m); }
+  let cur = 0;
+  return { group, node: (n) => named.get(n), setLod(l) { if (l === cur) return; for (const m of levels[cur]) m.visible = false; for (const m of levels[l]) m.visible = true; cur = l; }, dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); } };
 }
