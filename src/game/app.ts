@@ -166,7 +166,7 @@ export class App {
     this.startRun();
   }
   /** What each part is built from. The driver sits in the boat, so a new boat needs a new driver as well. */
-  private gear(): Record<string, string> { const l = loadout, k = (...x: unknown[]) => JSON.stringify(x); return { boat: k(l.boat, l.levels), rider: k(l.ride, l.look, l.graphic, l.rope), driver: k(l.driver, l.boat, l.levels) }; }
+  private gear(): Record<string, string> { const l = loadout, k = (...x: unknown[]) => JSON.stringify(x); return { boat: k(l.boat, l.levels, l.skin), rider: k(l.ride, l.look, l.graphic, l.rope), driver: k(l.driver, l.boat, l.levels, l.skin) }; }
   /** Starts the run `o` and rebuilds the boat, the rider and the driver where they changed; the map stays. */
   private async swapGear(o: Parameters<Game['restart']>[0]) {
     const g = this.game, now = this.gear(), old = this.gearKey; this.gearKey = now; g.restart(o); let any = false;
@@ -299,7 +299,7 @@ export class App {
   private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {
-    const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
+    const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.skin = shopItem(p.boatskin)?.id.slice(9) ?? ''; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
     if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look();
   }
   look(): RiderLook { return decent(cleanLook(this.save.look ?? NEUTRAL)); }
