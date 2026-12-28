@@ -86,20 +86,20 @@ export class DayNight {
     const w = this.w, s = this.def, H = (this.hour - s.noon) * 15, sun = solar(this.sun, s.lat, s.decl, H, this.turn), moon = solar(this.moon, s.lat, Math.max(6, -s.decl + 8), H + 180 - s.moonLag * 15, this.turn), y = sun.y, c = this.c;
     this.pole.set(-Math.sin(this.turn) * Math.cos(s.lat * R), Math.sin(s.lat * R), Math.cos(this.turn) * Math.cos(s.lat * R));
     this.stars.setFromAxisAngle(this.pole, -H * R).multiply(this.q.setFromUnitVectors(Y, this.pole));
-    this.haze = s.haze * w.haze;
-    const night = this.night = smoothstep(0.02, -0.16, y); this.starsOn = smoothstep(-0.07, -0.2, y);
+    
+    const night = this.night = smoothstep(0.02, -0.16, y); this.starsOn = smoothstep(-0.07, -0.2, y); this.haze = s.haze * w.haze * (1 - 0.35 * night);
     // sun: physical until it sets, then the twilight glow is lifted so dusk stays a show before night takes over
     const dip = Math.max(0, -y), lift = Math.min(14, 1 + 540 * dip * dip) * smoothstep(-0.33, -0.2, y); this.sunTop.setRGB(SUN, SUN * 0.985, SUN * 0.95).multiplyScalar(lift * (1 - 0.35 * w.gloom));
-    const moonUp = smoothstep(-0.02, 0.1, moon.y), moonIn = smoothstep(-0.09, -0.17, y); this.moonTop.setRGB(0.6, 0.78, 1).multiplyScalar(0.42 * moonUp * smoothstep(0, -0.17, y));
+    const moonUp = smoothstep(-0.02, 0.1, moon.y), moonIn = smoothstep(-0.09, -0.17, y); this.moonTop.setRGB(0.6, 0.78, 1).multiplyScalar(0.17 * moonUp * smoothstep(0, -0.17, y));
     // the one light: the sun fades out under the horizon before the moon fades in
     const L = G.sunDir.value, C = G.sunColor.value;
     if (y > -0.07) { L.copy(sun); sunThrough(C, 0.02, y, this.haze).multiplyScalar(SUN); } else { L.copy(moon); C.setRGB(0.6, 0.76, 1).multiplyScalar(0.36 * moonUp * moonIn); }
     C.multiplyScalar(w.sun); if (L.y < 0.035) { L.y = 0.035; L.normalize(); } // shadows never run to infinity
     // clouds stand higher, so they are lit longer
     if (y > -0.1) {
-      const k = SUN * (1 + 25 * dip) * smoothstep(-0.1, -0.05, y);
+      const k = SUN * (1 + 12 * dip) * smoothstep(-0.1, -0.05, y);
       this.cloudDir.copy(sun); sunThrough(this.cloudLight, 2, y, this.haze * 0.7).multiplyScalar(k); this.cirrusDir.copy(sun); sunThrough(this.cirrusLight, 9, y, 1).multiplyScalar(k);
-    } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.4 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
+    } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.19 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
     for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
     // lightning: a double flash
     this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.boltT = 0; }
@@ -108,7 +108,7 @@ export class DayNight {
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     // camera and grade
-    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.2 - 0.1 * night - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.7 + 4.4 * night;
+    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * night - 0.015 * w.gloom; this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night;
     this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = s.con;
   }
 }
