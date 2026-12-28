@@ -163,12 +163,15 @@ function normals(o: Buffers, R: Rect, mm: number, k = 1) {
   const { hgt: h, nrm: n } = o, s = k / (2 * mm);
   for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const i = y * A + x, x0 = x > R.x ? i - 1 : i, x1 = x < R.x + R.w - 1 ? i + 1 : i, y0 = y > R.y ? i - A : i, y1 = y < R.y + R.h - 1 ? i + A : i; let dx = (h[x0] - h[x1]) * s, dy = (h[y0] - h[y1]) * s; const l = 1 / Math.hypot(dx, dy, 1); dx *= l; dy *= l; const q = i * 4; n[q] = dx * 127 + 128; n[q + 1] = dy * 127 + 128; n[q + 2] = l * 127 + 128; n[q + 3] = 255; }
 }
+let lastSkin = '', queue: Promise<unknown> = Promise.resolve();
 export interface Atlas { col: THREE.DataTexture; nrm: THREE.DataTexture; orm: THREE.DataTexture; dispose(): void }
-export async function bakeAtlas(b: Base, l: RiderLook, shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> {
-  const o = buffers(); for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
-  await bakeSkin(b, l, o); fill(o, { x: 1400, y: 0, w: 648, h: 738 }, [112, 42, 40], 0.35, 1); fill(o, CLOTH, [40, 40, 44], 0.7, 0); fill(o, LAYER2, [40, 40, 44], 0.7, 0); bakeEyes(o, l); await stamp(o, 'teeth', TEETH, 0.22);
+/** One bake at a time: riders share the working buffers. */
+export function bakeAtlas(b: Base, l: RiderLook, shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> { const p = queue.then(() => bake(b, l, shells, stamps, reuse)); queue = p.catch(() => {}); return p; }
+async function bake(b: Base, l: RiderLook, shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> {
+  const o = buffers(), sk = JSON.stringify([l.skin, l.eyes, l.freckles, l.wrinkles, l.blush, l.scar, l.body.gender, l.body.age, l.hair.id, l.hair.color, l.beard, l.brows, l.paint, l.tattoos]), same = sk === lastSkin; lastSkin = ''; for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
+  if (!same) { await bakeSkin(b, l, o); fill(o, { x: 1400, y: 0, w: 648, h: 264 }, [112, 42, 40], 0.35, 1); } fill(o, CLOTH, [40, 40, 44], 0.7, 0); fill(o, LAYER2, [40, 40, 44], 0.7, 0); if (!same) { bakeEyes(o, l); await stamp(o, 'teeth', TEETH, 0.22); }
   for (const s of shells) bakeShell(b, s, o); for (const s of stamps) await stamp(o, s.tex, s.rect, s.rough, s.tint);
-  normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3);
+  if (!same) { normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3); } normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); lastSkin = sk;
   const mk = (d: Uint8ClampedArray, srgb: boolean, old?: THREE.DataTexture) => { if (old) { (old.image.data as Uint8Array).set(d); old.needsUpdate = true; return old; } const t = new THREE.DataTexture(new Uint8Array(d), A, A, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
   const a = { col: mk(o.col, true, reuse?.col), nrm: mk(o.nrm, false, reuse?.nrm), orm: mk(o.orm, false, reuse?.orm) }; return { ...a, dispose() { a.col.dispose(); a.nrm.dispose(); a.orm.dispose(); } };
 }
