@@ -16,7 +16,7 @@ export class Monster {
     if (this.phase === 'waiting') {
       const len = clamp(s.speed * MONSTER.secondsOfChase, 330, 560), a = s.bd + MONSTER.tease, b = a + len;
       // never on top of a showpiece: wait until the water ahead is free
-      s.world.ensure(b + 120).forEach((f) => s.fresh.push(f));
+      for (const f of s.world.ensure(s.bd, b + 120 - s.bd)) s.fresh.push(f);
       for (const f of s.world.features) if (f.kind === 'show' && f.d > a - 140 && f.d < b + 120) return;
       if (s.mode === 'fall') return;
       this.from = a; this.to = b; this.lay(s); this.phase = 'tease'; if (s.eventsOn) s.events.push({ t: 'monster', phase: 'tease' }); return;
