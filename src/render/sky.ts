@@ -79,7 +79,7 @@ export class Sky {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }); m.name = 'Sky'; m.fog = false; m.lights = false; m.colorNode = (this.view as N)(); m.vertexNode = Fn(() => { const p = (modelViewProjection as N).toVar(); return vec4(p.xy, p.w, p.w); })();
     void positionGeometry; this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), m); this.dome.name = 'Sky'; this.dome.frustumCulled = false; this.dome.renderOrder = 1000; this.dome.castShadow = this.dome.receiveShadow = false; s.add(this.dome, this.nights.mesh);
   }
-  setShadows(q: Quality, scene: THREE.Scene, r?: THREE.WebGPURenderer) { if (r) this.raw = !!(r.backend as N).isWebGPUBackend; this.shadow?.dispose(); this.shadow = new RingShadowNode(this.light, scene, q.shadows, this.raw); (this.light.shadow as N).shadowNode = this.shadow; }
+  setShadows(q: Quality, scene: THREE.Scene, r?: THREE.WebGPURenderer) { if (r) this.raw = !!(r.backend as N).isWebGPUBackend; if (this.shadow && this.shadow.level === q.shadows && this.shadow.raw === this.raw) { this.shadow.moveTo(scene); return; } this.shadow?.dispose(); this.shadow = new RingShadowNode(this.light, scene, q.shadows, this.raw); (this.light.shadow as N).shadowNode = this.shadow; }
 
   update(v: View, ctx: Ctx) {
     const d = this.dn, w = d.w; d.setWeather(v.weather); d.update(v.dt, v.hour);
@@ -100,5 +100,6 @@ export class Sky {
     if (all || beat === 0) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
     if (all || beat === 2) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
   }
-  dispose() { this.shadow?.dispose(); this.nights.dispose(); this.dome?.removeFromParent(); this.light.removeFromParent(); }
+  /** Leaves a map. Light and shadow rings are kept for the next one. */
+  dispose() { this.nights.dispose(); this.dome?.removeFromParent(); this.light.removeFromParent(); }
 }

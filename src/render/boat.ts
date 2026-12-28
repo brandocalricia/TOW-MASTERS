@@ -13,7 +13,11 @@ export type Levels = Record<BoatStat, number>;
 export interface BoatLamps { lamp: THREE.PointLight; spot: THREE.SpotLight }
 const boatLamps = (): BoatLamps => ({ lamp: new THREE.PointLight(0x35d8ff, 0, 7, 1.8), spot: new THREE.SpotLight(0xffeed2, 0, 60, 0.17, 0.75, 2) });
 /** The lamps of the boat being ridden stay the same two for as long as the map does: every shader of the world contains the list of lights, and a boat with new ones had all of them built again. */
-const RIDDEN = new WeakMap<THREE.Scene, BoatLamps>(), riddenLamps = (s: THREE.Scene): BoatLamps => { let l = RIDDEN.get(s); if (!l) RIDDEN.set(s, (l = boatLamps())); return l; };
+// A new map is a new scene and takes over the lamps of the scene before it, oldest first, so the game always gets its own back and not those of the menu stage.
+interface Ridden { lamps: BoatLamps; boats: number }
+const RIDDEN = new WeakMap<THREE.Scene, Ridden>(), SPARE: BoatLamps[] = [];
+const riddenLamps = (s: THREE.Scene): BoatLamps => { let l = RIDDEN.get(s); if (!l) { SPARE.sort((a, b) => a.lamp.id - b.lamp.id); RIDDEN.set(s, (l = { lamps: SPARE.shift() ?? boatLamps(), boats: 0 })); } l.boats++; return l.lamps; };
+const giveBack = (s: THREE.Scene) => { const l = RIDDEN.get(s); if (l && --l.boats < 1) { RIDDEN.delete(s); l.lamps.lamp.removeFromParent(); l.lamps.spot.removeFromParent(); SPARE.push(l.lamps); } };
 export interface BoatOptions { /** lamps to take over instead of new ones */ lamps?: BoatLamps; id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation; /** id from BOAT_SKINS; none = as delivered */ skin?: string; /** exact tow eye height; default follows the tower level */ towY?: number }
 const WEAR: Record<BoatId, number> = { skiff: 0.85, bowrider: 0.14, eighties: 0.12, wakeboat: 0.04, offshore: 0.05, hydroplane: 0.08, duckboat: 0.05 };
 const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xc80f1a, hydroplane: 0xffb21a, duckboat: 0xffb808 };
@@ -72,7 +76,8 @@ export class Boat implements RenderModule {
   constructor(o: Partial<BoatOptions> = {}) { this.opts = { id: 'skiff', ...o }; }
   get driverSeat() { return this.model.driverSeat; }
   get wheel() { return this.model.wheel; }
-  async init(ctx: Ctx) { this.model = await makeBoat({ ...this.opts, lamps: riddenLamps(ctx.scene), skin: SKIN_TEST ?? this.opts.skin, towY: 2.15 + (0.6 * (1 - ctx.sim.tun.ropeG)) / 0.24 }); // the rope starts exactly at the tow eye
+  private scene: THREE.Scene | null = null;
+  async init(ctx: Ctx) { this.scene = ctx.scene; this.model = await makeBoat({ ...this.opts, lamps: riddenLamps(ctx.scene), skin: SKIN_TEST ?? this.opts.skin, towY: 2.15 + (0.6 * (1 - ctx.sim.tun.ropeG)) / 0.24 }); // the rope starts exactly at the tow eye
     ctx.scene.add(this.model.group); }
   update(v: View, ctx: Ctx) {
     const m = this.model, g = m.group, away = ctx.camera.position.distanceTo(v.boat.pos), k = this.lod;
@@ -81,5 +86,5 @@ export class Boat implements RenderModule {
     if (v.dt > 0) this.steer += (Math.max(-1, Math.min(1, ((v.boat.yaw - this.lastYaw) / v.dt) * 8)) - this.steer) * Math.min(1, v.dt * 4); this.lastYaw = v.boat.yaw;
     m.animate(v.dt, v.speed, this.steer); const r = v.rider.pos; m.aim(r.x + (v.boat.pos.x - r.x) * 0.3, 0.1, r.z + (v.boat.pos.z - r.z) * 0.3); // lights the water the rider is about to cross
   }
-  dispose() { this.model.dispose(); }
+  dispose() { this.model.dispose(); if (this.scene) giveBack(this.scene); this.scene = null; }
 }
