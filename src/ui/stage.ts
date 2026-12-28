@@ -38,20 +38,20 @@ function greyBoat(id: BoatId): THREE.Group { const d = boatDef(id), g = new THRE
 
 export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | { kind: 'rider'; wear: string } | null;
 export class Stage {
-  active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
+  active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private room = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
   private spin = 0.6; private vel = 0; private pitch = 0.2; private dist = 4; private want = 4; private target = 0.3; private ty = 0.3; private drag = false; private dispose: (() => void) | null = null; private tone: THREE.ToneMapping = THREE.NoToneMapping;
   private demo: Game | null = null; private clip: DemoClip | null = null; private trick = ''; private step = 0; private demoOn = false; private readonly set: ModuleSet; private demoCam = new THREE.Vector3(); private side = 1; private hold = 0;
   /** Where the item sits on screen: 0 = middle, positive = right, in shares of the width. */
-  offset = 0; error = '';
+  offset = 0; error = ''; private lamps: (THREE.SpotLight | THREE.PointLight)[] = []; private lampAt = [new THREE.Vector3(5, 9, 6), new THREE.Vector3(-7, 6, -6), new THREE.Vector3(-5, 1.5, 5)]; private lampI = [420, 260, 40];
   constructor(r: THREE.WebGPURenderer, set: ModuleSet) { this.r = r; this.set = set; }
   private init() {
     if (this.ready) return; this.ready = true; const s = this.scene;
-    s.background = new THREE.Color(0x15193d); const p = new THREE.PMREMGenerator(this.r as any); s.environment = p.fromScene(new RoomEnvironment()).texture; s.environmentIntensity = 0.55;
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 12, 64, 1, true).translate(0, 5.6, 0), new THREE.MeshStandardNodeMaterial({ map: wall(), side: THREE.BackSide, roughness: 0.95 })); (w.material as THREE.MeshStandardNodeMaterial).map!.repeat.set(3, 1);
+    s.background = new THREE.Color(0x15193d); const p = new THREE.PMREMGenerator(this.r as any); s.environment = p.fromScene(new RoomEnvironment()).texture; s.environmentIntensity = 0.4;
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 11, 64, 1, true).translate(0, 5.5, 0), new THREE.MeshStandardNodeMaterial({ map: wall(), side: THREE.BackSide, roughness: 0.95 })); (w.material as THREE.MeshStandardNodeMaterial).map!.repeat.set(4, 1);
     const f = new THREE.Mesh(new THREE.CircleGeometry(17, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ map: planks(), roughness: 0.8 })); f.receiveShadow = true;
     const key = new THREE.SpotLight(0xfff0d8, 420, 40, 0.6, 0.7, 2); key.position.set(5, 9, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.radius = 5;
     const rim = new THREE.SpotLight(0x6fe8ff, 260, 40, 0.8, 0.8, 2); rim.position.set(-7, 6, -6); const pink = new THREE.PointLight(0xff5a80, 40, 20, 2); pink.position.set(-5, 1.5, 5);
-    s.add(w, f, key, key.target, rim, rim.target, pink, this.holder, new THREE.HemisphereLight(0xdff2ff, 0x5a4636, 0.5));
+    this.room.add(w, f); key.shadow.camera.near = 1; s.add(this.room, key, key.target, rim, rim.target, pink, this.holder, new THREE.HemisphereLight(0xdff2ff, 0x5a4636, 0.35)); this.lamps = [key, rim, pink];
   }
   open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; }
   close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
@@ -62,8 +62,8 @@ export class Stage {
       if (w.kind === 'trick' || w.kind === 'rider') { await this.showTrick(w.kind === 'trick' ? w.id : 'nosepress', t); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
       if (t !== this.ticket) { o.done(); return; }
-      this.clear(); this.dispose = o.done; this.holder.add(o.g); const b = new THREE.Box3().setFromObject(o.g), size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = Math.max(size.x, size.y * 1.3, size.z);
-      this.want = R * 1.5 + 1.1; this.ty = size.y * 0.42; this.dist = this.want * 1.25; this.spin = 0.75;
+      this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3().setFromObject(o.g), size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = Math.max(size.x, size.y * 1.3, size.z);
+      const k = Math.max(0.35, R / 5.4); this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.intensity = this.lampI[i] * k * k; }); this.want = w.kind === 'boat' ? R * 3 + 1 : R * 2.5 + 0.7; this.ty = size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
     } catch (e) { this.error = String(e); console.error('stage', e); }
   }
   private clear() { this.dispose?.(); this.dispose = null; this.holder.clear(); }

@@ -147,6 +147,8 @@ export class App {
   discover(id: string) { if (this.state !== 'run' || this.run.free) return; const d = discover(this.save, id); if (!d.first) return; audio.say(id === 'monster' ? 'monster' : 'rareevent'); this.hud.message(id === 'monster' ? 'You survived it' : 'Rare sight', `+${num(d.pay)} Tow Bucks`, 'pink'); for (const u of d.unlocks) this.hud.message('Unlocked', u.name, 'pink'); this.persist(); }
 
   // ---------- every frame
+  /** Tests switch this off to skip ahead quickly. */
+  draws = true;
   tick(raw: number) {
     const g = this.game; if (this.state === 'boot' || this.state === 'loading') return;
     if (this.stage.active) { this.stage.render(raw); return; }
@@ -154,7 +156,7 @@ export class App {
     if (this.state === 'run') { this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
     else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { g.restart({ ...this.attractOptions(), hour: g.hour }); g.autopilot(true, 'strong'); } }
-    this.hud.countFrame(raw); this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
+    this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
   }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 

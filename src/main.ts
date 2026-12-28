@@ -27,7 +27,7 @@ else {
 async function menus(renderer: any) {
   let store: Storage; try { store = localStorage; store.getItem('x'); } catch { const m = new Map<string, string>(); store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as Storage; }
   const a = new App(renderer, set, ui, store), dbg = P.get('debug') === '1' ? debugBox({ game: a.game, frame: a.frame, map: (m) => { a.save.pick.map = m as MapId; location.search = `?map=${m}&debug=1`; }, time: (h) => a.setTime(h) }) : null;
-  (window as any).__tm = { app: a, game: a.game, frame: a.frame, ready: false, hold: (v: boolean) => { hold = v; }, skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) a.tick(1 / 60); }, draw: () => a.tick(1 / 60) };
+  (window as any).__tm = { app: a, game: a.game, frame: a.frame, ready: false, hold: (v: boolean) => { hold = v; }, skip: (sec: number, while_ = '') => { const all = a.game.modules; a.game.modules = all.filter((m) => m.name !== 'water'); a.draws = false; for (let i = 0; i < sec * 60 && (!while_ || a.state === while_); i++) a.tick(1 / 60); a.draws = true; if (a.game.modules.length < all.length) a.game.modules = all; }, draw: () => a.tick(1 / 60) };
   loop(renderer, (dt) => { a.tick(dt); dbg?.(dt); }); await a.boot(); (window as any).__tm.ready = true;
 }
 /** ?map=...: straight into a run without menus, for tests and screenshots. */
