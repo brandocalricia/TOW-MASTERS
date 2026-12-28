@@ -6,13 +6,15 @@ import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import { RIDER_LAG, type Feature } from '../sim/world.ts';
 import { G } from './shared.ts';
 import { loadPack, makePropMaterial, type PropModel } from './propbank.ts';
+import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seaforms.ts';
 
 type N = any;
 export type HazardMarkers = 'off' | 'shape' | 'high';
 const NEAR = 78, MAX = 640;
 const RIM = { solid: new THREE.Color(1.5, 0.62, 0.16), ride: new THREE.Color(0.22, 0.62, 0.8), pick: new THREE.Color(0.5, 0.45, 0.3) };
+const NONE = new THREE.Color(0, 0, 0);
 /** These rise and tip with the water. Everything else stands on the bed. */
-const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine']);
+const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout']);
 const TURNED = new Set(['log', 'rock', 'boulder', 'iceberg', 'icefloe', 'wreck', 'canoe', 'mine', 'buoy', 'sandbar', 'tree']);
 const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon' };
 
@@ -35,7 +37,7 @@ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(
 
 export class Props implements RenderModule {
   group = new THREE.Group(); private bat = new Map<string, Batch>(); private items: Item[] = []; private n = 0; private frame = 0; private packs = new Map<string, Map<string, PropModel>>();
-  private uvMat!: THREE.Material; private triMat!: THREE.Material; private marks!: Markers; private glow!: Glow; private uni = 0;
+  private uvMat!: THREE.Material; private extra: THREE.Material[] = []; private triMat!: THREE.Material; private marks!: Markers; private glow!: Glow; private uni = 0;
   markers: HazardMarkers = 'shape';
   async init(ctx: Ctx) {
     const need = new Set<string>([ctx.map.id]); for (const [s] of ctx.map.solids) if (PACK[s]) need.add(PACK[s]); for (const s of ctx.map.movers) if (PACK[s]) need.add(PACK[s]);
@@ -44,6 +46,8 @@ export class Props implements RenderModule {
     for (let i = 0; i < MAX; i++) this.items.push({ f: null, b: null, x: 0, z: 0, yaw: 0, tilt: 0, y: 0, sx: 1, sz: 1, kind: 0, gone: -1, ph: 0, mark: 0, h: 0, pitch: 0, roll: 0, seen: false });
     const skins = [...new Set([...ctx.map.solids.map((s) => s[0]), ...ctx.map.movers])];
     for (const s of skins) for (let v = 0; v < 3; v++) this.make(this.packs.get(ctx.map.id)!.has(`solid_${s}_${v}`) ? ctx.map.id : PACK[s] ?? ctx.map.id, `solid_${s}_${v}`, 32, RIM.solid, true);
+    if (ctx.map.ramp === 'wave') { this.extra.push(waveMaterial()); for (const [s, l, w, h] of [['s', 6.5, 4.4, 1.6], ['b', 8.5, 4.4, 2.3], ['x', 9, 6, 2.6]] as const) for (let v = 0; v < 2; v++) this.bat.set(`ramp_wave_${s}${v}`, new Batch(waveRampModel(l, w, h, v), this.extra[0], 32, NONE, this.group, false)); }
+    if (skins.includes('spout')) { const m = spoutMaterial(), g = spoutModel(); this.extra.push(m); for (let v = 0; v < 3; v++) this.bat.set(`solid_spout_${v}`, new Batch(g, m, 32, NONE, this.group, false)); }
     for (const s of ['s', 'b', 'x']) for (let v = 0; v < 2; v++) this.make(ctx.map.id, `ramp_${ctx.map.ramp}_${s}${v}`, 32, RIM.ride, true);
     for (const v of ['m0', 'm1', 'm2', 'e0']) this.make(ctx.map.id, `rail_${ctx.map.rail}_${v}`, 64, RIM.ride, true);
     this.make('pickups', 'coin', 256, RIM.pick, true); for (const k of ['magnet', 'boost', 'slowmo', 'shield']) this.make('pickups', 'power_' + k, 32, RIM.pick, true); this.make('pickups', 'secret', 32, RIM.pick, true); this.make(ctx.map.id, 'item_' + ctx.map.id, 32, RIM.pick, true);
@@ -88,22 +92,21 @@ export class Props implements RenderModule {
           if (near) { const sx = ctx.waterY(x + 1, i.z) - w, sz = ctx.waterY(x, i.z + 1) - w; i.roll += (sx - i.roll) * a; i.ph += (sz - i.ph) * a; } i.seen = true;
         }
         y += i.pitch; const sway = i.tilt ? 0.035 * Math.sin(t * 1.3 + f.variant) : 0;
+        if (f.skin === 'spout') i.ph = i.roll = 0;
         e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + (f.rate ? t * 0.06 * Math.sign(f.rate) * (f.skin === 'duck' ? 0 : 1) : 0), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
         if (f.done) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
         y += i.pitch + Math.sin(t * 2.2 + i.z * 0.35) * 0.07; e.set(0, i.yaw + t * (i.kind === K.coin ? 2.8 : 1.5) + i.z * 0.22, 0);
         if (i.kind !== K.coin) this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
-      } else { e.set(0, i.yaw, 0); if (i.kind === K.ramp && this.map(ctx)) y += this.lift(f, ctx); else if (i.kind === K.rail && this.map(ctx)) y += this.lift(f, ctx); }
+      } else { y += ctx.sim.liftOf(f, -i.z); const sl = Math.atan(ctx.sim.liftSlope); e.set(Math.abs(i.yaw - -ctx.sim.heading(-i.z)) > 1.6 ? -sl : sl, i.yaw, 0); }
       i.b!.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
       if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : i.h) , i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd);
     }
     for (const b of this.bat.values()) b.end(warm); this.marks.end(); this.glow.end();
   }
-  private map(ctx: Ctx) { return !!(ctx.sim as any).liftOf; }
-  private lift(f: Feature, ctx: Ctx): number { return (ctx.sim as any).liftOf(f); }
   setQuality(_q: Quality) {}
-  dispose() { this.group.removeFromParent(); for (const b of this.bat.values()) { b.near.dispose(); b.far.dispose(); } this.uvMat.dispose(); this.triMat.dispose(); this.marks.dispose(); this.glow.dispose(); }
+  dispose() { this.group.removeFromParent(); for (const b of this.bat.values()) { b.near.dispose(); b.far.dispose(); } this.uvMat.dispose(); for (const m of this.extra) m.dispose(); this.triMat.dispose(); this.marks.dispose(); this.glow.dispose(); }
 }
 
 /** Screen-facing signs above things. Shape and pattern carry the meaning, colour only helps: striped triangle = hazard, rising bars = ramp, double line = rail. */

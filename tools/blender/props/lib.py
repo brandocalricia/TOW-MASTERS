@@ -22,7 +22,10 @@ def _bevel(bm, w, seg, angle=.6):
     ed = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > angle]
     bmesh.ops.bevel(bm, geom=ed, offset=w, segments=seg, profile=.6, affect='EDGES', clamp_overlap=True); return bm
 def box(sx, sy, sz, b=.012, seg=2):
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts); return _bevel(bm, min(b, min(sx, sy, sz) * .45), seg)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
+    for i, l in enumerate((sx, sy, sz)):  # big faces need inner points for the baked occlusion
+        if l > .9: bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co[i] - e.verts[1].co[i]) > l * .9], cuts=min(6, int(l / .45)), use_grid_fill=True)
+    return _bevel(bm, min(b, min(sx, sy, sz) * .45), seg)
 def plank(w, l, t, warp=.01, cuts=5, seed=None, b=.008):
     """Board along y, worn: slightly twisted, uneven ends."""
     s = R.random() * 99 if seed is None else seed

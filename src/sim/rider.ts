@@ -64,6 +64,7 @@ export class Sim {
   latePop = 0; popBuf = 0; spunAt = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
   distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
   private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
+  private ls: WaveSample = { y: 0, sx: 0, sd: 0 };
   private predicted = 1;
 
   constructor(o: SimOptions) {
@@ -102,7 +103,14 @@ export class Sim {
     if (rp) return Math.max(w, this.rampTop(rp, d));
     return w;
   }
-  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t); }
+  /** Where the sea is big, ramps and rails float: they rise and tip with the swell under their centre. Slope is left in liftSlope. */
+  liftSlope = 0;
+  liftOf(f: Feature, d: number): number {
+    if (this.map.sea.swell < 0.6) { this.liftSlope = 0; return 0; }
+    sampleWaves(this.waves, this.path.centre(f.d) + f.u, f.d, this.t, this.swellAmt, 0, this.ls);
+    this.liftSlope = this.ls.sd; return this.ls.y + this.ls.sd * (d - f.d);
+  }
+  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t) + this.liftOf(f, d); }
   private rampUnder(u: number, d: number): Feature | null {
     for (const f of this.world.features) {
       if (f.d - 12 > d) break;
@@ -282,7 +290,8 @@ export class Sim {
     if (this.vy < 2.2) for (const f of this.world.features) {
       if (f.d - 20 > this.d) break;
       if (f.kind !== 'rail' || this.d < f.d - f.len / 2 - 0.3 || this.d > f.d + f.len / 2 - 2) continue;
-      if (Math.abs(this.u - f.u) < 1.15 && this.y < f.h + 0.4 && this.y > f.h - 0.75) { this.mountRail(f); return; }
+      if (Math.abs(this.u - f.u) >= 1.15) continue;
+      const top = f.h + this.liftOf(f, this.d); if (this.y < top + 0.4 && this.y > top - 0.75) { this.mountRail(f); return; }
     }
     this.place();
     const surf = this.surfaceAt(this.u, this.r, this.d);
@@ -364,7 +373,7 @@ export class Sim {
     const ease = 1 - 0.45 * clamp((this.tun.landClean / DEG - 24) / 14, 0, 1);
     this.railBV += (this.railB * 3.6 * ease + lean * 1.3 * ease + steer * 6.5 - this.railBV * 2.2) * dt;
     this.railB += this.railBV * dt;
-    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + (this.foil ? 0.3 : 0.02), 22, dt);
+    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + this.liftOf(f, this.d) + (this.foil ? 0.3 : 0.02), 22, dt);
     this.yaw = damp(this.yaw, (inp.gLeft ? -1 : inp.gRight ? 1 : 0.9) * PI / 2, 8, dt);
     if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
     const done = this.d > f.d + f.len / 2 - 0.1;

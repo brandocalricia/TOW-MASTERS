@@ -1,0 +1,48 @@
+// Things made of water: the breaking wave used as a ramp in Storm Front, and the waterspout.
+import * as THREE from 'three/webgpu';
+import { attribute, bumpMap, cameraPosition, dot, float, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, positionGeometry, smoothstep, uv, varying, vec3, vec4, sin, abs } from 'three/tsl';
+import { G, skyIrradiance } from './shared.ts';
+import type { PropModel } from './propbank.ts';
+type N = any;
+
+/** A wave whose back is exactly the ramp the physics uses, breaking away from the rider at the lip. uv.x = foam, uv.y = 0..1 height in the wave. */
+export function waveRampModel(L: number, W: number, h: number, variant: number): PropModel {
+  const nx = 46, ny = 54, g = new THREE.BufferGeometry(), pos: number[] = [], f: number[] = [], idx: number[] = [], S = 2.4;
+  const top = (t: number) => h * (0.35 * t + 0.65 * t * t);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const s = i / nx, x = (s - 0.5) * (W + S * 2), side = Math.max(0, (Math.abs(x) - W / 2) / S), fall = Math.cos(Math.min(1, side) * Math.PI) * 0.5 + 0.5, wob = Math.sin(x * 1.7 + variant * 2) * 0.12 + Math.sin(x * 4.1) * 0.05;
+    let y: number, d: number, foam = 0; const v = j / ny;
+    if (v < 0.62) { const t = v / 0.62; d = -L / 2 + L * t; y = top(t) - 0.25 * Math.max(0, 1 - t * 14); foam = Math.max(0, t * 5.5 - 4.7); }
+    else { const t = (v - 0.62) / 0.38, a = t * Math.PI * 1.15; d = L / 2 + Math.sin(a) * h * 0.42 * (1 - t * 0.35) + (wob + 0.1) * t * 2 * (1 - t); y = h * (0.5 + 0.5 * Math.cos(Math.min(t * 1.08, 1) * Math.PI)) - t * 0.35 + 0.1 * Math.sin(Math.min(1, t * 6) * Math.PI); foam = t < 0.42 ? 1 : Math.max(0.35, 1 - t * 0.8); }
+    pos.push(x + Math.sign(x) * side * 0.3, y * fall - 0.55 * side * side - (side > 0 ? 0.05 : 0), -(d - side * L * 0.1)); f.push(Math.min(1, foam * (0.4 + 0.6 * fall)), Math.max(0, y / h) * fall);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f, 2)); g.setIndex(idx); g.computeVertexNormals(); return { name: 'wave', tri: false, lods: [g, g] };
+}
+export function waveMaterial(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), info = uv() as N, p = positionGeometry as N, t = G.time as N;
+  const n1 = mx_fractal_noise_float(vec3(p.x.mul(1.3), p.z.mul(0.55).add(t.mul(1.5)), t.mul(0.25)) as N, 4) as N, n2 = mx_fractal_noise_float(vec3(p.x.mul(5), p.z.mul(2.2).add(t.mul(3)), p.y.mul(3)) as N, 3) as N;
+  const lace = smoothstep(0.05, 0.3, n1.add(n2.mul(0.5)).add(info.x.mul(1.35)).sub(0.42)), streak = smoothstep(0.3, 0.6, abs(n1)).mul(0.35), foam = lace.max(streak.mul(info.y)).clamp(0, 1);
+  const view = normalize((cameraPosition as N).sub(positionWorld)), back = dot(view, (G.sunDir as N).negate()).max(0).pow(2).add(0.3), thin = smoothstep(0.35, 1, info.y);
+  m.colorNode = mix(vec3(0.02, 0.09, 0.105), vec3(0.82, 0.87, 0.88), foam) as N; m.roughnessNode = mix(float(0.16), float(0.85), foam) as N; m.metalnessNode = float(0) as N;
+  m.emissiveNode = vec3(0.05, 0.36, 0.32).mul(thin.add(0.12)).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.5).add((G.sunColor as N).mul(back).mul(0.1))).mul(float(1).sub(foam)) as N;
+  m.normalNode = bumpMap(n1.mul(0.35).add(n2.mul(0.08)).add(foam.mul(0.06)) as N) as N;
+  return m;
+}
+export function spoutModel(): PropModel {
+  const pr: THREE.Vector2[] = []; for (let i = 0; i <= 40; i++) { const t = i / 40, y = t * 34 - 0.4; pr.push(new THREE.Vector2(0.75 + 0.9 * Math.exp(-y / 1.1) + 0.25 * Math.sin(t * 9) * t + 7.5 * t ** 5, y)); }
+  const a = new THREE.LatheGeometry(pr, 40);
+  const parts = [1, 0.62, 1.55].map((k, j) => { const c = a.clone(), q = c.attributes.position; for (let i = 0; i < q.count; i++) { q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); if (j === 2) q.setY(i, q.getY(i) * 0.12); } return c; });
+  const g = new THREE.BufferGeometry(), P: number[] = [], U: number[] = [], K: number[] = [], I: number[] = []; let o = 0;
+  parts.forEach((c, j) => { P.push(...c.attributes.position.array); U.push(...c.attributes.uv.array); for (let i = 0; i < c.attributes.position.count; i++) K.push(j); for (const i of c.index!.array) I.push(i + o); o += c.attributes.position.count; c.dispose(); }); a.dispose();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('shell', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); return { name: 'spout', tri: false, lods: [g, g] };
+}
+export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), shell = varying(attribute('shell', 'float') as N) as N, u = uv() as N, t = G.time as N, y = positionGeometry.y as N;
+  const bend = sin(y.mul(0.16).add(t.mul(0.7))).mul(y.mul(0.05)); m.positionNode = (positionLocal as N).add(vec3(bend, 0, bend.mul(0.6))) as N;
+  const an = u.x.mul(Math.PI * 2).add(t.mul(mix(float(5), float(8), shell.mul(0.5)))).add(y.mul(0.55)), n = mx_fractal_noise_float(vec4(sin(an).mul(1.6), sin(an.add(1.57)).mul(1.6), y.mul(0.35).sub(t.mul(2.2)), shell.mul(7)).xyz as N, 4) as N;
+  const dens = n.mul(0.9).add(0.5).clamp(0, 1), edge = abs(dot(normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)), normalize((cameraPosition as N).sub(positionWorld)))).pow(0.8), rim = smoothstep(-0.4, 0.5, y);
+  const spray = float(1).sub(smoothstep(0.4, 4, y)).mul(smoothstep(1.5, 2, shell));
+  m.opacityNode = dens.mul(edge).mul(mix(float(0.75), float(0.55), smoothstep(2, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
+  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.2), float(0.62), dens)).add((G.sunColor as N).mul(0.03)).add(vec3(0.02, 0.05, 0.055)) as N; return m;
+}
