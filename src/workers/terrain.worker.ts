@@ -21,6 +21,9 @@ export function blockIndex(s: BlockSpec): Uint32Array {
 }
 const W = typeof self !== 'undefined' && typeof (self as any).postMessage === 'function' && typeof window === 'undefined' ? (self as any) : null;
 let land: Land, specs: BlockSpec[] = []; const sp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
+/** The seed being ridden and the next one; pieces of both are built in turns. */
+const lands = new Map<number, Land>();
+function use(seed: number) { if (seed === land.seed) return; let l = lands.get(seed); if (!l) { l = new Land(land.map, seed); l.tile = land.tile; if (lands.size > 1) for (const k of lands.keys()) if (k !== land.seed) { lands.delete(k); break; } lands.set(seed, l); } land = l; }
 export function setLand(l: Land) { land = l; specs = [0, 1, 2, 3, 4].map((k) => blockSpec(l.biome.land, k as BlockKind)); }
 
 /** Metres inland for the shader. Both sides agree at mid-river even where one shore is much nearer. */
@@ -111,9 +114,8 @@ if (W) W.onmessage = async (e: MessageEvent) => {
   if (m.t === 'init') {
     const l = new Land(m.map as MapId, m.seed); let tex: Float32Array | null = null;
     if (m.tile) { l.tile = parseTile(new Uint8Array(await new Response((await fetch(m.tile)).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); if (m.wantTile) tex = tileTexture(l.tile.h, l.tile.wash); }
-    setLand(l); W.postMessage({ t: 'ready', tex }, tex ? [tex.buffer] : []);
-  } else if (m.t === 'seed') { const l = new Land(land.map, m.seed); l.tile = land.tile; setLand(l); }
-  else if (m.t === 'block') { const b = buildBlock(m.kind, m.d0, m.old); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
-  else if (m.t === 'plants') { const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer]); }
+    setLand(l); lands.set(l.seed, l); W.postMessage({ t: 'ready', tex }, tex ? [tex.buffer] : []);
+  } else if (m.t === 'block') { use(m.seed); const b = buildBlock(m.kind, m.d0, m.old); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, seed: m.seed, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
+  else if (m.t === 'plants') { use(m.seed); const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, seed: m.seed, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer]); }
   else if (m.t === 'image') { const px = await unpack(m.url); W.postMessage({ t: 'image', id: m.id, px }, [px.buffer]); }
 };
