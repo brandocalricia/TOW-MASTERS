@@ -19,7 +19,13 @@ export class Skis {
     }
     for (const o of [L, R]) { o.matrixAutoUpdate = false; board.add(o); } this.half = { L, R };
   }
-  /** After the pose. In a fall both skis keep the place they had. */
-  follow(A: Animator) { this.inv.copy(A.rideM).invert(); this.half.L.matrix.multiplyMatrices(this.inv, A.skiM.L); this.half.R.matrix.multiplyMatrices(this.inv, A.skiM.R); }
+  private start = { L: new THREE.Matrix4(), R: new THREE.Matrix4() }; private t = 0; private p = new THREE.Vector3(); private e = new THREE.Euler(); private q = new THREE.Quaternion(); private one = new THREE.Vector3(1, 1, 1);
+  /** In a crash the bindings let go of each foot on its own: the two skis drift and turn apart from where they were. */
+  part(dt: number) {
+    if (!this.t) for (const k of ['L', 'R'] as const) this.start[k].copy(this.half[k].matrix); this.t += dt; const u = 1 - Math.exp(-this.t * 1.6);
+    for (const k of ['L', 'R'] as const) { const s = k === 'L' ? -1 : 1; this.p.set(s * 0.75 * u, 0.12 * u * (s > 0 ? 1 : 0), s * 0.9 * u); this.q.setFromEuler(this.e.set(s * 0.25 * u, -s * 0.8 * u - 0.3 * u, s * 0.5 * u)); this.half[k].matrix.compose(this.p, this.q, this.one).multiply(this.start[k]); }
+  }
+  /** After the pose. */
+  follow(A: Animator) { this.t = 0; this.inv.copy(A.rideM).invert(); this.half.L.matrix.multiplyMatrices(this.inv, A.skiM.L); this.half.R.matrix.multiplyMatrices(this.inv, A.skiM.R); }
   dispose() { for (const g of this.made) g.dispose(); }
 }
