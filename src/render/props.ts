@@ -49,7 +49,7 @@ export class Props implements RenderModule {
     if (ctx.map.ramp === 'wave') { this.extra.push(waveMaterial()); for (const [s, l, w, h] of [['s', 6.5, 4.4, 1.6], ['b', 8.5, 4.4, 2.3], ['x', 9, 6, 2.6]] as const) for (let v = 0; v < 2; v++) this.bat.set(`ramp_wave_${s}${v}`, new Batch(waveRampModel(l, w, h, v), this.extra[0], 32, NONE, this.group, false)); }
     if (skins.includes('spout')) { const m = spoutMaterial(), g = spoutModel(); this.extra.push(m); for (let v = 0; v < 3; v++) this.bat.set(`solid_spout_${v}`, new Batch(g, m, 32, NONE, this.group, false)); }
     for (const s of ['s', 'b', 'x']) for (let v = 0; v < 2; v++) this.make(ctx.map.id, `ramp_${ctx.map.ramp}_${s}${v}`, 32, RIM.ride, true);
-    for (const v of ['m0', 'm1', 'm2', 'e0']) this.make(ctx.map.id, `rail_${ctx.map.rail}_${v}`, 64, RIM.ride, true);
+    for (const r of ctx.map.id === 'neon' ? [ctx.map.rail, 'cable'] : [ctx.map.rail]) for (const v of ['m0', 'm1', 'm2', 'e0']) this.make(ctx.map.id, `rail_${r}_${v}`, 64, RIM.ride, true);
     this.make('pickups', 'coin', 256, RIM.pick, true); for (const k of ['magnet', 'boost', 'slowmo', 'shield']) this.make('pickups', 'power_' + k, 32, RIM.pick, true); this.make('pickups', 'secret', 32, RIM.pick, true); this.make(ctx.map.id, 'item_' + ctx.map.id, 32, RIM.pick, true);
     this.marks = new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
   }

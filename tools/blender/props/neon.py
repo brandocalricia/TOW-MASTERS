@@ -82,6 +82,13 @@ def jetski(i, c1, c2):
     m.add(surf(lambda u, v: ((u - .5) * .42, .42 - .16 * v + .5 * (u - .5) ** 2 * -1, .84 + .2 * v), 8, 5, thick=.012), 'plain', (.04, .1, .14), rough=.15); strip(m, [(-.3, .95, .43), (0, 1.12, .44), (.3, .95, .43)], (.8, .9, 1), .02); strip(m, [(-.22, -1.33, .28), (.22, -1.33, .28)], (1, .05, .03), .018)
     waterline(m, -.05, k=.4); P.add(m)
 jetski(0, (.7, .7, .68), (.75, .04, .04)); jetski(1, (.05, .35, .5), (.9, .85, .1)); jetski(2, (.06, .06, .07), (.95, .3, .02))
+for var in range(3):  # the great bridge cable, sagging low enough to slide
+    m = Model(f'rail_cable_m{var}'); L = 4; r = .3
+    bm = _strand = surf(lambda u, v: (lambda a, y: (math.cos(a) * (r - .03 + .03 * abs(math.cos(u * 12 * pi))), y, -r + math.sin(a) * (r - .03 + .03 * abs(math.cos(u * 12 * pi)))))(u * 2 * pi + (v - .5) * 2 * pi, (v - .5) * L), 72, 26, True); m.add(bm, 'steel', (.42, .44, .48), jit=0, rough=1.4)
+    for y in (-1, 1): m.add(tube([(0, y - .14, -r), (0, y + .14, -r)], r + .035, 24), 'paintrust', (.05, .075, .11)); [m.add(bolt(.03, .04), 'steel', (.5, .5, .5), at=(s * .3, y + q, -.12), rot=(0, s * .9, 0)) for s in (-1, 1) for q in (-.08, .08)]
+    m.add(box(.5, .5, 3, .05, 2), 'paintrust', (.05, .075, .11), at=(0, 1, -2.1)); m.add(box(.8, .34, .3, .05, 2), 'paintrust', (.7, .36, .03), at=(0, 1, -.62)); strip(m, [(s * .33, -L / 2 + L * k / 6, -r) for s in (1,) for k in range(7)], (MA, CY, MA)[var], .02); strip(m, [(-.33, -L / 2 + L * k / 6, -r) for k in range(7)], (MA, CY, MA)[var], .02)
+    P.add(m, (1, .3))
+m = Model('rail_cable_e0'); m.add(tube([(0, -.1, -.3), (0, .35, -.3), (0, .5, -.3)], lambda t: .38 if t < .7 else .3, 24), 'paintrust', (.7, .36, .03)); m.add(torus(.36, .03, 24, 6), 'plain', MA, at=(0, .3, -.3), rot=(pi / 2, 0, 0), emis=1, jit=0); P.add(m, (1, .4))
 m = Model('item_neon')  # cassette tape
 m.add(box(.95, .14, .62, .04, 3), 'plain', (.07, .05, .14), rough=.5, jit=0); m.add(box(.8, .155, .4, .02, 2), 'plain', MA, at=(0, 0, .06), emis=.35, jit=0); m.add(box(.8, .16, .09, .01, 1), 'plain', CY, at=(0, 0, .16), emis=.6, jit=0); m.add(box(.42, .165, .15, .03, 2), 'plain', (.02, .02, .03), at=(0, 0, .03))
 for sx in (-1, 1): m.add(cyl(.07, .18, 6, .01), 'plain', WHITE, at=(sx * .13, .09, .03), rot=(pi / 2, 0, 0), emis=.2, jit=0); m.add(cyl(.02, .16, 8, 0), 'steel', IRON, at=(sx * .4, .08, .25), rot=(pi / 2, 0, 0))

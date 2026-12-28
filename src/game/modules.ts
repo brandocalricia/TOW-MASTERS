@@ -2,12 +2,13 @@
 import type { ModuleSet } from './game.ts';
 import { GreyBoat, GreyProps, GreyRider, GreyWater } from '../render/greybox.ts';
 import { Props } from '../render/props.ts';
+import { Showpieces } from '../render/showpieces.ts';
 
 export const greyModules: ModuleSet = [
   { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new GreyProps() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];
 export const modules: ModuleSet = [
-  { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new Props() },
+  { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];

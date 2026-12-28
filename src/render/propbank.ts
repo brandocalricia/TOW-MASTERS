@@ -75,7 +75,7 @@ const bendNormal = (grad: N[], coords: N[]): N => {
   return normalize(nv.add(o.mul(l.max(1e-20).inverseSqrt()).mul(faceDirection)));
 };
 
-export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean }
+export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean }
 /** Colour of the rim light on each object: hazards warm, ramps and rails cool. Set mesh.userData.rim (Color). */
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 const BLACK = new THREE.Color(0, 0, 0);
@@ -99,7 +99,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   } else {
     const u = (uv() as N).mul(sc); c = (texture(bk.col, u) as N).depth(li).rgb; n = (texture(bk.nor, u) as N).depth(li).xyz; const s = n.xy.mul(2).sub(1); grad = [s.x, s.y]; coords = [u.x, u.y];
   }
-  const base = tint.rgb.mul(tint.rgb), hi = max(c.r, max(c.g, c.b)), sat = hi.sub(c.r.min(c.g).min(c.b)), chip = smoothstep(0.09, 0.24, sat).mul(bk.chips.element(li)), wear = e.y, wetLine = float(1).sub(smoothstep(0.02, 0.2, lp.y.add(c.r.sub(0.4).mul(0.25)))), wet = max(wetLine, (G.wet as N).mul(0.85));
+  const base = tint.rgb.mul(tint.rgb), hi = max(c.r, max(c.g, c.b)), sat = hi.sub(c.r.min(c.g).min(c.b)), chip = smoothstep(0.09, 0.24, sat).mul(bk.chips.element(li)), wear = e.y, wetLine = float(1).sub(smoothstep(0.02, 0.2, lp.y.add(c.r.sub(0.4).mul(0.25)))), wet = o.noWaterline ? float(0.35) : max(wetLine, (G.wet as N).mul(0.85));
   const colour = Fn(() => {
     let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
