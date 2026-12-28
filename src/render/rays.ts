@@ -36,7 +36,7 @@ export class GodRays {
         if (shafts) out.addAssign(sum.mul(5));
       }
       out.assign(out.mul(phase)); out.divAssign(out.abs().mul(7).add(1)); // near shadows shape the air, they never black it out
-      if (fog) out.addAssign(lit.mul(phase.mul(1.4).add(0.035))); // sunlight caught by the banks, with the shadows of trees and walls cut into it
+      if (fog) out.addAssign(lit.mul(phase.min(0.32).mul(0.9).add(0.035))); // sunlight caught by the banks, with the shadows of trees and walls cut into it
       if (!shafts) return vec4(out, dist.min(20000), 0, exp(tau.negate()));
       // far: walk from here to the light across the sky. Real clouds and, where they are in the picture, real outlines block it.
       const k = 14, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();

@@ -2,7 +2,7 @@
 // above it and draws boat, rider, props and shore small, with simple light and no shadows, every second frame. The water shader
 // bends it with its waves. Rays that meet nothing here fall back to the sky picture.
 import * as THREE from 'three/webgpu';
-import { Fn, cameraPosition, float, materialColor, normalWorld, output, positionWorld, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, float, fract, interleavedGradientNoise, materialColor, normalWorld, output, positionWorld, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 type N = any;
@@ -13,8 +13,9 @@ const U = { tex: texture(blank) as N, vp: uniform(new THREE.Matrix4()) as N, on:
 /** What a ray from the water at `from` (metres from the camera) in direction `dir` meets: colour, and 0..1 how surely. */
 export const mirrored = Fn(([from, dir]: N[]) => {
   const at = (q: N): N => { const c = U.vp.mul(vec4(q, 1)).toVar(); return vec3(c.xy.div(c.w).mul(vec2(0.5, -0.5)).add(0.5), c.w); };
+  const grain = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(41.3))).toVar(); // a new offset every frame, so small-picture pixels melt together
   const start = cameraPosition.add(from).toVar(), near = from.length().toVar(), read = (t: N): N => { const p = at(start.add(dir.mul(t))); return U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0); };
-  const guess = read(near.mul(0.6).add(4)).a.toVar(), t = select(guess.greaterThan(0), guess.sub(near), near.add(30)).clamp(0.6, 900), p = at(start.add(dir.mul(t))).toVar(), hit = U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0).toVar();
+  const guess = read(near.mul(0.6).add(4)).a.toVar(), t = select(guess.greaterThan(0), guess.sub(near), near.add(30)).clamp(0.6, 900), p = at(start.add(dir.mul(t))).toVar(); p.xy.addAssign(vec2(grain, fract(grain.mul(7.31))).sub(0.5).mul(1.6).div(vec2(U.tex.size()))); const hit = U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0).toVar();
   const edge = p.x.min(p.x.oneMinus()).min(p.y.min(p.y.oneMinus()));
   return vec4(hit.rgb, select(hit.a.greaterThan(0), float(1), float(0)).mul(smoothstep(0, 0.04, edge)).mul(U.on));
 });
@@ -36,7 +37,7 @@ export class Mirror {
   render(ctx: Ctx, on: boolean) {
     U.on.value = on ? 1 : 0; if (!on || (this.n++ & 1)) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
     if (this.n % 30 === 1) { this.list.length = 0; ctx.scene.traverse(this.pick); }
-    r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * 0.27), h = Math.round(this.size.y * 0.27); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+    r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * 0.33), h = Math.round(this.size.y * 0.33); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     // same place and look, mirrored at the water; the picture is a little wider so bent rays still find something
     c.getWorldDirection(this.fwd); this.up.setFromMatrixColumn(c.matrixWorld, 1); v.position.set(p.x, -p.y, p.z); v.up.set(-this.up.x, this.up.y, -this.up.z); this.fwd.y = -this.fwd.y; v.lookAt(this.fwd.add(v.position)); v.fov = Math.min(100, c.fov * 1.12); v.aspect = c.aspect; v.near = 0.3; v.far = c.far; v.updateProjectionMatrix(); v.updateMatrixWorld();
     U.vp.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse);

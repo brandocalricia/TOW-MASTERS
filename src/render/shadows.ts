@@ -1,8 +1,22 @@
 // Sun and moon shadows: three maps of growing size around the rider. Fixed size and snapped to their own texels, so nothing crawls.
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, mix, positionWorld, renderGroup, shadow, smoothstep, uniform } from 'three/tsl';
+import { Fn, If, float, fract, interleavedGradientNoise, ivec2, mix, positionWorld, renderGroup, screenCoordinate, shadow, smoothstep, texture, uniform, vec2, vogelDiskSample } from 'three/tsl';
 import { G } from './shared.ts';
 type N = any;
+
+/** Edges that are crisp where a thing touches the ground and get softer the farther away it is: first look what blocks the light and how far off it stands, then blur by that much.
+ *  metres = size of one map pixel, deep = metres of the whole depth range, most = widest blur in map pixels. */
+const softening = (metres: number, deep: number, most: number): N => Fn(({ depthTexture, shadowCoord, shadow: sh }: N) => {
+  const size = sh.mapSize.x as number, at = shadowCoord.xy as N, z = shadowCoord.z as N, phi = fract(interleavedGradientNoise(screenCoordinate.xy).add(G.time.mul(37.7))).mul(6.2832).toVar(), T: N = texture(depthTexture), found = float(0).toVar(), gap = float(0).toVar();
+  for (let i = 0; i < 6; i++) { const q = at.add((vogelDiskSample as N)(i, 6, phi).mul(most / size)), d = T.load(ivec2(q.clamp(0, 0.9999).mul(size))).r.toVar(); If(d.lessThan(z), () => { found.addAssign(1); gap.addAssign(z.sub(d)); }); }
+  const out = float(1).toVar(); // nothing in the way: no more reads
+  If(found.greaterThan(0), () => {
+    const wide = gap.div(found).mul(deep).mul(0.045 / metres).clamp(1.3, most).div(size).toVar(), sum = float(0).toVar(); // light source as wide as 2.6 degrees: a little more than the real sun, as through thin haze
+    for (let i = 0; i < 9; i++) sum.addAssign(T.sample(at.add((vogelDiskSample as N)(i, 9, phi).mul(wide))).level(0).compare(z)); out.assign(sum.div(9));
+  });
+  return out;
+});
+void vec2;
 
 class Caster extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; }
 interface Ring { light: Caster; node: N; centre: N; r: number; ahead: number; every: number; anchor: THREE.Vector3; back: number }
@@ -11,13 +25,13 @@ const right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vecto
 
 export class RingShadowNode extends (THREE as any).ShadowBaseNode {
   rings: Ring[] = []; private frame = 0; private parent: THREE.Object3D;
-  constructor(light: THREE.DirectionalLight, scene: THREE.Object3D, level: 0 | 1 | 2) {
+  constructor(light: THREE.DirectionalLight, scene: THREE.Object3D, level: 0 | 1 | 2, raw = true) {
     super(light); this.parent = scene;
     const px = level === 2 ? 2048 : 1024, sizes = level === 0 ? [{ r: 28, ahead: 12, every: 1, back: 120 }] : SIZES;
     sizes.forEach((s, i) => {
       const l = new Caster(); l.castShadow = true; l.name = 'Shadow ring ' + i;
       const sh = light.shadow.clone(); sh.mapSize.set(px, px); const cam = sh.camera; cam.left = cam.bottom = -s.r; cam.right = cam.top = s.r; cam.near = 0; cam.far = s.back + s.r * 1.5; cam.updateProjectionMatrix();
-      const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
+      const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; if (raw && level === 2 && i < 2) (sh as N).filterNode = softening(texel, cam.far, i === 0 ? 14 : 6); sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
       l.shadow = sh as any; scene.add(l, l.target);
       this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });
     });

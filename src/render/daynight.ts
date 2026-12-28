@@ -111,7 +111,7 @@ export class DayNight {
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.42);
     // fog banks: pine and sunken steam in the morning, harbour and storm mist is thickest at night
-    const h = this.hour, dawn = smoothstep(3.5, 5.5, h) * smoothstep(11, 8, h), id = s === SKY.pine || s === SKY.sunken ? 0.3 + 0.9 * dawn + 0.25 * night : s === SKY.neon || s === SKY.storm ? 0.6 + 0.4 * night : 0.75;
+    const h = this.hour, dawn = smoothstep(3.5, 5.5, h) * smoothstep(11, 8, h), id = s === SKY.pine || s === SKY.sunken ? 0.16 + 1.04 * dawn + 0.35 * night : s === SKY.neon || s === SKY.storm ? 0.6 + 0.4 * night : 0.75;
     this.bank = s.bank[0] * id * Math.min(2.2, 0.6 + 0.4 * Math.sqrt(w.fog)); this.bankH = s.bank[1] * (1 + 0.15 * Math.min(6, w.fog - 1));
     // camera and grade
     const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk + 7 * smoothstep(-0.05, -0.13, y) * smoothstep(-0.24, -0.15, y); // the eye opens furthest between the last of the sun and the moon
