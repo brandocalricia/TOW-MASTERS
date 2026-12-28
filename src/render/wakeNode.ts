@@ -1,0 +1,87 @@
+// The sea and wake on the GPU. Same maths as sim/waves.ts and sim/wake.ts; water.ts `checkSea` compares the two.
+// All positions here are metres from SEA.origin, a point near the camera that the CPU folds into the phases in double
+// precision, so waves stay exact and rock steady fifteen kilometres into a run.
+import * as THREE from 'three/webgpu';
+import { uniform, uniformArray, float, vec2, vec3, mix, exp, abs, smoothstep, Fn } from 'three/tsl';
+import { G, pathCentre } from './shared.ts';
+import { MAX_WAVES } from '../sim/waves.ts';
+import { WAKE } from '../sim/wake.ts';
+import { STERN } from '../sim/rider.ts';
+
+type N = any;
+const SWELLS = 4; // makeWaves lists the long swells first, then the chop
+export const SEA = {
+  origin: uniform(new THREE.Vector2()), originD: 0,
+  /** dirX, dirZ, k, phase at the origin */ a: uniformArray(Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()), 'vec4') as N,
+  /** amplitude (weather included), steepness, angular speed, wavelength */ b: uniformArray(Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()), 'vec4') as N,
+  /** r (distance behind the stern) at the origin */ r0: uniform(0),
+};
+const TAU = Math.PI * 2;
+/** Call after the game has uploaded the sea for this frame. */
+export function updateSea(ox: number, oz: number, boatD: number) {
+  SEA.origin.value.set(ox, oz); SEA.r0.value = boatD - STERN + oz;
+  const A = (G.waveA as N).array, B = (G.waveB as N).array, a = SEA.a.array, b = SEA.b.array;
+  for (let i = 0; i < MAX_WAVES; i++) {
+    const w = A[i], q = B[i], k = w.z;
+    a[i].set(w.x, w.y, k, (w.w + k * (w.x * ox + w.y * oz)) % TAU);
+    b[i].set(q.x * (i < SWELLS ? G.swellAmt.value : G.chopAmt.value), q.y, Math.sqrt(9.81 * k), TAU / Math.max(k, 1e-4));
+  }
+}
+
+export interface WaveSum { D: N; y: N; vel: N; slope: N; jxx: N; jzz: N; jxz: N; lost: N }
+/** One group of Gerstner waves at source point p. `fade(i, wavelength)` may drop waves too small to draw; their slope energy goes to `lost`. */
+export function sumWaves(p: N, chop: boolean, want: { geom?: boolean; slope?: boolean }, fade?: (len: N) => N): WaveSum {
+  const o: WaveSum = { D: vec2(0).toVar(), y: float(0).toVar(), vel: vec3(0).toVar(), slope: vec2(0).toVar(), jxx: float(0).toVar(), jzz: float(0).toVar(), jxz: float(0).toVar(), lost: float(0).toVar() };
+  for (let i = chop ? SWELLS : 0; i < (chop ? MAX_WAVES : SWELLS); i++) {
+    const A = SEA.a.element(i).toVar(), B = SEA.b.element(i).toVar(), th = A.z.mul(A.xy.dot(p)).add(A.w).toVar(), s = th.sin().toVar(), c = th.cos().toVar();
+    const f: N = fade ? (fade(B.w) as N).toVar() : float(1), amp = B.x.mul(f).toVar(), qa = B.y.mul(amp).toVar();
+    if (want.geom) {
+      o.D.addAssign(A.xy.mul(qa.mul(c))); o.y.addAssign(amp.mul(s));
+      // speed of the water itself, for motion vectors: d/dt of the offset, phase runs at -w t
+      o.vel.addAssign(vec3(A.x.mul(qa).mul(s), amp.mul(c).negate(), A.y.mul(qa).mul(s)).mul(B.z));
+    }
+    if (want.slope) {
+      const ak = amp.mul(A.z).toVar(), qs = qa.mul(A.z).mul(s).toVar();
+      o.slope.addAssign(A.xy.mul(ak.mul(c))); o.jxx.addAssign(A.x.mul(A.x).mul(qs)); o.jzz.addAssign(A.y.mul(A.y).mul(qs)); o.jxz.addAssign(A.x.mul(A.y).mul(qs));
+      if (fade) o.lost.addAssign(B.x.mul(A.z).mul(float(1).sub(f)).pow(2).mul(0.5));
+    }
+  }
+  return o;
+}
+
+export const wakeWallN = (r: N): N => r.mul(WAKE.spread).add(WAKE.wall0);
+/** Same as sim/wake.ts wakeHeight. */
+export const wakeHeightN = Fn(([u, r, h]: N[]) => {
+  const wall = wakeWallN(r), e = abs(u).sub(wall).toVar(), amp = (h as N).mul(smoothstep(WAKE.rise0, WAKE.rise1, r)).mul(exp((r as N).max(0).negate().div(WAKE.fade)));
+  const w = (e as N).lessThan(0).select(float(WAKE.inner), float(WAKE.outer)).mul((r as N).mul(0.012).add(1)).mul((h as N).mul(0.35).add(0.8));
+  const x = (e as N).div(w), t = (u as N).div(wall.mul(0.55));
+  return amp.mul(exp(x.mul(x).negate()).sub(exp(t.mul(t).negate()).mul(0.14)));
+});
+/** Same as sim/wake.ts laneFactor. */
+export const laneFactorN = Fn(([u, r]: N[]) => {
+  const wall = wakeWallN(r).toVar();
+  return float(1).sub(smoothstep(wall.mul(0.92), wall.add(2.4), abs(u))).mul(smoothstep(-3, 2, r)).mul(exp((r as N).sub(24).max(0).div(55).negate()));
+});
+
+/** Sideways and lengthways wake coordinates (u, r) plus the path slope, at an offset from the origin. */
+export function wakeCoords(X: N): { u: N; r: N; bend: N } {
+  const d = SEA.origin.y.add(X.y).negate().toVar(), c = (pathCentre as N)(d).toVar();
+  return { u: X.x.add(SEA.origin.x).sub(c), r: SEA.r0.add(X.y), bend: (pathCentre as N)(d.add(0.5)).sub((pathCentre as N)(d.sub(0.5))) };
+}
+
+export interface Surface { X: N; y: N; vel: N; u: N; r: N; bend: N; lane: N; wake: N; swellY: N }
+/** Where the water that rests at source point p is right now, wake and calm lane included. X and p are xz offsets from the origin. */
+export function surfaceAt(p: N, fade?: (len: N) => N): Surface {
+  const S = sumWaves(p, false, { geom: true }), C = sumWaves(p, true, { geom: true }, fade), base = p.add(S.D).toVar();
+  const w0 = wakeCoords(base.add(C.D.mul(0.5))), u0 = w0.u.sub(C.D.x.mul(0.5)).sub(w0.bend.mul(C.D.y).mul(0.5)).toVar(), r0 = w0.r.sub(C.D.y.mul(0.5)).toVar(), bend = w0.bend.toVar(), k = float(1).toVar();
+  // The calm lane scales the chop, and the chop moves the point in the lane: settle it in three short steps.
+  for (let i = 0; i < 3; i++) k.assign(float(1).sub((laneFactorN as N)(u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)), r0.add(C.D.y.mul(k))).mul(G.laneSmooth)));
+  const X = base.add(C.D.mul(k)).toVar(), u = u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)).toVar(), r = r0.add(C.D.y.mul(k)).toVar(), wake = (wakeHeightN as N)(u, r, G.wakeH).toVar();
+  return { X, y: S.y.add(C.y.mul(k)).add(wake), vel: S.vel.add(C.vel.mul(k)), u, r, bend, lane: float(1).sub(k), wake, swellY: S.y };
+}
+/** Slope of the wake alone in world x and z. */
+export function wakeSlope(u: N, r: N, bend: N): N {
+  const E = 0.03, h = (a: N, b: N) => (wakeHeightN as N)(a, b, G.wakeH), hu = h(u.add(E), r).sub(h(u.sub(E), r)).div(2 * E).toVar(), hr = h(u, r.add(E * 2)).sub(h(u, r.sub(E * 2))).div(4 * E);
+  return vec2(hu, hr.add(hu.mul(bend)));
+}
+export { mix };
