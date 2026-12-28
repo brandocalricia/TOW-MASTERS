@@ -27,6 +27,20 @@ export class Mesher {
     }
     return out;
   }
+  /** Loose cloth over the hips moves as one piece: its bone weights are evened out, so both halves of the seat do not pull apart in a crouch. */
+  private drape(si: Uint16Array, sw: Float32Array) {
+    const V = this.base.v, { weld, idx } = this;
+    for (const { start, end, it } of this.smooth) {
+      if (it < 20) continue; const slot = new Map<number, number>(), ids: number[] = [], free: number[] = [], bones: number[] = [], lane = new Map<number, number>();
+      for (let i = start; i < end; i++) { if (weld[i] !== i || this.bone[i] >= 0) continue; let y = 0, z = 0; for (let t = 0; t < 3; t++) { const q = this.b[i * 3 + t] * 3, w = this.w[i * 3 + t]; y += V[q + 1] * w; z += V[q + 2] * w; } const f = Math.min(1, Math.max(0, (y + 1.5) / 0.9)) * Math.min(1, Math.max(0, (3.4 - y) / 1)) * Math.min(1, Math.max(0, (0.5 - z) / 0.6)); if (y < -1.8 || y > 3.6) continue; slot.set(i, ids.length); ids.push(i); free.push(f); for (let q = 0; q < 4; q++) if (sw[i * 4 + q] > 0 && !lane.has(si[i * 4 + q])) { lane.set(si[i * 4 + q], bones.length); bones.push(si[i * 4 + q]); } }
+      const K = bones.length, n = ids.length; if (!n) continue; let A = new Float32Array(n * K); const E: number[] = []; ids.forEach((i, k) => { for (let q = 0; q < 4; q++) if (sw[i * 4 + q] > 0) A[k * K + lane.get(si[i * 4 + q])!] += sw[i * 4 + q]; });
+      for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = slot.get(weld[idx[t]]), b = slot.get(weld[idx[t + 1]]), c = slot.get(weld[idx[t + 2]]); if (a !== undefined && b !== undefined) E.push(a, b); if (b !== undefined && c !== undefined) E.push(b, c); if (c !== undefined && a !== undefined) E.push(c, a); }
+      for (let r = 0; r < 40; r++) { const S = new Float32Array(n * K), C = new Float32Array(n); for (let e = 0; e < E.length; e += 2) { const a = E[e], b = E[e + 1]; C[a]++; C[b]++; for (let k = 0; k < K; k++) { S[a * K + k] += A[b * K + k]; S[b * K + k] += A[a * K + k]; } } for (let i = 0; i < n; i++) if (C[i]) for (let k = 0; k < K; k++) A[i * K + k] += (S[i * K + k] / C[i] - A[i * K + k]) * free[i] * 0.9; }
+      ids.forEach((i, k) => { const top = bones.map((b, q): [number, number] => [b, A[k * K + q]]).sort((x, y) => y[1] - x[1]).slice(0, 4), tot = top.reduce((s, x) => s + x[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / tot; } });
+      for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i && slot.has(w)) for (let q = 0; q < 4; q++) { si[i * 4 + q] = si[w * 4 + q]; sw[i * 4 + q] = sw[w * 4 + q]; } }
+    }
+    for (const [q, [i]] of this.rim) { const w = weld[i]; for (let k = 0; k < 4; k++) { si[q * 4 + k] = si[w * 4 + k]; sw[q * 4 + k] = sw[w * 4 + k]; } } // hems turn with their edge
+  }
   geometry(s: Shaped, pos = this.positions(s), ao = false): THREE.BufferGeometry {
     const n = this.n, g = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), acc = new Float32Array(n * 3), { idx, weld } = this;
     for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; addFaceW(acc, pos, a, b, c, weld[a], weld[b], weld[c]); }
@@ -40,6 +54,7 @@ export class Mesher {
       tmp.clear(); for (let t = 0; t < 3; t++) { const w = Math.max(0, this.w[i * 3 + t]), v = this.b[i * 3 + t] * 4; if (w > 0) for (let q = 0; q < 4; q++) { const x = B.skinW[v + q] * w; if (x) tmp.set(B.skinI[v + q], (tmp.get(B.skinI[v + q]) ?? 0) + x); } }
       let tot = 0; for (let q = 0; q < 4; q++) { let bi = -1, bw = 0; for (const [k, x] of tmp) if (x > bw) { bw = x; bi = k; } if (bi < 0) break; tmp.delete(bi); si[i * 4 + q] = bi; sw[i * 4 + q] = bw; tot += bw; } for (let q = 0; q < 4; q++) sw[i * 4 + q] /= tot || 1;
     }
+    this.drape(si, sw);
     const morph = s.expr.map((e) => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = this.expr[i]; if (k) for (let q = 0; q < 3; q++) { let x = 0; for (let t = 0; t < 3; t++) x += e[this.b[i * 3 + t] * 3 + q] * this.w[i * 3 + t]; o[i * 3 + q] = x * k; } } return new THREE.BufferAttribute(o, 3); });
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); if (this.expr.some((x) => x)) { g.morphAttributes.position = morph; g.morphTargetsRelative = true; }
