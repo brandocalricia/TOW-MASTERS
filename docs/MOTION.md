@@ -84,11 +84,14 @@ Seen on the strips but not in the numbers: both skis move as one plate; presses 
 | Ride | Faulty of 44 | What is left |
 |---|---|---|
 | Trolley | 6 | upper arm brushes the side rail for 4 or 5 pictures at take-off of four spins; Starfish; Helicopter |
-| Couch | 4 | forearm on the arm rest in the melon grab, heels 6 cm off in the tail press, Air Guitar, Helicopter |
+| Couch | 3 | forearm on the arm rest in the melon grab, heels 6 cm off for a moment in the tail press, Helicopter |
 | Piano | 2 | Coffin and Helicopter, while the legs pass |
-| Bathtub, Shark, Pro Board, Hoverboard, three foils | 1 each | Helicopter: the ride swings past the body in 4 to 9 pictures |
+| Bathtub | 2 | feet 4 cm off while stepping up in the tail press; Helicopter |
+| Shark, Pro Board, Hoverboard, three foils | 1 each | Helicopter: the ride swings past the body in 4 to 9 pictures |
 | Barefoot | 1 | tail grab, hand 5 cm from the heel |
 | all others | 0 | |
+
+This table joins the full run on commit 75ffc4b with later runs of single rides (couch, bathtub, saucer, piano, trolley, shark, kneeboard, foils). Goofy riders were checked with 12 tricks per ride, not with all 44.
 
 **How it works.**
 - `holds.ts` says for each ride that is not a board where feet, seat and hands belong, in metres on the real model: one entry per grab, press and signature trick. `holdOn` in `pose.ts` moves the hand there and leans the body until the arm reaches.

@@ -62,7 +62,7 @@ export class Animator {
 
   /** Feet in ride space for the stance. For goofy riders the other foot leads. */
   private foot(side: 'L' | 'R', out: THREE.Vector3) {
-    if (this.H) { const i = side === 'L' ? 0 : 1, p = this.H.feet[i]; out.set(p[0] + (this.H.scoot ? this.pose.hx : 0), p[1], p[2]); return this.pose.sf > 0.001 ? out.lerp(this.footTo[i], this.pose.sf) : out; }
+    if (this.H) { const i = side === 'L' ? 0 : 1, p = this.H.feet[i]; out.set(p[0] + (this.H.scoot ? this.pose.hx : 0), p[1], p[2]); const k = this.pose.sf; if (k > 0.001) { const far = out.distanceTo(this.footTo[i]); out.lerp(this.footTo[i], k); out.y += 2 * far * Math.max(0, k * (1 - k) - 0.09); } /* a foot is lifted from one place to the other */ return out; }
     const f = this.ride.feet, s = this.ride.stance, src = s === 'side' && this.goofy !== (side === 'R') ? f.r : s === 'side' ? f.l : side === 'L' ? f.l : f.r; out.set(src[0], src[1], src[2]);
     if (s === 'sit') { const y = src[1], wide = Math.abs(src[0]) > 0.24; out.set((side === 'L' ? -1 : 1) * (wide ? 0.4 : 0.13), y < 0.35 ? y - 0.02 : Math.max(0.03, y - 0.44), wide ? src[2] - 0.12 : src[2] - (y < 0.35 ? 0.62 : 0.5)); } if (this.duo) { const P = this.pose; out.y += side === 'L' ? P.kL : P.kR; out.z += side === 'L' ? -P.kz : P.kz; } return out;
   }
@@ -120,7 +120,7 @@ export class Animator {
   private fit(id: string, t: number, P: Pose) {
     const e = env(t, 0.2, 0.22), f = smoothstep(0.16, 0.74, t), sole = (this.rig.ankleY + this.ride.feet.l[1]) / this.rig.legLen, foil = this.ride.cls === 'foil'; if (e <= 0) return;
     const gap = 1.7 * e * (1 - e); /* thick decks and bindings fall away further while the legs pass */ if (id === 'superman') { P.tl = P.tr = -1.05 * e; P.gU = -(0.95 + sole) * e - gap; } else if (id === 'coffin') P.gU = -(0.97 + sole) * e - gap; else if (id === 'moonwalk') P.gU += 0.7 * e * (1 - e) - gap; // the soles stand on it, they do not stick through
-    if ((this.ride.id === 'jetfoil' || this.ride.cls === 'hover') && id === 'airguitar') P.gF += 0.09 * e;
+    if ((foil || this.ride.cls === 'hover') && id === 'airguitar') P.gF += 0.09 * e;
     if (foil && id === 'helicopter') { P.rr = PI * e; P.gU += 0.06 * e; } // mast up, or it goes through the rider
     if (foil && id === 'boardflip') { P.rr = 0; P.rw = wrapPi(f * PI * 4); P.gU = -1.12 * e - gap; } // the mast is as long as a leg: this one spins flat
     if (id === 'boardflip' && !foil) { P.rr = wrapPi(f * PI * 6); P.rw = wrapPi(f * PI * 2); P.gU = (-1.08 - 0.16 * Math.sin(f * PI)) * e - gap; }
@@ -194,7 +194,7 @@ export class Animator {
     }
     if (this.H?.bar) { P.lU += 0.22; P.rU += 0.22; } // a loose arm swings over the rim, not through it
     // --- getting up
-    if (this.upT < 2.2) { this.upT += dt; const u = this.upT, curl = 1 - smoothstep(0.35, 1.25, u), pull = 1 - smoothstep(0.7, 1.7, u); if (r.mode !== 'water') this.upT = 9; P.sb += (0.42 - P.sb) * curl; P.pp += ((low ? 0.34 : 0.1) - P.pp) * curl; P.k += (0.5 - P.k) * curl; P.lp += (0.12 - P.lp) * curl; P.ss += (0 - P.ss) * curl; P.hf += (-0.12 - P.hf) * curl; P.st += ((side ? 0.55 : 0) - P.st) * curl; if (low) P.h += (0.47 - P.h) * curl; P.rp += (side ? 0.5 : 0.62) * curl * dir; P.reach += 0.24 * pull; P.hu -= 0.04 * pull; P.hz += 0.1 * pull * dir; P.effort = Math.max(P.effort, 0.9 * pull); this.sunk = 0.62 * (1 - smoothstep(0.05, 0.85, u)); } else this.sunk = 0;
+    if (this.upT < 2.2) { this.upT += dt; const u = this.upT, curl = 1 - smoothstep(0.35, 1.25, u), pull = 1 - smoothstep(0.7, 1.7, u); if (r.mode !== 'water') this.upT = 9; P.sb += (0.42 - P.sb) * curl; P.pp += ((low ? 0.34 : 0.1) - P.pp) * curl; P.k += (0.5 - P.k) * curl; P.lp += (0.12 - P.lp) * curl; P.ss += (0 - P.ss) * curl; P.hf += (-0.12 - P.hf) * curl; P.st += ((side ? 0.55 : 0) - P.st) * curl; if (low) P.h += (0.47 - P.h) * curl; P.rp += (this.H?.rise ?? (side ? 0.5 : 0.62)) * curl * dir; P.reach += 0.24 * pull; P.hu -= 0.04 * pull; P.hz += 0.1 * pull * dir; P.effort = Math.max(P.effort, 0.9 * pull); this.sunk = 0.62 * (1 - smoothstep(0.05, 0.85, u)); } else this.sunk = 0;
     // --- surface tricks, rails. Sideways with the back to the boat, a rider winds the shoulders open and looks over the front one.
     if (r.surface) this.surfId = r.surface; this.surfW = damp(this.surfW, r.surface ? 1 : 0, 9, dt); const across = M(r.yaw - PI * this.sw * sg) * sg, blind = side ? smoothstep(0.25, 0.9, across) : 0, facing = side ? smoothstep(0.25, 0.9, -across) : 0;
     if (this.H && this.surfW > 0.01) { const g = this.H.press[this.surfId as 'nosepress']; this.lean(P, g, this.surfW, time); if (g.feet) { this.feetTo(g.feet); P.sf = this.surfW; } }
@@ -361,7 +361,7 @@ export class Animator {
     const g = this.rig, W = this.H!.wall!, u = this.wu.set(0, 1, 0).applyQuaternion(this.rideQ); this.wq.copy(this.rideQ).invert();
     for (let it = 0; it < 4; it++) {
       let e = 0, w = 0; for (let i = 0; i < 4; i++) { this.wv.copy(g.pos[el]).lerp(g.pos[wr], i / 3).sub(this.rideP).applyQuaternion(this.wq); const r = this.H!.box ? Math.max(Math.abs(this.wv.x) / W[0], Math.abs(this.wv.z) / W[1]) : Math.hypot(this.wv.x / W[0], this.wv.z / W[1]), miss = (W[2] - this.wv.y) * smoothstep(0.62, 0.8, r) * (1 - smoothstep(1.3, 1.6, r)) * smoothstep(0.1, 0.3, this.wv.y); if (miss > 0) { e = Math.max(e, miss * (1 - i / 3)); w = Math.max(w, miss * i / 3); } }
-      if (e < 0.004 && w * hand < 0.004) return; this.f.addScaledVector(u, e * 5); this.f.normalize(); this.b.addScaledVector(u, w * hand + e * 0.5 * hand); g.solve(L, this.b, this.f);
+      if (e < 0.004 && w * hand < 0.004) return; this.f.addScaledVector(u, e * 9).addScaledVector(this.wv.set(Math.sign(this.wv.x), 0, 0).applyQuaternion(this.rideQ), -e * 4); this.f.normalize(); this.b.addScaledVector(u, w * hand + e * 0.5 * hand); g.solve(L, this.b, this.f);
     }
   }
   private footEdge(k: 'L' | 'R', out: THREE.Vector3) { const g = this.rig, f = g.leg[k].end, id = this.grabId; out.set((k === 'L' ? -1 : 1) * (id === 'nose' || id === 'tail' ? 0.01 : 0.05), -0.035, id === 'nose' ? -0.18 : id === 'tail' ? 0.03 : -0.08).applyQuaternion(g.q[f]).add(g.pos[f]).sub(this.rideP).applyQuaternion(this.invR.copy(this.rideQ).invert()); }
