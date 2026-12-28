@@ -1,7 +1,7 @@
 export type GrabId = 'indy' | 'melon' | 'tail' | 'nose';
 export type SurfaceId = 'nosepress' | 'tailpress' | 'butterL' | 'butterR';
 export type Dir = 'up' | 'down' | 'left' | 'right';
-export type Action = 'left' | 'right' | 'fwd' | 'back' | 'jump' | 'gUp' | 'gDown' | 'gLeft' | 'gRight' | 'alt' | 'sig' | 'restart' | 'pause' | 'music' | 'nextSong' | 'pauseSong' | 'camera';
+export type Action = 'left' | 'right' | 'fwd' | 'back' | 'jump' | 'gUp' | 'gDown' | 'gLeft' | 'gRight' | 'alt' | 'sig' | 'restart' | 'pause' | 'music' | 'nextSong' | 'pauseSong' | 'mute' | 'camera';
 
 export const GRABS: Record<GrabId, { name: string; key: Action; pts: number }> = {
   indy: { name: 'Indy', key: 'gRight', pts: 100 }, melon: { name: 'Melon', key: 'gLeft', pts: 100 },

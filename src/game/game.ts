@@ -81,6 +81,9 @@ export class Game {
   }
   private take(o: Snap) { const s = this.sim; o.x = s.x; o.y = s.y; o.d = s.d; o.u = s.u; o.bd = s.bd; o.by = s.by; o.yaw = s.yaw; o.flip = s.flip; o.edge = s.edge; }
 
+  /** Setting: forward and back trade places in the air. */
+  invertFlips = false; private swapped = { ...this.input };
+  private flipped() { const i = this.input; if (!this.invertFlips || this.sim.mode !== 'air') return i; const o = Object.assign(this.swapped, i), f = i.fwd; o.fwd = i.back; o.back = f; return o; }
   frame(rawDt: number) {
     const dt = Math.min(rawDt, 0.1), v = this.view;
     const speed = this.timeScale * (this.paused || this.replay || this.freeCam ? 1 : this.cam.ramp(v, dt));
@@ -96,7 +99,7 @@ export class Game {
       this.acc += dt * speed * (this.sim.power === 'slowmo' ? 0.62 : 1);
       while (this.acc >= DT) {
         this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
-        this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.take(this.b);
+        this.sim.step(this.bot ? this.bot.step(this.sim) : this.flipped()); this.take(this.b);
         if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
         this.score.tick(this.sim, DT); this.recorder.step(this.sim);
         for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); this.cam.event(e); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
