@@ -42,7 +42,6 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
-type Key = number;
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
 function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx) {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
@@ -52,31 +51,43 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     if (shells.some((sh, k) => { const h = sh.hide ?? 0.12; return F[k][a] > h && F[k][c] > h && F[k][d] > h; })) continue; m.tri(vert(ix[t]), vert(ix[t + 1]), vert(ix[t + 2]));
   }
   shells.forEach((sh, k) => {
-    const f = F[k], verts = new Map<Key, number>(), welds = new Map<number, number>(), rim: [number, number][] = [], start = m.n, R = rv.length, offAt = (x: number, y: number, z: number, arm: number, fv: number) => (typeof sh.off === 'number' ? sh.off : sh.off(x, y, z, arm, fv));
-    const plain = (i: number) => { let q = verts.get(i); if (q !== undefined) return q; const bi = rv[i], [u, w] = clothUV(uv[i * 2], uv[i * 2 + 1], sh.layer ?? 0); q = m.add(bi, bi, bi, 1, 0, 0, u, w, offAt(v[bi * 3], v[bi * 3 + 1], v[bi * 3 + 2], armT[bi], f[bi]), 0, 0, 0, 0, -1, 0, welds.get(bi) ?? -1); if (!welds.has(bi)) welds.set(bi, q); verts.set(i, q); return q; };
-    const cutV = (i: number, j: number) => { if (i > j) [i, j] = [j, i]; const key = R + i * R + j; let q = verts.get(key); if (q !== undefined) return q; const a = rv[i], c = rv[j], t = f[a] / (f[a] - f[c]), L = (n: number) => uv[i * 2 + n] + (uv[j * 2 + n] - uv[i * 2 + n]) * t, [u, w] = clothUV(L(0), L(1), sh.layer ?? 0), P = (n: number) => v[a * 3 + n] + (v[c * 3 + n] - v[a * 3 + n]) * t, wk = -(Math.min(a, c) * nv + Math.max(a, c)) - 1; q = m.add(a, c, c, 1 - t, t, 0, u, w, offAt(P(0), P(1), P(2), armT[a] + (armT[c] - armT[a]) * t, 0), 0, 0, 0, 0, -1, 0, welds.get(wk) ?? -1); if (!welds.has(wk)) welds.set(wk, q); verts.set(key, q); return q; };
-    for (let t = 0; t < ix.length; t += 3) {
-      const I = [ix[t], ix[t + 1], ix[t + 2]], g = I.map((i) => f[rv[i]]), inN = g.filter((x) => x > 0).length; if (!inN) continue; if (I.some((i) => rv[i] >= NBODY)) continue;
-      if (inN === 3) { m.tri(plain(I[0]), plain(I[1]), plain(I[2])); continue; }
-      const o = inN === 1 ? g.findIndex((x) => x > 0) : g.findIndex((x) => x <= 0), A0 = I[o], B0 = I[(o + 1) % 3], C0 = I[(o + 2) % 3], p = cutV(A0, B0), q = cutV(A0, C0);
-      if (inN === 1) { m.tri(plain(A0), p, q); rim.push([p, q]); } else { const bb = plain(B0), cc = plain(C0); m.tri(p, bb, cc); m.tri(p, cc, q); rim.push([q, p]); }
+    const f = F[k], start = m.n, rim: [number, number][] = [], welds = new Map<string, number>();
+    // Local vertices: any point of a base triangle, so edges can be refined where the garment's line crosses.
+    interface LV { a: number; b: number; c: number; wa: number; wb: number; wc: number; u: number; v: number; x: number; y: number; z: number; arm: number; f: number; out: number }
+    const lv: LV[] = [], byVert = new Map<number, number>(), mids = new Map<number, number>(), off = (q: LV) => (typeof sh.off === 'number' ? sh.off : sh.off(q.x, q.y, q.z, q.arm, q.f));
+    const at = (i: number) => { let q = byVert.get(i); if (q === undefined) { const g = rv[i]; q = lv.length; lv.push({ a: g, b: g, c: g, wa: 1, wb: 0, wc: 0, u: uv[i * 2], v: uv[i * 2 + 1], x: v[g * 3], y: v[g * 3 + 1], z: v[g * 3 + 2], arm: armT[g], f: f[g], out: -1 }); byVert.set(i, q); } return q; };
+    const lerpV = (i: number, j: number, t: number, exact: boolean): number => {
+      const p = lv[i], q = lv[j], L = (g: number, h: number) => g + (h - g) * t, W = new Map<number, number>(); for (const [o, s2] of [[p, 1 - t], [q, t]] as [LV, number][]) for (const [g, w] of [[o.a, o.wa], [o.b, o.wb], [o.c, o.wc]]) if (w) W.set(g, (W.get(g) ?? 0) + w * s2); const e = [...W]; while (e.length < 3) e.push([e[0][0], 0]);
+      const arm = p.arm < 0 && q.arm < 0 ? -1 : L(Math.max(0, p.arm), Math.max(0, q.arm)), x = L(p.x, q.x), y = L(p.y, q.y), z = L(p.z, q.z); lv.push({ a: e[0][0], b: e[1][0], c: e[2][0], wa: e[0][1], wb: e[1][1], wc: e[2][1], u: L(p.u, q.u), v: L(p.v, q.v), x, y, z, arm, f: exact ? 0 : sh.field(x, y, z, arm), out: -1 }); return lv.length - 1;
+    };
+    const mid = (i: number, j: number) => { const key = Math.min(i, j) * 1e6 + Math.max(i, j); let q = mids.get(key); if (q === undefined) mids.set(key, (q = lerpV(Math.min(i, j), Math.max(i, j), 0.5, false))); return q; };
+    const emit = (i: number) => { const q = lv[i]; if (q.out >= 0) return q.out; const key = `${Math.round(q.x * 2e4)},${Math.round(q.y * 2e4)},${Math.round(q.z * 2e4)}`, [u, w] = clothUV(q.u, q.v, sh.layer ?? 0); q.out = m.add(q.a, q.b, q.c, q.wa, q.wb, q.wc, u, w, off(q), 0, 0, 0, 0, -1, 0, welds.get(key) ?? -1); if (!welds.has(key)) welds.set(key, q.out); return q.out; };
+    let T: number[] = []; for (let t = 0; t < ix.length; t += 3) if (rv[ix[t]] < NBODY) T.push(at(ix[t]), at(ix[t + 1]), at(ix[t + 2]));
+    const near = (i: number, j: number) => { const p = lv[i], q = lv[j], d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); return d > 0.07 && Math.min(Math.abs(p.f), Math.abs(q.f)) < d * 0.75 && (p.f > -0.5 || q.f > -0.5); };
+    for (let pass = 0; pass < (lod ? 1 : 2); pass++) { const N: number[] = []; for (let t = 0; t < T.length; t += 3) { const [i, j, l] = [T[t], T[t + 1], T[t + 2]], a = near(i, j) ? mid(i, j) : -1, c = near(j, l) ? mid(j, l) : -1, d = near(l, i) ? mid(l, i) : -1, n = +(a >= 0) + +(c >= 0) + +(d >= 0); if (!n) N.push(i, j, l); else if (n === 3) N.push(i, a, d, a, j, c, d, c, l, a, c, d); else if (n === 1) { if (a >= 0) N.push(i, a, l, a, j, l); else if (c >= 0) N.push(j, c, i, c, l, i); else N.push(l, d, j, d, i, j); } else { if (a < 0) N.push(l, d, c, d, i, c, i, j, c); else if (c < 0) N.push(i, a, d, a, j, d, j, l, d); else N.push(j, c, a, c, l, a, l, i, a); } } T = N; }
+    const cuts = new Map<number, number>(), cutV = (i: number, j: number) => { const lo = Math.min(i, j), hi = Math.max(i, j), key = lo * 1e6 + hi; let q = cuts.get(key); if (q === undefined) { q = lerpV(lo, hi, lv[lo].f / (lv[lo].f - lv[hi].f), true); cuts.set(key, q); } return q; };
+    for (let t = 0; t < T.length; t += 3) {
+      const I = [T[t], T[t + 1], T[t + 2]], g = I.map((i) => lv[i].f), inN = g.filter((x) => x > 0).length; if (!inN) continue; if (inN === 3) { m.tri(emit(I[0]), emit(I[1]), emit(I[2])); continue; }
+      const o = inN === 1 ? g.findIndex((x) => x > 0) : g.findIndex((x) => x <= 0), A0 = I[o], B0 = I[(o + 1) % 3], C0 = I[(o + 2) % 3], p = emit(cutV(A0, B0)), q = emit(cutV(A0, C0));
+      if (inN === 1) { m.tri(emit(A0), p, q); rim.push([p, q]); } else { const bb = emit(B0), cc = emit(C0); m.tri(p, bb, cc); m.tri(p, cc, q); rim.push([q, p]); }
     }
+    const EDGE = new Set<number>(); for (const [p, q] of rim) { EDGE.add(m.weld[p]); EDGE.add(m.weld[q]); }
     const inner = new Map<number, number>(), th = sh.rim ?? 0.003, inn = (i: number) => { let q = inner.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], -0.0005, 0, 0, 0, 0, -1, 0); inner.set(m.weld[i], q); RIM.set(q, [i, th]); } return q; };
     const end = m.n, copy = new Map<number, number>(), dup = (i: number) => { let q = copy.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], m.off[i], 0, 0, 0, 0, -1, 0); copy.set(m.weld[i], q); RIM.set(q, [i, 0]); } return q; };
     for (const [p, q] of rim) { const a = dup(p), c = dup(q), d = inn(p), e = inn(q); m.tri(a, e, c); m.tri(a, d, e); }
-    SMOOTH.push({ start, end, it: sh.smooth, min: Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) });
+    SMOOTH.push({ start, end, edge: EDGE, it: sh.smooth, min: Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) });
   });
   void ctx;
 }
-const RIM = new Map<number, [number, number]>(), SMOOTH: { start: number; end: number; it: number; min: number }[] = [];
+const RIM = new Map<number, [number, number]>(), SMOOTH: { start: number; end: number; it: number; min: number; edge: Set<number> }[] = [];
 /** Cloth does not follow every muscle: smooth each garment, then keep it outside the skin. */
 function relax(m: Mesher, pos: Float32Array, s: Shaped) {
-  for (const { start, end, it, min } of SMOOTH) {
+  for (const { start, end, it, min, edge: EDGE } of SMOOTH) {
     if (!it) continue; const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
     for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a); }
-    const ids = [...nb.keys()], lists = ids.map((i) => [...nb.get(i)!]), next = new Float32Array(ids.length * 3), edge = new Uint8Array(ids.length); ids.forEach((i, k) => { if (m.b[i * 3] !== m.b[i * 3 + 1]) edge[k] = 1; });
+    const ids = [...nb.keys()], lists = ids.map((i) => [...nb.get(i)!]), next = new Float32Array(ids.length * 3), edge = new Uint8Array(ids.length); ids.forEach((i, k) => { if (EDGE.has(i)) edge[k] = 1; });
     for (let n = 0; n < it; n++) {
-      ids.forEach((i, k) => { let x = 0, y = 0, z = 0, c = 0; for (const j of lists[k]) { if (edge[k] && m.b[j * 3] === m.b[j * 3 + 1]) continue; x += pos[j * 3]; y += pos[j * 3 + 1]; z += pos[j * 3 + 2]; c++; } if (c < 2) { x = pos[i * 3]; y = pos[i * 3 + 1]; z = pos[i * 3 + 2]; c = 1; } next[k * 3] = x / c; next[k * 3 + 1] = y / c; next[k * 3 + 2] = z / c; });
+      ids.forEach((i, k) => { let x = 0, y = 0, z = 0, c = 0; for (const j of lists[k]) { if (edge[k] && !EDGE.has(j)) continue; x += pos[j * 3]; y += pos[j * 3 + 1]; z += pos[j * 3 + 2]; c++; } if (c < 2) { x = pos[i * 3]; y = pos[i * 3 + 1]; z = pos[i * 3 + 2]; c = 1; } next[k * 3] = x / c; next[k * 3 + 1] = y / c; next[k * 3 + 2] = z / c; });
       ids.forEach((i, k) => {
         const j = i * 3; let d = 0, nx = 0, ny = 0, nz = 0, bx = 0, by = 0, bz = 0; for (let t = 0; t < 3; t++) { const w = m.w[j + t]; if (!w) continue; const q = m.b[j + t] * 3; nx += s.n[q] * w; ny += s.n[q + 1] * w; nz += s.n[q + 2] * w; bx += s.p[q] * w; by += s.p[q + 1] * w; bz += s.p[q + 2] * w; }
         for (let a = 0; a < 3; a++) pos[j + a] += (next[k * 3 + a] - pos[j + a]) * 0.6; d = (pos[j] - bx) * nx + (pos[j + 1] - by) * ny + (pos[j + 2] - bz) * nz; const want = Math.max(min, m.off[i] * 0.5); if (d < want) { const q = want - d; pos[j] += nx * q; pos[j + 1] += ny * q; pos[j + 2] += nz * q; }
@@ -84,7 +95,7 @@ function relax(m: Mesher, pos: Float32Array, s: Shaped) {
     }
     for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i) { pos[i * 3] = pos[w * 3]; pos[i * 3 + 1] = pos[w * 3 + 1]; pos[i * 3 + 2] = pos[w * 3 + 2]; } }
   }
-  for (const [q, [i, th]] of RIM) for (let a = 0; a < 3; a++) { const src = m.weld[i] * 3 + a; if (!th) pos[q * 3 + a] = pos[src]; else { const d = m.b[i * 3] * 3 + a, e = m.b[i * 3 + 1] * 3 + a, w = m.w[i * 3], skin = s.p[d] * w + s.p[e] * (1 - w), v = pos[src]; pos[q * 3 + a] = v + (skin - v) * 0.8; } }
+  for (const [q, [i, th]] of RIM) for (let a = 0; a < 3; a++) { const src = m.weld[i] * 3 + a; if (!th) pos[q * 3 + a] = pos[src]; else { const j = i * 3, skin = s.p[m.b[j] * 3 + a] * m.w[j] + s.p[m.b[j + 1] * 3 + a] * m.w[j + 1] + s.p[m.b[j + 2] * 3 + a] * m.w[j + 2], v = pos[src]; pos[q * 3 + a] = v + (skin - v) * 0.8; } }
   RIM.clear(); SMOOTH.length = 0;
 }
 /** Eyeballs with a real corneal bulge, turned by their own bones. */

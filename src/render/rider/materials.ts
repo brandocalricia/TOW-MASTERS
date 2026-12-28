@@ -22,11 +22,11 @@ export interface RiderUniforms { wet: N; sss: N; plain: N }
 export const makeUniforms = (): RiderUniforms => ({ wet: uniform(0.35), sss: uniform(1), plain: uniform(0) });
 
 export function bodyMaterial(a: Atlas, u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
-  const m = new THREE.MeshPhysicalNodeMaterial(), T: N = texture, orm: N = T(a.orm), col: N = T(a.col), det = detailTexture(), dA: N = T(det, (uv() as N).mul(46)), dB: N = T(det, (uv() as N).mul(17));
+  const m = new THREE.MeshPhysicalNodeMaterial(), T: N = texture, orm: N = T(a.orm), col: N = T(a.col), det = detailTexture(), dA: N = T(det, (uv() as N).mul(46)), dB: N = T(det, (uv() as N).mul(23));
   const skin: N = smoothstep(0.5, 0.9, orm.r), weave: N = smoothstep(0.1, 0.2, orm.r).mul(float(1).sub(skin)), eye: N = float(1).sub(smoothstep(0.06, 0.12, orm.g)), wet: N = u.wet.mul(float(1).sub(eye));
   const nt: N = T(a.nrm).xyz.mul(2).sub(1), pore: N = dA.rg.mul(2).sub(1).mul(skin.mul(0.5)), cl: N = dA.b.sub(0.5).mul(weave.mul(0.28)), drop: N = dB.a;
   const dropN: N = vec2(dFdx(drop), dFdy(drop)).mul(wet.mul(skin).mul(-0.0)); // slopes come from the texture itself below
-  const e = 1 / 256, dx: N = T(det, (uv() as N).mul(17).add(vec2(e, 0))).a.sub(drop), dy: N = T(det, (uv() as N).mul(17).add(vec2(0, e))).a.sub(drop), dn: N = vec2(dx, dy).mul(-0.9).mul(wet).mul(skin.mul(0.8).add(0.2)).mul(float(1).sub(u.plain));
+  const e = 1 / 256, dx: N = T(det, (uv() as N).mul(23).add(vec2(e, 0))).a.sub(drop), dy: N = T(det, (uv() as N).mul(23).add(vec2(0, e))).a.sub(drop), dn: N = vec2(dx, dy).mul(-0.55).mul(wet).mul(skin.mul(0.8).add(0.2)).mul(float(1).sub(u.plain));
   const xy: N = nt.xy.add(pore.mul(float(1).sub(u.plain))).add(vec2(cl, cl)).add(dn).add(dropN);
   m.normalNode = (normalMap as N)(normalize(vec3(xy, nt.z)).mul(0.5).add(0.5));
   const rough: N = mix(orm.g, mix(orm.g.mul(0.62), 0.12, smoothstep(0.1, 0.5, drop).mul(skin)), wet);
@@ -47,9 +47,9 @@ export function gearMaterial(u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
   const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), c: N = attribute('color', 'vec3'), mr: N = attribute('mr', 'vec4'), n: N = texture(detailTexture(), (positionView as N).xy.mul(3)).b; void n;
   m.colorNode = c; m.metalnessNode = mr.x; m.roughnessNode = mix(mr.y, mr.y.mul(0.6), u.wet); m.clearcoatNode = mr.z; m.clearcoatRoughnessNode = float(0.06); m.emissiveNode = c.mul(mr.w); return m;
 }
-export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), t: N = texture(tex), c: N = attribute('color', 'vec4'), base: N = c.rgb.mul(mix(float(0.5), float(1.3), t.r)).mul(mix(float(1), float(0.6), u.wet));
-  m.colorNode = base; m.opacityNode = t.a.mul(1.25).min(1); if (hash) m.alphaHash = true; else m.alphaTest = 0.42; m.roughnessNode = mix(float(0.62), float(0.4), u.wet); m.metalness = 0; (m as N).specularIntensity = 0.4;
+export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean): THREE.MeshPhysicalNodeMaterial {
+  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), t: N = texture(tex), c: N = attribute('color', 'vec4'), base: N = c.rgb.mul(mix(float(0.5), float(1.3), t.r)).mul(mix(float(1), float(0.6), u.wet));
+  m.colorNode = base; m.opacityNode = t.a.mul(1.25).min(1); if (hash) m.alphaHash = true; else m.alphaTest = 0.42; m.roughnessNode = mix(float(0.62), float(0.4), u.wet); m.metalness = 0; m.specularIntensityNode = float(0.12);
   m.emissiveNode = Fn(() => {
     const p: N = positionWorld, q: N = uv(), dp1: N = dFdx(p), dp2: N = dFdy(p), d1: N = dFdx(q), d2: N = dFdy(q), Tn: N = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).add(vec3(1e-6))), L: N = normalize(G.sunDir), V: N = normalize((cameraPosition as N).sub(p)), H: N = normalize(L.add(V)), n: N = normalWorld;
     const lobe = (shift: N, e: number) => { const T2: N = normalize(Tn.add(n.mul(shift))), th: N = dot(T2, H); return pow(max(float(1).sub(th.mul(th)), 0).sqrt(), e); };

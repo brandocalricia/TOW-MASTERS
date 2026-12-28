@@ -10,7 +10,7 @@ export const A = 2048;
 export interface Rect { x: number; y: number; w: number; h: number }
 export const HEAD: Rect = { x: 0, y: 0, w: 1400, h: 736 }, BODY: Rect = { x: 0, y: 738, w: 1024, h: 1310 }, CLOTH: Rect = { x: 1024, y: 738, w: 1024, h: 1310 }, LAYER2: Rect = { x: 1412, y: 268, w: 632, h: 464 };
 /** part of the body area that the second cloth layer shows: the torso */
-const L2SRC: Rect = { x: 40, y: 0, w: 640, h: 640 };
+const L2SRC: Rect = { x: 136, y: 0, w: 744, h: 650 };
 export const IRIS: Rect = { x: 1786, y: 4, w: 258, h: 258 }, TEETH: Rect = { x: 1600, y: 104, w: 128, h: 128 };
 /** Body-area uv -> cloth-area uv. */
 export function clothUV(u: number, v: number, layer: 0 | 1): [number, number] {
@@ -59,7 +59,7 @@ const buffers = (): Buffers => (shared ??= { col: new Uint8ClampedArray(A * A * 
 /** Where hair grows on the scalp, 0..1, canonical space. Shared with the hair builder. */
 export function scalp(x: number, y: number, z: number): number {
   const ax = Math.abs(x); if (y < 6.55) return 0;
-  const line = 8.02 - 0.22 * ss(0.25, 0.62, ax) + 0.1 * ss(0, 0.25, ax) * (1 - ss(0.3, 0.5, ax)); // front hairline, slight temple recess
+  const line = 7.9 - 0.16 * ss(0.3, 0.64, ax) + 0.05 * ss(0, 0.28, ax) * (1 - ss(0.32, 0.52, ax)); // front hairline, slight temple recess
   const front = z > 0.95 ? y - line : 9, sideY = z > 0.62 ? 7.12 + (z - 0.62) * 2.4 : z > 0.2 ? 7.35 : 6.75 + 0.12 * ax; // side burn, over the ear, nape
   return ss(-0.06, 0.1, Math.min(front, (y - sideY)));
 }
@@ -72,8 +72,8 @@ export function beardMask(x: number, y: number, z: number, id: string): number {
 const BROW: Record<string, [number, number, number]> = { natural: [0.062, 0.05, 0.85], thin: [0.036, 0.07, 0.85], thick: [0.088, 0.045, 1], arched: [0.055, 0.11, 0.92], straight: [0.066, 0.01, 0.9], bushy: [0.108, 0.05, 1], slit: [0.066, 0.05, 0.95], none: [0, 0, 0] };
 function brow(x: number, y: number, z: number, id: string): number {
   if (z < 0.85 || y < 7.3 || y > 7.85) return 0; const [th, arch, d] = BROW[id] ?? BROW.natural, ax = Math.abs(x), t = (ax - 0.12) / 0.5; if (!d || t < -0.08 || t > 1.08) return 0; if (id === 'slit' && x > 0 && Math.abs(t - 0.68 - (y - 7.5) * 0.6) < 0.045) return 0;
-  const cy = 7.505 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.62 * ss(0.45, 1.05, t)) * (0.75 + 0.25 * ss(-0.08, 0.15, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
-  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 1.25, (y - cy) * 14 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.45, 1.45, Math.abs(e)); return Math.min(1, body * d * (0.35 + 1.1 * ss(0.32, 0.68, hair)) * ss(-0.08, 0.06, t));
+  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.62 * ss(0.45, 1.05, t)) * (0.75 + 0.25 * ss(-0.08, 0.15, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
+  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.3, (y - cy) * 16 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.35, 1.5, Math.abs(e)); return Math.min(1, body * d * (0.5 + 0.65 * ss(0.25, 0.75, hair)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
 }
 
 function paintFace(id: string, x: number, y: number, z: number): [number, number] { // [coverage colour 1, coverage colour 2]
@@ -122,7 +122,7 @@ async function bakeSkin(b: Base, l: RiderLook, o: Buffers) {
           const bw = brow(X, Y, Z, l.brows.id); if (bw) { const k = bw * 0.92; r += (wc[0] * 0.72 - r) * k; g += (wc[1] * 0.72 - g) * k; bl += (wc[2] * 0.72 - bl) * k; h += bw * 0.25; ro += 0.1 * bw; }
           const sr = scarAt(l.scar, X, Y, Z); if (sr) { r += (Math.min(1, tone[0] * 1.12 + 0.05) - r) * sr * 0.75; g += (tone[1] * 0.98 - g) * sr * 0.7; bl += (tone[2] * 1.0 - bl) * sr * 0.7; h += 0.7 * sr; ro -= 0.12 * sr; }
         }
-        const bm = beardMask(X, Y, Z, stubId) * stub; if (bm) { const n = ss(0.42, 0.72, noise(X * 42, Y * 42, Z * 42)), k = bm * (0.3 + 0.75 * n) * (l.beard.id === 'none' ? 0.6 : 1); r += (bc[0] * 0.6 - r) * k; g += (bc[1] * 0.6 - g) * k; bl += (bc[2] * 0.6 - bl) * k; h += bm * n * 0.12; ro += 0.12 * bm; }
+        const bm = beardMask(X, Y, Z, stubId) * stub; if (bm) { const n = ss(0.42, 0.72, noise(X * 95, Y * 95, Z * 95)), k = bm * (0.3 + 0.75 * n) * (l.beard.id === 'none' ? 0.5 : 0.8); r += (bc[0] * 0.6 - r) * k; g += (bc[1] * 0.6 - g) * k; bl += (bc[2] * 0.6 - bl) * k; h += bm * n * 0.12; ro += 0.12 * bm; }
         if (sc) { let k = sc * hp; const ang = Math.atan2(X, Z - 0.5); if (l.hair.id === 'bald') { k *= 1 - ss(-0.15, 0.1, Y - 7.62 - 0.2 * ss(0.4, -0.3, Z)); } if (l.hair.id === 'fade' || l.hair.id === 'undercut' || l.hair.id === 'hitop' || l.hair.id === 'crew') k *= 0.12 + 0.88 * ss(6.95, 7.75, Y); const n = noise(X * 46 + ang * 6, Y * 34, Z * 46), kk = k * (0.5 + 0.75 * ss(0.3, 0.7, n)); r += (hc[0] * 0.55 - r) * Math.min(1, kk); g += (hc[1] * 0.55 - g) * Math.min(1, kk); bl += (hc[2] * 0.55 - bl) * Math.min(1, kk); h += 0.22 * k * n; ro += 0.2 * k; }
         if (l.paint.id !== 'none') { const [a, c] = paintFace(l.paint.id, X, Y, Z), wear = 0.82 + 0.3 * noise(X * 9, Y * 9, Z * 9), ka = Math.min(1, a * wear), kc = Math.min(1, c * wear); r += (p1[0] - r) * ka; g += (p1[1] - g) * ka; bl += (p1[2] - bl) * ka; r += (p2[0] - r) * kc; g += (p2[1] - g) * kc; bl += (p2[2] - bl) * kc; ro += 0.14 * Math.max(ka, kc); h += 0.1 * Math.max(ka, kc); }
         h += (noise(X * 30, Y * 30, Z * 30) - 0.5) * 0.09;
@@ -137,8 +137,8 @@ function fill(o: Buffers, r: Rect, c: [number, number, number], ro: number, sk: 
 function bakeEyes(o: Buffers, l: RiderLook) {
   const c = rgb(l.eyes), R = IRIS, old = l.body.age;
   for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { // polar layout seen from the front: centre = pupil, edge = back of the ball
-    const u = (x / (R.w - 1)) * 2 - 1, v = (y / (R.h - 1)) * 2 - 1, d = Math.min(1, Math.hypot(u, v)), a = Math.atan2(v, u), at = (y + R.y) * A + x + R.x, q = at * 4; let r = 0.86, g = 0.83, b = 0.8;
-    const vein = ss(0.62, 0.74, noise(Math.cos(a) * 9, Math.sin(a) * 9, d * 3)) * ss(0.45, 0.9, d); r -= 0.05 * vein; g -= 0.2 * vein; b -= 0.2 * vein; r *= 1 - 0.1 * old; b *= 1 - 0.18 * old; const E = 0.345, k = 1 - ss(E - 0.022, E + 0.018, d);
+    const u = (x / (R.w - 1)) * 2 - 1, v = (y / (R.h - 1)) * 2 - 1, d = Math.min(1, Math.hypot(u, v)), a = Math.atan2(v, u), at = (y + R.y) * A + x + R.x, q = at * 4; const lid = 0.72 + 0.28 * ss(-0.5, -0.12, v) * ss(0.75, 0.35, Math.abs(u)); let r = 0.8 * lid, g = 0.765 * lid, b = 0.74 * lid;
+    const vein = ss(0.62, 0.74, noise(Math.cos(a) * 9, Math.sin(a) * 9, d * 3)) * ss(0.45, 0.9, d); r -= 0.05 * vein; g -= 0.2 * vein; b -= 0.2 * vein; r *= 1 - 0.1 * old; b *= 1 - 0.18 * old; const E = 0.33, k = 1 - ss(E - 0.022, E + 0.018, d);
     if (k > 0) { const t = d / E, f = noise(Math.cos(a) * 22, Math.sin(a) * 22, t * 1.6), f2 = noise(Math.cos(a) * 60, Math.sin(a) * 60, t * 3), ring = 1 - 0.82 * ss(0.78, 1, t), col = 0.62 + 0.75 * f * 0.9 + 0.35 * f2; let ir = c[0] * col, ig = c[1] * col, ib = c[2] * col; const in1 = bell(t - 0.44, 0.13) * 0.4 * (0.6 + f); ir += in1 * 0.42; ig += in1 * 0.27; ib += in1 * 0.08; ir *= ring; ig *= ring; ib *= ring; const pu = ss(0.33, 0.39, t + (f2 - 0.5) * 0.03); ir *= pu; ig *= pu; ib *= pu; r += (ir - r) * k; g += (ig - g) * k; b += (ib - b) * k; }
     o.col[q] = r * 255; o.col[q + 1] = g * 255; o.col[q + 2] = b * 255; o.orm[q] = 0; o.orm[q + 1] = 12; o.orm[q + 2] = 0; o.hgt[at] = 0;
   }
