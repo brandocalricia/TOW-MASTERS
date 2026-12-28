@@ -38,7 +38,7 @@ export class Spray {
   constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); return a; };
     g.setAttribute('sA', this.A = at()); g.setAttribute('sB', this.B = at()); g.setAttribute('sC', this.C = at()); g.instanceCount = 0;
     this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
   }

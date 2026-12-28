@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
 import { G, skyIrradiance } from './shared.ts';
+import { areaGlow } from './areaLight.ts';
 
 type N = any;
 export const LAYER_INFO: Record<string, { size: number; metal: number }> = {
@@ -90,8 +91,6 @@ export const lampBoost = uniform(1);
 /** Hook for water caustics on hulls and undersides: set by the integrator to `caustics` from water.ts. */
 export const causticHook: { fn: ((p: N) => N) | null } = { fn: null };
 
-/** The lamp of the hidden area that is near: xyz + reach in metres, and its colour. Only materials made with `glow` see it. */
-export const areaLight = { at: uniform(new THREE.Vector4(0, -1e4, 0, 1)), color: uniform(new THREE.Color(0, 0, 0)) };
 
 export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandardNodeMaterial {
   const bk = layerBank(), m = new THREE.MeshStandardNodeMaterial();
@@ -114,7 +113,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
     const macro = (texture(bk.col, positionWorld.xz.mul(0.07) as N) as N).depth(int(0)).g; a = a.mul(macro.mul(0.5).add(0.75));
-    return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), wet));
+    return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), o.noWaterline ? wet : wet.mul(smoothstep(-0.9, -0.15, lp.y).mul(0.75).add(0.25)))); // the dark band is at the waterline, not all the way down
   })();
   m.colorNode = colour as N;
   m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(1.1), float(0.5), wet))), coords);
@@ -130,7 +129,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
   }
   if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
-  if (o.glow) { const v = (areaLight.at as N).xyz.sub(positionWorld) as N, d = v.length(), k = float(1).sub(d.div((areaLight.at as N).w)).max(0), nl = dot(normalWorld as N, v.div(d.max(0.1))).mul(0.6).add(0.4).max(0); em = em.add(colour.mul(areaLight.color as N).mul(k.mul(k)).mul(nl).mul(tint.a)); }
+  if (o.glow) em = em.add(areaGlow(colour, normalWorld).mul(tint.a));
   m.emissiveNode = em;
   return m;
 }

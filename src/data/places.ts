@@ -31,7 +31,7 @@ export function placeShore(map: MapId, d: number, side: number, w: number): numb
   if (q < 150 && side === (areaVariant(D) ? 1 : -1)) {
     if (map === 'neon') return q < 40 ? AREA_OUT + 8 : w;
     // two headlands close in on the river, and the pocket lies in the notch between them
-    w = mix(w, 23.5, 1 - ss(34, 120, q)); w = mix(w, AREA_OUT + 6.5, 1 - ss(9, 20, q));
+    w = mix(w, 23.5, 1 - ss(34, 120, q)); w = map === 'redrock' ? mix(w, AREA_OUT + 10, 1 - ss(11, 21, q)) : mix(w, AREA_OUT + 6.5, 1 - ss(9, 20, q));
   }
   return w;
 }

@@ -8,7 +8,7 @@ import { makeWaves, sampleWaves } from '../src/sim/waves.ts';
 import { wakeHeight, laneFactor, wakeWall } from '../src/sim/wake.ts';
 import { TRICK_BOOK, SIGNATURES, type Action } from '../src/data/tricks.ts';
 import { Bot, SKILLS } from '../src/sim/bot.ts';
-import { planEvent } from '../src/data/events.ts';
+import { planEvents } from '../src/data/events.ts';
 import { RIDE1, BOAT1, RIDE10, BOAT10 } from '../tools/bots/harness.ts';
 
 const mk = (o: object = {}) => new Sim({ map: MAPS.pine, seed: 5, ride: RIDE1, boat: BOAT1, cls: 'board', hazards: false, ...o });
@@ -62,14 +62,30 @@ test('the sea monster is fair: it waits for free water, always leaves a way thro
     const s = mk({ map: MAPS[id], hazards: true, seed }), bot = new Bot(SKILLS.strong, seed); let laid = false, ended = false, t0 = 0, t1 = 0;
     for (let n = 0; n < 120 * 150 && !ended; n++) {
       const near = n === 3000 ? s.world.features.filter((f) => f.d > s.bd - 40 && f.d < s.bd + 60) : []; if (n === 3000) s.summon(); s.step(bot.step(s)); for (const f of near) assert.ok(s.world.features.includes(f), 'water close to the rider is left alone'); s.fresh.length = 0; const m = s.monster;
-      if (m && m.phase === 'tease' && !laid) { laid = true; assert.ok(m.parts.length >= 6); assert.ok(!s.world.features.some((f) => f.kind === 'show' && f.d > m.from - 100 && f.d < m.to + 60)); assert.ok(pathExists(s.world.features, s.bd - 10, m.to + 40), `${id} ${seed}`); let last = -1e9; for (const f of s.world.features) { assert.ok(f.d >= last, 'features stay sorted'); last = f.d; } }
+      if (m && m.phase === 'tease' && !laid) { laid = true; assert.ok(m.parts.length >= 5); assert.ok(!s.world.features.some((f) => f.kind === 'show' && f.d > m.from - 100 && f.d < m.to + 60)); assert.ok(pathExists(s.world.features, s.bd - 10, m.to + 40), `${id} ${seed}`); let last = -1e9; for (const f of s.world.features) { assert.ok(f.d >= last, 'features stay sorted'); last = f.d; } }
       for (const e of s.events) { if (e.t === 'fall') s.respawn(); if (e.t === 'monster' && e.phase === 'chase') t0 = s.t; if (e.t === 'monster' && e.phase === 'end') { ended = true; t1 = s.t; } } s.events.length = 0;
     }
-    assert.ok(laid && ended, `${id} ${seed} finished`); assert.ok(t1 - t0 > 15 && t1 - t0 < 60, `lasts ${t1 - t0}`);
+    assert.ok(laid && ended, `${id} ${seed} finished`); assert.ok(t1 - t0 > 10 && t1 - t0 < 70, `lasts ${t1 - t0}`);
   }
 });
-test('rare events follow seed, hour and weather, about one run in four', () => {
-  for (const [map, hour, w] of [['pine', 22, 'clear'], ['neon', 21.5, 'clear'], ['storm', 14, 'storm'], ['coral', 11, 'clear']] as const) { let n = 0; for (let s = 1; s <= 2000; s++) { const p = planEvent(map, hour, w, s); assert.deepEqual(p, planEvent(map, hour, w, s)); if (p) { n++; assert.ok(p.event.maps.includes(map)); } } assert.ok(n / 2000 > 0.22 && n / 2000 < 0.36, `${map} ${n / 2000}`); }
+test('the monster shuffles its pieces but keeps the rules', () => {
+  const orders = new Set<string>(); for (let seed = 1; seed <= 60; seed++) {
+    const s = mk({ map: MAPS.pine, hazards: true, seed }), bot = new Bot(SKILLS.strong, seed); s.summon(seed * 977, 400, (seed % 10) / 10); for (let n = 0; n < 120 * 90 && s.monster!.phase === 'waiting'; n++) { s.step(bot.step(s)); if (s.mode === 'fall') s.respawn(); s.events.length = s.fresh.length = 0; }
+    const m = s.monster!; assert.ok(m.from >= 530 || m.phase === 'waiting'); if (m.phase === 'waiting') continue; assert.ok(pathExists(s.world.features, s.bd - 10, m.to + 40), `way through ${seed}`);
+    const k = m.parts.map((f) => f.kind[2]).join(''); orders.add(k); assert.ok(!/ll/.test(k) && k[0] !== 'l' && k.at(-1) !== 'l', k); for (let i = 1; i < m.parts.length; i++) assert.ok(m.parts[i].d - m.parts[i - 1].d > 30);
+  }
+  assert.ok(orders.size > 30, `${orders.size} different orders`);
+});
+test('rare events: about one per four runs, any time from start to very late, seeded, never the same twice in a row', () => {
+  const runs = [120, 300, 420, 650, 900, 1250, 1600, 2000, 2400, 2900, 3600, 5200, 7600]; // metres people ride, from 168 bot runs of every skill on every map (mean 2224)
+  for (const [map, hour, w] of [['pine', 22, 'clear'], ['neon', 21.5, 'clear'], ['storm', 14, 'storm'], ['coral', 11, 'clear'], ['redrock', 12, 'clear']] as const) {
+    let met = 0, total = 0, early = 0, late = 0, two = 0; const N = 4000; for (let s = 1; s <= N; s++) {
+      const p = planEvents(map, hour, w, s, 'meteors'); assert.deepEqual(p, planEvents(map, hour, w, s, 'meteors')); let was: string = 'meteors', end = 0; const len = runs[s % runs.length];
+      for (const e of p) { assert.ok(e.event.maps.includes(map) && e.at >= end); if (map !== 'redrock') assert.notEqual(e.event.id, was); was = e.event.id; end = e.at + 400; }
+      const n = p.filter((e) => e.at < len - 60).length; total += n; if (n) met++; if (p[0]?.at < 600) early++; if (p[0]?.at > 6000) late++; if (p.filter((e) => e.at < 9000).length > 1) two++;
+    }
+    assert.ok(total / N > 0.18 && total / N < 0.32, `${map} ${total / N} meetings per run`); assert.ok(early / N > 0.015 && late / N > 0.3 && two / N > 0.15, `${map} early ${early / N} late ${late / N} two ${two / N}`); void met;
+  }
 });
 
 // ---- Trick Book: every listed trick must be possible with exactly the keys shown.

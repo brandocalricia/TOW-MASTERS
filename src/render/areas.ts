@@ -1,14 +1,15 @@
 // Hidden areas. The shore folds back into a cove behind a headland (data/places.ts); a trail of markers leads round the point, a beam
 // stands over the trees, and the pocket has its own light. Birds go up as the rider comes near. Taking the marker wakes the place.
 import * as THREE from 'three/webgpu';
-import { float, length, sin, smoothstep, uniform, uv } from 'three/tsl';
+import { cameraPosition, dot, float, length, mx_noise_float, normalWorld, normalize, positionWorld, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Ctx, RenderModule, View } from './types.ts';
 import type { Feature } from '../sim/world.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { damp, smoothstep as ss } from '../core/rng.ts';
 import { AREA_AHEAD, AREA_OUT } from '../data/places.ts';
-import { areaLight, makePropMaterial } from './propbank.ts';
-import { Flock, Puffs, hash, pack, shaftGeometry, shaftMaterial } from './fx.ts';
+import { makePropMaterial } from './propbank.ts';
+import { areaLight } from './areaLight.ts';
+import { Flock, Puffs, hash, pack, shaftGeometry } from './fx.ts';
 import { Land } from './landHeight.ts';
 import { G } from './shared.ts';
 type N = any;
@@ -21,6 +22,12 @@ interface Spot { root: THREE.Group; f: Feature | null; lit: number; on: number; 
 /** For sound: where the nearest hidden area is, how near (0..1), which one, and whether it has been woken. id is '' when there is none. */
 export const areaCue = { id: '', x: 0, y: 2, z: 0, level: 0, awake: false };
 
+/** Light in dusty air: no edge anywhere, fades in from the sky and out above the ground, and each sheet vanishes as it turns edge-on. */
+function beamMaterial(c: THREE.Color, k: N): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), u = uv() as N, t = G.time as N, x = u.x.sub(0.5).mul(2), away = (cameraPosition as N).sub(positionWorld) as N;
+  const across = (x.mul(x).mul(-5).exp() as N).sub(0.0067).max(0), along = smoothstep(0, 0.6, u.y).mul(float(1).sub(smoothstep(0.72, 1, u.y))), dust = mx_noise_float((positionWorld as N).mul(vec3(0.22, 0.07, 0.22)).add(vec3(0, t.mul(-0.05), t.mul(0.04))) as N) as N, fine = mx_noise_float((positionWorld as N).mul(vec3(1.1, 0.25, 1.1)).add(vec3(t.mul(0.1), t.mul(-0.12), 0)) as N) as N;
+  const face = (dot(normalWorld as N, normalize(away)) as N).abs(); m.colorNode = vec3(c.r, c.g, c.b).mul(across).mul(along).mul(dust.mul(0.8).add(fine.mul(0.35)).add(0.6).max(0)).mul(face.mul(face)).mul(smoothstep(2, 14, length(away))).mul(k) as N; m.fog = false; return m;
+}
 export class Areas implements RenderModule {
   g = new THREE.Group(); private spots: Spot[] = []; private q: Feature[] = []; private mats: THREE.Material[] = []; private motes!: Puffs; private birds!: Flock; private warm = 0; private t = 0; private land!: Land;
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private P = new THREE.Vector3(); private E = new THREE.Euler(); private S = new THREE.Vector3(1, 1, 1);
@@ -28,14 +35,14 @@ export class Areas implements RenderModule {
   async init(ctx: Ctx) {
     const id = ctx.map.id, [w, wild] = await Promise.all([pack(`areas_${id}.bin`), pack('wild.bin')]), uvm = makePropMaterial({ glow: true }), tri = makePropMaterial({ tri: true, ice: id === 'glacier', glow: true }), gm = w.get('guide')!; this.land = new Land(id, ctx.seed);
     const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); pm.fog = false;
-    { const p = (uv() as N).sub(0.5).mul(2), r = length(p) as N, a = p.mul(34), rip = (sin as N)(a.x.mul(1.3).add(a.y.mul(0.7)).add((G.time as N).mul(1.6))).mul((sin as N)(a.y.mul(1.9).sub(a.x.mul(0.5)).sub((G.time as N).mul(1.1)))).mul(0.3).add(0.8), R = this.ring.mul(0.55) as N;
+    { const p = (uv() as N).sub(0.5).mul(2), r = length(p) as N, rip = (mx_noise_float((positionWorld as N).mul(vec3(0.9, 0, 0.35)).add(vec3(0, (G.time as N).mul(0.35), 0)) as N) as N).mul(0.9).add((mx_noise_float((positionWorld as N).mul(vec3(2.6, 0, 1.1)).sub(vec3(0, (G.time as N).mul(0.5), 0)) as N) as N).mul(0.5)).add(0.6).max(0.05), R = this.ring.mul(0.55) as N;
       pm.colorNode = (this.poolC as N).mul(float(1).sub(r).max(0).pow(2.2).mul(rip).mul(this.poolK).add(smoothstep(0.1, 0, r.sub(R).abs()).mul(float(1).sub(R).max(0)).mul(rip).mul(0.8))) as N; }
     this.mats.push(uvm, tri, pm);
     for (const k of [0, 1]) {
       const root = new THREE.Group(), meshes: THREE.Mesh[] = []; let spin: THREE.Mesh | null = null;
       for (const nm of [`area${k}`, `area${k}_spin`]) { const m = w.get(nm); if (!m) continue; const mesh = new THREE.Mesh(m.lods[0], m.tri ? tri : uvm); mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData.lit = 0.3; root.add(mesh); meshes.push(mesh); if (nm.endsWith('spin')) { spin = mesh; mesh.position.set(-1.45, 1.7, -1); } }
       const guides = new THREE.InstancedMesh(gm.lods[0], gm.tri ? tri : uvm, GUIDES); guides.castShadow = true; guides.frustumCulled = false; guides.userData.lit = 1;
-      const color = new THREE.Color(TINT[id][k]), bm = shaftMaterial(color, 1, this.beamK); this.mats.push(bm); const beam = new THREE.Mesh(shaftGeometry([{ a: [-1, 46, 6], b: [0, 0.5, 0], w: 5 }, { a: [4, 40, -5], b: [2, 0.5, -2], w: 2.4 }]), bm); beam.renderOrder = 11;
+      const color = new THREE.Color(TINT[id][k]), bm = beamMaterial(color, this.beamK); this.mats.push(bm); const beam = new THREE.Mesh(shaftGeometry([{ a: [-1, 46, 6], b: [0, 0.5, 0], w: 13 }, { a: [4, 40, -5], b: [2, 0.5, -2], w: 8 }]), bm); beam.renderOrder = 11;
       const pool = new THREE.Mesh(disc, pm); pool.scale.setScalar(44); pool.renderOrder = 7; pool.position.set(-7, 0.16, 0); root.add(beam, pool);
       root.visible = guides.visible = false; this.g.add(root, guides); this.spots.push({ root, f: null, lit: 0.3, on: -1, meshes, spin, guides, beam, pool, color, up: -1 });
     }
@@ -65,8 +72,8 @@ export class Areas implements RenderModule {
     }
     this.birds.end();
     if (best) {
-      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); areaLight.at.value.set(p.x, 4.5, p.z, 26); const L = areaLight.color.value, tgt = flash * (0.5 + 0.95 * night); L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
-      this.beamK.value = e * flash * (0.11 + 0.05 * night); this.poolK.value = e * flash * (0.12 + 0.42 * night); this.poolC.value.copy(s.color); areaCue.id = ctx.map.areas[s.f!.variant % 2]; areaCue.x = p.x; areaCue.z = p.z; areaCue.level = ss(130, 15, bd); areaCue.awake = awake;
+      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); const cave = ctx.map.id === 'redrock' && s === this.spots[0]; areaLight.at.value.set(p.x, cave ? 3 : 5, p.z, cave ? 24 : 32); const L = areaLight.color.value, tgt = flash * (0.5 + 0.95 * night); L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
+      this.beamK.value = e * flash * (0.3 - 0.19 * night); this.poolK.value = e * flash * (0.12 + 0.42 * night); this.poolC.value.copy(s.color); areaCue.id = ctx.map.areas[s.f!.variant % 2]; areaCue.x = p.x; areaCue.z = p.z; areaCue.level = ss(130, 15, bd); areaCue.awake = awake;
     } else { areaCue.id = ''; areaCue.level = 0; }
     this.motes.update(v.dt, 0, 0.2);
   }

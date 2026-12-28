@@ -32,7 +32,7 @@ export function waveMaterial(): THREE.MeshStandardNodeMaterial {
 export function spoutModel(): PropModel {
   const pr: THREE.Vector2[] = []; for (let i = 0; i <= 40; i++) { const t = i / 40, y = t * 34 - 0.4; pr.push(new THREE.Vector2(0.75 + 0.9 * Math.exp(-y / 1.1) + 0.25 * Math.sin(t * 9) * t + 7.5 * t ** 5, y)); }
   const a = new THREE.LatheGeometry(pr, 40);
-  const parts = [1, 0.62, 1.55].map((k, j) => { const c = a.clone(), q = c.attributes.position; for (let i = 0; i < q.count; i++) { q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); if (j === 2) q.setY(i, q.getY(i) * 0.12); } return c; });
+  const parts = [1, 0.62, 2.3].map((k, j) => { const c = a.clone(), q = c.attributes.position; for (let i = 0; i < q.count; i++) { q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); if (j === 2) q.setY(i, q.getY(i) * 0.13); } return c; });
   const g = new THREE.BufferGeometry(), P: number[] = [], U: number[] = [], K: number[] = [], I: number[] = []; let o = 0;
   parts.forEach((c, j) => { P.push(...c.attributes.position.array); U.push(...c.attributes.uv.array); for (let i = 0; i < c.attributes.position.count; i++) K.push(j); for (const i of c.index!.array) I.push(i + o); o += c.attributes.position.count; c.dispose(); }); a.dispose();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('shell', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I); return { name: 'spout', tri: false, lods: [g, g] };
@@ -42,7 +42,10 @@ export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
   const bend: N = (sin as N)(y.mul(0.16).add(t.mul(0.7))).mul(y.mul(0.05)); m.positionNode = (positionLocal as N).add(vec3(bend, 0, bend.mul(0.6))) as N;
   const an: N = u.x.mul(Math.PI * 2).add(t.mul(mix(float(5), float(8), shell.mul(0.5)))).add(y.mul(0.55)), n = mx_fractal_noise_float(vec4(sin(an).mul(1.6), sin(an.add(1.57)).mul(1.6), y.mul(0.35).sub(t.mul(2.2)), shell.mul(7)).xyz as N, 4) as N;
   const dens = n.mul(0.9).add(0.5).clamp(0, 1), edge = abs(dot(normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)), normalize((cameraPosition as N).sub(positionWorld)))).pow(0.8), rim = smoothstep(-0.4, 0.5, y);
-  const spray = float(1).sub(smoothstep(0.4, 4, y)).mul(smoothstep(1.5, 2, shell));
-  m.opacityNode = dens.mul(0.3).add(0.7).mul((edge as N).pow(0.6)).mul(mix(float(0.98), float(0.8), smoothstep(6, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
-  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.02), float(0.5), smoothstep(0.62, 0.9, dens))).add((G.sunColor as N).mul(smoothstep(0.62, 0.9, dens).mul(0.03).add(0.002))).add(vec3(0.004, 0.012, 0.014)) as N; return m;
+  // a bright core inside a dark skin reads against bright cloud and against black sky alike; the storm flickers inside it
+  const ring = smoothstep(1.5, 2, shell), spray = float(1).sub(smoothstep(0.5, 3.6, y)).mul(ring), streak = smoothstep(0.32, 0.62, dens), night = G.night as N, face = smoothstep(0.34, 0.62, edge) as N;
+  const pulse = (sin as N)(t.mul(2.3)).mul((sin as N)(t.mul(3.7).add(1))).max(0).pow(3).mul(G.flashAmt as N).add((G.flash as N).mul(1.5)), inner = (smoothstep(26, 0, y) as N).mul(pulse.mul(1.2).add(0.55)).mul(mix(float(0.55), float(0.16), night));
+  m.opacityNode = dens.mul(0.25).add(0.75).mul((edge as N).pow(0.55)).mul(mix(float(0.98), float(0.85), smoothstep(8, 30, y))).mul(rim).mul(float(1).sub(smoothstep(24, 34, y))).mul(mix(float(1), spray, ring) as N) as N;
+  const white = (skyIrradiance(vec3(0, 1, 0)) as N).mul(1.5).add((G.sunColor as N).mul(0.09)), core = white.mul(mix(float(0.24), float(1.4), streak)).add(vec3(0.3, 0.95, 1).mul(inner));
+  m.colorNode = mix(white.mul(0.07), core, face.max(ring)) as N; return m;
 }

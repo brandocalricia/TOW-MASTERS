@@ -70,7 +70,14 @@ export class Post {
     let shade: N = float(1);
     if (q.ao) { // contact shading, only close to the camera so it never dirties the haze
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
-      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; shade = mix(float(1), a.getTextureNode().r, mask.mul(0.85));
+      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; 
+      const T = a.getTextureNode(), Z = (at: N): N => float(ctx.camera.near).div(depth.sample(at).r.oneMinus().max(1e-7)); // distance, near enough for comparing neighbours
+      const even = (Fn as N)(() => { // its few rays leave a grain that shows on plain light cloth: average the neighbours that lie on the same surface
+        const at = uv(), px = vec2(1).div(vec2(T.size())), z = Z(at).toVar(), sum = T.sample(at).r.toVar(), w = float(1).toVar();
+        If(z.lessThan(26), () => { for (const [x, y] of [[1.4, 0.5], [-0.5, 1.4], [-1.4, -0.5], [0.5, -1.4], [2.6, -1.6], [1.6, 2.6], [-2.6, 1.6], [-1.6, -2.6]] as const) { const q = at.add(px.mul(vec2(x, y))), k = float(1).sub(Z(q).sub(z).abs().div(z.mul(0.02).add(0.03))).max(0).toVar(); sum.addAssign(T.sample(q).r.mul(k)); w.addAssign(k); } });
+        return sum.div(w);
+      })();
+      shade = mix(float(1), even, mask.mul(0.85));
     }
     if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, q.scale, q.godRays, q.fog);
     const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: q.scale });
