@@ -229,6 +229,7 @@ export class Sim {
     const cutting = Math.abs(this.edge) * clamp(Math.abs(this.vu) / T.cutMax, 0, 1);
     this.tension = clamp(this.tension + (out && cutting > 0.3 ? cutting * 1.15 : steer ? -0.16 : -0.75) * dt * (inp.fwd ? 1.3 : 1), 0, 1);
     this.stretch = damp(this.stretch, this.tension * 0.45 * cutting - (inp.back ? 0.5 : 0), 6, dt);
+    if (this.bounce) { const by = this.bounce - this.vu; if (Math.abs(by) <= 0.9) { this.vu = this.bounce; this.bounce = 0; } else this.vu += Math.sign(by) * 0.9; }
     this.u += this.vu * dt;
     this.place();
 
@@ -299,9 +300,11 @@ export class Sim {
       else { this.hitU = side; this.hitD = 0; this.fall('solid', f.skin); return true; }
     }
     this.u += clamp(out - this.u, -0.08, 0.08); if (Math.abs(this.u - out) < 0.02) this.u = out;
-    if (vn > 0) this.vu = side * (0.6 + 0.35 * vn);
+    if (vn > 0 && !this.bounce) this.bounce = side * (0.6 + 0.35 * vn);
     this.knock(f.skin, vn, side); return false;
   }
+  /** Sideways speed he is being pushed to: reached within a few hundredths of a second, so body and picture do not snap round. 0 = none. */
+  private bounce = 0;
   /** The rail just ahead, below or beside, or null. */
   private railAt(ahead: number, wide: number): Feature | null {
     for (let i = 0; i < this.hardN; i++) {
@@ -318,7 +321,7 @@ export class Sim {
   /** On the water a rail is a wall: its side turns the rider away, its front end trips him or, met squarely at speed, stops him. True when it ended the ride. */
   private railOnWater(): boolean {
     const f = this.railAt(this.speed * 0.3, 2.6); if (!f) return false;
-    const half = railHalf(f.skin, f.h - this.under()) + BODY[this.cls] + 0.05, from = this.fromSide(f, this.u - f.u, half); if (f.d - f.len / 2 - this.d > this.speed * 0.12 * Math.min(2.5, half / 0.46)) return false;
+    const low = f.h - this.under(), half = railHalf(f.skin, low) + BODY[this.cls] + 0.05, from = this.fromSide(f, this.u - f.u, half); if (f.d - f.len / 2 - this.d > this.speed * 0.12 * Math.min(2.5, (hopHalf(f.skin, low) + BODY[this.cls] * 0.6) / 0.46)) return false;
     if (f.h + this.liftOf(f, this.d) < this.y - this.under() + STEP) return false; // a big swell lifts him over
     const du = this.u - f.u, ahead = f.d - f.len / 2 - this.d;
     if (ahead <= 0) return du * from >= half ? false : this.endOn === f.id && this.invuln <= 0 && !this.shield ? ((this.hitU = from * 0.4), (this.hitD = -0.92), (this.vu *= Math.sign(this.vu) === from ? 1 : -0.3), this.fall('solid', f.skin), true) : this.hitSide(f, half, from);
@@ -406,6 +409,7 @@ export class Sim {
     this.airTop = Math.max(this.airTop, this.y);
     this.vu = damp(this.vu, 0, 0.22, dt);
     if (Math.abs(this.u) > U_MAX - 1.5) this.vu -= Math.sign(this.u) * 14 * dt;
+    if (this.bounce) { const by = this.bounce - this.vu; if (Math.abs(by) <= 0.9) { this.vu = this.bounce; this.bounce = 0; } else this.vu += Math.sign(by) * 0.9; }
     this.u += this.vu * dt;
     this.edge = damp(this.edge, 0, 4, dt);
     const ttl = this.timeToLand(); this.predicted = ttl;
@@ -508,7 +512,7 @@ export class Sim {
   }
   addFlow(v: number) { this.flow = clamp(this.flow + v, 0, 1); }
 
-  private mountRail(f: Feature) {
+  private mountRail(f: Feature) { this.bounce = 0;
     if (this.airT > 0.3) {
       // A trick onto the rail is scored as a landing without touching the water.
       const ny = Math.round(this.yaw / PI), nf = Math.round(this.flip / (PI * 2));
@@ -613,6 +617,7 @@ export class Sim {
     if (this.free && this.fallT > 1.7) this.respawn();
   }
   respawn() {
+    this.bounce = 0;
     this.mode = 'water'; this.stretch = 0; this.over = this.railSkip = null; this.u = 0; this.vu = 0; this.edge = 0; this.yaw = 0; this.flip = 0; this.yawV = 0; this.flipV = 0; this.tension = 0; this.load = 0; this.popBuf = 0; this.wobble = 0;
     this.invuln = 3; this.place(); this.y = this.prevSurf = this.surfaceAt(0, this.r, this.d); this.surfV = 0; this.vy = 0; this.speed = Math.max(this.speed, this.tun.vStart * 0.8);
     this.emit({ t: 'respawn' });
