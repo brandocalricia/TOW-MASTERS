@@ -74,7 +74,7 @@ def shark():
         m.add('base', box(.03, .14, .016, .005, 2, 'tint', B).rot(x=-14, z=sx * -8).move(p.x + sx * .012, p.y - .005, p.z + .043))
         for i in range(4): # gills with inner glow
             y = .93 - i * .075; h = [on(y - .02 * k, .27 + .055 * k, sx) for k in range(5)]; pts = [q[0] + q[1] * .004 for q in h if q[0]]; m.add('base', tube(pts, [.004, .011, .013, .011, .004][:len(pts)], 6, mat='plast', col=D), tube([q + V((sx * .009, .008, 0)) for q in pts[1:-1]], .003, 5, mat='lens', col='#ff5a1f'))
-        for i in range(34): # rivets by the panel seams
+        for i in range(24): # rivets by the panel seams
             y = [ys[11], ys[20], ys[28]][i % 3]; z = .16 + (i // 3) * .04; h = on(y - .045, z, sx)
             if h[0]: m.add('base', bolt(.0065, h[0], h[1], 'steel', '#aeb6bb', 'dome'))
         # pectoral fins: plates on hinges
@@ -145,7 +145,7 @@ def bathtub():
     for i in range(120):
         a = R.uniform(0, tau); k = R.uniform(.55, .97) ** .5; x, y = .35 * k * cos(a), .77 * k * sin(a)
         if abs(x) < .2 and -.45 < y < .35: continue
-        r = R.uniform(.014, .05) * (1.25 if y > .3 else 1); m.add('base', ball(r, 9, 6, 'gel', '#f6fbfd', (x * .95, y * .96, .5 + (.05 if y > .35 else 0) + r * .4 + (.04 if y < -.5 else 0)), (1, 1, .85)))
+        r = R.uniform(.014, .05) * (1.25 if y > .3 else 1); m.add('base', ball(r, 8, 5, 'gel', '#f6fbfd', (x * .95, y * .96, .5 + (.05 if y > .35 else 0) + r * .4 + (.04 if y < -.5 else 0)), (1, 1, .85)))
     # lion-paw feet
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -206,7 +206,7 @@ def saucer():
     dome = grid_rows([[(.44 * cos(e) * sin(a), .44 * cos(e) * cos(a) , .262 + .46 * sin(e)) for a in [lerp(-1.25, 1.25, i / 22) for i in range(23)]] for e in [lerp(0, .95, j / 9) for j in range(10)]], mat='glass', col='#a8ffe0', to='out', c=(0, 0, .2), ang=80); m.add('base', dome, tube([(.44 * cos(.95) * sin(a), .44 * cos(.95) * cos(a), .262 + .46 * sin(.95)) for a in [lerp(-1.25, 1.25, i / 22) for i in range(23)]], .009, 7, mat='chrome', col=H), [tube([(.44 * cos(e) * sin(sx * 1.25), .44 * cos(e) * cos(1.25), .262 + .46 * sin(e)) for e in [lerp(0, .95, j / 9) for j in range(10)]], .009, 7, mat='chrome', col=H) for sx in (-1, 1)], tube([(.44 * sin(a), .44 * cos(a), .264) for a in [lerp(-1.25, 1.25, i / 22) for i in range(23)]], .012, 7, mat='chrome', col=H))
     m.add('base', rev([(.05, .28), (.036, .3), (.018, .34), (.014, .6), (0, .6)], 16, 'z', 'chrome', H).move(0, .3, 0), ball(.036, 16, 10, 'lens', '#ff3b3b', (0, .3, .62)), torus(.034, .006, 18, 6, mat='chrome', col=H).move(0, .3, .605))
     for sx in (-1, 1): m.add('base', tube(spline([(sx * .5, -.5, .22), (sx * .55, -.56, .42), (sx * .52, -.6, .6), (sx * .6, -.62, .72)], 12), [.01, .009, .008, .008, .007, .007, .006, .006, .005, .005, .004, .004], 7, mat='chrome', col=H), ball(.028, 12, 8, 'lens', '#6dffb8', (sx * .6, -.62, .735)))
-    m.add('base', box(.28, .008, .085, .004, 1, 'gel', '#f3f1e6', (0, -.872, .2)).rot(x=0), text('NOT MINE', .046, .003).rot(x=90).move(0, -.878, .2).paint('gel', '#3a2a78')); return m
+    m.add('base', box(.28, .008, .085, .004, 1, 'gel', '#f3f1e6', (0, -.872, .2)).rot(x=0), text('NOT MINE', .046, .003).rot(x=90).move(0, -.878, .2).paint('gel', '#3a2a78')); [p.scale(1, 1, 1.35) for p in flat(m.nodes['base'])]; return m
 
 ALL = [couch, shark, piano, bathtub, trolley, saucer]
 ids = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []

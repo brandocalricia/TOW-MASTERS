@@ -267,13 +267,13 @@ def ext(poly, d, b=.004, seg=2, plane='xy', mat='plast', col='#777777', at=(0, 0
     if plane == 'xz': p.xf(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
     if plane == 'yz': p.xf(Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
     return p.move(*at)
-def cushion(sx, sy, sz, r=.04, puff=.02, pleats=0, axis='x', mat='vinyl', col='#eeeeee', pipe_col=None, n=5, at=(0, 0, 0), tuft=None):
+def cushion(sx, sy, sz, r=.04, puff=.02, pleats=0, axis='x', mat='vinyl', col='#eeeeee', pipe_col=None, n=3, at=(0, 0, 0), tuft=None):
     """Upholstered block: rounded, slightly inflated, optional pleats across `axis` and buttons."""
     h = (sx / 2, sy / 2, sz / 2); r = min(r, min(h) * .98)
     def ax(k, m):
         e = [-h[k], -h[k] + r * .3, -h[k] + r]; return e[:2] + [lerp(-h[k] + r, h[k] - r, i / m) for i in range(m + 1)] + [h[k] - r * .3, h[k]]
     m = [max(1, n if d > .18 else 1) for d in (sx, sy, sz)]
-    if pleats: m[0 if axis == 'x' else 1] = pleats * 4
+    if pleats: m[0 if axis == 'x' else 1] = pleats * 3
     A = [ax(k, m[k]) for k in range(3)]; p = P(ang=60); bm = p.bm; dic = {}
     def vert(q):
         k = tuple(round(x, 5) for x in q)
@@ -337,9 +337,12 @@ def decal(shape, target, at, side='x', off=.003, flip=False, step=.12):
         if h[0] is None: bad.append(v); v.co = o; continue
         n = h[1] if h[1].dot(d) < 0 else -h[1]; v.co = h[0] + n * off
     if bad: bmesh.ops.delete(shape.bm, geom=bad, context='VERTS')
-    return orient(shape, {'x': (1, 0, 0), '-x': (-1, 0, 0), 'y': (0, -1, 0)}.get(side, 'up'))
+    face = V({'x': (1, 0, 0), '-x': (-1, 0, 0), 'y': (0, -1, 0)}.get(side, (0, 0, 1))); shape.bm.normal_update()
+    for f in shape.bm.faces:
+        if f.normal.dot(face) < 0: f.normal_flip()
+    return shape
 def bolt(r=.012, at=(0, 0, 0), d=(0, 0, 1), mat='steel', col='#aeb4b8', kind='hex'):
-    if kind == 'dome': return ball(r, 8, 5, mat, col, s=(1, 1, .55)).aim(d).move(*at)
+    if kind == 'dome': return ball(r, 7, 4, mat, col, s=(1, 1, .55)).aim(d).move(*at)
     q = cyl(r * 1.5, r * .3, 'z', r * .08, 12, mat=mat, col=col); h = cyl(r, r * .9, 'z', r * .15, 6, mat=mat, col=col).move(0, 0, r * .55); return q.add(h).aim(d).move(*at)
 def airfoil(c, t, n=9, camber=.02):
     """Closed (x along chord, z) ring, leading edge at +c/2."""
