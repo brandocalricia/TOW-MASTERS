@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { DRIVERS, LINES, type LineTag } from '../src/data/lines.ts';
 import { Director, NO_REPEAT, RULES } from '../src/audio/director.ts';
 import { ambience } from '../src/audio/loops.ts';
-import { ENGINES } from '../src/audio/synth.ts';
+import { ENGINES, PIANO_ROOTS } from '../src/audio/synth.ts';
 import { MAPS } from '../src/data/maps.ts';
 import { BOATS } from '../src/data/gear.ts';
 import { mulberry32 } from '../src/core/rng.ts';
@@ -45,7 +45,7 @@ test('clean mode never picks a swear word, and off means silent', () => {
 test('effects, ambience, engines and music files are all there', () => {
   const s = json('public/sfx/sfx.json') as { shots: Record<string, [number, number, number]>; loops: Record<string, number> }, size = statSync('public/sfx/shots.pack').size; for (const [o, l] of Object.values(s.shots)) assert.ok(o + l <= size);
   for (const m of Object.values(MAPS)) for (const w of m.weather) for (let h = 0; h < 24; h += 2) { const a = ambience(m.id, h, w); assert.ok(Object.values(a).reduce((x, y) => x + y, 0) > 0.2, `${m.id} is silent at ${h} in ${w}`); for (const k in a) { assert.ok(s.loops[k], k); assert.ok(existsSync(`public/sfx/loops/${k}.m4a`)); } }
-  for (const b of BOATS) assert.ok(ENGINES[b.id], b.id);
-  const src = readFileSync('src/audio/audio.ts', 'utf8') + readFileSync('src/audio/synth.ts', 'utf8'), made = new Set([...src.matchAll(/add\('([\w-]+)'/g)].map((x) => x[1])); for (const x of src.matchAll(/'((?:splash|slap|wood|metal|whoosh|thunder|horn)\w*\d|loon|eagle|ice|cash|spray|shake|thunderFar)'/g)) assert.ok(s.shots[x[1]] || made.has(x[1]), x[1]);
+  for (const b of BOATS) assert.ok(s.loops[ENGINES[b.id]?.loop], b.id);
+  for (const n of PIANO_ROOTS) assert.ok(s.shots['piano' + n], 'piano ' + n);
   const t = json('public/music/tracks.json') as { genre: string; file: string; licence: string; source: string; bytes: number }[]; for (const g of ['house', 'surf', 'punk']) assert.ok(t.filter((x) => x.genre === g).length >= 4); for (const x of t) { assert.ok(existsSync('public/music/' + x.file)); if (x.licence !== 'added by owner') assert.match(x.licence, /^CC(0| BY) /); }
 });

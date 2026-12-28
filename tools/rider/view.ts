@@ -2,7 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { G } from '../../src/render/shared.ts';
 import { buildRider } from '../../src/render/rider/create.ts';
-import { NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, PRESETS, makeLook, randomLook } from '../../src/data/look.ts';
+import { TEST_LOOKS as PRESETS } from './testLooks.ts';
+import { NEUTRAL as NEUTRAL_LOOK, FACE_GROUPS, FACE, FACE_IDS, BODY_SHAPE, SHAPE_IDS, makeLook, randomLook } from '../../src/data/look.ts';
 import { mulberry32 } from '../../src/core/rng.ts';
 import * as outfits from '../../src/data/outfits.ts';
 import { DriverBody, type DriverId, type Reaction } from '../../src/render/rider/drivers.ts';

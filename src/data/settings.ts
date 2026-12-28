@@ -38,6 +38,7 @@ export const SETTINGS: Setting[] = [
   T('graphics', 'g.taa', 'Edge smoothing', true, 'Removes jagged edges and shimmering.', 'Effects'),
   T('graphics', 'g.aerial', 'Distance haze', true, 'Far hills fade into the colour of the sky.', 'Effects'),
   T('graphics', 'g.lensDrops', 'Drops on the lens', true, 'Water splashes onto the camera and runs off.', 'Effects'),
+  T('graphics', 'g.godRays', 'God rays', true, 'Shafts of sun and moonlight between clouds, trees and walls.', 'Effects'),
 
   R('gameplay', 'camDist', 'Camera distance', 1, 0.7, 1.5, 0.05, 'How far the camera stays behind you.'),
   R('gameplay', 'camHeight', 'Camera height', 1, 0.7, 1.6, 0.05, 'Higher shows more of the water ahead.'),
@@ -62,7 +63,7 @@ export const SETTINGS: Setting[] = [
   R('audio', 'v.rider', 'Rider voice', 0.8, 0, 1, 0.05, 'Your own grunts and cheers.'),
   R('audio', 'v.menu', 'Menu sounds', 0.6, 0, 1, 0.05, 'Clicks and stamps in the menus.'),
   T('audio', 'driverOn', 'Driver talks', true, 'Turn the driver’s voice off completely.', 'Driver'),
-  T('audio', 'clean', 'Clean language', false, 'Swaps every line with swearing for a clean one.', 'Driver'),
+  T('audio', 'clean', 'Clean language', false, 'Swaps every line with swearing for a clean one and skips songs with swearing.', 'Driver'),
   P('audio', 'talk', 'How often', '1', [['0.5', 'Now and then'], ['1', 'Normal'], ['1.6', 'Chatty']], 'How much the driver has to say.', 'Driver'),
   T('audio', 'muteBlur', 'Mute in the background', true, 'Silence when you switch to another tab or app.', 'Driver'),
 
@@ -102,7 +103,7 @@ export function readSettings(raw: Record<string, unknown>): Values {
   }
   return out;
 }
-const Q_KEYS = ['scale', 'water', 'ssr', 'caustics', 'clouds', 'shadows', 'ao', 'foliage', 'particles', 'viewDist', 'bloom', 'motionBlur', 'taa', 'aerial', 'lensDrops'] as const;
+const Q_KEYS = ['scale', 'water', 'ssr', 'caustics', 'clouds', 'shadows', 'ao', 'foliage', 'particles', 'viewDist', 'bloom', 'motionBlur', 'taa', 'aerial', 'lensDrops', 'godRays'] as const;
 /** Writes a preset into the single graphics values. */
 export function presetValues(name: QualityName): Values { const q = QUALITY[name] as unknown as Record<string, number | boolean>, o: Values = {}; for (const k of Q_KEYS) o['g.' + k] = setting('g.' + k).type === 'pick' ? String(q[k]) : q[k]; return o; }
 export function qualityFrom(v: Values, auto: QualityName): Quality {

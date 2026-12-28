@@ -6,16 +6,17 @@ import { MAP_ORDER } from '../data/maps.ts';
 import type { BoatStat } from '../data/stats.ts';
 import { FREE_ITEMS, shopItem } from '../data/cosmetics-shop.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
+import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
 export type DriverId = 'earl' | 'roxy' | 'nigel';
 export type Levels = Record<BoatStat, number>;
 export interface MapRecord { score: number; combo: number; air: number; runs: number }
 export interface Save {
   v: number; bucks: number; earned: number; spent: number;
-  rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[]; riders: string[];
-  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; /** a secret rider, or '' for your own */ rider: string; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
+  rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[];
+  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
   goals: string[]; items: Partial<Record<MapId, number[]>>; areas: string[]; seen: string[]; shows: string[];
   book: Record<string, { n: number; best: number; /** first-time bonus handed out (Free Ride landings count, but do not pay) */ paid?: boolean }>; pins: string[];
   records: Partial<Record<MapId, MapRecord>>;
@@ -23,24 +24,36 @@ export interface Save {
   recent: { map: MapId; ride: RideId }[]; clock: number;
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
-  music: { off: string[]; shuffle: boolean };
+  music: MusicSave;
   flags: { tutorial: boolean; intro: boolean };
 }
 export const newLevels = (): Levels => ({ engine: 0, ballast: 0, tower: 0, hull: 0 });
 export function newSave(): Save {
   return {
     v: SAVE_VERSION, bucks: 0, earned: 0, spent: 0,
-    rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: FREE_ITEMS.slice(), drivers: ['earl'], riders: [],
-    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', rider: '', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
+    rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: FREE_ITEMS.slice(), drivers: ['earl'],
+    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
-    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: { off: [], shuffle: true }, flags: { tutorial: false, intro: false },
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), flags: { tutorial: false, intro: false },
   };
 }
 
 /** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever SAVE_VERSION goes up. */
 export type Migration = (old: any) => any;
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // 2: one rider, the player's own. Found riders became suits to wear, and ready-made riders are gone: whoever still rode one makes their own on the next start.
+  1: (o) => {
+    const s = structuredClone(o), suit = (id: unknown) => 'secret_' + id, found = Array.isArray(s.riders) ? s.riders.filter((x: unknown) => ['yeti', 'diver', 'skeleton'].includes(x as string)) : [];
+    const made = (l: any) => !isObj(l) || typeof l.name !== 'string' || !READY_MADE.has(checksum(l.name));
+    s.cosmetics = [...(Array.isArray(s.cosmetics) ? s.cosmetics : []), ...found.map(suit)]; if (!made(s.look)) { s.look = null; if (isObj(s.flags)) s.flags.intro = false; }
+    if (Array.isArray(s.slots)) s.slots = s.slots.map((q: any) => (isObj(q) && !made(q.look) ? { ...q, look: { ...q.look, name: '' } } : q));
+    if (isObj(s.pick) && found.includes(s.pick.rider) && isObj(s.look)) s.look.outfit = { ...s.look.outfit, full: { id: suit(s.pick.rider), c: [] } };
+    delete s.riders; if (isObj(s.pick)) delete s.pick.rider; return s;
+  },
+};
+/** Checksums of the names the old ready-made riders had. */
+const READY_MADE = new Set(['pwln9c', 'w3fack', 'lesxk2', 'gg9rw2', '402tnq', '1232zlj', '1n48dvs', 'hbg2w1', '1fllwk5', '1n6zdaw', '9dmbod', '7ik2zr', 'q3qdza', 'eumjnp']);
 export function migrate(raw: any, steps = MIGRATIONS, to = SAVE_VERSION): any {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.v) || raw.v < 1) throw new Error('This is not a Tow Masters save.');
   if (raw.v > to) throw new Error('This save comes from a newer version of the game.');
@@ -60,10 +73,10 @@ export function repair(raw: any): Save {
   n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
   if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
   n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x))])];
-  n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[]; n.riders = strs(s.riders);
+  n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[];
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;
-    if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver; if (n.riders.includes(p.rider)) q.rider = p.rider;
+    if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver;
     for (const k of ['graphic', 'rope', 'spray'] as const) if (n.cosmetics.includes(p[k])) q[k] = p[k];
     q.hour = typeof p.hour === 'number' ? num(p.hour, 12, 24) : null; if (typeof p.freeWeather === 'string') q.freeWeather = p.freeWeather; q.freeHazards = p.freeHazards !== false;
   }
@@ -78,7 +91,7 @@ export function repair(raw: any): Save {
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
-  if (isObj(s.music)) { n.music.off = strs(s.music.off); n.music.shuffle = s.music.shuffle !== false; }
+  n.music = repairMusic(s.music);
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; }
   return n;
 }

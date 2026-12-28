@@ -46,5 +46,5 @@ bag('up_ballast_1', m, 0, .15, .3, .5, .2, .12, '#23262b'); bag('up_ballast_2', 
 rack('up_tower_1', m, -1.13, -.86, 1.42, -1, ('gel', K)); rack('up_tower_1', m, 1.13, -.86, 1.42, 1, ('gel', K)); board('up_tower_2', m, 1.25, -.86, 1.64); board('up_tower_3', m, -1.25, -.86, 1.64, K, mat='gel', stripe=W)
 for x in (-.5, .5): speaker('up_tower_4_top', m, x, -.46, 1.89, .12, K, L=.3)
 m.add('up_tower_5_top', wing([(-1.15, -.75, 2.36, .22, -8), (0, -.7, 2.4, .26, -8), (1.15, -.75, 2.36, .22, -8)], 'carbon', '#2a2c30', 8, -.03, .12), [box(.02, .3, .34, .008, 2, 'tint', '#ffffff', (sx * 1.15, -.74, 2.36)) for sx in (-1, 1)], [strut([(2.08, -.45, .18), (2.4, -.7, .16)], 'gel', K, 6, .16).move(sx * .45, 0, 0) for sx in (-1, 1)])
-tabs('up_hull_1', m, .95, z=-.0, w=.3, col=SV); hullbands(m, h, L, 'up_hull_2', 1, '#d4202a', 'gel', .022); hullbands(m, h, L, 'up_hull_3', 3, '#ffffff', 'tint', .03); m.add('up_hull_4', mir(box(.03, .8, .2, .01, 2, 'steel', SV, (.62, -2.65, -.35)))); m.add('up_hull_5', mir([ext([(-.02, 0), (.24, 0), (.14, .035), (0, .03)], .5, .008, 2, 'yz', 'carbon', '#2a2c30').rot(y=22).move(.78, y, -.09) for y in (-1.4, .4)]))
+hullkit(m, m.bv, xat(S, -3.1), zat(S, -3.1), tab=.8)
 m.export('boats/offshore.glb')

@@ -50,5 +50,5 @@ rack('up_tower_1', m, -1.13, -.45, 1.4, -1); rack('up_tower_1', m, 1.13, -.45, 1
 for x in (-.62, .62): speaker('up_tower_3_top', m, x, -.5, 1.84, .125, '#1c1f23', L=.32)
 for x in (-.32, .32): speaker('up_tower_4_top', m, x, -.5, 1.86, .1, '#1c1f23', L=.3)
 rows = [[(x, y, 2.17 + .06 * (1 - (x / 1.05) ** 2)) for x in [lerp(-1.05, 1.05, i / 12) for i in range(13)]] for y in [lerp(-1.75, -.3, j / 8) for j in range(9)]]; m.add('up_tower_5_top', grid_rows(rows, mat='fabric', col='#1c1f23', to='up', ang=80).solid(.014), mir(tube([(1.04, -1.75, 2.17), (1.04, -.3, 2.17), (.8, -.38, 2.06)], .015, 9, mat='gel', col='#1c1f23')), box(2.0, .03, .03, .01, 2, 'tint', '#ffffff', (0, -1.75, 2.19)))
-tabs('up_hull_1', m, .82, z=-.12, w=.42); m.add('up_hull_2', mir(box(.03, .34, .3, .012, 2, 'steel', '#aeb4b8', (1.2, -3.2, .1)))); hullbands(m, h, L, 'up_hull_3', 2, '#ffffff', 'tint', .024); m.add('up_hull_4', mir(box(.03, .9, .17, .01, 2, 'steel', '#c9ced2', (.7, -2.6, -.3)))); hullbands(m, h, L, 'up_hull_5', 4, '#ffffff', 'tint', .026)
+hullkit(m, m.bv, xat(S, -3.1), zat(S, -3.1))
 m.nodes['base'] = flat(m.nodes['base']); m.export('boats/wakeboat.glb')

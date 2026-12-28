@@ -38,6 +38,10 @@ export const G = share({
   cloudShadowTex: texture(placeholderWhite()) as N, cloudShadowAt: uniform(new THREE.Vector4(0, 0, 1 / 10000, 0)),
   /** 0..1 lightning flash, lights the clouds and the scene. Call Frame.sky.strike() to trigger one. */
   flash: uniform(0),
+  /** 1, or less with the Reduced flashing setting. */
+  flashAmt: uniform(1),
+  /** Strength of light shafts for this map, weather and sun height: about 0.4 at a clear noon, 1 to 3 in low sun and mist. Multiply your own shafts (windows, underwater) by it. */
+  rays: uniform(1),
   /** Wet lens, 0 dry .. 1 soaked. Whoever splashes the camera raises it; it dries by itself. */
   lensWet: uniform(0),
   /** Exposure the camera aims for right now (about 0.8 at noon, 3 to 5 at night). */
