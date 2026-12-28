@@ -81,6 +81,7 @@ export const SETTINGS: Setting[] = [
   T('hud', 'h.pins', 'Pinned tricks', true, 'Up to three tricks pinned in the Trick Book.', 'Show'),
   T('hud', 'h.power', 'Power-up timer', true, 'What you picked up and how long it lasts.', 'Show'),
   T('hud', 'h.goals', 'Goal messages', true, 'Pops up when you finish a goal.', 'Show'),
+  T('hud', 'h.ahead', 'Goal signs', true, 'Shows a sign when a ramp, rail or item you need is coming up, and counts along with you.', 'Show'),
   T('hud', 'h.music', 'Now playing', true, 'Names the song when it changes.', 'Show'),
   P('access', 'text', 'Text size', '1', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Largest']], 'Makes all menu and display text bigger.', 'Reading'),
   T('access', 'contrast', 'High contrast', false, 'Plain solid panels and stronger outlines, no textures behind text.', 'Reading'),

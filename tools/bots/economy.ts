@@ -73,7 +73,7 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     const f: RunFacts = { ...structuredClone(b), ride: ride.id, boat: boat.id, free: false, hour: r() * 24 };
     // Bots never aim for a goal; people do. One open goal per run gets a real attempt.
     const g = goalsOf(map).filter((x) => !s.goals.includes(x.id) && x.req.k !== 'items' && !(x.req.k === 'stat' && ['score', 'time', 'distance'].includes(x.req.stat)))[0];
-    if (g && f.stats.time > 45 && r() < FOCUS[skill] / g.diff * (0.55 + tier * 0.25)) { const q = g.req; if (q.k === 'spot') (f.spots[q.spot] ??= []).push(q.tag); else if (q.k === 'stat') (f.stats[q.stat] as number) = Math.max(f.stats[q.stat] as number, q.n); else if (q.k === 'secret') f.stats.secrets.push(q.area); }
+    if (g && f.stats.time > 45 && r() < FOCUS[skill] / g.diff * (0.55 + tier * 0.25)) { const q = g.req; if (q.k === 'spot') (f.spots[q.spot] ??= []).push(q.tag); else if (q.k === 'stat') (f.stats[q.stat] as number) = Math.max(f.stats[q.stat] as number, q.n); else if (q.k === 'count') f.tags[q.tag] = Math.max(f.tags[q.tag] ?? 0, q.n); else if (q.k === 'secret') f.stats.secrets.push(q.area); }
     else if (f.stats.time > 90 && r() < FOCUS[skill] * 0.25) { const a = MAPS[map].areas.find((x) => !s.areas.includes(x)); if (a) f.stats.secrets.push(a); }
     if (f.stats.time > 60 && r() < 0.25) for (const i of [0, 1, 2, 3, 4]) if (!s.items[map]?.includes(i)) { f.items.push(i); break; }
     runsN++; min += f.stats.time / 60 + MENU_MIN;

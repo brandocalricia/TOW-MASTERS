@@ -29,7 +29,7 @@ export function tagsOf(t: TrickDone): string[] {
   const out = bookIds(t), a = t.air;
   if (!a) return out;
   const deg = Math.abs(a.spin), n = Math.abs(a.flip);
-  out.push('air'); for (const s of [180, 360, 540, 720, 900, 1080]) if (deg >= s) out.push('spin' + s);
+  out.push('air'); for (const s of [180, 360, 540, 720, 900, 1080]) if (deg >= s) out.push('spin' + s); if (deg % 360 === 180) out.push('halfturn');
   if (n) out.push('flip'); if (n > 1) out.push('flip2'); if (n && deg) out.push('cork');
   if (a.grabs.length) out.push('grab'); if (n && a.grabs.length) out.push('flipgrab');
   if (a.sig) out.push('sig'); if (a.switched) out.push('switch'); if (a.grade === 'perfect') out.push('perfect');
