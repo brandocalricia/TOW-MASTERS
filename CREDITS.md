@@ -191,7 +191,7 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 | Role | Library voice |
 |---|---|
 | Earl | Grampa Werthers - Old & Cranky |
-| Roxy | Veronica - Sassy & Energetic |
+| Randy | Johnny Dynamite - Vintage Radio DJ |
 | Nigel | Timothy Pemberton Smythe - British Posh |
 | Rider, laid-back | Jacob L. - Laid-Back California Surfer |
 | Rider, gruff | Josh - Expressive Character Actor |
