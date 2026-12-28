@@ -39,7 +39,9 @@ export class SteadyUpscaler extends (TAAUNode as N) {
       const bmin = max(mean.sub(dev.mul(g)), lo).toVar(), bmax = min(mean.add(dev.mul(g)), hi).toVar(), mid = bmin.add(bmax).mul(0.5), half = bmax.sub(bmin).mul(0.5).add(1e-4), off = h.sub(mid).toVar(), q = off.abs().div(half), over = max(q.x, max(q.y, q.z)).toVar();
       const kept = mid.add(off.div(max(over, 1))).toVar();
       // where the past was wrong, lean on the smooth estimate instead of single pixels
-      const wrong = smoothstep(1.2, 4, over).toVar(), rate = cover.mul(0.12).add(0.012).toVar(); rate.assign(mix(rate, float(0.3), wrong.mul(0.6))); const fresh = mix(tight, soft, wrong);
+      const wrong = smoothstep(1.2, 4, over).toVar(), rate = cover.mul(0.12).add(0.012).toVar(); rate.assign(mix(rate, float(0.3), wrong.mul(0.6)));
+      const slip = smoothstep(0.7, 4, velN.load(near).xy.mul(vec2(0.5, -0.5)).sub(mv).mul(outSize).length()).toVar(); // just outside the outline of something that moves differently: its past belongs to the other surface
+      rate.assign(max(rate, slip.mul(0.32))); const fresh = mix(tight, soft, max(wrong, slip));
       const res = (select as N)(inside, mix(kept, fresh, rate), soft);
       return vec4(fromWork(res), 1);
     })();
