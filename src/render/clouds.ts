@@ -29,7 +29,7 @@ export function cloudNoise(): Promise<THREE.Data3DTexture> {
 
 interface Dome { rt: THREE.RenderTarget; at: THREE.Vector3 }
 export class Clouds {
-  noise!: THREE.Data3DTexture; private domes: Dome[] = []; private quad!: THREE.QuadMesh; private shade!: THREE.QuadMesh; private shadeRt = new THREE.RenderTarget(SM, SM, { type: THREE.HalfFloatType, depthBuffer: false }); private L = LEVEL[2]; private strip = 0; private look = [0, 1, 2]; // old, new, being drawn
+  noise!: THREE.Data3DTexture; private domes: Dome[] = []; private quad!: THREE.QuadMesh; private shade!: THREE.QuadMesh; private shadeRt = new THREE.RenderTarget(SM, SM, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); private L = LEVEL[2]; private strip = 0; private look = [0, 1, 2]; // old, new, being drawn
   private cover = uniform(0.4); private base = uniform(1.3); private thick = uniform(1.5); private dense = uniform(1); private cirrus = uniform(0.5);
   private at = uniform(new THREE.Vector3()); private dir = uniform(new THREE.Vector3(0, 1, 0)); private seed = uniform(0); private now = new THREE.Vector3(); private drift = new THREE.Vector2();
   private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); shadeAt = new THREE.Vector4(); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
@@ -72,7 +72,7 @@ export class Clouds {
       const ph0 = hg(0.82).mul(0.55).add(hg(-0.2).mul(0.45)).toVar(), ph1 = hg(0.45).mul(0.6).add(hg(-0.1).mul(0.4)).toVar(), ph2 = float(1 / (4 * Math.PI));
       const near = float(0).toVar(), small = dt.mul(0.28).min(0.09).max(dt.mul(0.12)).toVar(); // long strides through clear air, short ones inside a cloud
       Loop(Math.round(steps * 1.6), () => {
-        const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
+        const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, near.greaterThan(0.5).select(float(1), float(0))).toVar(); // strides test the plain shape, which never slips between two pixels
         If(m.greaterThan(0.01).and(near.lessThan(0.5)), () => { t.subAssign(dt.sub(small)); near.assign(5); }).ElseIf(m.greaterThan(0.01), () => {
           const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar(), len = small.toVar(); near.assign(5);
           Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });

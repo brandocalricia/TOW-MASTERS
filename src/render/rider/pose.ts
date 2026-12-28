@@ -1,4 +1,5 @@
 // Turns the simulation's rider state into a full-body pose: blended target numbers, then inverse kinematics. No clips, no allocation per frame.
+import { SIDES } from './rig.ts';
 import * as THREE from 'three/webgpu';
 import { clamp, damp, smoothstep } from '../../core/rng.ts';
 import type { RideDef } from '../../data/gear.ts';
@@ -134,7 +135,7 @@ export class Animator {
     if (gw > 0.01) { gSide = this.grabId === 'indy' || this.grabId === 'tail' ? trail : lead; this.edge(this.grabId, sg, this.d); this.d.applyQuaternion(this.rideQ).add(this.rideP); g.clavicle(gSide, this.d); const S = g.pos[g.arm[gSide].up1]; this.c.copy(S).sub(this.d); const need = this.c.length() - arm * 0.9; if (need > 0) this.shift.copy(this.c).normalize().multiplyScalar(need * gw); this.rideP.add(this.shift); this.d.add(this.shift); }
     this.rideM.compose(this.rideP, this.rideQ, this.a.set(1, 1, 1));
     // --- legs
-    for (const k of ['L', 'R'] as const) {
+    for (const k of SIDES) {
       const L = g.leg[k], fr = k === 'L' ? P.fl : P.fr, sgn = k === 'L' ? -1 : 1, fp = this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP);
       if (st === 'kneel') { // shins on the pad, sitting on the heels
         this.c.copy(this.b); this.c.y += 0.045; const hipP = g.pos[L.up1]; this.e.copy(this.c).sub(hipP); const dl = this.e.length(); this.e.multiplyScalar(L.l1 / dl).add(hipP); this.f.set(this.e.x, this.rideP.y + this.ride.feet.l[1] + 0.075, this.e.z + L.l2 * 0.97); this.e.y = Math.max(this.e.y, this.rideP.y + this.ride.feet.l[1] + 0.055); this.a.set(0, 0.25, -1).normalize(); g.points(L, this.e, this.f, this.a); this.q.setFromAxisAngle(this.a.set(1, 0, 0), -1.25); g.q[L.end].copy(this.q); const t = g.id[k === 'L' ? 'toe2-1.L' : 'toe2-1.R']; g.q[t].copy(this.q); continue;
@@ -150,9 +151,9 @@ export class Animator {
     if (gw > 0.3) { if (gSide === 'L') { wl = 0; wr = 1; } else { wr = 0; wl = 1; } } this.pullL = damp(this.pullL, wl, 18, this.dt); this.pullR = damp(this.pullR, wr, 18, this.dt); const anyHold = Math.max(this.pullL, this.pullR), sigOff = r.sig !== null && P.hl < 0.5 && P.hr < 0.5;
     this.holding = !sigOff || anyHold > 0.4; const reach = P.reach * (arm / 0.56) * (1 - 0.25 * passing), behind = Math.abs(phi) > 1.9 ? 0.05 : 0; this.handle.copy(this.hip).addScaledVector(this.U, P.hu + behind).addScaledVector(this.c, reach + 0.05); if (Math.abs(P.btip) > 0.6) this.handle.copy(g.pos[g.id.head]).addScaledVector(this.c, arm * 0.8);
     const rail = this.axis.crossVectors(this.c, this.U).normalize(); if (this.pullL > 0.5 && this.pullR < 0.5) rail.addScaledVector(this.U, 0.5).normalize(); else if (this.pullR > 0.5 && this.pullL < 0.5) rail.addScaledVector(this.U, -0.5).normalize();
-    for (let it = 0; it < 3; it++) for (const k of ['L', 'R'] as const) { if ((k === 'L' ? this.pullL : this.pullR) < 0.5) continue; const S = g.pos[g.arm[k].up1]; this.a.copy(this.handle).addScaledVector(rail, k === 'L' ? -0.085 : 0.085).sub(S); const over = this.a.length() - (arm + 0.05) * 0.985; if (over > 0) this.handle.addScaledVector(this.a.normalize(), -over); }
+    for (let it = 0; it < 3; it++) for (const k of SIDES) { if ((k === 'L' ? this.pullL : this.pullR) < 0.5) continue; const S = g.pos[g.arm[k].up1]; this.a.copy(this.handle).addScaledVector(rail, k === 'L' ? -0.085 : 0.085).sub(S); const over = this.a.length() - (arm + 0.05) * 0.985; if (over > 0) this.handle.addScaledVector(this.a.normalize(), -over); }
     this.m.makeBasis(rail, this.a.crossVectors(rail, this.c).negate().normalize(), this.b.crossVectors(rail, this.a)); this.handleQ.setFromRotationMatrix(this.m);
-    for (const k of ['L', 'R'] as const) {
+    for (const k of SIDES) {
       const L = g.arm[k], H = g.hand[k], w = k === 'L' ? this.pullL : this.pullR, sgn = k === 'L' ? -1 : 1, fR = k === 'L' ? P.lR : P.rR, fU = k === 'L' ? P.lU : P.rU, fF = k === 'L' ? P.lF : P.rF, el = k === 'L' ? P.el : P.er; const grabbing = gw > 0.01 && gSide === k;
       // free target
       this.b.copy(this.hip).addScaledVector(this.a.set(1, 0, 0).applyQuaternion(this.q2), fR * arm).addScaledVector(this.a.set(0, 1, 0).applyQuaternion(this.q2), fU * arm).addScaledVector(this.a.set(0, 0, -1).applyQuaternion(this.q2), fF * arm); let curl = k === 'L' ? P.cl : P.cr, spread = k === 'L' ? P.sl : P.sr;

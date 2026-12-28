@@ -34,15 +34,15 @@ export class Frame {
   sky!: Sky; post!: Post;
   async setup(ctx: Ctx, view: View) {
     this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
-    await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality); this.resize(ctx);
+    await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx);
     this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.post.compile(ctx.renderer);
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q); }
+  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
     const r = ctx.renderer; this.sky.update(view, ctx); this.slot ^= 1;
-    if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky.dn, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky.dn, view.dt)); }
+    if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
   }
 }

@@ -63,7 +63,8 @@ export function targetWeights(l: RiderLook): Map<string, number> {
   const tri = (x: number) => [['min', Math.max(0, 1 - 2 * x)], ['max', Math.max(0, 2 * x - 1)], ['average', 1 - Math.abs(2 * x - 1)]] as [string, number][], sum = l.base[0] + l.base[1] + l.base[2] || 1, races: [string, number][] = [['african', l.base[0] / sum], ['asian', l.base[1] / sum], ['caucasian', l.base[2] / sum]];
   for (const [G, gw] of [['female', 1 - g], ['male', g]] as [string, number][]) {
     if (gw < 1e-3) continue;
-    for (const [W, ww] of tri(t)) {
+    const big = Math.max(0, l.body.weight - 0.7) * 1.7, wt = tri(t); wt[1][1] += big; wt[2][1] -= big; // the heaviest go past the scanned range
+    for (const [W, ww] of wt) {
       for (const [M, mw] of tri(m)) { add(`u_${G}_young_${M}_${W}`, gw * ww * mw * (1 - a + a * 0.6)); add(`u_${G}_young_average_${W}`, -gw * ww * mw * a * 0.6); }
       add(`u_${G}_old_average_${W}`, gw * ww * a);
     }

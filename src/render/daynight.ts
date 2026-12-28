@@ -8,39 +8,39 @@ import { sunThrough } from './atmos.ts';
 /** lat, decl: degrees. noon: clock time of the highest sun. face: where the sun stands at the map's signature hour, degrees right of straight ahead. */
 export interface SkyDef {
   lat: number; decl: number; noon: number; face: number; faceHour?: number; haze: number; fog: number; fogH: number; ground: [number, number, number];
-  city: number; aurora: number; moonLag: number;
+  rays: number; city: number; aurora: number; moonLag: number;
   /** grade: gain per channel, shadow tint, saturation, contrast */
   gain: [number, number, number]; lift: [number, number, number]; sat: number; con: number;
 }
 export const SKY: Record<MapId, SkyDef> = {
-  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
-  coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04 },
-  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
-  neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08 },
-  glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06 },
-  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
-  storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1 },
+  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], rays: 1.35, city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
+  coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], rays: 0.9, city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04 },
+  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], rays: 2.2, city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
+  neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], rays: 1, city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08 },
+  glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], rays: 1, city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06 },
+  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], rays: 1.9, city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
+  storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], rays: 1.2, city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1 },
 };
 
 /** cover 0..1 share of the sky, base and thick in km, dense: how solid, cirrus 0..1, gloom 0..1 grey closed sky, sun: share of direct light left on average. */
-export interface Weather { cover: number; base: number; thick: number; dense: number; cirrus: number; gloom: number; sun: number; fog: number; haze: number; rain: number; wet: number; wind: number; tint: [number, number, number]; sat: number; bolts: number; bow: number }
-const W = (o: Partial<Weather>): Weather => ({ cover: 0.3, base: 1.55, thick: 1.5, dense: 1, cirrus: 0.5, gloom: 0, sun: 1, fog: 1, haze: 1, rain: 0, wet: 0, wind: 1, tint: [1, 1, 1], sat: 1, bolts: 0, bow: 0, ...o });
+export interface Weather { cover: number; base: number; thick: number; dense: number; cirrus: number; gloom: number; sun: number; fog: number; haze: number; rain: number; wet: number; wind: number; tint: [number, number, number]; sat: number; bolts: number; bow: number; rays: number }
+const W = (o: Partial<Weather>): Weather => ({ cover: 0.3, base: 1.55, thick: 1.5, dense: 1, cirrus: 0.5, gloom: 0, sun: 1, fog: 1, haze: 1, rain: 0, wet: 0, wind: 1, tint: [1, 1, 1], sat: 1, bolts: 0, bow: 0, rays: 1, ...o });
 export const WEATHER: Record<string, Weather> = {
   clear: W({}),
-  mist: W({ cover: 0.52, base: 0.9, thick: 0.7, dense: 0.7, cirrus: 0.3, gloom: 0.25, sun: 0.75, fog: 8, haze: 2, wet: 0.35, wind: 0.4, tint: [1.02, 1.01, 1], sat: 0.94 }),
-  rain: W({ cover: 0.93, base: 0.85, thick: 1.8, dense: 1.2, cirrus: 0, gloom: 0.85, sun: 0.1, fog: 3.2, haze: 1.6, rain: 0.6, wet: 1, wind: 1.6, tint: [0.96, 0.99, 1.02], sat: 0.88 }),
-  sunshower: W({ cover: 0.56, base: 0.9, thick: 2.2, dense: 1.1, cirrus: 0.2, gloom: 0.12, sun: 0.85, fog: 2.2, rain: 0.4, wet: 0.8, wind: 1.4, bow: 1 }),
+  mist: W({ rays: 1.5, cover: 0.52, base: 0.9, thick: 0.7, dense: 0.7, cirrus: 0.3, gloom: 0.25, sun: 0.75, fog: 8, haze: 2, wet: 0.35, wind: 0.4, tint: [1.02, 1.01, 1], sat: 0.94 }),
+  rain: W({ rays: 1.2, cover: 0.86, base: 0.85, thick: 1.8, dense: 1.2, cirrus: 0, gloom: 0.85, sun: 0.1, fog: 3.2, haze: 1.6, rain: 0.6, wet: 1, wind: 1.6, tint: [0.96, 0.99, 1.02], sat: 0.88 }),
+  sunshower: W({ rays: 1.5, cover: 0.56, base: 0.9, thick: 2.2, dense: 1.1, cirrus: 0.2, gloom: 0.12, sun: 0.85, fog: 2.2, rain: 0.4, wet: 0.8, wind: 1.4, bow: 1 }),
   swell: W({ cover: 0.34, base: 0.9, thick: 1.4, cirrus: 0.8, wind: 1.8 }),
-  dust: W({ cover: 0.25, cirrus: 0.6, gloom: 0.3, sun: 0.6, fog: 11, haze: 6, wind: 2.4, tint: [1.12, 0.92, 0.7], sat: 0.95 }),
-  drylightning: W({ cover: 0.72, base: 1.9, thick: 3, dense: 1.3, cirrus: 0.4, gloom: 0.45, sun: 0.45, fog: 1.6, haze: 1.4, wind: 1.9, tint: [1.02, 0.98, 0.98], bolts: 0.5 }),
-  fog: W({ cover: 0.8, base: 0.35, thick: 0.5, dense: 0.7, cirrus: 0, gloom: 0.6, sun: 0.35, fog: 13, haze: 2.5, wet: 0.7, wind: 0.3, sat: 0.92 }),
-  snow: W({ cover: 0.9, base: 0.7, thick: 1.2, dense: 0.8, cirrus: 0, gloom: 0.7, sun: 0.22, fog: 9, haze: 1.5, wind: 1, tint: [1, 1, 1.02], sat: 0.9 }),
-  whiteout: W({ cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 34, haze: 2, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
-  haze: W({ cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
-  downpour: W({ cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 4, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.85 }),
-  storm: W({ cover: 0.88, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
-  squall: W({ cover: 0.95, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 6, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.82, bolts: 0.6 }),
-  eye: W({ cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
+  dust: W({ rays: 1.2, cover: 0.25, cirrus: 0.6, gloom: 0.3, sun: 0.6, fog: 11, haze: 6, wind: 2.4, tint: [1.12, 0.92, 0.7], sat: 0.95 }),
+  drylightning: W({ rays: 1.6, cover: 0.72, base: 1.9, thick: 3, dense: 1.3, cirrus: 0.4, gloom: 0.45, sun: 0.45, fog: 1.6, haze: 1.4, wind: 1.9, tint: [1.02, 0.98, 0.98], bolts: 0.5 }),
+  fog: W({ rays: 1.3, cover: 0.8, base: 0.35, thick: 0.5, dense: 0.7, cirrus: 0, gloom: 0.6, sun: 0.35, fog: 13, haze: 2.5, wet: 0.7, wind: 0.3, sat: 0.92 }),
+  snow: W({ rays: 0.9, cover: 0.9, base: 0.7, thick: 1.2, dense: 0.8, cirrus: 0, gloom: 0.7, sun: 0.22, fog: 9, haze: 1.5, wind: 1, tint: [1, 1, 1.02], sat: 0.9 }),
+  whiteout: W({ rays: 0.5, cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 34, haze: 2, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
+  haze: W({ rays: 1.4, cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
+  downpour: W({ rays: 0.8, cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 4, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.85 }),
+  storm: W({ rays: 1.6, cover: 0.76, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
+  squall: W({ rays: 0.8, cover: 0.95, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 6, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.82, bolts: 0.6 }),
+  eye: W({ rays: 1.5, cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
 };
 const KEYS = (Object.keys(WEATHER.clear) as (keyof Weather)[]).filter((k) => k !== 'tint');
 
@@ -107,6 +107,7 @@ export class DayNight {
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
+    G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.7);
     // camera and grade
     const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk;
     this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con;
