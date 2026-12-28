@@ -1,6 +1,7 @@
 // Everything a rider can wear. Prices in Tow Bucks. The rider builder reads `kind`; the shop reads the rest.
 import type { Rng } from '../core/rng.ts';
 import type { RiderLook, SlotId, Worn } from './look.ts';
+import { lookPrice } from './economy.ts';
 
 export interface Outfit {
   id: string; name: string; blurb: string; slot: SlotId; price: number;
@@ -19,7 +20,7 @@ export interface Outfit {
   of?: string;
 }
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-const o = (slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => ({ id, name, blurb, slot, price, colors, rarity: x.secret ? 'legendary' : x.earn || slot === 'full' ? 'epic' : price >= 1500 ? 'epic' : price >= 1000 ? 'rare' : price >= 750 ? 'uncommon' : 'common', ...x });
+const o = (slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => ({ id, name, blurb, slot, price: lookPrice(price), colors, rarity: x.secret ? 'legendary' : x.earn || slot === 'full' ? 'epic' : price >= 1500 ? 'epic' : price >= 1000 ? 'rare' : price >= 750 ? 'uncommon' : 'common', ...x });
 const BODY: SlotId[] = ['suit', 'top', 'bottom', 'vest', 'neck', 'back'], ALL: SlotId[] = [...BODY, 'gloves', 'feet', 'head', 'eyes'];
 const K = '#16191e', W = '#f4f1e8';
 
