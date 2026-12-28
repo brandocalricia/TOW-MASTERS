@@ -1,7 +1,7 @@
 // One terrain shader for every map: per-pixel mountain normals from the tiling field, five photo layers blended by slope, height and wetness.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, float, mix, normalize, positionGeometry, positionPrevious, positionWorld, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, step as tslStep } from 'three/tsl';
-import { G } from './shared.ts'; import { A_MAX, TILE, TILE_ROT } from './landHeight.ts'; import type { Biome } from '../data/biomes.ts'; import means from '../data/land-means.json';
+import { G } from './shared.ts'; import { areaGlow } from './areaLight.ts'; import { A_MAX, TILE, TILE_ROT } from './landHeight.ts'; import type { Biome } from '../data/biomes.ts'; import means from '../data/land-means.json';
 type N = any;
 export interface LandTextures { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; macro: THREE.DataTexture; bands: THREE.DataTexture }
 export const landU = { camD: uniform(0), range: [170, 700, 1e9, 1536, 1e9] };
@@ -80,6 +80,6 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   m.colorNode = col; m.roughnessNode = rough.clamp(0.08, 1); m.metalnessNode = float(0);
   m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? 0.75 : 0.8)))) as N;
   m.aoNode = mix(float(1), macro.z, A.div(500).clamp(0, 1)).mul(mix(float(1), rockC.w.mul(0.5).add(0.62).min(1), wRock.mul(near)));
-  if (land === 'ice') m.emissiveNode = extra;
+  const lamp: N = cheap || land === 'none' ? null : areaGlow(col, geo); if (land === 'ice') m.emissiveNode = lamp ? extra.add(lamp) : extra; else if (lamp) m.emissiveNode = lamp;
   return m;
 }
