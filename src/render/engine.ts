@@ -1,6 +1,6 @@
 // Creates the renderer and draws a frame. Owner: sky helper (passes, upscaling, post).
 import * as THREE from 'three/webgpu';
-import { warm } from './warm.ts';
+import { Aside, warm } from './warm.ts';
 import type { Ctx, Quality, View } from './types.ts';
 import { Sky } from './sky.ts';
 import { Post } from './post.ts';
@@ -45,20 +45,39 @@ export class Frame {
   async setup(ctx: Ctx, view: View) {
     this.mirror.reset(); this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
     await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx);
-    this.sky.update(view, ctx); await warm(ctx.renderer, () => this.sky.render(ctx.renderer, -1), { clean: 1 }); await this.warmUp(ctx, view);
+    this.sky.update(view, ctx); await warm(ctx.renderer, () => this.sky.render(ctx.renderer, -1), { clean: 1 }); await this.ready(ctx, view);
   }
-  /** Every shader of every pass, also of what is hidden, beside or behind the camera now and turns up a second later. */
-  private async warmUp(ctx: Ctx, view: View) {
-    const shy: THREE.Object3D[] = [], hidden: THREE.Object3D[] = [], empty: THREE.InstancedBufferGeometry[] = [], p = ctx.camera.position, y = p.y; ctx.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; shy.push(o); } const n = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; if (n?.instanceCount === Infinity) { n.instanceCount = 1; empty.push(n); } /* no copies placed yet */ if (!o.visible) { o.visible = true; hidden.push(o); } }); if (y < 1.5) p.y = 1.5; ctx.camera.updateMatrixWorld(); // the mirror sleeps below the surface
-    try { await warm(ctx.renderer, () => this.render(ctx, view)); } finally { for (const o of shy) o.frustumCulled = true; for (const o of hidden) o.visible = false; for (const n of empty) n.instanceCount = Infinity; p.y = y; this.post.snap = 12; }
+  /** Every shader the next pictures need, also of what stands beside or behind the camera now. The mirror and hidden things follow while the game runs. */
+  private async warmUp(ctx: Ctx, draw: () => void) {
+    const shy: THREE.Object3D[] = [], empty: THREE.Mesh[] = []; ctx.scene.traverse((o) => {
+      if (o.frustumCulled) { o.frustumCulled = false; shy.push(o); } const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined;
+      if (!o.visible && g?.instanceCount === Infinity) { o.visible = true; g.instanceCount = 1; empty.push(o as THREE.Mesh); } // far trees and the like: placed with the first step of the game, wanted in the first picture
+    }); this.warming = true;
+    try { await warm(ctx.renderer, draw); } finally { for (const o of shy) o.frustumCulled = true; for (const o of empty) { o.visible = false; (o.geometry as THREE.InstancedBufferGeometry).instanceCount = Infinity; } this.warming = false; this.post.fresh(); }
+  }
+  private warming = false; private aside: Aside | null = null;
+  private holding: Promise<void> | null = null; private again = false; private inside = false;
+  /**
+   * At the start, and after setQuality (frame and modules): builds the shaders of the new level at the side. Until then the last picture stays on the screen and render() does nothing, so menus keep moving.
+   * WebGL has one canvas only and would show unfinished pictures: put a loading screen over it.
+   */
+  ready(ctx: Ctx, view: View): Promise<void> {
+    if (this.holding) { this.again = true; return this.holding; } const r = ctx.renderer as THREE.WebGPURenderer & { getCanvasTarget(): THREE.CanvasTarget; setCanvasTarget(t: THREE.CanvasTarget): void }, gpu = !!(r.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend, off = gpu ? new THREE.CanvasTarget(document.createElement('canvas')) : null, size = new THREE.Vector2();
+    const draw = () => { const seen = r.getCanvasTarget(); this.inside = true; if (off) { r.getSize(size); const k = r.getPixelRatio(), c = off.domElement as HTMLCanvasElement; if (c.width !== Math.floor(size.x * k) || c.height !== Math.floor(size.y * k)) off.setDrawingBufferSize(size.x, size.y, k); r.setCanvasTarget(off); } try { this.render(ctx, view); } finally { r.setCanvasTarget(seen); this.inside = false; } };
+    return (this.holding = (async () => { try { do { this.again = false; await this.warmUp(ctx, draw); } while (this.again); } finally { this.holding = null; off?.dispose(); } })());
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
   setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; if (this.ticks++ % 20 === 0) ctx.scene.traverse(quiet); this.sky.update(view, ctx); this.mirror.render(ctx, ctx.quality.ssr); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
+    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else (this.aside ??= new Aside(ctx.renderer)).live(this.picture);
+  }
+  private ctx!: Ctx; private view!: View;
+  private readonly picture = () => {
+    const ctx = this.ctx, view = this.view;
+    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; if (this.ticks++ % 20 === 0) ctx.scene.traverse(quiet); this.sky.update(view, ctx); if (!this.warming) this.mirror.render(ctx, ctx.quality.ssr, view.dt); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
     if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
     this.counts.draws = n.drawCalls - d0; this.counts.triangles = n.triangles - t0;
-  }
+  };
 }
