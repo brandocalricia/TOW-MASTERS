@@ -1,0 +1,9 @@
+# Decisions
+
+Newest at the bottom. Each line says what was chosen and why.
+
+1. **Public link:** GitHub Pages first, because it needs nothing from the owner; Cloudflare is the main host once the owner connects it. The build uses relative paths, so the same files work on both and on itch.io.
+2. **Versions:** three 0.188.0, Vite 8.4.6, TypeScript 7.1.2, all pinned exactly. Dependencies are installed with `--ignore-scripts`.
+3. **Sculta 0.5.1 is accepted as a build tool.** Checked before installing: the npm JavaScript files are byte-identical to the `v0.5.1` tag of github.com/wrong-nebula/sculta, there are no install scripts, and the WebAssembly module declares no imports, so it can only calculate (no files, no network). The wasm file itself differs from the one stored at that tag. Licence GPL-3.0: it stays a build tool and none of its code ships in the game.
+4. **World layout:** every map is an endless corridor along one axis. The boat's line is `x = centre(d)`, where `d` is distance forward. This makes the path cheap, exact and the same for physics, wake, terrain and hazards.
+5. **Simulation is plain TypeScript with no three.js import,** so bots and tests run it in Node at thousands of times real speed.
