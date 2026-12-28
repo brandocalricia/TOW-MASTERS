@@ -13,6 +13,8 @@ export interface BoatDef { id: BoatId; name: string; blurb: string; tier: number
 const S = (edge: number, pop: number, spin: number, stability: number, glide: number): RideStats => ({ edge, pop, spin, stability, glide });
 const side = (w: number, y: number): RideDef['feet'] => ({ l: [0, y, -w], r: [0, y, w] });
 const two = (w: number, y: number, z = 0): RideDef['feet'] => ({ l: [-w, y, z], r: [w, y, z] });
+/** What a player calls it: "hold your skis". */
+export const RIDE_WORD: Record<RideId, string> = { woodskis: 'skis', slalom: 'ski', trickskis: 'skis', kneeboard: 'board', beginnerboard: 'board', wakeskate: 'board', proboard: 'board', barefoot: 'feet', hydrofoil: 'foil', racefoil: 'foil', jetfoil: 'foil', hoverboard: 'board', couch: 'couch', shark: 'shark', piano: 'piano', bathtub: 'tub', trolley: 'trolley', saucer: 'saucer' };
 export const RIDES: RideDef[] = [
   { id: 'woodskis', name: 'Splintery Wooden Skis', blurb: 'Grandpa swears they still float.', tier: 1, price: 0, cls: 'ski', stats: S(3, 2, 2, 5, 2), bonus: 1, stance: 'front', feet: two(0.15, 0.053, 0.0) },
   { id: 'slalom', name: 'Slalom Ski', blurb: 'One ski. Twice the attitude.', tier: 1, price: 350, cls: 'ski', stats: S(6, 2, 2, 4, 3), bonus: 1.05, stance: 'slalom', feet: { l: [0, 0.045, -0.145], r: [0, 0.035, 0.2] } },

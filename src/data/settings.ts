@@ -27,7 +27,7 @@ export const SETTINGS: Setting[] = [
   P('graphics', 'g.water', 'Water detail', '2', lvl('Simple', 'Good', 'Full'), 'How finely the waves and ripples are drawn.', 'Water'),
   T('graphics', 'g.ssr', 'Water reflections', true, 'Mirrors the boat, rider and shore in the water.', 'Water'),
   T('graphics', 'g.caustics', 'Light through water', true, 'Dancing light patterns on shallow ground and hulls.', 'Water'),
-  R('graphics', 'g.particles', 'Spray and splashes', 1, 0.2, 1.5, 0.01, 'How many drops fly off the board and the boat.', pct, 'Water'),
+  R('graphics', 'g.particles', 'Spray and splashes', 1, 0.2, 1.5, 0.01, 'How many drops you and the boat throw up.', pct, 'Water'),
   T('graphics', 'g.lensDrops', 'Drops on the lens', true, 'Water splashes onto the camera and runs off.', 'Water'),
   P('graphics', 'g.shadows', 'Shadows', '2', lvl('Off', 'Soft', 'Full'), 'How sharp shadows are and how far away they are drawn.', 'Light and sky'),
   T('graphics', 'g.ao', 'Contact shading', true, 'Darkens creases and corners so things sit together.', 'Light and sky'),

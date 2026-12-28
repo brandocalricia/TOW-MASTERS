@@ -37,6 +37,7 @@ export const noInput = (): Input => ({ left: false, right: false, fwd: false, ba
 export type Grade = 'perfect' | 'clean' | 'sketchy';
 export interface AirTrick {
   spin: number; flip: number; grabs: { id: GrabId; t: number }[]; passes: number; sig: Signature | null;
+  /** sketchy only because a grab key was still down */ held?: boolean;
   air: number; height: number; switched: boolean; grade: Grade; wakeToWake: boolean; fromRail: boolean; fromRamp: boolean; spot: string; dist: number;
 }
 export type SimEvent =
@@ -355,7 +356,8 @@ export class Sim {
   private presses(inp: Input, dt: number) {
     this.sigBuf = inp.sig && !this.wasSig ? EARLY : Math.max(0, this.sigBuf - dt); this.passBuf = inp.alt && !this.wasAlt ? EARLY : Math.max(0, this.passBuf - dt);
     const now = (inp.gUp ? 1 : 0) | (inp.gDown ? 2 : 0) | (inp.gLeft ? 4 : 0) | (inp.gRight ? 8 : 0), fresh = now & ~this.hadGrab; this.hadGrab = now;
-    if (fresh) this.grabKeys = fresh & 1 ? 'nose' : fresh & 2 ? 'tail' : fresh & 4 ? 'melon' : 'indy';
+    if (this.sig && this.sigT <= this.sig.time) this.grabKeys = null; // an arrow that chose the signature trick is not a grab afterwards
+    else if (fresh) this.grabKeys = fresh & 1 ? 'nose' : fresh & 2 ? 'tail' : fresh & 4 ? 'melon' : 'indy';
     else if (!now) this.grabKeys = null; else if (this.grabKeys && !(now & (this.grabKeys === 'nose' ? 1 : this.grabKeys === 'tail' ? 2 : this.grabKeys === 'melon' ? 4 : 8))) this.grabKeys = now & 1 ? 'nose' : now & 2 ? 'tail' : now & 4 ? 'melon' : 'indy';
   }
   /** The signature trick the held keys ask for. A steering key left over from the cut does not count until `late`. */
@@ -482,10 +484,10 @@ export class Sim {
     const over = Math.abs(this.u) - wakeWall(this.r);
     const slope = over > -0.3 && over < 1.9 && this.vu * this.u > 0;
     let grade: Grade = err < 9 * DEG && (timed || slope) ? 'perfect' : err < T.landClean ? 'clean' : 'sketchy';
-    if (this.grab && grade !== 'sketchy' && this.grabT > 0.1 && this.airT > 0.5) grade = grade === 'perfect' ? 'clean' : 'sketchy';
+    let held = false; if (this.grab && grade !== 'sketchy' && this.grabT > 0.1 && this.airT > 0.5) { held = grade === 'clean'; grade = held ? 'sketchy' : 'clean'; }
     const trick: AirTrick = {
       spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: sigShort ? null : this.sig,
-      air: this.airT, height: this.airTop - Math.min(this.airY0, surf), switched: this.switched, grade,
+      air: this.airT, height: this.airTop - Math.min(this.airY0, surf), switched: this.switched, grade, held,
       wakeToWake: Math.sign(this.airU0) !== Math.sign(this.u) && Math.abs(this.airU0) > 2 && Math.abs(this.u) > 2, fromRail: this.airRail, fromRamp: this.airRamp, spot: this.airSpot, dist: this.d - this.airD0,
     };
     if (Math.abs(ny) % 2 === 1) this.switched = !this.switched;
@@ -495,7 +497,7 @@ export class Sim {
     this.yaw = slip; this.yawV = 0; this.flip = this.flip - nf * PI * 2; this.grab = null; this.sig = null; this.load = 0; this.loading = false; this.popBuf = 0;
     this.edge *= 0.5;
     if (this.airT > 0.3) {
-      if (grade === 'sketchy') { this.wobble = 0.42; this.wobbleDir = slip >= 0 ? 1 : -1; this.wobbleT = 0; this.vu *= 0.6; }
+      if (grade === 'sketchy') { this.wobble = 0.42; /* a crooked board tips to its own side; a straight one never to the side of a key that is already down */ this.wobbleDir = Math.abs(slip) > 0.1 ? Math.sign(slip) : -this.steerWas || (this.vu >= 0 ? 1 : -1); this.wobbleT = 0; this.vu *= 0.6; }
       const big = Math.min(1, this.airT / 2);
       if (grade !== 'sketchy') this.addFlow((grade === 'perfect' ? 0.13 : 0.075) * (0.7 + big));
       this.emit({ t: 'land', trick });

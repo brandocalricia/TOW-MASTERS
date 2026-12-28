@@ -3,6 +3,8 @@ import { h, fill, num, type Kid } from './dom.ts';
 import { keyEl, type Hud } from './hud.ts';
 import { keyLabel, type Bindings } from '../game/input.ts';
 import { COLLECT, spotFile, type Goal } from '../data/goals.ts';
+import { RIDE_WORD } from '../data/gear.ts';
+import { loadout } from '../game/loadout.ts';
 import { goalProgress } from '../game/progress.ts';
 import type { Save } from '../game/save.ts';
 import type { RunFacts } from '../game/facts.ts';
@@ -15,7 +17,7 @@ const GRAB: Action[] = ['gUp', 'gDown', 'gLeft', 'gRight'];
 /** Puts the player's own keys where the text says {left}, {jump} or {grab}. Keys that belong together, and the full stop behind them, stay on one line. */
 export function keyText(text: string, b: Bindings): Kid[] {
   const key = (t: string): Kid => (t === 'grab' ? GRAB.map((a) => keyEl(keyLabel(b[a]))) : keyEl(keyLabel(b[t as Action])));
-  return text.split(/(\{\w+\}(?: (?:or|and) \{\w+\})?[.,:]?)/).map((t, i): Kid => (i % 2 === 0 ? t : [t === '{grab}' || t.startsWith('{grab}') ? 'any of ' : '', h('span', { class: 'keyset' }, t.split(/\{(\w+)\}/).map((q, k) => (k % 2 ? key(q) : q)))]));
+  return text.replace(/\{ride\}/g, RIDE_WORD[loadout.ride]).split(/(\{\w+\}(?: (?:or|and) \{\w+\})?[.,:]?)/).map((t, i): Kid => (i % 2 === 0 ? t : [t === '{grab}' || t.startsWith('{grab}') ? 'any of ' : '', h('span', { class: 'keyset' }, t.split(/\{(\w+)\}/).map((q, k) => (k % 2 ? key(q) : q)))]));
 }
 export const goalText = (g: Goal, b: Bindings): Kid[] => keyText(g.text, b);
 export const spotImg = (place: string) => h('img', { src: `${import.meta.env.BASE_URL}spots/${spotFile(place)}`, alt: place, loading: 'lazy' });
@@ -24,7 +26,7 @@ export function countText(g: Goal, q: [number, number]): string {
   const unit = g.unit ?? (g.req.k === 'items' ? COLLECT[g.map].many : g.req.k === 'stat' && g.req.stat === 'score' ? 'points' : ''); return unit === 'combo' ? `Combo x${q[0]} of x${q[1]}` : `${num(q[0])} of ${num(q[1])} ${unit}`.trim();
 }
 /** What to press at a named place, short enough to read at speed. */
-const DO: Record<string, string> = { spin360: 'Turn all the way round: hold {left} or {right}', grab: 'Hold {grab} in the air', flip: 'Flip: hold {fwd} or {back}', cork: 'Flip and turn: hold {back} and {left}', flipgrab: 'Flip and hold your board', flip2: 'Two flips: hold {fwd} or {back} at once', sig: 'Full Flow? Press {sig} in the air', rail: 'Hop on: {jump}', item: 'Ride over it to pick it up' };
+const DO: Record<string, string> = { spin360: 'Turn all the way round: hold {left} or {right}', grab: 'Hold {grab} in the air', flip: 'Flip: hold {fwd} or {back}', cork: 'Flip and turn: hold {back} and {left}', flipgrab: 'Flip and hold your {ride}', flip2: 'Two flips: hold {fwd} or {back} at once', sig: 'Full Flow? Press {sig} in the air', rail: 'Hop on: {jump}', item: 'Ride over it to pick it up' };
 
 /** A goal in a few words, for the start of a ride. */
 function SHORT(g: Goal): string { const q = g.req, n = 'n' in q ? num(q.n) : ''; if (q.k === 'items') return `Pick up 5 ${COLLECT[g.map].many}.`; if (q.k === 'spot') return `${({ grab: 'Grab', spin360: 'Full turn', flip: 'Flip', cork: 'Flip and turn', flipgrab: 'Flip and grab', flip2: 'Two flips', sig: 'Signature trick' } as Record<string, string>)[q.tag]} at ${q.spot}.`; if (q.k === 'count') return q.tag === 'rail' ? (q.n === 1 ? 'Slide a rail.' : `Slide ${n} rails.`) : q.tag === 'grab' ? `${n} grabs.` : `${n} half turns.`; if (q.k === 'stat') return ({ score: `${n} points.`, maxMult: `Combo x${n}.`, nears: `${n} close calls.`, time: `Ride ${n} seconds.`, perfects: `${n} perfect landings.`, distance: `Ride ${n} metres.` } as Record<string, string>)[q.stat] ?? ''; return ''; }
