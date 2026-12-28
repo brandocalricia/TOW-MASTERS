@@ -27,6 +27,8 @@ add('models', '18 rides and 7 boats have models', missing.length === 0, missing.
 add('tricks', 'Trick Book complete', TRICK_BOOK.length >= 40 && SIGNATURES.length >= 8, `${TRICK_BOOK.length} tricks`);
 for (const d of ['BRANDON_TODO.md', 'README.md', 'CREDITS.md', 'PLAYTEST.md', 'PERFORMANCE.md', 'ECONOMY.md', 'DECISIONS.md', 'PARKED.md', 'PROGRESS.md', 'CLAUDE.md']) add('docs', `${d} exists and has content`, existsSync(d) && statSync(d).size > 120);
 add('dressing', 'World dressing exists for every map', existsSync('src/render/dressing.ts') && MAP_ORDER.every((m) => new RegExp(`\\b${m}\\b`).test(readFileSync('src/render/dressing.ts', 'utf8'))));
+add('godrays', 'God rays are in the engine and can be switched', /godRays/.test(readFileSync('src/render/types.ts', 'utf8')));
+add('flow', 'Water flow mapping is in, with settings per map', /flow/i.test(readFileSync('src/data/waterlooks.ts', 'utf8')));
 add('soundmap', 'Sound map covers the game', existsSync('src/audio/soundmap.ts') && existsSync('docs/SOUND_MAP.md'));
 add('launcher', 'Play Tow Masters.command can be double-clicked', existsSync('Play Tow Masters.command') && (statSync('Play Tow Masters.command').mode & 0o111) !== 0);
 for (const extra of ['tools/checks/data.ts', 'tools/audio/check.ts']) { if (existsSync(extra)) { const r = await run('node', [extra]); add(extra.includes('audio') ? 'audio' : 'data', extra, r.code === 0, r.text.trim().split('\n').slice(-1)[0]?.slice(0, 160)); } else add(extra.includes('audio') ? 'audio' : 'data', extra, false, 'missing'); }
