@@ -7,7 +7,6 @@ def ramp(size, var):
     def paint(co):
         t = co.y / L + .5; worn = fbm(co, 2.3, 4, var) + fbm(co, 11, 2, 5) * .5
         if t > .93 and worn > -.42: return ((.74, .72, .66) if int((co.x + W / 2) / (W / 8)) % 2 else (.62, .06, .03),)
-        if .16 < t < .86 and abs(co.x) < W * .33 and (t * L - abs(co.x) * .9) % 2.05 < .42 and worn > -.3: return ((.85, .33, .04),)  # arrows up the ramp
         return (None,)
     for i in range(n):  # running boards, butt-jointed over a cross beam
         x = -W / 2 + (i + .5) * pw; j = R.choice((-.18, 0, .16)) * L
@@ -17,6 +16,7 @@ def ramp(size, var):
             m.add(bend(bm, L, h), 'wood', tuple(c * g for c in tone), paint=paint)
         for y in (-L * .46, j - .06, j + .06, L * .47):
             for q in (-.07, .07): m.add(cyl(.008, .006, 6, 0), 'steel', (.12, .1, .09), at=(x + q, y, rampz(y, L, h) - .003))
+    chevrons(m, L, W, h, 'wood', (.85, .3, .03), rough=1.1)
     ys = [L * k for k in (-.36, -.18, 0, .18, .34, .485)]
     for y in ys: m.add(plank(.1, W + .16, .15, .01, 4), 'wood', DARK, m=T(0, y, rampz(y, L, h) - .125) @ Rot(z=pi / 2))
     for sx in (-1, 1):

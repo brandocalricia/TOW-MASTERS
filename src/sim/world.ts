@@ -11,6 +11,8 @@ export interface Feature {
   /** sideways metres per metre of boat travel (movers only) */
   rate: number;
   variant: number; spot: string; done: boolean;
+  /** taken out of play by an event; the picture sinks away */
+  hidden?: boolean;
 }
 
 /** How far behind the boat the rider usually is. Movers are timed around this. */

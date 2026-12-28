@@ -7,6 +7,7 @@ import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
 import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
 import { World, type Feature, type PowerId, intensity } from './world.ts';
+import { Monster } from './monster.ts';
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
@@ -32,7 +33,8 @@ export type SimEvent =
   | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
   | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
-  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string };
+  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
+  | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
 
 export interface SimOptions {
@@ -66,6 +68,9 @@ export class Sim {
   private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
   private ls: WaveSample = { y: 0, sx: 0, sd: 0 };
   private predicted = 1;
+  /** The sea monster, once summoned. */
+  monster: Monster | null = null;
+  summon() { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(this.world.seed + Math.floor(this.bd)); }
 
   constructor(o: SimOptions) {
     this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;
@@ -146,6 +151,7 @@ export class Sim {
     if (this.mode !== 'fall') { this.place(); this.collide(); }
     this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
     const f = this.world.ensure(this.bd); for (const x of f) this.fresh.push(x);
+    if (this.monster) this.monster.step(this);
   }
 
   private stepBoat(dt: number) {

@@ -65,7 +65,7 @@ export class Props implements RenderModule {
   }
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
-      if (f.skin === 'monster') continue;
+      if (f.skin === 'monster' || f.hidden) continue;
       if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; if (TURNED.has(f.skin)) i.yaw += f.skin === 'log' || f.skin === 'canoe' ? Math.sin(f.variant * 3.1) * 0.7 : f.variant * 1.7; else if (f.skin === 'duck') i.yaw += f.rate > 0 ? Math.PI / 2 : -Math.PI / 2; } }
       else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) i.mark = 2; }
       else if (f.kind === 'rail') {
@@ -85,6 +85,7 @@ export class Props implements RenderModule {
       const i = this.items[k], f = i.f!, dd = -i.z - rd;
       if (dd < -40) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; }
       let x = i.x, y = i.y, sc = 1; if (f.rate) x += -f.rate * (f.d + RIDER_LAG - bd);
+      if (f.hidden) { i.gone = i.gone < 0 ? 0 : i.gone + v.dt; if (i.gone > 3) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; } y -= i.gone * i.gone * 1.2; }
       const near = dd < NEAR;
       if (i.kind === K.solid) {
         if (i.tilt && (dd < 150 || !i.seen || ((this.frame + k) & 7) === 0)) {
@@ -95,7 +96,7 @@ export class Props implements RenderModule {
         if (f.skin === 'spout') i.ph = i.roll = 0;
         e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + (f.rate ? t * 0.06 * Math.sign(f.rate) * (f.skin === 'duck' ? 0 : 1) : 0), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
-        if (f.done) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
+        if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
         y += i.pitch + Math.sin(t * 2.2 + i.z * 0.35) * 0.07; e.set(0, i.yaw + t * (i.kind === K.coin ? 2.8 : 1.5) + i.z * 0.22, 0);
         if (i.kind !== K.coin) this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
