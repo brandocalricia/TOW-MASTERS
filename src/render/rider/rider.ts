@@ -11,6 +11,7 @@ import { BOARD_GRAPHICS } from '../rides.ts';
 import { buildRider, type RiderParts } from './create.ts';
 import { Animator, type AnimState } from './pose.ts';
 import { Flyer, Ragdoll, fallStart } from './ragdoll.ts';
+import { Bumpers } from './bumpers.ts';
 import { Boots, hasBoots } from './boots.ts';
 import { FarSwap, lensDistance } from './far.ts';
 import { Rig } from './rig.ts';
@@ -63,7 +64,7 @@ export class Rope {
 }
 
 export class Rider implements RenderModule {
-  parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
+  parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private bumpers = new Bumpers(); private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
   private st!: AnimState; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private s = new THREE.Vector3(1, 1, 1); private hq = new THREE.Quaternion(); private look: RiderLook; private seed = 1; private shift = 0; private extra: ((v: View, r: Rider) => void) | null = null;
   /** World position of the body, also during a wipeout. The camera and the driver can follow it. */ readonly where = new THREE.Vector3();
   private swap: FarSwap | null = null; private boots: Boots | null = null;
@@ -84,7 +85,7 @@ export class Rider implements RenderModule {
     if (e.t === 'near' || e.t === 'saved') this.anim.landed(true, false); if (e.t === 'item' || e.t === 'secret') this.anim.celebrate(1.3); if (e.t === 'fall') this.fall(ctx, e.why); if (e.t === 'respawn') { this.getUp(); this.anim.getUp(); }
   }
   private fall(ctx: Ctx, why: string) {
-    const f = ctx.sim.fallV, sd = (this.seed * 7919 + Math.floor(ctx.sim.distance * 13)) >>> 0, r = (k: number) => ((Math.imul(sd ^ (k * 0x9e3779b1), 0x85ebca6b) >>> 8) & 0xffff) / 65535; this.falling = true; this.boots?.wear(false); this.wet = 1; fallStart(sd, why, ctx.sim, this.a, this.b, this.cause);
+    const f = ctx.sim.fallV, sd = (this.seed * 7919 + Math.floor(ctx.sim.distance * 13)) >>> 0, r = (k: number) => ((Math.imul(sd ^ (k * 0x9e3779b1), 0x85ebca6b) >>> 8) & 0xffff) / 65535; this.falling = true; this.bumpers.gather(ctx.sim); this.doll.bump = this.fly.bump = this.bumpers; this.boots?.wear(false); this.wet = 1; fallStart(sd, why, ctx.sim, this.a, this.b, this.cause);
     this.doll.start(this.rig, this.parts.group, this.a, this.b, sd, this.look.wipeout, this.cause); this.board.matrix.decompose(this.c, this.q, this.s); this.b.copy(this.a).multiplyScalar(0.8); this.b.x += (r(5) - 0.5) * 7; this.b.y += 2.4 + r(6) * 2.5; if (!this.ride.userData.displayOnly) this.fly.launch(this.c, this.q, this.b, this.a.set((r(7) - 0.5) * 16, (r(8) - 0.5) * 12, (r(9) - 0.5) * 16)); this.s.set(1, 1, 1);
     if (this.hat && this.parts.gear) { const g = this.parts.group, h = this.rig.id.head; this.q.copy(g.quaternion).multiply(this.rig.q[h]); this.a.set(0, 0.12, 0).applyQuaternion(this.rig.q[h]).add(this.rig.pos[h]).applyQuaternion(g.quaternion).add(g.position); this.hatFly.launch(this.a, this.q, this.c.set(f.x + (r(10) - 0.5) * 5, f.y + 4 + r(11) * 3, -f.d * 0.55), this.b.set((r(12) - 0.5) * 20, (r(13) - 0.5) * 14, (r(14) - 0.5) * 20)); this.parts.gear.visible = false; }
   }

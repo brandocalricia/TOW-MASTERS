@@ -1,5 +1,6 @@
 import { mulberry32, hash2, clamp, smoothstep, type Rng } from '../core/rng.ts';
 import type { MapDef, SolidSkin } from '../data/maps.ts';
+import { sizeSolid } from './solid.ts';
 
 export type FeatureKind = 'ramp' | 'rail' | 'solid' | 'coin' | 'power' | 'item' | 'secret' | 'show';
 export type PowerId = 'magnet' | 'boost' | 'slowmo' | 'shield';
@@ -13,12 +14,18 @@ export interface Feature {
   variant: number; spot: string; done: boolean;
   /** taken out of play by an event; the picture sinks away */
   hidden?: boolean;
+  /** solids: outline of the drawn model at nine heights (sim/solid.ts); null for a plain cylinder */
+  shape?: readonly number[] | null;
+  /** solids: closest the rider has come */
+  gap?: number;
 }
 
 /** How far behind the boat the rider usually is. Movers are timed around this. */
 export const RIDER_LAG = 20;
 export const CHUNK = 100;
 export const REACH = 14;
+/** Half the beam of the widest boat. */
+const HULL = 2.1;
 
 export const SOLID_SHAPE: Record<SolidSkin, { r: number; h: number }> = {
   buoy: { r: 0.55, h: 1.5 }, log: { r: 1.1, h: 0.5 }, rock: { r: 1.5, h: 1.3 }, dock: { r: 1.6, h: 1.0 }, canoe: { r: 1.3, h: 0.8 },
@@ -76,8 +83,9 @@ export class World {
     let pick = r() * total, skin: SolidSkin = this.map.solids[0][0];
     for (const s of this.map.solids) { pick -= s[1]; if (pick <= 0) { skin = s[0]; break; } }
     const sh = SOLID_SHAPE[skin];
-    const edge = 2.7 + sh.r; // never on the boat's own line
-    return this.f('solid', skin, d, Math.abs(u) < edge ? edge * (u < 0 ? -1 : 1) : u, { r: sh.r, h: sh.h });
+    const f = sizeSolid(this.map.id, this.f('solid', skin, d, u, { r: sh.r, h: sh.h })), edge = 2.7 + f.r; // never on the boat's own line
+    if (Math.abs(u) < edge) f.u = edge * (u < 0 ? -1 : 1);
+    return f;
   }
   private coins(out: Feature[], d: number, u0: number, u1: number, n: number, y = 0, arc = 0) {
     for (let i = 0; i < n; i++) {
@@ -147,7 +155,9 @@ export class World {
           const dir = i ? -s : s;
           // position when the rider arrives; while the boat passes it is still well outside the hull
           const arrive = dir * r() * 1.2;
-          out.push(this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r() * 0.05), variant: 1000 + i }));
+          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r() * 0.05), variant: 1000 + i })));
+          // quick enough to have cleared the widest hull before its stern has gone by
+          { const m = out[out.length - 1]; m.rate = dir * Math.max(Math.abs(m.rate), (Math.abs(arrive) + m.r + HULL + 0.2) / (RIDER_LAG - 3.2 - m.r)); }
         }
         this.coins(out, d + 12, -s * 5, -s * 8, 5);
       } else { // scatter
@@ -163,16 +173,19 @@ export class World {
       out.push(this.f('secret', this.map.areas[a], d0 + 74, sg * 13.4, { y: 1.2, r: 1.5, variant: a }));
       if (danger) out.push(this.solid(r, d0 + 60, sg * 9.4));
     }
-    // Clear solids that overlap ramps, rails or their landings.
-    const keep = out.filter((o) => {
-      if (o.kind !== 'solid') return true;
-      for (const p of out) {
-        if (p.kind === 'ramp' && Math.abs(o.u - p.u) < p.w / 2 + o.r + 1.4 && o.d > p.d - 12 && o.d < p.d + 34) return false;
-        if (p.kind === 'rail' && Math.abs(o.u - p.u) < o.r + 2 && Math.abs(o.d - p.d) < p.len / 2 + 14) return false;
-        if (p.kind === 'secret' && Math.abs(o.u - p.u) < o.r + 1.6 && Math.abs(o.d - p.d) < 8) return false;
-      }
-      return true;
-    });
+    // Clear solids that overlap ramps, rails, their landings, each other or a drifting thing's way, also those of the stretch before.
+    const near = this.features.filter((p) => p.d + p.len / 2 > d0 - 50 && p.kind !== 'coin'), keep: Feature[] = [];
+    const clash = (o: Feature, p: Feature) => {
+      const long = (o.len + p.len) / 2, dd = Math.abs(o.d - p.d);
+      if (p.kind === 'ramp') return o.rate ? dd < long + 1 : Math.abs(o.u - p.u) < p.w / 2 + o.r + 1.4 && o.d > p.d - 12 && o.d < p.d + 34;
+      if (p.kind === 'rail') return o.rate ? dd < long + 1 : Math.abs(o.u - p.u) < o.r + 2 && o.d > p.d - p.len / 2 - 14 && o.d < p.d + p.len / 2 + 25 + o.len / 2;
+      if (p.kind === 'secret') return Math.abs(o.u - p.u) < o.r + 1.6 && dd < 8;
+      return p.kind === 'solid' && dd < long + 0.4 && (!!p.rate || !!o.rate || Math.abs(o.u - p.u) < o.r + p.r + 0.3);
+    };
+    for (const o of out) {
+      if (o.kind === 'solid') { let bad = false; for (const p of near) if (clash(o, p)) { bad = true; break; } if (!bad) for (const p of out) { if (p === o) continue; if (p.kind === 'solid' && !p.rate && !keep.includes(p)) continue; if (p.kind === 'solid' && p.rate && o.rate) continue; if (clash(o, p) && !(o.rate && p.kind === 'solid')) { bad = true; break; } } if (bad) continue; }
+      keep.push(o);
+    }
     return keep.sort((a, b) => a.d - b.d);
   }
 
@@ -200,7 +213,7 @@ export class World {
         this.reach = nx;
       }
       for (const s of solids) {
-        if (s.done || Math.abs(s.d - d) > s.r + 1.2) continue;
+        if (s.done || Math.abs(s.d - d) > s.len / 2 + 1.2) continue;
         const test = this.reach.slice();
         let left = 0;
         for (let i = 0; i < n; i++) { if (Math.abs(i - REACH - s.u) < s.r + 0.8) test[i] = 0; left += test[i]; }
@@ -225,7 +238,7 @@ export function pathExists(features: readonly Feature[], from: number, to: numbe
       for (let i = 0; i < n; i++) if (reach[i]) { if (i) nx[i - 1] = 1; if (i < n - 1) nx[i + 1] = 1; }
       reach = nx;
     }
-    for (const s of solids) if (Math.abs(s.d - d) < s.r + 0.4) for (let i = 0; i < n; i++) if (Math.abs(i / 2 - REACH - s.u) < s.r + 0.4) reach[i] = 0;
+    for (const s of solids) if (Math.abs(s.d - d) < s.len / 2 + 0.4) for (let i = 0; i < n; i++) if (Math.abs(i / 2 - REACH - s.u) < s.r + 0.4) reach[i] = 0;
     if (!reach.includes(1)) return false;
   }
   return true;
