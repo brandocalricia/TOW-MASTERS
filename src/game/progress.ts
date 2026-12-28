@@ -40,21 +40,22 @@ export const MAP_PRIZE: Record<MapId, string> = { pine: 'checkshorts', coral: 'c
 export const FEATS: Feat[] = [
   feat('driver', 'randy', 'Randy', 'He only drives for people who finish what they start.', (s) => s.goals.length, 4),
   feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 12),
-  feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 600),
+  feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 330),
   feat('ride', 'bathtub', 'Royal Bathtub', 'Every corner of every map hides a place to soak.', (s) => s.areas.length, 14),
   feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('saucer') ? 1 : 0), 1),
   feat('boat', 'duckboat', 'Sir Quacksalot', 'Outlast the biggest thing in the water.', (s) => (s.seen.includes('leviathan') ? 1 : 0), 1),
   feat('outfit', 'secret_yeti', 'Yeti Suit', 'Footprints on the fjord. Big ones.', (s) => goalsDone(s, 'glacier'), 7),
   feat('outfit', 'secret_diver', 'Old Diving Suit', 'Somebody is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
-  feat('outfit', 'secret_skeleton', 'Skeleton Suit', 'It only comes out after dark, and it stays out late.', (s) => Math.floor(s.totals.night / 60), 400),
+  feat('outfit', 'secret_skeleton', 'Skeleton Suit', 'It only comes out after dark, and it stays out late.', (s) => Math.floor(s.totals.night / 60), 260),
+  feat('outfit', 'astronaut', outfit('astronaut')!.name, outfit('astronaut')!.earn!, (s) => Math.floor(s.totals.night / 60), 320),
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
-  ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
+  ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.cosmetics.includes(id); }
 function give(s: Save, kind: Feat['kind'], id: string) { if (kind === 'ride') s.rides.push(id as RideId); else if (kind === 'boat') s.boats[id as BoatId] = newLevels(); else if (kind === 'driver') s.drivers.push(id as DriverId); else own(s, id); }
 /** A costume brings its pieces. */
-function own(s: Save, id: string) { for (const x of [id, ...comesWith(id)]) if (!s.cosmetics.includes(x)) s.cosmetics.push(x); }
+function own(s: Save, id: string, bought = false) { for (const x of [id, ...comesWith(id)]) if (!s.cosmetics.includes(x)) { s.cosmetics.push(x); if (x !== id || !bought) s.fresh.push(x); } }
 export function claimFeats(s: Save): Unlock[] {
   const out: Unlock[] = [];
   for (const f of FEATS) if (!owns(s, f.kind, f.id) && f.done(s)) { give(s, f.kind, f.id); out.push({ kind: f.kind, id: f.id, name: f.name, why: f.hint }); }
@@ -70,7 +71,7 @@ export function buy(s: Save, o: Pick<Offer, 'kind' | 'id' | 'stat' | 'boat'>): B
   if (o.kind === 'ride') { const r = RIDES.find((x) => x.id === o.id); if (!r || r.secret) return 'locked'; if (s.rides.includes(r.id)) return 'owned'; if (!pay(s, r.price)) return 'poor'; s.rides.push(r.id); return 'ok'; }
   if (o.kind === 'boat') { const b = BOATS.find((x) => x.id === o.id); if (!b || b.secret) return 'locked'; if (s.boats[b.id]) return 'owned'; if (!pay(s, b.price)) return 'poor'; s.boats[b.id] = newLevels(); return 'ok'; }
   if (o.kind === 'upgrade') { const b = BOATS.find((x) => x.id === o.boat), l = b && s.boats[b.id]; if (!b || !l || !o.stat) return 'locked'; if (l[o.stat] >= MAX_LEVEL) return 'owned'; if (!pay(s, upgradePrice(b.upCost, l[o.stat] + 1))) return 'poor'; l[o.stat]++; return 'ok'; }
-  const i = shopItem(o.id); if (!i || !forSale(i)) return 'locked'; if (s.cosmetics.includes(i.id)) return 'owned'; if (!pay(s, i.price)) return 'poor'; own(s, i.id); return 'ok';
+  const i = shopItem(o.id); if (!i || !forSale(i)) return 'locked'; if (s.cosmetics.includes(i.id)) return 'owned'; if (!pay(s, i.price)) return 'poor'; own(s, i.id, true); return 'ok';
 }
 export function offers(s: Save): Offer[] {
   const out: Offer[] = [];

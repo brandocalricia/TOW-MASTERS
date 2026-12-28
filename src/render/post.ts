@@ -42,6 +42,9 @@ const lensDrops = Fn(([at, aspect, wet]: N[]) => {
   return out;
 });
 
+/** One for the whole game. A new one per map or preset has new numbers, which reorders the uniforms of every material and makes the browser build all of them again. */
+let shared: N = null; const motion = (): N => (shared ??= new (MotionNode as N)());
+
 export class Post {
   pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
@@ -64,7 +67,7 @@ export class Post {
   }
   build(ctx: Ctx, q: Quality, sky: Sky) {
     this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.rays?.dispose(); this.rays = null; this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
-    const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: new (MotionNode as N)() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
+    const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: motion() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
     p.setResolutionScale(q.scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
     let shade: N = float(1);

@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { RiderLook, SlotId, Worn } from '../../data/look.ts';
 import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
-import { A, IRIS, TEETH, bakeAtlas, paintKey, clothUV, plainUV, type Atlas, type Stamp } from './atlas.ts';
+import { A, IRIS, TEETH, bakeAtlas, breathe, paintKey, clothUV, plainUV, type Atlas, type Stamp } from './atlas.ts';
 import { shellsFor } from './cloth.ts';
 import type { Shell } from './garments.ts';
 import { bodyFur, buildHair, hairTexture, pressHair } from './hair.ts';
@@ -27,18 +27,18 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const m = old?.m ?? new Mesher(base), hidden = new Uint8Array(base.nv), costume = !!worn.full || !!old?.gm.bone.some((q) => q !== id.head) /* sits on the exact trunk */, stamps: Stamp[] = old && !costume ? old.ctx.stamps : []; const gm = old && !costume ? old.gm : new Mesher(base), mr: number[] = old && !costume ? old.mr : [];
   const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null, worn, pins: [], lift: (x, y, z) => { let h = 0; for (const q of trunk) { const f = q.field(x, y, z, -1); if (f > 0) h = Math.max(h + 0.004, typeof q.off === 'number' ? q.off : q.off(x, y, z, -1, f)); } return h * 10; } };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
-  if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) await put(ctx, w); /* hoods first: collars and chains go around them */
+  if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) { await breathe(); await put(ctx, w); } /* hoods first: collars and chains go around them */
   const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
-  if (!old) skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
+  await breathe(); if (!old) await skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id, opt.run || opt.lod ? 8 : 13); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
-  const pos = m.positions(s); const high = relax(m, pos, s); for (const [i, d] of ctx.pins!) { let h = 0; for (let t = 0; t < 3; t++) h += high[gm.b[i * 3 + t]] * gm.w[i * 3 + t]; gm.off[i] = d + h; } await breathe();
+  const pos = m.positions(s); const high = await relax(m, pos, s); for (const [i, d] of ctx.pins!) { let h = 0; for (let t = 0; t < 3; t++) h += high[gm.b[i * 3 + t]] * gm.w[i * 3 + t]; gm.off[i] = d + h; } await breathe();
   const geo = m.geometry(s, pos, true);
-  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
+  await breathe(); const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
   if (!keepHair && ctx.fur) { // clothes on top lie on bare cloth, not on fur
     const F = ctx.fur, over = (from: SlotId[]) => shells.filter((_, i) => from.includes(slots[i])), up = over(['vest', 'gloves']), low = [...(F.top ? [] : over(['top'])), ...over(['vest', 'feet'])], cut = ctx.cuff ?? -9, on = (q: Shell[], x: number, y: number, z: number, arm: number) => q.every((sh) => sh.field(x, y, z, arm) < -0.1);
     bodyFur(base, hm, { ...F, head: id.head, on: (x, y, z, arm) => (arm >= 0 || y > 1.25 ? !!F.top && on(up, x, y, z, arm) : !!F.legs && y > cut && on(low, x, y, z, arm)) }, opt.run);
   }
-  const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
+  await breathe(); const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
   const atlas = old && opt.reuse ? opt.reuse.atlas : await atlasP; // a new skin colour arrives in the same pictures a moment later
   // skeleton: every rest rotation is the identity, so bones are just positions
@@ -53,8 +53,6 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed && gm.bone.every((b) => b === id.head), swings: { tail: !!ctx.dyn, cape: !!ctx.cape }, cache: { m, gm, hm, mr, ctx, n0, i0, wear, head, skin }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
-/** Lets a frame through between the heavy steps. */
-const breathe = () => new Promise<void>((f) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); f(); }; c.port2.postMessage(0); });
 /** Clothes make room for each other: a garment is pressed flat where the next one closes over it, and trouser legs go inside tall footwear. */
 function fitOver(shells: Shell[], slots: SlotId[], cuff = -9): Shell[] {
   const of = (sh: Shell, x: number, y: number, z: number, arm: number, f: number) => (typeof sh.off === 'number' ? sh.off : sh.off(x, y, z, arm, f));
@@ -64,7 +62,7 @@ function fitOver(shells: Shell[], slots: SlotId[], cuff = -9): Shell[] {
   });
 }
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
-function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3) {
+async function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3): Promise<void> {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
   const cuff = ctx.cuff ?? -9, deep = shells.map((sh) => (sh.hide ?? 0.12) + (sh.layer === 1 ? 0.42 : 0.32)), waist = (i: number) => v[i * 3 + 1] > -0.4 && v[i * 3 + 1] < 1.9, pit = (i: number) => armT[i] < 0.4 && Math.abs(v[i * 3]) > 0.4 && v[i * 3 + 1] > 4 && v[i * 3 + 1] < 6.4, // where the body folds in a crouch, and with the arms up: less cloth and skin stays under the top there
     least = (j: number, i: number) => (cuff > -7.3 && armT[i] < 0 && v[i * 3 + 1] < cuff + 1.5 ? 0.02 /* tucked into a boot */ : pit(i) ? (shells[j].layer === 1 || (shells[j].hide ?? 0.12) < 0.2 ? 0.02 : 0.06) : j > 0 && waist(i) ? 0.45 : 9), gone = (j: number, i: number) => F[j][i] > Math.min(deep[j], least(j, i)), // (big triangles there go as soon as one corner is that deep and the others are covered)
@@ -75,7 +73,8 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const a = rv[ix[t]], c = rv[ix[t + 1]], d = rv[ix[t + 2]]; if (hidden[a] && hidden[c] && hidden[d]) continue;
     if ((under(a) && under(c) && under(d)) || (a < NBODY && shells.some((_, j) => lost(j, a, c, d)))) continue; m.tri(vert(ix[t]), vert(ix[t + 1]), vert(ix[t + 2]));
   }
-  shells.forEach((sh, k) => {
+  for (const [k, sh] of shells.entries()) {
+    await breathe();
     const f = F[k], span = sh.smooth >= 20 || Math.min(sh.field(0, 0, -0.9, -1), sh.field(0.9, -1.4, -0.5, -1)) > 0 /* covers the seat and both legs */, start = m.n, rim: [number, number][] = [], welds = new Map<string, number>();
     // Local vertices: any point of a base triangle, so edges can be refined where the garment's line crosses.
     interface LV { a: number; b: number; c: number; wa: number; wb: number; wc: number; u: number; v: number; x: number; y: number; z: number; arm: number; f: number; out: number }
@@ -102,7 +101,7 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const end = m.n, copy = new Map<number, number>(), dup = (i: number) => { let q = copy.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], m.off[i], 0, 0, 0, 0, -1, 0); copy.set(m.weld[i], q); m.rim.set(q, [i, 0]); } return q; };
     for (const [p, q] of rim) { const a = dup(p), c = dup(q), d = inn(p), e = inn(q); m.tri(a, e, c); m.tri(a, d, e); }
     m.smooth.push({ start, end, stiff: sh.stiff, thick: (typeof sh.off === 'number' ? sh.off : sh.off(0.8, 3.8, 1.3, -1, 1)) > 0.0095, span, slim: sh.layer !== 1 && over.some((j) => shells[j].layer === 1), edge: EDGE, it: sh.smooth, min: sh.free ? -1 : Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) + (sh.layer ? 0.0045 : 0) });
-  });
+  }
   void ctx;
 }
 const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -130,11 +129,11 @@ function over(m: Mesher, pos: Float32Array, ids: number[], start: number, end: n
   for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; if (!here(a) || !here(b) || !here(c)) continue; for (let u = 0; u <= 4; u++) for (let w = 0; w <= 4 - u; w++) { const p = u / 4, q = w / 4, o = 1 - p - q, at = (k: number) => pos[a * 3 + k] * o + pos[b * 3 + k] * p + pos[c * 3 + k] * q, x = Math.round(at(0) / C) + N / 2, y = Math.round((at(1) - y0) / C); if (x >= 0 && x < N && y >= 0 && y < N) B[y * N + x] = Math.max(B[y * N + x], at(2)); } }
 }
 /** Cloth does not follow every muscle: smooth each garment, then keep it outside the skin. */
-function relax(m: Mesher, pos: Float32Array, s: Shaped): Float32Array {
+async function relax(m: Mesher, pos: Float32Array, s: Shaped): Promise<Float32Array> {
   const high = new Float32Array(m.base.nv), GAP = 0.0035, chest = new Set(m.base.chest.map(([i]) => i)), side = m.smooth.length ? sideways(m.base, s) : high; // how far the clothes below already stand off, per skin point
   const BACK = new Float32Array(48 * 48).fill(-9); let first = true, floor = 9; for (let i = 0; i < 13380; i++) if (m.base.armT[i] < 0 && m.base.v[i * 3 + 1] > -0.7 && m.base.v[i * 3 + 1] < 2.3) floor = Math.min(floor, s.p[i * 3 + 1]);
   for (const { start, end, it, min, span, stiff, thick, slim, edge: EDGE } of m.smooth) {
-    if (!it) continue; const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
+    if (!it) continue; await breathe(); const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
     for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a); }
     const ids = [...nb.keys()], need = Float32Array.from(ids, (i) => { let h = 0, w0 = 0; for (let t = 0; t < 3; t++) { const w = m.w[i * 3 + t], q = high[m.b[i * 3 + t]]; if (w && q) { h += q * w; w0 += w; } } return h ? (h / w0 + GAP) * Math.min(1, w0 * 1.5) : 0; }), lists = ids.map((i) => [...nb.get(i)!]), next = new Float32Array(ids.length * 3), flat = Uint8Array.from(ids, (i) => { const q = m.b[i * 3], v = m.base.v; return +(!!thick && !slim && chest.has(q) || !!stiff && m.base.armT[q] < 0 && v[q * 3 + 2] > 0.55 && v[q * 3 + 1] > 2.0 && v[q * 3 + 1] < 5.2 && Math.abs(v[q * 3]) < 1.65); }), edge = new Uint8Array(ids.length); ids.forEach((i, k) => { if (EDGE.has(i)) edge[k] = 1; });
     if (need.some((x) => x > 0)) { const slot = new Map<number, number>(); ids.forEach((i, k) => slot.set(i, k)); const nl = lists.map((l) => l.map((j) => slot.get(j)!)), was = need.slice(); for (let n = 0; n < 16; n++) { const old = need.slice(); for (let k = 0; k < ids.length; k++) { let t = 0; for (const q of nl[k]) t += old[q]; need[k] = Math.max(was[k], t / (nl[k].length || 1)); } } } // no step where the cloth below ends

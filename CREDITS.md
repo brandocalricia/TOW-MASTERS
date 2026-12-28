@@ -217,6 +217,51 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 | Czas ucieka mi | Motocyklista ZDZICH | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1475180 |
 | I Don't Know | Rieg | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1445876 |
 | Earl Grey | Benjimanji | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Benjimanji/Benjimanji/01_Earl_Grey |
+| Dile Cuanto la Quiero | Igmar | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1892110 |
+| Lighter | Mighty Vinc | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1340165 |
+| Citoyens de la Terre | Zion | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/320363 |
+| Hard Work | Master See | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1220751 |
+| Hard and Stronger | Stonefacepriest | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1445394 |
+| U Drive Me Wild | Master See | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1220752 |
+| Амстердам | ACKEEMAMA | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1461532 |
+| Roots Man Town | Stonefacepriest | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1556285 |
+| Qui va te sauver | Zion | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/320358 |
+| Eyes on Babylon (Old Thief) | Stonefacepriest | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1429824 |
+| Fraude | Yeahmen | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1672626 |
+| Маленькая любовь | ACKEEMAMA | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1461541 |
+| Параллели | ACKEEMAMA | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1461534 |
+| Libertad | Yeahmen | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1672627 |
+| Stand My Ground | Master See | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1220749 |
+| Le paradis | Zion | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/320375 |
+| Todo tiene su tiempo | Janela | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1027795 |
+| Hit The St. | Barcroft45 | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1053875 |
+| Walk In Forest | DuBoLoGy | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/6_-_DuBoLoGy_-_Walk_In_Forest |
+| Overdose | The Green Tea Monkeys | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/512688 |
+| 4EVA MUSIC | Master See | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1220754 |
+| Alma de ciprés | Yeahmen | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1672623 |
+| Sangre derramada | Yeahmen | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1672624 |
+| Outro (Feat Retar et Mogan) | Caméléon | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1379376 |
+| Don't Count On Me | Melodic In Fusion | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1037779 |
+| Trobadubber Riddim | Luz | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/337995 |
+| Zero-Zero | The Green Tea Monkeys | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/512684 |
+| Soy lo que soy | Yeahmen | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1672625 |
+| Miss You Bad | Bryan Art | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1429071 |
+| Antes del quebrantamiento | Janela | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1027791 |
+| Agracejo | Janela | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1027789 |
+| Питер | ACKEEMAMA | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1461533 |
+| Dub Mirror | Mikuś | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Miku/Dub_Mirror/02_Dub_Mirror |
+| Душа поёт | Дон Кихот | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1359083 |
+| Subculture Criminals | The Green Tea Monkeys | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/512686 |
+| My Life: Rastafari | Demo Delgado | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1496468 |
+| Jah Love | Stonefacepriest | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1560899 |
+| Introduction (Feat Baboune et CBS) | Caméléon | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1379374 |
+| Lou Bouquet Dub | Luz | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/874055 |
+| So Long | Steves J. Bryan | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1418065 |
+| Have Some More Tea | Humdrm | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1349822 |
+| Dub Atao | DuBoLoGy | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/1_-_DuBoLoGy_-_Dub_Atao |
+| Chacha Dub | DuBoLoGy | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/4_-_DuBoLoGy_-_Chacha_Dub |
+| Los Muertos | El Calmaniño | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/385954 |
+| Ti Moun La Diaspora | Zion | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/320371 |
 
 ## Sound effects and ambience
 

@@ -251,7 +251,17 @@ export class Water implements RenderModule {
     else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh, this.floor); }
   }
   setQuality(q: Quality, ctx: Ctx) { ctx.quality = q; this.make(ctx); this.spray.setQuality(q, this.foam); }
-  reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; }
+  reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; this.bare = true; }
+  private bare = false;
+  /** The boat did not start here: the wake of the last seconds is already on the water when a run becomes visible. Without it the white water, and at night its glow, would grow for four seconds in view. */
+  private runUp(v: View, ctx: Ctx) {
+    this.bare = false; const r = v.rider, path = ctx.sim.path, x = r.pos.x, z = r.pos.z, d = r.d, dt = v.dt, time = G.time.value, r0 = SEA.r0.value, u = x - path.centre(d), half = ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, a = SEA.a.array, b = SEA.b.array, w = a.map((q: THREE.Vector4) => q.w); v.dt = 0.05;
+    for (let i = 130; i > 0; i--) {
+      const t = i * 0.05, back = t * v.speed; r.d = d - back; r.pos.x = path.centre(r.d) + u; r.pos.z = z + back; SEA.r0.value = r0 - back; G.time.value = time - t; for (let k = 0; k < a.length; k++) a[k].w = w[k] + b[k].z * t;
+      setFlow(this.look.flow, half, ctx.map.sea.dir, v.time - t); this.foam.update(v, ctx);
+    }
+    r.d = d; r.pos.x = x; r.pos.z = z; v.dt = dt; G.time.value = time; SEA.r0.value = r0; for (let k = 0; k < a.length; k++) a[k].w = w[k]; setFlow(this.look.flow, half, ctx.map.sea.dir, v.time);
+  }
   /** Glowing plankton tonight or not, for menus and photo mode. */
   setPlankton(v: number) { U.plankton.value = v; }
   get plankton(): number { return U.plankton.value; }
@@ -265,7 +275,7 @@ export class Water implements RenderModule {
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); MOTION.old.value.copy(this.hasLast ? MOTION.now.value : this.vp); MOTION.now.value.copy(this.vp);
     MOTION.cam.value.copy(c); if (this.hasLast) MOTION.cam.value.sub(this.lastCam); else MOTION.cam.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
     setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz);
-    U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); this.foam.update(v, ctx); this.spray.update(v, ctx);
+    U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); if (this.bare) this.runUp(v, ctx); this.foam.update(v, ctx); this.spray.update(v, ctx);
   }
   /** Leaves out the part of the grid behind the camera when no corner of the picture looks there, and sets the dark floor. */
   private sight(ctx: Ctx, l: number) {

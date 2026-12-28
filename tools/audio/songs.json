@@ -2681,5 +2681,775 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://freemusicarchive.org/music/Benjimanji/Benjimanji/01_Earl_Grey"
+ },
+ {
+  "file": "reggae/igmar-dile-cuanto-la-quiero.m4a",
+  "raw": "ia_jamendo_458286_01_1892110_Igmar_Dile_Cuanto_la_Quiero_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-458286/01-1892110-Igmar-Dile%20Cuanto%20la%20Quiero.mp3",
+  "title": "Dile Cuanto la Quiero",
+  "artist": "Igmar",
+  "year": 2021,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1892110",
+  "backup": true
+ },
+ {
+  "file": "reggae/mighty-vinc-lighter.m4a",
+  "raw": "ia_jamendo_234269_01_1340165_Mighty_Vinc_Lighter_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-234269/01-1340165-Mighty%20Vinc-Lighter.mp3",
+  "title": "Lighter",
+  "artist": "Mighty Vinc",
+  "year": 2016,
+  "mood": [
+   "funny",
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1340165",
+  "backup": true
+ },
+ {
+  "file": "reggae/zion-citoyens-de-la-terre.m4a",
+  "raw": "jd320363.mp3",
+  "url": "https://archive.org/download/jamendo-043223/02.mp3",
+  "title": "Citoyens de la Terre",
+  "artist": "Zion",
+  "album": "Mon univers",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/320363",
+  "backup": true
+ },
+ {
+  "file": "reggae/master-see-hard-work.m4a",
+  "raw": "ia_jamendo_231579_01_1220751_Master_See_HARD_WORK_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-231579/01-1220751-Master%20See-HARD%20WORK.mp3",
+  "title": "Hard Work",
+  "artist": "Master See",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1220751",
+  "backup": true
+ },
+ {
+  "file": "reggae/stonefacepriest-hard-and-stronger.m4a",
+  "raw": "ia_jamendo_308890_01_1445394_stonefacepriest_hard_and_stronger_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-308890/01-1445394-stonefacepriest-hard%20and%20stronger.mp3",
+  "title": "Hard and Stronger",
+  "artist": "Stonefacepriest",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1445394",
+  "backup": true
+ },
+ {
+  "file": "reggae/master-see-u-drive-me-wild.m4a",
+  "raw": "ia_jamendo_244428_01_1220752_Master_See_U_DRIVE_ME_WILD_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-244428/01-1220752-Master%20See-U%20DRIVE%20ME%20WILD.mp3",
+  "title": "U Drive Me Wild",
+  "artist": "Master See",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1220752",
+  "backup": true
+ },
+ {
+  "file": "reggae/ackeemama-amsterdam.m4a",
+  "raw": "ia_jamendo_169571_01_1461532_ACKEEMAMA_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-169571/01-1461532-ACKEEMAMA-_________.mp3",
+  "title": "Амстердам",
+  "artist": "ACKEEMAMA",
+  "album": "Paralleli",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1461532",
+  "backup": true
+ },
+ {
+  "file": "reggae/stonefacepriest-roots-man-town.m4a",
+  "raw": "ia_jamendo_330450_01_1556285_stonefacepriest_roots_man_town_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-330450/01-1556285-stonefacepriest-roots%20man%20town.mp3",
+  "title": "Roots Man Town",
+  "artist": "Stonefacepriest",
+  "year": 2018,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1556285",
+  "backup": true
+ },
+ {
+  "file": "reggae/zion-qui-va-te-sauver.m4a",
+  "raw": "jd320358.mp3",
+  "url": "https://archive.org/download/jamendo-043223/01.mp3",
+  "title": "Qui va te sauver",
+  "artist": "Zion",
+  "album": "Mon univers",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/320358"
+ },
+ {
+  "file": "reggae/stonefacepriest-eyes-on-babylon-old-thief.m4a",
+  "raw": "a_jamendo_295691_01_1429824_stonefacepriest_eyes_on_babylon_old_thief_stoneface_priest_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-295691/01-1429824-stonefacepriest-eyes%20on%20babylon%20_old%20thief_%20-%20stoneface%20priest.mp3",
+  "title": "Eyes on Babylon (Old Thief)",
+  "artist": "Stonefacepriest",
+  "year": 2017,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1429824"
+ },
+ {
+  "file": "reggae/yeahmen-fraude.m4a",
+  "raw": "ia_jamendo_186564_04_1672626_Yeahmen_04_Fraude_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-186564/04-1672626-Yeahmen-04.-Fraude.mp3",
+  "title": "Fraude",
+  "artist": "Yeahmen",
+  "album": "Siempre Caminando",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1672626",
+  "backup": true
+ },
+ {
+  "file": "reggae/ackeemama-malenkaya-lyubov.m4a",
+  "raw": "ia_jamendo_169572_01_1461541_ACKEEMAMA_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-169572/01-1461541-ACKEEMAMA-_________%20______.mp3",
+  "title": "Маленькая любовь",
+  "artist": "ACKEEMAMA",
+  "album": "Night Tea and All Bees Ready",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1461541"
+ },
+ {
+  "file": "reggae/ackeemama-paralleli.m4a",
+  "raw": "ia_jamendo_169571_02_1461534_ACKEEMAMA_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-169571/02-1461534-ACKEEMAMA-_________.mp3",
+  "title": "Параллели",
+  "artist": "ACKEEMAMA",
+  "album": "Paralleli",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1461534"
+ },
+ {
+  "file": "reggae/yeahmen-libertad.m4a",
+  "raw": "ia_jamendo_186564_05_1672627_Yeahmen_05_Libertad_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-186564/05-1672627-Yeahmen-05.-Libertad.mp3",
+  "title": "Libertad",
+  "artist": "Yeahmen",
+  "album": "Siempre Caminando",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1672627",
+  "backup": true
+ },
+ {
+  "file": "reggae/master-see-stand-my-ground.m4a",
+  "raw": "ia_jamendo_210603_01_1220749_Master_See_Stand_My_Ground_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-210603/01-1220749-Master%20See-Stand%20My%20Ground.mp3",
+  "title": "Stand My Ground",
+  "artist": "Master See",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1220749"
+ },
+ {
+  "file": "reggae/zion-le-paradis.m4a",
+  "raw": "jd320375.mp3",
+  "url": "https://archive.org/download/jamendo-043223/09.mp3",
+  "title": "Le paradis",
+  "artist": "Zion",
+  "album": "Mon univers",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/320375",
+  "fade": 2
+ },
+ {
+  "file": "reggae/janela-todo-tiene-su-tiempo.m4a",
+  "raw": "ia_jamendo_120862_06_1027795_janela_Todo_tiene_su_tiempo_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-120862/06-1027795-janela-Todo%20tiene%20su%20tiempo.mp3",
+  "title": "Todo tiene su tiempo",
+  "artist": "Janela",
+  "album": "Janela",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1027795"
+ },
+ {
+  "file": "reggae/barcroft45-hit-the-st.m4a",
+  "raw": "ia_jamendo_124199_01_1053875_Barcroft45_Hit_The_St_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-124199/01-1053875-Barcroft45-Hit%20The%20St..mp3",
+  "title": "Hit The St.",
+  "artist": "Barcroft45",
+  "year": 2013,
+  "mood": [
+   "funny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1053875"
+ },
+ {
+  "file": "reggae/dubology-walk-in-forest.m4a",
+  "raw": "fma54469.mp3",
+  "url": "",
+  "title": "Walk In Forest",
+  "artist": "DuBoLoGy",
+  "album": "Dub Lab",
+  "year": 2011,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/6_-_DuBoLoGy_-_Walk_In_Forest",
+  "backup": true
+ },
+ {
+  "file": "reggae/the-green-tea-monkeys-overdose.m4a",
+  "raw": "jd512688.mp3",
+  "url": "https://archive.org/download/jamendo-059979/05.mp3",
+  "title": "Overdose",
+  "artist": "The Green Tea Monkeys",
+  "album": "Euphoria/Mania",
+  "year": 2010,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/512688",
+  "fade": 2
+ },
+ {
+  "file": "reggae/master-see-4eva-music.m4a",
+  "raw": "ia_jamendo_254428_01_1220754_Master_See_4EVA_MUSIC_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-254428/01-1220754-Master%20See-4EVA%20MUSIC.mp3",
+  "title": "4EVA MUSIC",
+  "artist": "Master See",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1220754"
+ },
+ {
+  "file": "reggae/yeahmen-alma-de-cipres.m4a",
+  "raw": "ia_jamendo_186564_01_1672623_Yeahmen_01_Alma_de_cipres_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-186564/01-1672623-Yeahmen-01.-Alma-de-cipres.mp3",
+  "title": "Alma de ciprés",
+  "artist": "Yeahmen",
+  "album": "Siempre Caminando",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1672623"
+ },
+ {
+  "file": "reggae/yeahmen-sangre-derramada.m4a",
+  "raw": "ia_jamendo_186564_02_1672624_Yeahmen_02_Sangre_derramada_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-186564/02-1672624-Yeahmen-02.-Sangre-derramada.mp3",
+  "title": "Sangre derramada",
+  "artist": "Yeahmen",
+  "album": "Siempre Caminando",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1672624"
+ },
+ {
+  "file": "reggae/cameleon-outro-feat-retar-et-mogan.m4a",
+  "raw": "ia_jamendo_161991_07_1379376_Cameleon_Outro_Feat_Retar_et_Mogan_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-161991/07-1379376-Cameleon-Outro%20_Feat%20Retar%20et%20Mogan_.mp3",
+  "title": "Outro (Feat Retar et Mogan)",
+  "artist": "Caméléon",
+  "album": "On en a gros",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "sunny",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1379376"
+ },
+ {
+  "file": "reggae/melodic-in-fusion-don-t-count-on-me.m4a",
+  "raw": "ia_jamendo_122196_02_1037779_Melodic_In_Fusion_Don_t_Count_On_Me_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-122196/02-1037779-Melodic%20In%20Fusion-Don_t%20Count%20On%20Me.mp3",
+  "title": "Don't Count On Me",
+  "artist": "Melodic In Fusion",
+  "album": "Start Somewhere",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1037779",
+  "backup": true
+ },
+ {
+  "file": "reggae/luz-trobadubber-riddim.m4a",
+  "raw": "jd337995.mp3",
+  "url": "https://archive.org/download/jamendo-044767/12.mp3",
+  "title": "Trobadubber Riddim",
+  "artist": "Luz",
+  "album": "Undisciple Warrior",
+  "year": 2009,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/337995"
+ },
+ {
+  "file": "reggae/the-green-tea-monkeys-zero-zero.m4a",
+  "raw": "jd512684.mp3",
+  "url": "https://archive.org/download/jamendo-059979/02.mp3",
+  "title": "Zero-Zero",
+  "artist": "The Green Tea Monkeys",
+  "album": "Euphoria/Mania",
+  "year": 2010,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/512684"
+ },
+ {
+  "file": "reggae/yeahmen-soy-lo-que-soy.m4a",
+  "raw": "ia_jamendo_186564_03_1672625_Yeahmen_03_Soy_lo_que_soy_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-186564/03-1672625-Yeahmen-03.-Soy%20lo%20que%20soy.mp3",
+  "title": "Soy lo que soy",
+  "artist": "Yeahmen",
+  "album": "Siempre Caminando",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1672625"
+ },
+ {
+  "file": "reggae/bryan-art-miss-you-bad.m4a",
+  "raw": "ia_jamendo_271701_01_1429071_Bryan_Art_Miss_You_Bad_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-271701/01-1429071-Bryan%20Art-Miss%20You%20Bad.mp3",
+  "title": "Miss You Bad",
+  "artist": "Bryan Art",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1429071",
+  "backup": true
+ },
+ {
+  "file": "reggae/janela-antes-del-quebrantamiento.m4a",
+  "raw": "ia_jamendo_120862_02_1027791_janela_Antes_del_quebrantamiento_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-120862/02-1027791-janela-Antes%20del%20quebrantamiento.mp3",
+  "title": "Antes del quebrantamiento",
+  "artist": "Janela",
+  "album": "Janela",
+  "year": 2013,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1027791",
+  "backup": true
+ },
+ {
+  "file": "reggae/janela-agracejo.m4a",
+  "raw": "ia_jamendo_120862_01_1027789_janela_Agracejo_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-120862/01-1027789-janela-Agracejo.mp3",
+  "title": "Agracejo",
+  "artist": "Janela",
+  "album": "Janela",
+  "year": 2013,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1027789"
+ },
+ {
+  "file": "reggae/ackeemama-piter.m4a",
+  "raw": "ia_jamendo_169571_03_1461533_ACKEEMAMA_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-169571/03-1461533-ACKEEMAMA-_____.mp3",
+  "title": "Питер",
+  "artist": "ACKEEMAMA",
+  "album": "Paralleli",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1461533"
+ },
+ {
+  "file": "reggae/mikus-dub-mirror.m4a",
+  "raw": "fma141590.mp3",
+  "url": "",
+  "title": "Dub Mirror",
+  "artist": "Mikuś",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Miku/Dub_Mirror/02_Dub_Mirror"
+ },
+ {
+  "file": "reggae/don-kikhot-dusha-poyot.m4a",
+  "raw": "ia_jamendo_286955_01_1359083_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-286955/01-1359083-___%20_____-___%20_____%20-%20____%20____.mp3",
+  "title": "Душа поёт",
+  "artist": "Дон Кихот",
+  "year": 2016,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1359083"
+ },
+ {
+  "file": "reggae/the-green-tea-monkeys-subculture-criminals.m4a",
+  "raw": "jd512686.mp3",
+  "url": "https://archive.org/download/jamendo-059979/01.mp3",
+  "title": "Subculture Criminals",
+  "artist": "The Green Tea Monkeys",
+  "album": "Euphoria/Mania",
+  "year": 2010,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/512686",
+  "fade": 2
+ },
+ {
+  "file": "reggae/demo-delgado-my-life-rastafari.m4a",
+  "raw": "ia_jamendo_237519_01_1496468_Demo_Delgado_My_Life_Rastafari_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-237519/01-1496468-Demo%20Delgado-My%20Life_%20Rastafari.mp3",
+  "title": "My Life: Rastafari",
+  "artist": "Demo Delgado",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1496468",
+  "backup": true
+ },
+ {
+  "file": "reggae/stonefacepriest-jah-love.m4a",
+  "raw": "ia_jamendo_332016_01_1560899_stonefacepriest_jah_love_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-332016/01-1560899-stonefacepriest-jah%20love.mp3",
+  "title": "Jah Love",
+  "artist": "Stonefacepriest",
+  "year": 2018,
+  "mood": [
+   "fast",
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1560899"
+ },
+ {
+  "file": "reggae/cameleon-introduction-feat-baboune-et-cbs.m4a",
+  "raw": "ia_jamendo_161991_03_1379374_Cameleon_Introduction_Feat_Baboune_et_CBS_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-161991/03-1379374-Cameleon-Introduction%20_Feat%20Baboune%20et%20CBS_.mp3",
+  "title": "Introduction (Feat Baboune et CBS)",
+  "artist": "Caméléon",
+  "album": "On en a gros",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1379374"
+ },
+ {
+  "file": "reggae/luz-lou-bouquet-dub.m4a",
+  "raw": "jd874055.mp3",
+  "url": "https://archive.org/download/jamendo-102561/01.mp3",
+  "title": "Lou Bouquet Dub",
+  "artist": "Luz",
+  "year": 2011,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/874055"
+ },
+ {
+  "file": "reggae/steves-j-bryan-so-long.m4a",
+  "raw": "ia_jamendo_271574_01_1418065_Steves_J_Bryan_So_Long_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-271574/01-1418065-Steves%20J.%20Bryan-So%20Long.mp3",
+  "title": "So Long",
+  "artist": "Steves J. Bryan",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1418065"
+ },
+ {
+  "file": "reggae/humdrm-have-some-more-tea.m4a",
+  "raw": "ia_jamendo_159230_05_1349822_Humdrm_Have_Some_More_Tea_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-159230/05-1349822-Humdrm-Have%20Some%20More%20Tea.mp3",
+  "title": "Have Some More Tea",
+  "artist": "Humdrm",
+  "album": "Stop playing with my emotions",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1349822"
+ },
+ {
+  "file": "reggae/dubology-dub-atao.m4a",
+  "raw": "fma54464.mp3",
+  "url": "",
+  "title": "Dub Atao",
+  "artist": "DuBoLoGy",
+  "album": "Dub Lab",
+  "year": 2011,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/1_-_DuBoLoGy_-_Dub_Atao"
+ },
+ {
+  "file": "reggae/dubology-chacha-dub.m4a",
+  "raw": "fma54467.mp3",
+  "url": "",
+  "title": "Chacha Dub",
+  "artist": "DuBoLoGy",
+  "album": "Dub Lab",
+  "year": 2011,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/4_-_DuBoLoGy_-_Chacha_Dub"
+ },
+ {
+  "file": "reggae/el-calmanino-los-muertos.m4a",
+  "raw": "jd385954.mp3",
+  "url": "https://archive.org/download/jamendo-048771/04.mp3",
+  "title": "Los Muertos",
+  "artist": "El Calmaniño",
+  "album": "El CalmaNiños",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/385954"
+ },
+ {
+  "file": "reggae/zion-ti-moun-la-diaspora.m4a",
+  "raw": "jd320371.mp3",
+  "url": "https://archive.org/download/jamendo-043223/04.mp3",
+  "title": "Ti Moun La Diaspora",
+  "artist": "Zion",
+  "album": "Mon univers",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/320371"
  }
 ]

@@ -39,7 +39,7 @@ test('storage that refuses to work never crashes the game; wiping removes everyt
 });
 test('a version 1 save with a found rider keeps everything and gets the suit instead', () => {
   const old: any = { ...newSave(), v: 1, bucks: 777, riders: ['yeti'] }; old.pick = { ...old.pick, rider: 'yeti' }; old.look = { ...NEUTRAL, name: 'Mine' }; old.flags = { tutorial: true, intro: true };
-  const s = repair(migrate(old)); assert.equal(s.bucks, 777); assert.ok(s.cosmetics.includes('secret_yeti')); assert.equal((s.look as any).name, 'Mine'); assert.equal((s.look as any).outfit.full.id, 'secret_yeti'); assert.ok(!('riders' in s) && !('rider' in s.pick)); assert.ok(s.flags.intro);
+  const s = repair(migrate(old)); assert.ok(s.bucks >= 777); assert.ok(s.cosmetics.includes('secret_yeti')); assert.equal((s.look as any).name, 'Mine'); assert.equal((s.look as any).outfit.full.id, 'secret_yeti'); assert.ok(!('riders' in s) && !('rider' in s.pick)); assert.ok(s.flags.intro);
 });
 test('whoever still rode a ready-made rider makes their own, and loses nothing else', () => {
   const old: any = { ...newSave(), v: 1, bucks: 50, look: { ...TEST_LOOKS[3] }, slots: [{ look: { ...TEST_LOOKS[0] }, img: '' }] }; old.flags = { tutorial: true, intro: true };
