@@ -49,7 +49,7 @@ export class ReplayPlayer {
   clip: Clip; private p = 0; private clock = 0; done = false; private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private started = false; private shot = -1; private sgn: number;
   constructor(clip: Clip) { this.clip = clip; const u = clip.num[clip.takeoff * N + 9]; this.sgn = u > 0 ? -1 : 1; clip.features.forEach((f) => { if (f.kind !== 'solid') f.done = false; }); }
   /** Playback speed: quick run-in, slow at the top of the air, real time for the landing. */
-  private rate(): number { const c = this.clip, k = (this.p - c.takeoff) / Math.max(1, c.land - c.takeoff); return k < 0 ? 1 : k > 1 ? 0.75 : lerp(0.85, 0.36, Math.sin(clamp(k, 0, 1) * Math.PI) ** 0.7); }
+  private rate(): number { const c = this.clip, k = (this.p - c.takeoff) / Math.max(1, c.land - c.takeoff); return k < 0 || k > 0.8 ? 1.05 : lerp(1.05, 0.3, smoothstep(0.08, 0.3, k) * (1 - smoothstep(0.66, 0.78, k))); }
   /** Writes the recorded moment into the simulation (the run is over, so this is safe). */
   apply(s: Sim, dt: number) {
     const c = this.clip; let rate = this.rate(); const air = (c.land - c.takeoff) / HZ; if (air > 2) rate *= lerp(1, 1.7, clamp((air - 2) / 2, 0, 1));

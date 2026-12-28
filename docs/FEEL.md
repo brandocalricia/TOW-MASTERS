@@ -23,3 +23,6 @@ Camera let the rider slide to the edge of the picture on wide cuts: it now follo
 - `node tools/latency.ts`: 12 real key presses in Chrome, each visible on the very next frame (median 16 ms, worst 18 ms).
 - Average bot, starter gear, median run: Pine 169-221 s, Coral 204 s, Redrock 131 s, Neon 204 s, Glacier 100 s, Sunken 232 s, Storm 179 s. Glacier was short, so its hazards are slightly less dense now.
 - Couch, piano and bathtub scored low for their tier: slow to steer and killed by small things. Heavy rides now plough through small obstacles for points.
+
+## Camera drama
+`node tools/camprobe.ts`, 45 s per run: boat speed changes by under 1 m/s while the view goes from 62 to 78 degrees, the horizon tilts up to 6.7 degrees and the camera drops to 1 m above the water. Rider out of the picture: 0 frames. Water below a jump hidden: 0 frames.
