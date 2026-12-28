@@ -19,7 +19,7 @@ export class GodRays {
       const L = G.sunDir as N, c = dir.dot(L), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5)), phase = hg(0.7).add(hg(0.2).mul(0.35)).toVar(), j = fract(interleavedGradientNoise(screenCoordinate).add(this.roll)).toVar();
       const air = (h: N): N => G.fogDensity.mul(exp(h.max(0).div(G.fogHeight).negate())).mul(1.5).add(2.6e-5);
       // near: things that throw shadows
-      const n = 18, end = dist.min(260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar();
+      const n = 14, end = dist.min(260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar();
       If(this.has.greaterThan(0.5), () => {
         Loop(n, ({ i }: N) => {
           const f1 = float(i).add(1).div(n), t = end.mul(f1.mul(f1).mul(0.7).add(f1.mul(0.3))).toVar(), w = t.sub(prevN).toVar(), p = this.cam.add(dir.mul(prevN.add(w.mul(j)))).toVar(), s = this.toMap.mul(vec4(p, 1)).xyz.toVar(), q = vec2(s.x, s.y.oneMinus()), inside = s.x.sub(0.5).abs().max(s.y.sub(0.5).abs()).lessThan(0.495).and(s.z.lessThan(1));
@@ -29,7 +29,7 @@ export class GodRays {
       });
       out.assign(out.mul(phase)); out.divAssign(out.abs().mul(7).add(1)); // near shadows shape the air, they never black it out
       // far: walk from here to the light across the sky. Real clouds and, where they are in the picture, real outlines block it.
-      const k = 18, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();
+      const k = 14, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();
       Loop(k, ({ i }: N) => {
         const g = float(i).add(j).div(k), d = normalize(dir.add(way.mul(g.mul(0.97)))).toVar(), up = normalize(vec3(d.x, d.y.max(0.012), d.z)), gap = this.sky.clouds.dome(up).a.oneMinus().max(0).pow(0.5); // thin cloud lets some light through
         const h = this.toScreen.mul(vec4(d, 0)).toVar(), s = vec2(h.x.div(h.w).mul(0.5).add(0.5), h.y.div(h.w).mul(-0.5).add(0.5)).toVar(), inner = smoothstep(0.5, 0.42, s.x.sub(0.5).abs().max(s.y.sub(0.5).abs())).mul(h.w.greaterThan(0.01).select(1, 0));
@@ -39,7 +39,7 @@ export class GodRays {
       const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
       const fan: N = (seen.sub(mean).div(mean.add(0.22)).mul(wide).mul(0.4)).toVar();
       return vec4(out, dist.min(20000), fan, 1);
-    })(), null, null, { resolutionScale: scale * 0.4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    })(), null, null, { resolutionScale: scale * 0.3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   /** How open the sky around the light is on average, so shafts brighten and darken about evenly in any weather. */
   private usual(): N {
@@ -54,7 +54,7 @@ export class GodRays {
       const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
       sum.addAssign(vec2(s.r, s.b).mul(k)); w.addAssign(k);
     }
-    sum.divAssign(w); const broad = this.node.sample(p).level(5.2).b, fan = sum.y.sub(broad.mul(0.85)).mul(3.6).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
+    sum.divAssign(w); const broad = this.node.sample(p).level(4.8).b, fan = sum.y.sub(broad.mul(0.85)).mul(3.6).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
     // the wide glow is already in the sky: keep the shafts, drop the wash
     const add = vec3(this.light).mul(G.fogTint).mul(sum.x.add(fan)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
     const less = luminance(add.min(0).negate()).div(luminance(col).add(0.02).mul(1.3)).toVar(); // shaded air only gets darker, it keeps its colour
