@@ -88,12 +88,21 @@ export class App {
   /** Screen or graphics path differ from the last test, so its answer may be wrong now. */
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
   private govern(raw: number) {
+    if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; } if (this.want !== null) return; // already decided: the next run starts lighter
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
-    this.eased = Math.max(0, to - base); this.frame.timing = this.eased > 0; this.want = to; if (still) this.settleQuality();
+    // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
+    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 22 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
   }
   /** Puts a changed Automatic level into the picture. */
-  private settleQuality() { if (this.want === null) return; this.want = null; this.applySettings(); }
+  private async settleQuality() {
+    if (this.want === null) return; const down = this.want > this.autoRung + this.eased; this.eased = Math.max(0, this.want - this.autoRung); this.want = null; this.frame.timing = this.eased > 0; this.gov = this.eased ? this.gov : null; if (this.v.preset !== 'auto') return;
+    const l = S.loading(this, this.game.opts.map), next = () => new Promise<void>((ok) => requestAnimationFrame(() => ok())); this.ui.append(l.el); l.set(0.3, down ? 'Making the picture lighter, so it runs smoothly' : 'Your computer can do more: making the picture better'); await next(); await next(); this.applySettings();
+    // drawn behind the screen until nothing has to be built any more
+    for (let i = 0, calm = 0, t = performance.now(); i < 120 && calm < 4; i++) { this.frame.render(this.game.ctx, this.game.view); await next(); const n = performance.now(); calm = n - t < 80 ? calm + 1 : 0; t = n; l.set(Math.min(0.95, 0.3 + i * 0.05), 'Mixing the light and the colours'); } l.el.remove();
+  }
+  /** Frame time of the ride in ms, smoothed. */
+  private pace = 16.7;
   testing = false;
   /** Rides the test track on several quality levels. Always ends where the player was, also when stopped (then null). */
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
@@ -101,7 +110,7 @@ export class App {
     try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[3].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
     Object.assign(loadout, look); this.quality = ''; g.bot = null; await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; return r;
   }
-  keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
+  keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
   // ---------- screens. Never more than two deep under the main menu.
   private mount(make: Make, stage: boolean, name = '') { const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
@@ -141,7 +150,7 @@ export class App {
   }
   private async begin(kind: RunKind) {
     this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
-    this.settleQuality(); this.clear(); this.state = 'loading'; this.equip(); let o = this.options(); const g = this.game;
+    this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); this.equip(); let o = this.options(); const g = this.game;
     if (kind.trick) o = { ...o, ...DEMO_GEAR, cls: 'board', rideBonus: 1 };
     g.bot = null; g.freeCam = false; const q = JSON.stringify(qualityFrom(this.v, this.auto));
     if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); l.el.remove(); } else { await this.swapGear(o); this.frame.setHour?.(o.hour, true); }
@@ -166,7 +175,7 @@ export class App {
     if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, t.tip)); }
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
-  restart() { if (this.state === 'loading' || this.busy) return; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
+  restart() { if (this.state === 'loading' || this.busy) return; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; if (this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -210,6 +219,7 @@ export class App {
     if (e.t === 'secret') { const isNew = !this.save.areas.includes(e.area); this.hud.message(isNew ? 'Hidden place found' : 'Hidden place', e.area, 'pink'); audio.say('secret'); }
     if (e.t === 'item') this.hud.message('Found one', 'Added to your collection.');
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');
+    if (e.t === 'fall' && g.sim.monster?.phase === 'chase') this.hud.message('It got you', this.run.free ? 'It is still out there.' : 'Outlast it next time for a big reward.', 'pink');
     if (e.t === 'fall' && !g.sim.free) { this.state = 'wipeout'; this.fallT = 0; }
   }
   private facts() {
