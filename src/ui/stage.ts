@@ -46,7 +46,7 @@ class StudioWater implements RenderModule {
   update(v: View, ctx: Ctx) { const p = this.g.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array, b = this.x0, sx = 26 / 44, sz = 40 / 60, ox = Math.round(v.rider.pos.x / sx) * sx, oz = Math.round((v.rider.pos.z - 9) / sz) * sz; for (let i = 0; i < a.length; i += 3) { a[i] = b[i] + ox; a[i + 2] = b[i + 2] + oz; a[i + 1] = ctx.waterY(a[i], a[i + 2]); } p.needsUpdate = true; this.g.computeVertexNormals(); this.far.position.set(ox, -0.55, oz); this.back.position.set(v.rider.pos.x, 0, v.rider.pos.z); }
   dispose() { this.m.removeFromParent(); this.far.removeFromParent(); this.back.removeFromParent(); this.g.dispose(); }
 }
-export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | { kind: 'rider'; look: RiderLook; /** seconds of celebration when they appear */ cheer?: number } | null;
+export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels; /** paint, see BOATSKINS */ skin?: string } | { kind: 'trick'; id: string } | { kind: 'rider'; look: RiderLook; /** seconds of celebration when they appear */ cheer?: number } | null;
 export class Stage {
   active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private room = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
   private spin = 0.6; private vel = 0; private pitch = 0.2; private dist = 4; private want = 4; private target = 0.3; private ty = 0.3; private drag = false; private dispose: (() => void) | null = null; private tone: THREE.ToneMapping = THREE.NoToneMapping;
@@ -70,7 +70,7 @@ export class Stage {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
     try {
       if (w.kind === 'trick') { this.clear(); await this.showTrick(w.id, t); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
-      const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
+      const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels, w.skin);
       if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
       const k = Math.max(0.35, R / 5.4); this.light(k); if (w.kind === 'boat') { const c = b.getCenter(new THREE.Vector3()); o.g.position.x -= c.x; o.g.position.z -= c.z; }
@@ -91,7 +91,7 @@ export class Stage {
   /** Scales room and lamps to the item, so a ski and a speedboat are lit the same way. */
   private light(k: number, side = 1) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.position.z *= side; l.position.x *= side; l.intensity = this.lampI[i] * k * k; }); }
   private async ride(id: RideId, graphic: string) { const m = await mod(RIDE_FILES); if (m?.loadRide) try { const list = m.BOARD_GRAPHICS as { id: string }[] | undefined, n = Math.max(0, Number(graphic) || 0), g: THREE.Group = await m.loadRide(id, n && list ? { graphic: list[n % list.length].id } : {}); return { g, done: () => g.userData.dispose?.() }; } catch (e) { console.warn('ride model missing', id, String(e).slice(0, 120)); } return { g: greyRide(id), done() {} }; }
-  private async boat(id: BoatId, levels: Levels) { const m = await mod(BOAT_FILES); if (m?.makeBoat) try { const b = await m.makeBoat({ id, levels }); return { g: b.group as THREE.Group, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); } return { g: greyBoat(id), done() {} }; }
+  private async boat(id: BoatId, levels: Levels, skin?: string) { const m = await mod(BOAT_FILES); if (m?.makeBoat) try { const b = await m.makeBoat({ id, levels, skin }); return { g: b.group as THREE.Group, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); } return { g: greyBoat(id), done() {} }; }
   private demoKey = ''; private queue: Promise<void> = Promise.resolve();
   /** The little world for demos: made once, its rider and boat swapped when the player's choice changes. */
   private async demoGame(seed: number, look: RiderLook | null): Promise<Game> {
