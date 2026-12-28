@@ -360,7 +360,7 @@ def strut(st, mat='carbon', col='#222222', n=7, thick=.16):
 def mir(*parts): r = flat(parts); return r + [p.mirrored() for p in r]
 def ring(half):
     """Closed ring from a starboard half line, stern to bow."""
-    h = [V(p) for p in half]; o = h + [V((-p.x, p.y, p.z)) for p in reversed(h) if abs(p.x) > 1e-4]; return o
+    return [V(p) for p in half] + [V((-p[0], p[1], p[2])) for p in reversed(half)]
 def handrail(pts, r=.012, posts=None, foot=.03, mat='chrome', col='#dfe3e6', drop=None):
     q = [tube(fillet(pts, .06), r, 8, mat=mat, col=col)]
     for a in (pts[0], pts[-1]): q.append(cyl(.026, .012, 'z', .004, 12, mat=mat, col=col, at=a))
@@ -369,7 +369,7 @@ def cleat(at, yaw=0, s=1., mat='chrome', col='#dfe3e6'):
     q = tube([(0, -.1 * s, .045 * s), (0, -.04 * s, .04 * s), (0, .04 * s, .04 * s), (0, .1 * s, .045 * s)], [.007 * s, .012 * s, .012 * s, .007 * s], 8, mat=mat, col=col)
     for y in (-.032, .032): q.add(cyl(.016 * s, .04 * s, 'z', .003, 10, r2=.01 * s, mat=mat, col=col, at=(0, y * s, .02 * s)))
     return q.add(box(.04 * s, .11 * s, .006, .003, 1, mat, col)).rot(z=yaw).move(*at)
-def wheel(R=.18, col='#1a1a1a', hub='#c9ced2', spokes=3, rim='vinyl', hubmat='chrome', tilt=0, deep=.05):
+def wheel(R=.18, col='#1a1a1a', hub='#c9ced2', spokes=3, rim='plast', hubmat='chrome', tilt=0, deep=.05):
     """Steering wheel facing +z (toward the driver)."""
     q = torus(R, .015, 36, 10, mat=rim, col=col)
     for i in range(spokes):
@@ -421,6 +421,9 @@ def hull(lines, spans, n=34, transom=('gel', '#eeeeee')):
         bmesh.ops.triangulate(g.bm, faces=g.bm.faces); g.paint(*transom).boxuv(0); out.add(g)
     return out, L
 def rings(rs, paints=None, to='up', mat='gel', col='#eeeeee', cap=None, ang=30, c=None): return grid_rows(rs, True, False, mat, col, paints, to, ang, c, capb=cap or False)
+def floor(half, k=8, camber=0, mat='gel', col='#eeeeee', to='up'):
+    """Fills the area between a starboard half line and its mirror."""
+    h = [V(p) for p in half]; return grid_rows([[V((p.x * (1 - 2 * i / k), p.y, p.z + camber * (1 - (1 - 2 * i / k) ** 2) * p.x)) for p in h] for i in range(k + 1)], mat=mat, col=col, to=to)
 def between(a, b, k, crown=0):
     """k rows between two rings, raised in the middle by crown."""
     return [[p.lerp(q, i / k) + V((0, 0, crown * 4 * (i / k) * (1 - i / k))) for p, q in zip(a, b)] for i in range(k)]

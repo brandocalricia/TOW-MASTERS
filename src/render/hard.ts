@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { G } from './shared.ts';
 
 type N = any;
-export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin';
+export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin' | 'metal' | 'poly';
 
 // ---------- textures, made once at first use, shared by every model
 const lattice = (() => { const a = new Float32Array(65536); let s = 1234567; for (let i = 0; i < 65536; i++) { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; a[i] = s / 0x7fffffff; } return a; })();
@@ -62,7 +62,7 @@ export type MatSet = ((s: Surface) => THREE.Material) & { tint: THREE.Color; dis
 /** Builds materials on demand for one machine. Colours and wear are uniforms, so all machines share the same compiled shaders. */
 export function materialSet(look: Look = {}): MatSet {
   const T = hardTextures(), tintU = uniform((look.tint ?? new THREE.Color(0xff5a1f)).clone()), wearU = uniform(look.wear ?? 0.08) as N, made = new Map<Surface, THREE.Material>();
-  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
+  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, kind = (attribute('aS', 'vec4') as N).x as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
   const nm = (t: THREE.Texture, u: N, k: number) => normalMap(tx(t, u), vec2(k, k) as N) as N;
   const grime = (m: THREE.MeshStandardNodeMaterial, col: N, rough: N) => {
     let c = col, r = rough;
@@ -85,13 +85,10 @@ export function materialSet(look: Look = {}): MatSet {
   const build = (s: Surface): THREE.Material => {
     const g = tx(T.grunge, U.mul(0.8));
     switch (s) {
-      case 'gel': return paint(alb, 0.42);
-      case 'tint': return paint(alb.mul(tintU), 0.42);
+      case 'gel': return paint(alb.mul(mix(vec3(1), tintU as N, kind)), 0.42);
       case 'flake': return paint(alb.mul(tintU), 0.32, 1);
-      case 'chrome': return std(float(0.06).add(g.r.mul(g.r).mul(wearU).mul(0.7)).add(g.g.mul(0.03)), 1);
-      case 'steel': return std(float(0.27).add(tx(T.grunge, U.mul(vec2(1.2, 2.4))).a.mul(0.22)).add(g.r.mul(0.16)), 1);
-      case 'plast': { const m = std(float(0.44).add(g.r.mul(0.16)), 0); m.normalNode = nm(T.vinyl, U.mul(16), 0.14); return m; }
-      case 'rubber': return std(float(0.78).add(g.r.mul(0.15)), 0, alb.mul(g.g.mul(0.3).add(0.85)));
+      case 'metal': return std(mix(float(0.06).add(g.r.mul(g.r).mul(wearU).mul(0.7)).add(g.g.mul(0.03)), float(0.27).add(tx(T.grunge, U.mul(vec2(1.2, 2.4))).a.mul(0.22)).add(g.r.mul(0.16)), kind), 1);
+      case 'poly': { const m = std(mix(float(0.44).add(g.r.mul(0.16)), float(0.78).add(g.r.mul(0.15)), kind), 0, alb.mul(mix(float(1), g.g.mul(0.3).add(0.85), kind))); m.normalNode = nm(T.vinyl, U.mul(16), 0.14); return m; }
       case 'vinyl': { const m = std(float(0.44).add(tx(T.vinyl, U.mul(9)).a.oneMinus().mul(0.25)), 0, alb.mul(g.r.mul(0.12).add(0.94))); m.normalNode = nm(T.vinyl, U.mul(9), 0.3); return m; }
       case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); return m; }
       case 'wood': { const wu = U.mul(vec2(1.25, 2.6)), w = tx(T.wood, wu), m = std(float(0.55).sub(w.a.mul(0.15)).add(wearU.mul(0.3)), 0, alb.mul(w.a.mul(1.15).add(0.32)).mul(g.r.mul(0.4).add(0.8))); m.normalNode = nm(T.wood, wu, 0.35); return m; }
@@ -102,12 +99,13 @@ export function materialSet(look: Look = {}): MatSet {
       case 'skin': { const m = std(float(0.34).add(g.g.mul(0.2)), 0, alb.mul(g.r.mul(0.35).add(0.82))); m.normalNode = nm(T.vinyl, U.mul(5), 0.22); return m; }
       case 'rust': {
         const p = tx(T.grunge, U.mul(0.62)), q = tx(T.grunge, U.mul(2.7)), n = p.r.mul(0.62).add(q.r.mul(0.38)), lowY = look.waterline ? (smoothstep(0.02, 0.75, (positionLocal as N).y) as N).oneMinus().mul(0.16) : float(0) as N;
-        const k = smoothstep(0.5, 0.56, n.add(lowY).add(ao.oneMinus().mul(0.14)).add(wearU.mul(0.1).sub(0.1))) as N, edge = (smoothstep(0.42, 0.52, n.add(lowY)) as N).mul(k.oneMinus());
+        const k = smoothstep(0.55, 0.61, n.add(lowY).add(ao.oneMinus().mul(0.14)).add(wearU.mul(0.1).sub(0.1))) as N, edge = (smoothstep(0.46, 0.57, n.add(lowY)) as N).mul(k.oneMinus());
         const ru = mix(vec3(0.085, 0.03, 0.014), vec3(0.36, 0.125, 0.032), q.g.mul(0.75).add(p.g.mul(0.35)).clamp(0, 1)), m = std(mix(float(0.5).add(q.g.mul(0.2)), float(0.93), k), 0, mix(mix(alb.mul(q.r.mul(0.3).add(0.8)), alb.mul(vec3(0.62, 0.4, 0.25)), edge.mul(0.7)), ru, k));
         m.normalNode = normalMap(vec3(mix(float(0.5), q.g, k.mul(0.5)), mix(float(0.5), tx(T.grunge, U.mul(2.7).add(0.41)).g, k.mul(0.5)), 1) as N, vec2(0.9, 0.9) as N) as N; return m;
       }
       case 'glass': { const m = new THREE.MeshPhysicalNodeMaterial(); m.colorNode = alb.mul(0.6); m.roughnessNode = float(0.04); m.metalnessNode = float(0); m.transparent = true; m.depthWrite = false; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.opacityNode = mix(float(0.34), float(0.92), fres().pow(3)); return m; }
       case 'lens': { const m = new THREE.MeshStandardNodeMaterial(); m.colorNode = alb.mul(0.5); m.roughnessNode = float(0.18); m.emissiveNode = alb.mul(glow); return m; }
+      default: return build(GROUP[s]![0]);
       case 'graphic': { const m = new THREE.MeshPhysicalNodeMaterial(); grime(m, (look.graphic ? tx(look.graphic, U).rgb : vec3(0.5) as N).mul(alb), float(0.4)); m.clearcoatNode = float(1); m.clearcoatRoughnessNode = float(0.05).add(tx(T.grunge, U.mul(3)).a.mul(0.15)) as N; return m; }
     }
   };
@@ -116,15 +114,18 @@ export function materialSet(look: Look = {}): MatSet {
 }
 
 // ---------- models
+/** Close relatives share one draw: [material, value of the per-vertex switch aS]. */
+const GROUP: Partial<Record<Surface, [Surface, number]>> = { gel: ['gel', 0], tint: ['gel', 1], chrome: ['metal', 0], steel: ['metal', 1], plast: ['poly', 0], rubber: ['poly', 1] };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map<string, Promise<THREE.Group>>();
 /** `boats/skiff`, `rides/couch`: raw nodes from public/models, fetched once. */
 export function loadKit(path: string): Promise<THREE.Group> {
   let p = files.get(path); if (!p) { p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`).then((g) => g.scene as unknown as THREE.Group); p.catch(() => files.delete(path)); files.set(path, p); } return p;
 }
 const MOVING = /^(prop|wheel|tail|jaw|key|spin|sway|fin)\d*/;
+function kindOf(g: THREE.BufferGeometry, k: Surface): Surface { const e = GROUP[k]; if (!e) return k; if (!g.attributes.aS) g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(e[1] * 255), 4, true)); return e[0]; }
 export interface Assembly { group: THREE.Group; node(name: string): THREE.Object3D | undefined; dispose(): void }
 /** Picks the wanted nodes, bakes them together by surface, keeps moving parts and marker empties as their own objects. */
-export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) => boolean = () => true, place?: (name: string, m: THREE.Matrix4) => void): Assembly {
+export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) => boolean = () => true, place?: (name: string, m: THREE.Matrix4) => void, alias?: (surface: string) => string | undefined): Assembly {
   const group = new THREE.Group(), named = new Map<string, THREE.Object3D>(), pile = new Map<string, THREE.BufferGeometry[]>(), geos: THREE.BufferGeometry[] = [], mtx = new THREE.Matrix4();
   const mesh = (g: THREE.BufferGeometry, k: string) => { const m = new THREE.Mesh(g, mats(k as Surface)); m.name = k; m.castShadow = k !== 'glass'; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 5; return m; };
   src.updateMatrixWorld(true);
@@ -134,8 +135,9 @@ export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) =>
     mtx.copy(o.matrix); place?.(o.name, mtx);
     if (!parts.length || MOVING.test(o.name)) {
       const h = new THREE.Object3D(); h.name = o.name; h.userData = { ...o.userData }; mtx.decompose(h.position, h.quaternion, h.scale); group.add(h); named.set(o.name, h);
-      for (const p of parts) h.add(mesh(p.geometry, (p.material as THREE.Material).name));
-    } else for (const p of parts) { const k = (p.material as THREE.Material).name, g = p.geometry.clone().applyMatrix4(mtx); if (!pile.has(k)) pile.set(k, []); pile.get(k)!.push(g); }
+      const own = new Map<string, THREE.BufferGeometry[]>(); for (const p of parts) { const k = kindOf(p.geometry, (p.material as THREE.Material).name as Surface); if (!own.has(k)) own.set(k, []); own.get(k)!.push(p.geometry); }
+      for (const [k, l] of own) { const g = l.length > 1 ? mergeGeometries(l)! : l[0]; if (l.length > 1) geos.push(g); h.add(mesh(g, k)); }
+    } else for (const p of parts) { const k = alias?.((p.material as THREE.Material).name) ?? kindOf(p.geometry, (p.material as THREE.Material).name as Surface), g = p.geometry.clone().applyMatrix4(mtx); if (!pile.has(k)) pile.set(k, []); pile.get(k)!.push(g); }
   }
   for (const [k, l] of pile) { const g = l.length > 1 ? mergeGeometries(l)! : l[0]; if (l.length > 1) for (const x of l) x.dispose(); geos.push(g); group.add(mesh(g, k)); }
   return { group, node: (n) => named.get(n), dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); } };

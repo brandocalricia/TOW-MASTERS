@@ -64,7 +64,7 @@ export function graphicTexture(id: string, color?: string, aspect = 3.3): THREE.
   for (const top of [true, false]) {
     let s = 77 + g.id.length * 13 + (top ? 0 : 5); const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     c.save(); c.beginPath(); c.rect(0, top ? 0 : 320, 1024, 320); c.clip(); c.translate(0, top ? 0 : 320); c.scale(1.024, 320 / h);
-    g.draw({ c, h, a, dark: mixc(0x05060a, 0.55), light: mixc(0xffffff, 0.45), rnd, top, word: (w, x, y, size, fill, style = '900') => { c.save(); c.translate(x, y); if (!top) c.scale(1, -1); c.font = `${style} ${size}px "Helvetica Neue", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = fill; c.fillText(w, 0, 0); c.restore(); } }); c.restore();
+    g.draw({ c, h, a, dark: mixc(0x05060a, 0.55), light: mixc(0xffffff, 0.45), rnd, top, word: (w, x, y, size, fill, style = '900') => { c.save(); c.translate(x, y); c.font = `${style} ${size}px "Helvetica Neue", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = fill; c.fillText(w, 0, 0); c.restore(); } }); c.restore();
   }
   t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; prints.set(key, t); return t;
 }

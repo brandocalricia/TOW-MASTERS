@@ -44,30 +44,33 @@ def boot(col='#1c1e22', acc='#e8e8e8', liner='#2c2f35', zb=.02, straps=2, laces=
     for x, y in ((-.09, .062), (-.09, -.062), (.1, .066), (.1, -.066)): q.add(bolt(.0055, (x, y, zb + .02), kind='dome'))
     z0 = zb + .02
     R_ = [ringfoot(z0, .018, .163, .068), ringfoot(z0 + .012, .018, .168, .072), ringfoot(z0 + .034, .018, .168, .072), ringfoot(z0 + .04, .018, .163, .069), ringfoot(z0 + .07, .012, .158, .068, -.006), ringfoot(z0 + .1, -.004, .135, .065, -.016), ringfoot(z0 + .132, -.034, .098, .06, -.022), ringfoot(z0 + .165, -.056, .074, .056, -.014), ringfoot(z0 + .2, -.062, .068, .055, -.006), ringfoot(high, -.06, .074, .059, .008), ringfoot(high + .006, -.06, .07, .055, .008), ringfoot(high, -.06, .062, .047, .006), ringfoot(z0 + .13, -.05, .055, .042)]
-    P_ = [('rubber', '#d9dadc'), ('rubber', '#d9dadc'), ('rubber', '#d9dadc'), ('vinyl', col), ('vinyl', col), ('vinyl', acc), ('vinyl', col), ('vinyl', col), ('vinyl', col), ('vinyl', liner), ('fabric', liner), ('fabric', liner)]
+    P_ = [('rubber', '#2a2d32'), ('rubber', '#2a2d32'), ('gel', acc), ('rubber', '#33373d'), ('vinyl', col), ('vinyl', col), ('vinyl', col), ('vinyl', col), ('vinyl', col), ('vinyl', liner), ('fabric', liner), ('fabric', liner)]
     sh = rings(R_, P_, 'out', c=(0, 0, .1), ang=50); sh.bm.faces.ensure_lookup_table(); q2 = sh.copy()
     tongue = decal(ext(rrect(.2, .062, .02), .002, 0), sh, (.0, 0, .5), 'z', .004, step=.02).paint('fabric', liner)
     q.add(sh)
+    bv = BVHTree.FromBMesh(sh.bm)
     if laces:
-        for i in range(6):
-            x = .088 - i * .021; q.add(_lay(sh, [(x, -.034), (x - .004, 0), (x, .034)], .0032, acc)); q.add(_lay(sh, [(x, -.034), (x - .021, .034)], .0028, acc), _lay(sh, [(x, .034), (x - .021, -.034)], .0028, acc))
-    for i in range(straps):
-        x = (.075, -.02, .12)[i] if not laces else (.115, -.022)[i]; w = .032
-        st = decal(ext(rrect(w, .19, .004), .002, 0), sh, (x, 0, .5), 'z', .0075, step=.011)
-        for f in list(st.bm.faces):
-            if any(abs(v.co.z - .5) < .01 for v in f.verts): st.bm.faces.remove(f)
-        st.paint('rubber', acc if not laces else '#101114'); th = st.copy(); bmesh.ops.solidify(th.bm, geom=th.bm.faces[:], thickness=-.004); q.add(th)
-        hit = BVHTree.FromBMesh(sh.bm).ray_cast(V((x, -.045, .5)), V((0, 0, -1)))
-        if hit[0]: q.add(box(w * .9, .03, .012, .003, 2, 'steel', '#c9ced2').aim(hit[1]).move(*(hit[0] + hit[1] * .012)))
+        F = [math.radians(f) for f in (18, 27, 36, 46, 56, 65)]
+        for i, f in enumerate(F):
+            q.add(_lay(bv, [(f, -.03), (f, .03)], .003, acc)); q.add([_lay(bv, [(f, -.03 * k), (F[i + 1], .03 * k)], .0026, acc) for k in (-1, 1)] if i < 5 else [])
+            for k in (-1, 1): h = _hit(bv, f, .034 * k); q.add(pipe(.005, .0028, .003, seg=10, mat='steel', col='#c9ced2', b=.0008).aim(h[1]).move(*(h[0] + h[1] * .001)))
+    for i in range(straps): # bands wrapped over the instep, with a ratchet buckle
+        x = (.112, -.04)[i] if laces else (.085, -.03)[i]; zc = z0 + (.03 if x > 0 else .05); lean = 0 if x > 0 else .35; w = .034; rows = []
+        for e, o in ((-.5, .001), (-.5, .0065), (.5, .0065), (.5, .001)):
+            r = []
+            for k in range(17):
+                t = math.radians(lerp(-88, 88, k / 16)); d = V((lean * cos(t), sin(t), cos(t))).normalized(); c = V((x + e * w, 0, zc)); h = bv.ray_cast(c + d * .4, -d); r.append(h[0] + h[1] * o if h[0] else c + d * .06)
+            rows.append(r)
+        sb = grid_rows(rows, False, True, 'rubber', acc if not laces else '#101114', None, 'out', 40, c=(x, 0, zc)); bmesh.ops.recalc_face_normals(sb.bm, faces=sb.bm.faces); q.add(sb)
+        d = V((lean * .7, -.72, .7)).normalized(); h = bv.ray_cast(V((x, 0, zc)) + d * .4, -d)
+        if h[0]: q.add(box(w * .95, .036, .01, .003, 2, 'steel', '#c9ced2').add(box(w * .5, .05, .006, .002, 1, 'plast', '#17191d', (0, .004, .007))).aim(h[1]).move(*(h[0] + h[1] * .011)))
     pull = tube(fillet([(-.128, 0, high - .06), (-.158, 0, high - .035), (-.158, 0, high + .01), (-.13, 0, high + .018)], .015), .006, 6, mat='rubber', col=acc, flat_=1.6); q.add(pull)
     return q
-def _lay(sh, pts, r, col):
-    b = BVHTree.FromBMesh(sh.bm); o = []
-    P2 = [V((p[0], p[1], 0)) for p in pts]; n = 7
-    for q in resample(P2, n):
-        h = b.ray_cast(V((q.x, q.y, .5)), V((0, 0, -1)))
-        if h[0]: o.append(h[0] + h[1] * r * 1.3)
-    return tube(o, r, 5, mat='fabric', col=col) if len(o) > 2 else None
+def _hit(bv, f, y): # looking at the instep from the ankle centre, f = angle above the toes
+    c = V((-.055, y, .085)); d = V((cos(f), 0, sin(f))); h = bv.ray_cast(c + d * .4, -d); return h if h[0] else (c + d * .08, d)
+def _lay(bv, pts, r, col):
+    o = [_hit(bv, lerp(pts[0][0], pts[1][0], k / 6), lerp(pts[0][1], pts[1][1], k / 6)) for k in range(7)]
+    return tube([h[0] + h[1] * r * 1.2 for h in o], r, 5, mat='fabric', col=col)
 def loop(w, h, depth, x=0, y=0, z=0, col='#1a1a1a', t=.006, seg=12, lean=0):
     """Rubber toe strap: an arch across x, `depth` long."""
     rows = []
@@ -129,20 +132,20 @@ def kneeboard():
     for j in range(ny + 1):
         r = []; v = j / ny * 2 - 1
         for i in range(nx + 1):
-            u = i / nx * 2 - 1; x, y = u * .235 * (1 - .12 * v * v), v * .4 - .08; e = max(abs(u), abs(v)); z = .062 + .034 * (1 - smooth(.86, 1, e))
+            u = i / nx * 2 - 1; x, y = u * .238 * (1 - .8 * abs(v) ** 5) ** .5, v * .42 - .06; e = max(abs(u), abs(v)); z = .062 + .034 * (1 - smooth(.86, 1, e))
             for kx in (-.12, .12): z += -.034 * math.exp(-(((x - kx) / .075) ** 4 + ((y - .05) / .17) ** 4))
             z += .03 * smooth(.45, .95, -v) * (1 - smooth(.86, 1, e)); r.append((x, y, z))
         rows.append(r)
     pad = grid_rows(rows, mat='rubber', col='#23272d', to='up', ang=60); m.add('base', pad)
-    ringp = [V((x, y - .08, .068)) for x, y in rrect(.462, .8, .03, 4)]; m.add('base', tube(ringp, .007, 6, True, 'rubber', '#ff5a1f'))
+    ringp = [V((q.x, q.y, .067)) for q in ring([(.238 * (1 - .8 * abs(v) ** 5) ** .5, v * .42 - .06, 0) for v in [i / 14 - 1 for i in range(29)]])]; m.add('base', tube(ringp, .007, 6, True, 'rubber', '#ff5a1f'))
     # wide thigh strap standing in an arch, padded, with a hook-and-loop tab
     st = loop(.5, .25, .085, 0, .02, .055, '#17191d', .006, 20, -.03); pd = loop(.4, .235, .1, 0, .02, .062, '#30353c', .016, 18, -.03); m.add('base', st, pd, loop(.512, .262, .035, 0, .02, .055, '#ff5a1f', .003, 20, -.03))
     for sx in (-1, 1): m.add('base', box(.05, .1, .02, .005, 2, 'plast', '#101114', (sx * .257, .02, .064)), [bolt(.006, (sx * .257, .02 + dy, .076)) for dy in (-.03, .03)])
     m.add('base', box(.07, .035, .014, .005, 2, 'plast', '#101114', (0, .5, .078)), tube(fillet([(-.03, .5, .08), (-.03, .53, .11), (.03, .53, .11), (.03, .5, .08)], .015), .006, 8, mat='steel'))
     return m
-def fins4(m, y, h=.035, x=.13, col='#16181c'):
+def fins4(m, y, h=.035, x=.13, col='#16181c', dz=.02):
     for sx in (-1, 1):
-        for sy in (-1, 1): m.add('base', fin(h, .1, sx * x, sy * y, col, 'plast', .007, .3 * sy))
+        for sy in (-1, 1): m.add('base', fin(h, .1, sx * x, sy * y, col, 'plast', .007, .3 * sy).move(0, 0, dz))
 def beginnerboard():
     m = Model(); b = plank(1.4, .44, .024, rock(.062), twin(.5, 3), 36, chan=.004, rail=('gel', '#f4f3ee')); m.add('base', b); fins4(m, .5, .04)
     for sy in (-1, 1): m.add('base', boot('#3a4048', '#f3b52b', '#1e2126', zb=.022, straps=2, laces=False, high=.2).rot(z=sy * 9).move(0, sy * .28, 0), ext([(x * 1.0, y) for x, y in rrect(.2, .16, .05)], .008, .002, 1, mat='plast', col='#16181c', at=(0, sy * .28, .026)))
@@ -156,11 +159,11 @@ def wakeskate():
     for y in (-.27, .27): m.add('base', [bolt(.0045, (x, y + d, .0265 - .008 * (1 - (x / .2) ** 2) * 0 - .003), kind='dome') for x in (-.04, .04) for d in (-.04, .04)])
     fins4(m, .37, .026, .115); return m
 def proboard():
-    m = Model(); b = plank(1.39, .425, .019, rock(.072, None, 2.1, .18), twin(.46, 3.2), 40, chan=.008, top=('graphic', '#ffffff'), rail=('carbon', '#5a5f66'), m=10); m.add('base', b)
+    m = Model(); b = plank(1.39, .425, .019, rock(.072, None, 2.1, .18), twin(.46, 3.2), 40, chan=.008, top=('graphic', '#ffffff'), rail=('carbon', '#24262a'), m=10); m.add('base', b)
     for sy in (-1, 1):
-        m.add('base', boot('#121316', '#f4f4f2', '#3a0f0a', zb=.017, straps=1, high=.262, base='carbon', basecol='#666a70').rot(z=sy * 12).move(0, sy * .29, 0))
+        m.add('base', boot('#121316', '#f4f4f2', '#3a0f0a', zb=.017, straps=1, high=.262, base='carbon', basecol='#26282c').rot(z=sy * 12).move(0, sy * .29, 0))
         m.add('base', [bolt(.0045, (x, sy * (.29 + d), .021), kind='dome') for x in (-.02, .02) for d in (-.092, .092)])
-        m.add('base', [fin(.022, .16, sx * .15, sy * .47, '#121316', 'carbon', .012, .1 * sy) for sx in (-1, 1)])
+        m.add('base', [fin(.034, .16, sx * .13, sy * .47, '#121316', 'carbon', .012, .1 * sy).move(0, 0, .03) for sx in (-1, 1)])
     return m
 def barefoot():
     m = Model()
@@ -212,7 +215,7 @@ def jetfoil():
 def hoverboard():
     m = Model(); wid = lambda s: (1 - abs(s) ** 4) ** .5 * lerp(1, .86, math.exp(-(s / .35) ** 2)); b = plank(1.12, .36, .062, rock(.05, None, 2.2, .45), wid, 38, conc=.004, top=('graphic', '#ffffff'), bot=('gel', '#14161a'), rail=('chrome', '#c9ced6'), edge=.5, m=8); b.move(0, 0, .024); m.add('base', b)
     for sy in (-1, 1): # grip pads and the two lift rings
-        m.add('base', decal(ext([(x, y * sy) for x, y in ([(-.12, -.1), (.12, -.1), (.1, .12), (-.1, .12)])], .002, 0), b, (0, sy * .25, .4), 'z', .004).paint('rubber', '#17191d'))
+        m.add('base', decal(ext([(q.x, q.y) for q in fillet([(-.13, -.12), (.13, -.12), (.115, .13), (-.115, .13)], .035, 5, True)], .002, 0), b, (0, sy * .25, .4), 'z', .004).paint('rubber', '#17191d'))
         c = (0, sy * .33, .012); m.add('base', torus(.118, .02, 40, 10, mat='chrome', col='#dfe3e8').scale(1, 1, .7).move(*c), torus(.092, .009, 40, 8, mat='lens', col='#20e0ff').move(0, sy * .33, .008), cyl(.07, .02, 'z', .006, 28, mat='steel', col='#666c74', at=(0, sy * .33, .012)), cyl(.03, .008, 'z', .002, 20, mat='lens', col='#20e0ff', at=(0, sy * .33, .0)))
         m.add('base', [box(.05, .006, .012, .002, 1, 'plast', '#0c0d0f', (.045, 0, -.001)).rot(z=a * 45).move(0, sy * .33, 0) for a in range(8)])
     for sx in (-1, 1): m.add('base', tube([(x, y, .06) for x, y in [(sx * (.36 / 2 * wid(s) + .0015), s * .56) for s in [i / 12 * 1.5 - .75 for i in range(13)]]], .0045, 6, mat='lens', col='#20e0ff'))
