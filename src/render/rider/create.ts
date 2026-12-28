@@ -83,7 +83,7 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const inner = new Map<number, number>(), th = sh.rim ?? 0.003, inn = (i: number) => { let q = inner.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], -0.0005, 0, 0, 0, 0, -1, 0); inner.set(m.weld[i], q); m.rim.set(q, [i, th]); } return q; };
     const end = m.n, copy = new Map<number, number>(), dup = (i: number) => { let q = copy.get(m.weld[i]); if (q === undefined) { const j = i * 3; q = m.add(m.b[j], m.b[j + 1], m.b[j + 2], m.w[j], m.w[j + 1], m.w[j + 2], m.uv[i * 2], m.uv[i * 2 + 1], m.off[i], 0, 0, 0, 0, -1, 0); copy.set(m.weld[i], q); m.rim.set(q, [i, 0]); } return q; };
     for (const [p, q] of rim) { const a = dup(p), c = dup(q), d = inn(p), e = inn(q); m.tri(a, e, c); m.tri(a, d, e); }
-    m.smooth.push({ start, end, edge: EDGE, it: sh.smooth, min: sh.free ? -1 : Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) });
+    m.smooth.push({ start, end, edge: EDGE, it: sh.smooth, min: sh.free ? -1 : Math.min(0.0022, typeof sh.off === 'number' ? sh.off * 0.6 : 0.004) + (sh.layer ? 0.0045 : 0) });
   });
   void ctx;
 }
