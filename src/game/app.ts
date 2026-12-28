@@ -21,7 +21,7 @@ import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
-import { LADDER, Governor } from '../data/ladder.ts';
+import { LADDER, SIZES, Breather, Governor } from '../data/ladder.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
 import { loadout } from './loadout.ts';
@@ -101,9 +101,12 @@ export class App {
   get auto(): Quality { return LADDER[Math.min(LADDER.length - 1, this.autoRung + this.eased)].q; }
   /** Screen or graphics path differ from the last test, so its answer may be wrong now. */
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
+  private readonly breath = new Breather();
   private govern(raw: number) {
+    if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; } if (this.want !== null) return; // already decided: the next run starts lighter
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
+    const share = this.breath.frame(raw * 1000); if (share !== null) this.frame.size(share, this.game.ctx.quality); if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
     // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
     const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);

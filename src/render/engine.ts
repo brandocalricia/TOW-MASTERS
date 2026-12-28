@@ -61,7 +61,7 @@ export class Frame {
   private begin(ctx: Ctx) {
     const work = async () => {
       const view = { dt: 1 / 60, weather: ctx.map.weather[0], hour: 12 } as View, r = ctx.renderer; this.mirror.reset(); this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(r);
-      await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx); this.sky.update(view, ctx); await warm(r, () => this.sky.render(r, -1), { clean: 1 }); await this.ready(ctx, view, () => false);
+      await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); if (this.share !== 1) this.size(this.share, ctx.quality); this.resize(ctx); this.sky.update(view, ctx); await warm(r, () => this.sky.render(r, -1), { clean: 1 }); await this.ready(ctx, view, () => false);
     }, done = work(); done.catch(() => {}); this.begun = { scene: ctx.scene, quality: ctx.quality, done }; // setup() waits for it and meets the error there
   }
   /** Every shader of the next picture. What is out of view, the mirror and hidden things follow while the game runs. */
@@ -113,7 +113,10 @@ export class Frame {
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }
+  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); if (this.share !== 1) this.size(this.share, q); }
+  /** Size of the inner picture as a share of what the level asks for, see Breather in data/ladder.ts. Costs no shader and keeps the picture memory. */
+  share = 1;
+  size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {

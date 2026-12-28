@@ -71,3 +71,22 @@ export class Governor {
   }
   private clear() { this.n = this.late = this.good = 0; }
 }
+
+/**
+ * Automatic, inside a ride: a hot computer gets slower minute by minute, so the inner picture shrinks in small steps and grows back when there is air again.
+ * No shader changes, only the size. Shares of the level's own sharpness; the smallest is the last one nobody could tell apart in moving picture pairs.
+ */
+export const SIZES = [1, 0.95, 0.9] as const;
+export class Breather {
+  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0;
+  /** dt: time since the last picture in ms. Returns the new share when it changes. */
+  frame(dt: number): number | null {
+    if (dt > 250) return null; this.n++; this.since += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
+    const share = this.late / this.n; this.n = this.late = 0;
+    if (share > 0.08) { this.calm = 0; if (this.at >= SIZES.length - 1) return null; if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); /* growing was too early */ this.grew = false; this.since = 0; return SIZES[++this.at]; }
+    this.calm = share < 0.02 ? this.calm + 2 : 0; if (this.at === 0 || this.calm < this.patience) return null;
+    this.calm = this.since = 0; this.grew = true; return SIZES[--this.at];
+  }
+  private grew = false;
+  reset() { this.at = this.late = this.n = this.calm = this.since = 0; this.patience = 30; this.grew = false; }
+}
