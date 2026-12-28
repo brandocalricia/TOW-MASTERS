@@ -29,8 +29,8 @@ const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s:
 export const MAP_PRIZE: Record<MapId, string> = { pine: 'checkshorts', coral: 'captain', redrock: 'heartshades', neon: 'discosuit', glacier: 'viking', sunken: 'knight', storm: 'carbonsuit' };
 /** Things that are earned, never bought. */
 export const FEATS: Feat[] = [
-  feat('driver', 'roxy', 'Roxy', 'She only drives for people who finish what they start.', (s) => s.goals.length, 7),
-  feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 32),
+  feat('driver', 'randy', 'Randy', 'He only drives for people who finish what they start.', (s) => s.goals.length, 4),
+  feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 12),
   feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 600),
   feat('ride', 'bathtub', 'Royal Bathtub', 'Every corner of every map hides a place to soak.', (s) => s.areas.length, 14),
   feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('saucer') ? 1 : 0), 1),

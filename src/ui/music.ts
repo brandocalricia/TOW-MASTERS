@@ -116,7 +116,7 @@ export function music(a: App): Screen {
   }
   const done = () => { adding = false; search(''); focusHead(); };
   function rename(keep: boolean) { if (!naming) return; naming = false; const i = head.querySelector('input'); if (keep && i) p.rename(list, i.value); M.changed(); }
-  function playList(o: { song?: string; shuffle?: boolean }) { if (!M.playList(list, o)) say(a.v.clean ? 'Clean language is on, so songs with swearing are skipped. Change it in Settings under Audio.' : 'These songs do not load right now. Check your internet connection.'); }
+  function playList(o: { song?: string; shuffle?: boolean }) { if (!M.playList(list, o)) say(a.v.lang === 'clean' ? 'Language is set to Clean, so songs with swearing are skipped. Change it in Settings under Sound.' : 'These songs do not load right now. Check your internet connection.'); }
   /** A song from the search carries on in the open playlist when it is in there, otherwise in its own genre. */
   function pressSong(id: string) { if (id === p.s.now?.id) { M.toggle(); return; } if (!find && !adding) { playList({ song: id }); return; } const t = p.track(id)!, from = !adding && p.songs(list).includes(id) ? list : 'genre:' + t.genre; if (!M.playList(from, { song: id })) say(`“${t.title}” is skipped, because clean language is on. Change it in Settings under Audio.`); }
   const queue = (id: string, by: HTMLElement) => { const n = p.s.queue.length; p.add(id); M.changed(); if (p.s.queue.length === n) { say('The queue is full.'); return; } flash(n); by.classList.add('on'); fill(by, ic('check'), 'Queued'); clearTimeout(Number(by.dataset.t)); by.dataset.t = String(setTimeout(() => { by.classList.remove('on'); fill(by, ic('plus'), 'Queue'); }, 1100)); };

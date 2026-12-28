@@ -14,7 +14,7 @@ import type { MapId } from '../data/maps.ts';
 const GRAB: Action[] = ['gUp', 'gDown', 'gLeft', 'gRight'];
 /** Puts the player's own keys where the text says {left}, {jump} or {grab}. */
 export function keyText(text: string, b: Bindings): Kid[] {
-  return text.split(/\{(\w+)\}/).map((t, i): Kid => (i % 2 === 0 ? t : t === 'grab' ? h('span', { class: 'keyset' }, 'any of ', GRAB.map((a) => keyEl(keyLabel(b[a])))) : keyEl(keyLabel(b[t as Action]))));
+  return text.split(/\{(\w+)\}/).map((t, i): Kid => (i % 2 === 0 ? t : t === 'grab' ? ['any of ', h('span', { class: 'keyset' }, GRAB.map((a) => keyEl(keyLabel(b[a]))))] : keyEl(keyLabel(b[t as Action]))));
 }
 export const goalText = (g: Goal, b: Bindings): Kid[] => keyText(g.text, b);
 export const spotImg = (place: string) => h('img', { src: `${import.meta.env.BASE_URL}spots/${spotFile(place)}`, alt: place, loading: 'lazy' });

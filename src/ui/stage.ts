@@ -73,7 +73,10 @@ export class Stage {
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
       if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
-      const k = Math.max(0.35, R / 5.4); this.light(k); this.want = w.kind === 'boat' ? R * 2.95 + 1 : R * 2.5 + 0.7; this.ty = w.kind === 'boat' ? 1 : size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
+      const k = Math.max(0.35, R / 5.4); this.light(k); if (w.kind === 'boat') { const c = b.getCenter(new THREE.Vector3()); o.g.position.x -= c.x; o.g.position.z -= c.z; }
+      // far enough that the whole boat stays between the two panels, also side-on
+      const gap = [...document.querySelectorAll<HTMLElement>('.tm-screen .gap')].at(-1)?.getBoundingClientRect().width ?? 0, room = Math.max(0.2, Math.min(0.6, (gap || innerWidth * 0.38) / innerWidth)) * 0.95, whole = (Math.hypot(size.x * 0.6, size.z) * 0.85) / (room * 2 * Math.tan((this.cam.fov * Math.PI) / 360) * (innerWidth / innerHeight)) + size.x / 2;
+      this.want = w.kind === 'boat' ? Math.max(R * 2.95 + 1, whole) : R * 2.5 + 0.7; this.ty = w.kind === 'boat' ? 1 : size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
     } catch (e) { this.error = String(e); console.error('stage', e); }
   }
   private clear() { this.dispose?.(); this.dispose = null; this.holder.clear(); this.body = null; }

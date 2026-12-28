@@ -10,6 +10,7 @@ import { COLLECT, GOALS, goalsOf, hintLevel, secretHints, type Goal } from '../d
 import { countText, goalText, spotImg } from './goal.ts';
 import { FEATS, MAP_PRIZE, bestNextBuy, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns } from '../game/progress.ts';
 import { audio } from '../audio/audio.ts';
+import type { DriverId } from '../game/save.ts';
 import { keyLabel } from '../game/input.ts';
 import { garage } from './garage.ts';
 import { outfit } from '../data/outfits.ts';
@@ -60,9 +61,13 @@ export const play = (free: boolean) => (a: App): Screen => {
   const weather = free ? stepRow('Weather', () => WX[wx()] ?? cap(wx()), (by) => { p.freeWeather = cyc(MAPS[map].weather, wx(), by); }) : null;
   draw();
   const row = <T extends { id: string; name: string }>(label: string, l: T[], get: () => string, set: (id: string) => void) => stepRow(label, () => l.find((x) => x.id === get())!.name, (by) => set(cyc(l.map((x) => x.id), get(), by)), { 'data-id': label.toLowerCase() });
-  const drivers = [{ id: 'earl', name: 'Earl' }, { id: 'roxy', name: 'Roxy' }, { id: 'nigel', name: 'Captain Nigel' }].filter((d) => s.drivers.includes(d.id as 'earl'));
-  return { name: free ? 'free' : 'play', first: start, back: () => a.back(), closed: () => { a.equip(); a.persist(); }, el: h('div', { class: 'page play scrim' }, h('header', null, h('h1', null, free ? 'Free Ride' : 'Pick your run')), purse(s.bucks), h('div', { class: 'body' }, card, h('div', { class: 'opts tm-panel' }, start, h('div', { class: 'scroll' }, mapR, row('Ride', rides, () => p.ride, (id) => { p.ride = id as typeof p.ride; }), row('Boat', boats, () => p.boat, (id) => { p.boat = id as typeof p.boat; }), row('Driver', drivers, () => p.driver, (id) => { p.driver = id as typeof p.driver; }), timeR, clockR, weather,
-    free && stepRow('Hazards', () => (p.freeHazards ? 'On' : 'Off'), () => { p.freeHazards = !p.freeHazards; })), h('p', { style: 'margin-top:auto', class: 'dim' }, free ? 'You pop back up after a fall. No payout, no pressure.' : 'One fall ends the run. Time of day never changes your score.'), free && btn('New here? Play the tutorial', () => a.play({ tutorial: true }), 'learn'))), foot(['Enter', 'Start'], ['← →', 'Change'], ['↑ ↓', 'Move'], ['Esc', 'Back'])) };
+  // Drivers: all three are always there. One who is not hired yet shows how far away he is, and says something when you stop at him.
+  const crew: [DriverId, string, string][] = [['earl', 'Earl', 'Has seen it all, liked half of it.'], ['randy', 'Randy', 'Ski champion, 1984 to 1989. Still talks about it.'], ['nigel', 'Captain Nigel', 'Commands a rowing boat like a warship.']]; let greet = 0;
+  const crewEl = h('div', { class: 'crew', role: 'group', 'aria-label': 'Driver' }, crew.map(([id, n, say]) => {
+    const own = s.drivers.includes(id), f = FEATS.find((x) => x.kind === 'driver' && x.id === id), q = f?.progress(s), b: HTMLElement = h('button', { class: 'mate' + (own ? '' : ' shut'), 'data-driver': id, 'aria-pressed': String(p.driver === id), onfocus: () => { clearTimeout(greet); greet = window.setTimeout(() => { if (b.isConnected) a.meet(id); }, 260); }, onclick: () => { if (!own) { a.sound('deny'); return; } p.driver = id; a.sound('equip'); for (const x of crewEl.children) x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.driver === id)); } },
+      h('img', { src: `${import.meta.env.BASE_URL}drivers/${id}.webp`, alt: '' }), h('b', null, n), own ? h('span', { class: 'say' }, say) : h('span', { class: 'say' }, icon('lock'), ` ${q![0]} of ${q![1]} goals`), !own && h('span', { class: 'bar' }, h('i', { style: `transform:scaleX(${q![0] / q![1]})` }))); return b; }));
+  return { name: free ? 'free' : 'play', first: start, back: () => a.back(), closed: () => { clearTimeout(greet); a.equip(); a.persist(); }, el: h('div', { class: 'page play scrim' }, h('header', null, h('h1', null, free ? 'Free Ride' : 'Pick your run')), purse(s.bucks), h('div', { class: 'body' }, card, h('div', { class: 'opts tm-panel' }, start, h('div', { class: 'scroll' }, mapR, row('Ride', rides, () => p.ride, (id) => { p.ride = id as typeof p.ride; }), row('Boat', boats, () => p.boat, (id) => { p.boat = id as typeof p.boat; }), timeR, clockR, weather,
+    free && stepRow('Hazards', () => (p.freeHazards ? 'On' : 'Off'), () => { p.freeHazards = !p.freeHazards; }), crewEl), h('p', { style: 'margin-top:auto', class: 'dim' }, free ? 'You pop back up after a fall. No payout, no pressure.' : 'One fall ends the run. Time of day never changes your score.'), free && btn('New here? Play the tutorial', () => a.play({ tutorial: true }), 'learn'))), foot(['Enter', 'Start'], ['← →', 'Change'], ['↑ ↓', 'Move'], ['Esc', 'Back'])) };
 };
 
 // ---------- during and after a run
