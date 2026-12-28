@@ -12,7 +12,7 @@ import type { View, Ctx } from './types.ts';
 type N = any;
 const { uniform, uniformArray, texture, uv, float, vec2, vec4, mix, exp, abs, smoothstep, max, min, step, Fn } = TSL as N; // three's shader types change between releases; this side stays loose
 export const FOAM_SIZE = 116; // metres
-const RINGS = 12, SPLATS = 6;
+const RINGS = 12, SPLATS = 6, VEIL = [[-14.5, -8.5], [-4, 1.5], [8, 14.5]] as const, WATERFALL = (f: { kind: string; skin: string }) => f.kind === 'show' && f.skin === 'waterfall';
 
 export class FoamMap {
   private rt: THREE.RenderTarget[]; private quad: THREE.QuadMesh; private mat: THREE.NodeMaterial; private flip = 0; private prev: N;
@@ -105,9 +105,11 @@ export class FoamMap {
     if (!Number.isNaN(this.tx) && Math.abs(this.tx - r.pos.x) + Math.abs(this.tz - r.pos.z) < 4) this.trail.value.set(this.tx - this.cx, this.tz - this.cz, px, pz); else this.trail.value.set(px, pz, px, pz);
     this.tx = r.pos.x; this.tz = r.pos.z;
     for (let i = 0; i < SPLATS; i++) { const s = this.splat[i]; s.age += v.dt; const k = Math.max(0, 1 - s.age / 0.4); this.splats.array[i].set(s.x - this.cx, s.z - this.cz, s.r * (0.45 + 0.55 * Math.min(1, s.age / 0.35)) + 0.01, s.s * k); }
-    let n = 0, m = 0; const fs = sim.world.features, rocks = this.flow?.rocks.array;
+    let n = 0, m = 0; const fs = sim.world.features, fall = ctx.map.id === 'pine' ? fs.find(WATERFALL) : undefined; // the veil of the falls beats the water white
+    if (fall && Math.abs(fall.d + 14.4 - r.d - 12) < 60) for (const [a, b] of VEIL) { const d = fall.d + 14.4; this.rings.array[n++].set(sim.path.centre(d) + (a + b) / 2 - this.cx, -d - this.cz, (b - a) / 2, -0.35); }
+    const rocks = this.flow?.rocks.array;
     for (let i = 0; i < fs.length && n < RINGS; i++) {
-      const f = fs[i]; if (f.done || f.d < r.d - 40 || f.d > r.d + 64 || (f.kind !== 'solid' && f.kind !== 'ramp' && f.kind !== 'rail')) continue;
+      const f = fs[i]; if (f.done || f.d < r.d - 40 || f.d > r.d + 64 || f.skin === 'waterfall' || (f.kind !== 'solid' && f.kind !== 'ramp' && f.kind !== 'rail')) continue;
       const fu = World.offsetAt(f, sim.bd);
       if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.r, 1);
       if (f.kind === 'solid') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.r * 0.92, 0.75);

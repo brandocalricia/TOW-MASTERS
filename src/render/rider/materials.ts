@@ -1,7 +1,7 @@
 // Skin, cloth, eyes and hair shading. One material per draw, all lit by the scene's own sun and sky.
 import * as THREE from 'three/webgpu';
 import { Fn, abs, attribute, cameraPosition, dFdx, dFdy, dot, float, max, mix, normalMap, normalWorld, normalize, positionView, positionWorld, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, cameraViewMatrix, cross, normalView, tangentView, tangentWorld } from 'three/tsl';
-import { G, rimLight, throughLight } from '../shared.ts';
+import { G, nightFill, rimLight, throughLight } from '../shared.ts';
 import type { Atlas } from './atlas.ts';
 import { noise } from './garments.ts';
 import { strandTile } from './hair.ts';
@@ -41,14 +41,14 @@ export function bodyMaterial(a: Atlas, u: RiderUniforms): THREE.MeshPhysicalNode
     const w = vec3(0.5, 0.2, 0.11), wrapd: N = saturate(vec3(nl).add(w).div(w.add(1))), hard: N = saturate(nl), sc: N = max(wrapd.mul(wrapd).mul(vec3(1.0, 0.92, 0.9)).sub(vec3(hard)), 0).mul(0.72);
     const back: N = pow(saturate(dot(V, L.negate())), 5).mul(pow(float(1).sub(abs(dot(n, V))), 2)).mul(vec3(0.5, 0.11, 0.05));
     const edge: N = (rimLight as N)(n, positionWorld), thin: N = pow(float(1).sub(abs(dot(n, V))), 1.5).mul(skin).mul(u.sss);
-    return edge.add(albedo.mul(vec3(0.6, 0.17, 0.09)).mul((throughLight as N)(n, positionWorld, thin))).add(albedo.mul(crease).mul(sc.add(back)).mul(G.sunColor as N).mul(skin).mul(u.sss).mul(1 / Math.PI).add(vec3(pow(saturate(dot(n, normalize(L.add(V)))), 420)).mul(eye).mul(G.sunColor as N).mul(0.7)).add(vec3(0.75, 0.85, 1).mul(pow(saturate(dot(n, normalize(V.add(vec3(0, 0.62, 0))))), 260)).mul(eye).mul(0.55))); // a window of light in each eye
+    return edge.add((nightFill as N)(albedo.mul(crease), n, positionWorld)).add(albedo.mul(vec3(0.6, 0.17, 0.09)).mul((throughLight as N)(n, positionWorld, thin))).add(albedo.mul(crease).mul(sc.add(back)).mul(G.sunColor as N).mul(skin).mul(u.sss).mul(1 / Math.PI).add(vec3(pow(saturate(dot(n, normalize(L.add(V)))), 420)).mul(eye).mul(G.sunColor as N).mul(0.7)).add(vec3(0.75, 0.85, 1).mul(pow(saturate(dot(n, normalize(V.add(vec3(0, 0.62, 0))))), 260)).mul(eye).mul(0.55))); // a window of light in each eye
   })();
   return m;
 }
 /** Vertex-coloured hard parts: helmets, glasses, fins. attribute `mr` = metalness, roughness, clearcoat, glow. */
 export function gearMaterial(u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
   const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), c: N = attribute('color', 'vec3'), mr: N = attribute('mr', 'vec4'), n: N = texture(detailTexture(), (positionView as N).xy.mul(3)).b; void n;
-  m.colorNode = c; m.metalnessNode = mr.x; m.roughnessNode = mix(mr.y, mr.y.mul(0.6), u.wet); m.clearcoatNode = mr.z; m.clearcoatRoughnessNode = float(0.06); m.emissiveNode = c.mul(mr.w).add((rimLight as N)(normalWorld, positionWorld)); return m;
+  m.colorNode = c; m.metalnessNode = mr.x; m.roughnessNode = mix(mr.y, mr.y.mul(0.6), u.wet); m.clearcoatNode = mr.z; m.clearcoatRoughnessNode = float(0.06); m.emissiveNode = c.mul(mr.w).add((rimLight as N)(normalWorld, positionWorld)).add((nightFill as N)(c, normalWorld, positionWorld)); return m;
 }
 /** Hair: sculpted strands (kind 1), stubble shells (kind 2) and picture cards for lashes and flyaways (kind 0), one draw. Soft band of light across the strands. */
 export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean): THREE.MeshPhysicalNodeMaterial {
@@ -61,7 +61,7 @@ export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean
     const p: N = positionWorld, Tn: N = normalize(tangentWorld), L: N = normalize(G.sunDir), V: N = normalize((cameraPosition as N).sub(p)), H: N = normalize(L.add(V)), n: N = normalWorld, lift: N = normalize(L.add(vec3(0, 0.5, 0)));
     const lobe = (shift: N, e: number) => { const T2: N = normalize(Tn.add(n.mul(shift))), th: N = dot(T2, H); return pow(max(float(1).sub(th.mul(th)), 0).sqrt(), e); };
     const j: N = streak.sub(0.5).mul(0.3), nl: N = saturate(dot(n, lift).mul(0.7).add(0.25)), s1: N = lobe(j.sub(0.12), 70).mul(0.13), s2: N = lobe(j.add(0.14), 20).mul(0.36), trans: N = pow(saturate(dot(V, L.negate())), 4).mul(0.6);
-    return (G.sunColor as N).mul(vec3(s1).mul(base.add(0.25)).add(base.mul(s2)).mul(nl).add(base.mul(trans).mul(0.5))).mul(c.a).mul(0.5);
+    return (G.sunColor as N).mul(vec3(s1).mul(base.add(0.25)).add(base.mul(s2)).mul(nl).add(base.mul(trans).mul(0.5))).mul(c.a).mul(0.5).add((nightFill as N)(base, n, p));
   })();
   return m;
 }
