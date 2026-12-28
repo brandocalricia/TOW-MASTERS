@@ -11,7 +11,7 @@ const r = await p.evaluate(async ({ sec, o, js }) => {
   const { audio } = await import('/src/audio/audio.ts' as string), g = (window as any).__tm.game, P = new URLSearchParams(location.search), log: string[] = [], shots: string[] = [], subs: string[] = [], tracks: string[] = [];
   let t0 = performance.now(); const T = () => ((performance.now() - t0) / 1000).toFixed(2);
   await audio.unlock(); audio.onSubtitle = (x: string, w: string, s: number) => subs.push(`${T()} ${w}: ${x} (${s.toFixed(1)}s)`); audio.music.onTrack = (t: any) => tracks.push(t.title);
-  audio.setDriver({ on: true, clean: !!o.clean, frequency: o.frequency ?? 0.6, subtitles: true }); await audio.music.load(); if (o.genre) audio.music.setEnabled(audio.music.tracks.filter((t: any) => t.genre === o.genre).map((t: any) => t.id)); for (const k in o.vol ?? {}) audio.setVolume(k, o.vol[k]);
+  audio.setDriver({ on: true, lang: o.lang ?? "medium", frequency: o.frequency ?? 0.6, subtitles: true }); await audio.music.load(); if (o.genre) audio.music.setEnabled(audio.music.tracks.filter((t: any) => t.genre === o.genre).map((t: any) => t.id)); for (const k in o.vol ?? {}) audio.setVolume(k, o.vol[k]);
   const start = () => audio.startRun({ map: P.get('map') ?? 'pine', boat: o.boat ?? 'skiff', ride: o.ride ?? 'woodskis', driver: o.driver ?? 'earl', riderVoice: o.voice ?? 'chill', best: o.best ?? 0, sim: g.sim });
   start(); if (o.music) audio.music.play(); await new Promise((r) => setTimeout(r, 400));
   let c0 = 0; const tap = audio.tap((n: string, at: number, g: number) => { if (c0) shots.push(`${(at - c0).toFixed(2)} ${n} ${g.toFixed(2)}`); }), dst = tap.ctx.createMediaStreamDestination(), an = tap.ctx.createAnalyser(); tap.node.connect(dst); tap.node.connect(an);

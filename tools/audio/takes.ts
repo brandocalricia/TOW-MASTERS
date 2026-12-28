@@ -4,11 +4,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { DRIVERS, LINES, type LineTag } from '../../src/data/lines.ts';
 import type { DriverId } from '../../src/audio/audio.ts';
 const groups: { mood: Record<DriverId, string>; tags: LineTag[] }[] = [
-  { mood: { earl: '[deadpan]', roxy: '[excited] [shouting]', nigel: '[theatrically]' }, tags: ['start', 'respawn', 'power', 'shield', 'smash', 'goal', 'hazard', 'hazardL', 'hazardR', 'record'] },
-  { mood: { earl: '[dry, mildly impressed]', roxy: '[thrilled] [shouting]', nigel: '[grandly impressed]' }, tags: ['bigair', 'perfect', 'combo', 'signature'] },
-  { mood: { earl: '[deadpan]', roxy: '[amazed] [shouting]', nigel: '[drily]' }, tags: ['nearmiss', 'saved', 'rail', 'sketchy', 'secret', 'show'] },
-  { mood: { earl: '[unimpressed, deadpan]', roxy: '[laughing, excited]', nigel: '[mock sorrow]' }, tags: ['fall:solid', 'fall:landing', 'fall:wobble', 'fall:signature', 'fall:rail'] },
-  { mood: { earl: '[grumbling]', roxy: '[excited]', nigel: '[wryly]' }, tags: ['idle', 'map:pine', 'map:coral', 'map:redrock', 'map:neon', 'map:glacier', 'map:sunken', 'map:storm', 'rain', 'snow', 'fog', 'wind', 'squall', 'night', 'golden', 'monster', 'monsterfight', 'rareevent'] },
+  { mood: { earl: '[deadpan]', randy: '[excited] [shouting]', nigel: '[theatrically]' }, tags: ['start', 'respawn', 'power', 'shield', 'smash', 'goal', 'hazard', 'hazardL', 'hazardR', 'record'] },
+  { mood: { earl: '[dry, mildly impressed]', randy: '[thrilled] [shouting]', nigel: '[grandly impressed]' }, tags: ['bigair', 'perfect', 'combo', 'signature'] },
+  { mood: { earl: '[deadpan]', randy: '[amazed] [shouting]', nigel: '[drily]' }, tags: ['nearmiss', 'saved', 'rail', 'sketchy', 'secret', 'show'] },
+  { mood: { earl: '[unimpressed, deadpan]', randy: '[laughing, excited]', nigel: '[mock sorrow]' }, tags: ['fall:solid', 'fall:landing', 'fall:wobble', 'fall:signature', 'fall:rail'] },
+  { mood: { earl: '[grumbling]', randy: '[excited]', nigel: '[wryly]' }, tags: ['idle', 'map:pine', 'map:coral', 'map:redrock', 'map:neon', 'map:glacier', 'map:sunken', 'map:storm', 'rain', 'snow', 'fog', 'wind', 'squall', 'night', 'golden', 'monster', 'monsterfight', 'rareevent'] },
 ];
 mkdirSync('.scratch/takes', { recursive: true });
 let total = 0;

@@ -3,11 +3,11 @@ import type { View } from '../render/types.ts';
 import type { Sim, SimEvent } from '../sim/rider.ts';
 import { World } from '../sim/world.ts';
 import type { LineTag } from '../data/lines.ts';
-import { DRIVERS, LINES } from '../data/lines.ts';
+import { DRIVERS, type Line } from '../data/lines.ts';
 import { Core, type Pack } from './core.ts';
 import { Loops, FOILS } from './loops.ts';
 import { Music } from './music.ts';
-import { Director, RULES } from './director.ts';
+import { Director, RULES, type Lang } from './director.ts';
 import { ENGINES, PIANO_ROOTS } from './synth.ts';
 import { ALL, channelOf, EVENTS, FALLS, GAME, GRADES, NEAR, POWERS, RAILS, RAMPS, RIDES, RIDE_EXTRA, SHOWS, SOLIDS, UI, WEATHER, mapRail, type Layer, type Moment } from './soundmap.ts';
 import { ride as rideDef, type RideId } from '../data/gear.ts';
@@ -15,7 +15,9 @@ import type { MapId } from '../data/maps.ts';
 import type { PowerId } from '../sim/world.ts';
 export type Bus = 'master' | 'music' | 'engine' | 'effects' | 'reward' | 'ambience' | 'driver' | 'rider' | 'menu';
 export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick' | 'stamp' | 'toggle' | 'slider' | 'tab' | 'open' | 'close' | 'equip' | 'type' | 'paint' | 'pin' | 'error';
-export type DriverId = 'earl' | 'roxy' | 'nigel';
+export type DriverId = 'earl' | 'randy' | 'nigel';
+/** How the driver talks: 'clean' no swearing, 'medium' some, 'wild' the Unhinged set (adults only). */
+export type { Lang } from './director.ts';
 export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
 export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
 export type { Track } from './playlist.ts';
@@ -39,6 +41,16 @@ const warned = new Set<number>();
 const now = () => core?.c.currentTime ?? 0, rnd = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 const getPack = (who: string) => (voicePack[who] ??= core!.pack('voice/' + who).catch(() => { delete voicePack[who]; return null; }));
+/** Which recording pack holds a line: what everybody hears, the swearing versions, their clean twins, or one of four Unhinged parts. */
+const packOf = (l: Line, id: string) => l.driver + (l.part ? '-wild-' + l.part : l.clean === null ? '' : id === l.id ? '-medium' : '-clean');
+let wildLines: Promise<void> | null = null, ahead = 0;
+/** The Unhinged words are only fetched by players who chose them. */
+const loadWild = () => (wildLines ??= import('../data/lines-wild.ts').then((m) => dir.addWild(m.WILD_LINES), () => { wildLines = null; }));
+/** Fetches this driver's recordings at this level one after the other, crashes first; stops when driver or level changes. */
+async function fetchAhead() {
+  if (!core?.live('driver') || !dir.on || !run) return; const mine = ++ahead, d = dir.driver; if (dir.lang === 'wild') await loadWild();
+  for (const n of dir.lang === 'wild' ? [1, 2, 3, 4].map((i) => `${d}-wild-${i}`) : [`${d}-${dir.lang}`, d]) { if (mine !== ahead) return; if (!(await getPack(n)) && n.includes('-wild-')) dir.dropWild(d as DriverId, +n.slice(-1)); }
+}
 async function loadShots(k: Core) {
   try { const j = (await (await fetch(new URL('sfx/sfx.json', document.baseURI))).json()) as { shots: Record<string, [number, number, number]>; loops: Record<string, number> }; loops!.setLengths(j.loops);
     const b = await (await fetch(new URL('sfx/shots.pack', document.baseURI))).arrayBuffer(); await Promise.all(Object.entries(j.shots).map(async ([n, [o, l]]) => { k.shots[n] = await k.c.decodeAudioData(b.slice(o, o + l)); }));
@@ -53,6 +65,8 @@ function shout(kind: string, chance = 1, gain = 1, delay = 0) {
   if (!core?.live('rider') || !run || rnd() > chance || now() - cheerT < 1.1) return; const set = riderBufs[run.riderVoice]; if (!set) { void loadRider(run.riderVoice); return; }
   const n = Object.keys(set).filter((x) => x.startsWith(kind + '-')); if (!n.length) return; cheerT = now() + delay; core.shot(set[pick(n)], { bus: 'rider', gain, delay, echo: 0.45, rate: 0.98 + rnd() * 0.04 });
 }
+let meeting: { s: AudioBufferSourceNode; g: GainNode } | null = null, lastMeet = '';
+const stopMeet = () => { if (meeting && core) { meeting.g.gain.setTargetAtTime(0, now(), 0.03); meeting.s.stop(now() + 0.15); meeting = null; } };
 const hush = () => { if (speech && core) { speech.g.gain.setTargetAtTime(0, now(), 0.03); try { speech.src.stop(now() + 0.15); } catch { /* over */ } speech = null; } };
 /** Ask the driver for a line on this subject. delay: seconds to wait, for timing the joke after the splash. */
 function talk(tag: LineTag, delay = 0, sure = false) {
@@ -60,8 +74,8 @@ function talk(tag: LineTag, delay = 0, sure = false) {
   const c = core, mine = ++token; if (p.interrupt) hush(); dir.playing(t, delay + 3); // the real length follows
   // driver turned down to nothing: only the subtitle, no download, no decoding
   if (!c.live('driver')) { const sec = Math.min(4.5, 1 + p.text.length / 15); dir.playing(t + delay, sec); if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, sec); }, delay * 1000); return; }
-  void getPack(dir.driver).then(async (pack) => {
-    const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
+  void getPack(packOf(p.line, p.id)).then(async (pack) => {
+    if (!pack && p.line.part) dir.dropWild(p.line.driver, p.line.part); const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (c.c.currentTime > t + delay + 2.5) { dir.playing(c.c.currentTime, 0); return; /* a slow download: the moment is gone */ } if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
     const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, at, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
@@ -94,8 +108,8 @@ export const audio = {
   },
   /** Call at the start of every run, restarts included. */
   startRun(r: RunSound): void {
-    run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
-    k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); if (k.live('driver')) void getPack(r.driver); if (k.live('rider') && !riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
+    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
+    k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void fetchAhead(); if (k.live('rider') && !riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;
   },
@@ -203,12 +217,26 @@ export const audio = {
     if (b === 'engine') { hold(1.9); loops!.sample((ENGINES[run?.boat ?? 'skiff'] ?? ENGINES.skiff).loop, 'engine', 1.8, 1.2); } else if (b === 'ambience') { hold(2.6); loops!.sample('gulls', 'ambience', 2.5); }
     else if (b === 'effects') { hold(0.7); k.shot(pick(['slapA', 'slapD', 'slapE']), { ...o, bus: b, gain: 0.7 }); k.shot(pick(['splashMid1', 'splashMid2']), { ...o, bus: b, gain: 0.8 }); } else if (b === 'reward') { hold(0.6); [0, 4, 7].forEach((n, i) => k.shot('marimba', { ...o, bus: b, gain: 0.45, rate: HALF ** (n + 7), delay: i * 0.08 })); k.shot('coinBright', { ...o, bus: b, gain: 0.4 }); }
     else if (b === 'menu') { hold(0.25); play(UI.ok); } else if (b === 'rider') { hold(1); const v = run?.riderVoice ?? 'chill'; void loadRider(v).then(() => { const set = riderBufs[v]; if (set?.['cheer-1'] ?? Object.values(set ?? {})[0]) k.shot(set['cheer-1'] ?? Object.values(set)[0], { ...o, bus: b, gain: 1 }); }); }
-    else if (b === 'driver') { if (speech && t < talkEnd) return; hold(4); const l = LINES.find((x) => x.driver === dir.driver && x.tag === 'perfect')!, id = l.clean ? l.id + 'c' : l.id; void getPack(dir.driver).then(async (p) => { const x = p && (await k.clip(p, id)); if (x) { hold(x.duration); k.shot(x, { ...o, bus: b, gain: 1 }); } }); }
+    else if (b === 'driver') { if (speech && t < talkEnd) return; hold(4); const l = pick(dir.lines('perfect')), id = l.clean && dir.lang === 'clean' ? l.id + 'c' : l.id; void getPack(packOf(l, id)).then(async (p) => { const x = p && (await k.clip(p, id)); if (x) { hold(x.duration); k.shot(x, { ...o, bus: b, gain: 1 }); } }); }
     else if (b === 'music') { if (music.playing) return; hold(4); music.play(); setTimeout(() => music.pause(), 4000); /* already playing: the slider is heard at once */ } else { hold(1); play(UI.unlock); }
+  },
+  /** A driver introduces himself with one short line at the chosen language level, also one who is not unlocked or loaded yet. Stops whoever was talking. For menus; works while paused. */
+  meet(who: DriverId): void {
+    const mine = ++token; hush(); stopMeet(); talkEnd = 0; if (!core || !dir.on) return; const c = core;
+    void (dir.lang === 'wild' ? loadWild() : Promise.resolve()).then(async () => {
+      const all = dir.lines('start', who), rude = all.filter((l) => l.clean !== null), l = pick((rude.length && !lastMeet.startsWith(who) ? rude : all).filter((x) => x.id !== lastMeet)) ?? all[0], id = l.clean && dir.lang === 'clean' ? l.id + 'c' : l.id, text = id === l.id ? l.text : l.clean!; lastMeet = l.id;
+      const p = c.live('driver') ? await getPack(packOf(l, id)) : null, b = p && (await c.clip(p, id)); if (mine !== token) return;
+      if (!p && l.part && c.live('driver')) { dir.dropWild(who, l.part); audio.meet(who); return; }
+      if (subtitles) audio.onSubtitle(text, DRIVERS[who].name, b ? b.duration + 0.4 : 2.5); if (!b) return;
+      const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.trial.driver); s.start(); meeting = { s, g }; s.onended = () => { if (meeting?.s === s) meeting = null; };
+    });
   },
   setPaused(p: boolean): void { paused = p; if (core) { core.hush(p); music.mix(0, false, 0, false, p); } },
   /** frequency 0 (big moments only) to 1 (chatterbox); 0.5 is normal. */
-  setDriver(o: { on: boolean; clean: boolean; frequency: number; subtitles: boolean }): void { dir.on = o.on; dir.clean = o.clean; dir.frequency = clamp(o.frequency); subtitles = o.subtitles; if (!o.on) { token++; hush(); } },
+  setDriver(o: { on: boolean; /** wins over clean */ lang?: Lang; clean?: boolean; frequency: number; subtitles: boolean }): void {
+    const lang = o.lang ?? (o.clean === false ? 'medium' : 'clean'), other = lang !== dir.lang; dir.on = o.on; dir.lang = lang; dir.frequency = clamp(o.frequency); subtitles = o.subtitles;
+    if (!o.on || other) { token++; hush(); } if (lang === 'wild') void loadWild(); if (other) void fetchAhead();
+  },
   onSubtitle: (_text: string, _who: string, _seconds: number): void => {},
   /** For checks: a tap on the final mix. watch: called for every one-shot. */
   tap(watch: Core['watch'] = null): { ctx: AudioContext; node: AudioNode; bus: Record<Bus, GainNode>; trial: Record<Bus, GainNode> } | null { if (core) core.watch = watch; return core ? { ctx: core.c, node: core.out, bus: core.bus, trial: core.trial } : null; },

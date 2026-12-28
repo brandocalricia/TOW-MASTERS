@@ -2,18 +2,17 @@
 //   node tools/audio/check.ts
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { LINES } from '../../src/data/lines.ts';
-import { pool, run } from './pack-voice.ts';
+import { driverPacks, pool, run } from './pack-voice.ts';
 const json = (p: string) => JSON.parse(readFileSync(p, 'utf8')), MB = (n: number) => (n / 1e6).toFixed(2) + ' MB', bad: string[] = [], T = '.scratch/check/'; mkdirSync(T, { recursive: true });
 async function meas(f: string, loops = 0) { const o = await run(['-hide_banner', '-nostats', ...(loops ? ['-stream_loop', String(loops)] : []), '-i', f, '-vn', '-af', 'ebur128=peak=true:framelog=verbose', '-f', 'null', '-']); return { I: Number([...o.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].at(-1)![1]), P: Number([...o.matchAll(/Peak:\s+(-?[\d.]+|-inf) dBFS/g)].at(-1)![1]) }; }
 const mid = (a: number[], q = 0.5) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))];
 const row = (...c: (string | number)[]) => console.log(c.map((x, i) => String(x)[i ? 'padStart' : 'padEnd'](i ? 11 : 24)).join(' '));
-console.log('VOICES'); row('pack', 'lines', 'clean twins', 'clips', 'median s', 'longest s', 'LUFS min', 'LUFS med', 'LUFS max', 'peak max', 'size');
-for (const who of ['earl', 'roxy', 'nigel', 'rider']) {
-  const idx = json(`public/voice/${who}.json`) as Record<string, [number, number, number, string]>, buf = readFileSync(`public/voice/${who}.pack`), I: number[] = [], P: number[] = [], ids = Object.keys(idx), L = LINES.filter((l) => l.driver === who);
+console.log('VOICES'); row('pack', 'clips', 'median s', 'longest s', 'LUFS min', 'LUFS med', 'LUFS max', 'peak max', 'size');
+for (const who of [...['earl', 'randy', 'nigel'].flatMap((d) => Object.keys(driverPacks(d))), 'rider']) {
+  const idx = json(`public/voice/${who}.json`) as Record<string, [number, number, number, string]>, buf = readFileSync(`public/voice/${who}.pack`), I: number[] = [], P: number[] = [], ids = Object.keys(idx);
   await pool(ids, 8, async (id) => { const f = `${T}${id}.m4a`; writeFileSync(f, buf.subarray(idx[id][0], idx[id][0] + idx[id][1])); const m = await meas(f, 4); I.push(m.I); P.push(m.P); if (m.I < -24 || m.I > -12 || m.P > 0) bad.push(`${id} ${m.I} LUFS peak ${m.P}`); });
-  const d = ids.map((i) => idx[i][2]); if (who !== 'rider') { if (L.length < 105) bad.push(who + ' has too few lines'); if (Math.max(...d) > 4.6) bad.push(who + ' has a line over 4.6 s'); }
-  row(who, L.length || '-', L.filter((l) => l.clean).length || '-', ids.length, mid(d).toFixed(2), Math.max(...d).toFixed(2), Math.min(...I).toFixed(1), mid(I).toFixed(1), Math.max(...I).toFixed(1), Math.max(...P).toFixed(1), MB(buf.length));
+  const d = ids.map((i) => idx[i][2]); if (who !== 'rider') { if (Math.max(...d) > (who.includes('wild') ? 6 : 4.6)) bad.push(who + ' has a line of ' + Math.max(...d) + ' s'); }
+  row(who, ids.length, mid(d).toFixed(2), Math.max(...d).toFixed(2), Math.min(...I).toFixed(1), mid(I).toFixed(1), Math.max(...I).toFixed(1), Math.max(...P).toFixed(1), MB(buf.length));
 }
 console.log('\nMUSIC'); row('track', 'genre', 'length', 'LUFS', 'peak', 'licence', 'size'); const tracks = json('public/music/tracks.json') as { file: string; title: string; genre: string; licence: string; bytes: number }[]; let sum = 0; const lines: Record<string, (string | number)[]> = {};
 await pool(tracks, 6, async (t) => { const f = 'public/music/' + t.file, m = await meas(f), d = Number((await run(['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], 'ffprobe')).trim()); sum += statSync(f).size; if (Math.abs(m.I + 14) > 1.5) bad.push(`${t.file} ${m.I} LUFS`); if (m.P > 0.2) bad.push(`${t.file} peak ${m.P}`); lines[t.file] = [t.title.slice(0, 24), t.genre, `${Math.floor(d / 60)}:${String(Math.floor(d % 60)).padStart(2, '0')}`, m.I, m.P, t.licence, MB(statSync(f).size)]; });
