@@ -23,7 +23,7 @@ class LiveEnvNode extends (THREE as any).Node {
 }
 
 export class Sky {
-  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false;
+  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private turn = 0;
   env = new THREE.RenderTarget(EW, EH, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping });
   irr = [0, 1].map(() => new THREE.RenderTarget(32, 16, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); private flip = 0;
   light = new THREE.DirectionalLight(0xffffff, 1); shadow!: RingShadowNode; dome!: THREE.Mesh; private envQuad!: THREE.QuadMesh; private irrQuad!: THREE.QuadMesh; private envIn: N;
@@ -60,9 +60,9 @@ export class Sky {
     const up = normalize(vec3(dir.x, dir.y.abs().max(0.004), dir.z)).toVar(), clear = (this.open as N)(up).add((this.nights.glow as N)(up, crisp)).toVar();
     If(crisp.greaterThan(0.5).and(dir.y.greaterThan(-0.01)), () => { const m = (this.nights.moon as N)(up).toVar(); clear.addAssign(m.rgb); });
     const flat = normalize(vec3(dir.x, 0.05, dir.z)), haze = (this.open as N)(flat), amb = (this.open as N)(vec3(0.42, 0.85, 0.3)).mul(1.15);
-    const o = (this.clouds.over as N)(clear, up, haze, amb, crisp).toVar(), sky = o.rgb.add((this.nights.rainbow as N)(up).mul(float(1).sub(o.a.mul(0.55))));
+    const o = (this.clouds.over as N)(clear, up, haze, amb, crisp).toVar(), veil = float(1).sub(exp(G.fogDensity.mul(G.fogHeight).mul(-1.1).div(up.y.add(0.03)))).toVar(), sky = mix(o.rgb, haze.mul(G.fogTint), veil).add((this.nights.rainbow as N)(up));
     const graze = pow(float(1).sub(dir.y.abs()), 6).mul(0.9).add(0.03), below = mix(vec3(this.ground), mix(clear, amb, 0.5), graze);
-    return vec4(mix(below, sky, smoothstep(-0.012, 0.002, dir.y)), o.a);
+    return vec4(mix(below, sky, smoothstep(-0.012, 0.002, dir.y)), float(1).sub(o.a.oneMinus().mul(veil.oneMinus())));
   });
   private view = Fn(() => {
     const dir = normalize(positionWorld.sub(cameraPosition)).toVar(), all = (this.whole as N)(dir, float(1)).toVar(), col = all.rgb.toVar(), gap = all.a.oneMinus();
@@ -72,7 +72,7 @@ export class Sky {
   });
 
   async setup(ctx: Ctx, weather: string, hour: number) {
-    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
+    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.clouds.setSeed(ctx.seed + ctx.map.id.length * 7 + ctx.map.id.charCodeAt(0)); this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
     const l = this.light; l.castShadow = true; (l as N).colorNode = vec3(G.sunColor as N).mul((cloudShadow as N)(positionWorld.xz)); s.add(l, l.target);
     this.setShadows(ctx.quality, s);
     (s as N).environmentNode = new LiveEnvNode(); (s as N).fogNode = vec4((aerial as N)(output.rgb, positionWorld), output.a);
@@ -87,14 +87,16 @@ export class Sky {
     this.light.target.position.copy(G.focus.value); this.light.position.copy(G.focus.value).addScaledVector(G.sunDir.value, 100); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
     this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.place(ctx.camera);
     const C = G.sunColor.value, g = d.def.ground, e = (Math.max(0.05, G.sunDir.value.y) / Math.PI) * 1, amb = 0.22 * (1 - d.night) + 0.012; this.ground.value.setRGB(g[0] * (C.r * e + amb), g[1] * (C.g * e + amb), g[2] * (C.b * e + amb));
-    this.gloom.value = w.gloom; const n = 0.6 + 0.4 * d.night; this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(n * d.night); this.city.value = d.def.city * d.night;
+    this.gloom.value = w.gloom; const low = Math.max(0, 1 - Math.abs(d.sun.y + 0.06) / 0.14); this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(d.night + low * 1.6); this.city.value = d.def.city * d.night;
     this.discSun.value.copy(C).multiplyScalar(d.sun.y > -0.07 ? 26 / Math.max(0.05, w.sun) : 0);
     this.clouds.update(d, ctx.camera.position, v.dt); this.nights.update(d, v.dt, ctx.camera.position);
   }
   /** Sky table, reflection map and soft light. */
   render(r: THREE.WebGPURenderer, dt: number) {
-    this.atm.render(r); if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt); this.nights.render(r); r.setRenderTarget(this.env); this.envQuad.render(r);
-    this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null);
+    this.atm.render(r); if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt); this.nights.render(r);
+    const all = dt < 0 || this.dn.fading > 0; this.turn ^= 1; // reflection map and its helpers take turns: nothing in the sky changes visibly in one frame
+    if (all || this.turn) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
+    if (all || !this.turn) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
   }
   dispose() { this.shadow?.dispose(); this.nights.dispose(); this.dome?.removeFromParent(); this.light.removeFromParent(); }
 }
