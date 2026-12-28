@@ -1,6 +1,6 @@
 // Sun and moon shadows: three maps of growing size around the rider. Fixed size and snapped to their own texels, so nothing crawls.
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, interleavedGradientNoise, ivec2, mix, positionWorld, renderGroup, screenCoordinate, shadow, smoothstep, texture, uniform, vec2, vogelDiskSample } from 'three/tsl';
+import { Fn, If, Loop, float, fract, interleavedGradientNoise, ivec2, mix, positionWorld, renderGroup, screenCoordinate, shadow, smoothstep, texture, uniform, vec2, vogelDiskSample } from 'three/tsl';
 import { G } from './shared.ts';
 type N = any;
 
@@ -9,11 +9,12 @@ type N = any;
 // In the nearest map 2.5 cm of slack: the simple rider casts the shadow onto the full one, and their skins are not quite the same (DECISIONS.md 22).
 const softening = (metres: number, deep: number, most: number, look: number, taps: number): N => Fn(({ depthTexture, shadowCoord, shadow: sh }: N) => {
   const size = sh.mapSize.x as number, at = shadowCoord.xy as N, z = (shadowCoord.z as N).sub((most > 8 ? 0.025 : 0) / deep).toVar(), phi = fract(interleavedGradientNoise(screenCoordinate.xy.add(G.time.mul(60).floor().mod(32).mul(5.588)))).mul(6.2832).toVar(), T: N = texture(depthTexture), found = float(0).toVar(), gap = float(0).toVar();
-  for (let i = 0; i < look; i++) { const q = at.add((vogelDiskSample as N)(i, look, phi).mul(most / size)), d = T.load(ivec2(q.clamp(0, 0.9999).mul(size))).r.toVar(); If(d.lessThan(z), () => { found.addAssign(1); gap.addAssign(z.sub(d)); }); }
+  // Real loops, not one line per read: written out, this was half of every material and doubled the time to build it.
+  Loop(look, ({ i }: N) => { const q = at.add((vogelDiskSample as N)(i, look, phi).mul(most / size)), d = T.load(ivec2(q.clamp(0, 0.9999).mul(size))).r.toVar(); If(d.lessThan(z), () => { found.addAssign(1); gap.addAssign(z.sub(d)); }); });
   const out = float(1).toVar(); // nothing in the way: no more reads
   If(found.greaterThan(0), () => {
     const wide = gap.div(found).mul(deep).mul(0.045 / metres).clamp(1.3, most).div(size).toVar(), sum = float(0).toVar(); // light source as wide as 2.6 degrees: a little more than the real sun, as through thin haze
-    for (let i = 0; i < taps; i++) sum.addAssign(T.sample(at.add((vogelDiskSample as N)(i, taps, phi).mul(wide))).level(0).compare(z)); out.assign(sum.div(taps));
+    Loop(taps, ({ i }: N) => { sum.addAssign(T.sample(at.add((vogelDiskSample as N)(i, taps, phi).mul(wide))).level(0).compare(z)); }); out.assign(sum.div(taps));
   });
   return out;
 });

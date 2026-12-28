@@ -1,6 +1,6 @@
 // Creates the renderer and draws a frame. Owner: sky helper (passes, upscaling, post).
 import * as THREE from 'three/webgpu';
-import { Aside, warm } from './warm.ts';
+import { Aside, early, warm } from './warm.ts';
 import type { Ctx, Quality, View } from './types.ts';
 import { Sky } from './sky.ts';
 import { Post } from './post.ts';
@@ -29,6 +29,8 @@ export function createPacer(target = 60) {
  *  All our buffers say needsUpdate when they change, so the flag is taken off and only real changes travel. */
 const quiet = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if (!g) return; for (const k in g.attributes) { const a = g.attributes[k] as any, b = a.data ?? a; if (b.usage === THREE.DynamicDrawUsage) b.usage = THREE.StaticDrawUsage; } };
 
+const at = new THREE.Vector3();
+
 export class Frame {
   private ticks = 0;
   private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
@@ -43,35 +45,49 @@ export class Frame {
   /** Draw calls and triangles of the last frame, shadow maps and every pass included. three clears its own counter on each screen tick, so it reads 0 from outside. */
   readonly counts = { draws: 0, triangles: 0 };
   async setup(ctx: Ctx, view: View) {
-    this.mirror.reset(); this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
-    await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx);
-    this.sky.update(view, ctx); await warm(ctx.renderer, () => this.sky.render(ctx.renderer, -1), { clean: 1 }); await this.ready(ctx, view);
+    if (this.begun?.scene !== ctx.scene || this.begun.quality !== ctx.quality) this.begin(ctx); await this.begun!.done; this.begun = null;
+    this.sky.dn.setWeather(view.weather, true); this.sky.dn.setHour(view.hour, true); this.resize(ctx); this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.ready(ctx, view);
   }
-  /** Every shader the next pictures need, also of what stands beside or behind the camera now. The mirror and hidden things follow while the game runs. */
-  private async warmUp(ctx: Ctx, draw: () => void) {
-    const shy: THREE.Object3D[] = [], empty: THREE.Mesh[] = []; ctx.scene.traverse((o) => {
-      if (o.frustumCulled) { o.frustumCulled = false; shy.push(o); } const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined;
-      if (!o.visible && g?.instanceCount === Infinity) { o.visible = true; g.instanceCount = 1; empty.push(o as THREE.Mesh); } // far trees and the like: placed with the first step of the game, wanted in the first picture
-    }); this.warming = true;
-    try { await warm(ctx.renderer, draw); } finally { for (const o of shy) o.frustumCulled = true; for (const o of empty) { o.visible = false; (o.geometry as THREE.InstancedBufferGeometry).instanceCount = Infinity; } this.warming = false; this.post.fresh(); }
+  private begun: { scene: THREE.Scene; quality: Quality; done: Promise<void> } | null = null;
+  constructor() { early.begin = (ctx) => this.begin(ctx); }
+  /** Sky and full-screen passes, built while the world is still loading. */
+  private begin(ctx: Ctx) {
+    const work = async () => {
+      const view = { dt: 1 / 60, weather: ctx.map.weather[0], hour: 12 } as View, r = ctx.renderer; this.mirror.reset(); this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(r);
+      await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx); this.sky.update(view, ctx); await warm(r, () => this.sky.render(r, -1), { clean: 1 }); await this.ready(ctx, view, () => false);
+    }, done = work(); done.catch(() => {}); this.begun = { scene: ctx.scene, quality: ctx.quality, done }; // setup() waits for it and meets the error there
   }
+  /** Every shader of the next picture. What is out of view, the mirror and hidden things follow while the game runs. */
+  private async warmUp(ctx: Ctx, draw: () => void, first: (o: THREE.Object3D) => boolean) {
+    this.warming = true; try { await warm(ctx.renderer, draw, { first }); } finally { this.warming = false; this.post.fresh(); }
+    const seen = new Set<THREE.Material>(); this.later.length = 0; ctx.scene.traverseVisible((o) => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && m.frustumCulled && !seen.has(a)) { seen.add(a); this.later.push(m); } });
+  }
+  /** Land, water, sky, the boat with its driver, and the rider. Camps, rocks, animals, flies, props and showpieces come one after the other during the title. */
+  private first(o: THREE.Object3D, camera: THREE.Camera) {
+    if (/^(Sky|Stars|water|deep|spray|land|backdrop|trees-mid|trees-far)/.test(o.name)) return true; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; if (!g || g.isInstancedBufferGeometry || (o as THREE.InstancedMesh).isInstancedMesh) return false;
+    if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere!, d = at.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position), size = b.radius * o.matrixWorld.getMaxScaleOnAxis(); if (size < d * 0.018) return false; if (d < 14) return size < 3;
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name.startsWith('boat-')) return true; return false;
+  }
+  private later: THREE.Mesh[] = []; private guest: THREE.Mesh | null = null;
+  /** One thing after the other is drawn although it is out of view, so its shader is there before the camera turns to it. */
+  private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
   private warming = false; private aside: Aside | null = null;
   private holding: Promise<void> | null = null; private again = false; private inside = false;
   /**
    * At the start, and after setQuality (frame and modules): builds the shaders of the new level at the side. Until then the last picture stays on the screen and render() does nothing, so menus keep moving.
    * WebGL has one canvas only and would show unfinished pictures: put a loading screen over it.
    */
-  ready(ctx: Ctx, view: View): Promise<void> {
+  ready(ctx: Ctx, view: View, first = (o: THREE.Object3D) => this.first(o, ctx.camera)): Promise<void> {
     if (this.holding) { this.again = true; return this.holding; } const r = ctx.renderer as THREE.WebGPURenderer & { getCanvasTarget(): THREE.CanvasTarget; setCanvasTarget(t: THREE.CanvasTarget): void }, gpu = !!(r.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend, off = gpu ? new THREE.CanvasTarget(document.createElement('canvas')) : null, size = new THREE.Vector2();
     const draw = () => { const seen = r.getCanvasTarget(); this.inside = true; if (off) { r.getSize(size); const k = r.getPixelRatio(), c = off.domElement as HTMLCanvasElement; if (c.width !== Math.floor(size.x * k) || c.height !== Math.floor(size.y * k)) off.setDrawingBufferSize(size.x, size.y, k); r.setCanvasTarget(off); } try { this.render(ctx, view); } finally { r.setCanvasTarget(seen); this.inside = false; } };
-    return (this.holding = (async () => { try { do { this.again = false; await this.warmUp(ctx, draw); } while (this.again); } finally { this.holding = null; off?.dispose(); } })());
+    return (this.holding = (async () => { try { do { this.again = false; await this.warmUp(ctx, draw, first); } while (this.again); } finally { this.holding = null; off?.dispose(); } })());
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
   setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else (this.aside ??= new Aside(ctx.renderer)).live(this.picture);
+    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture); this.introduce(); }
   }
   private ctx!: Ctx; private view!: View;
   private readonly picture = () => {
