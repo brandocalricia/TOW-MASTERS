@@ -26,9 +26,9 @@ const SIZES = [{ r: 9, ahead: 0, every: 1, back: 90 }, { r: 42, ahead: 30, every
 const right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), rel = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 export class RingShadowNode extends (THREE as any).ShadowBaseNode {
-  rings: Ring[] = []; private frame = 0; private parent: THREE.Object3D;
+  rings: Ring[] = []; private frame = 0; readonly level: 0 | 1 | 2; readonly raw: boolean;
   constructor(light: THREE.DirectionalLight, scene: THREE.Object3D, level: 0 | 1 | 2, raw = true) {
-    super(light); this.parent = scene;
+    super(light); this.level = level; this.raw = raw;
     const px = level === 2 ? 2048 : 1024, sizes = level === 0 ? [{ r: 28, ahead: 12, every: 1, back: 120 }] : SIZES;
     sizes.forEach((s, i) => {
       const l = new Caster(); l.castShadow = true; l.name = 'Shadow ring ' + i;
@@ -38,6 +38,8 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
       this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });
     });
   }
+  /** Takes the rings along to a new map. New ones would have new numbers in every lit shader, and the browser would build the boat, the rider and everything else again. */
+  moveTo(scene: THREE.Object3D) { for (const g of this.rings) scene.add(g.light, g.light.target); this.frame = 0; }
   /** Moves the rings. Call once per frame before rendering. */
   place(camera: THREE.Camera) {
     const L = G.sunDir.value; this.frame++;
