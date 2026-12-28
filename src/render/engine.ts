@@ -25,6 +25,13 @@ export function createPacer(target = 60) {
   };
 }
 
+/** What a shader depends on besides the material: which data the geometry has, and how it is repeated. */
+const layout = (o: THREE.Mesh) => Object.keys(o.geometry.attributes).join() + ((o as THREE.InstancedMesh).isInstancedMesh ? 'i' : '') + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
+/** The same kind of thing with the same material and the same data, but nothing of it is drawn. */
+function double(o: THREE.Mesh): THREE.Mesh {
+  const m = o.clone(false), g = o.geometry, e = (g as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); e.attributes = g.attributes; e.index = g.index; e.morphAttributes = g.morphAttributes; e.setDrawRange(0, 0); if ((e as THREE.InstancedBufferGeometry).isInstancedBufferGeometry) (e as THREE.InstancedBufferGeometry).instanceCount = 0;
+  m.geometry = e; m.visible = true; m.frustumCulled = false; return m;
+}
 /** three sends every buffer flagged as dynamic to the graphics chip again each time it is drawn, changed or not: 9 MB and 12 ms of processor time per picture here.
  *  All our buffers say needsUpdate when they change, so the flag is taken off and only real changes travel. */
 const quiet = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if (!g) return; for (const k in g.attributes) { const a = g.attributes[k] as any, b = a.data ?? a; if (b.usage === THREE.DynamicDrawUsage) b.usage = THREE.StaticDrawUsage; } };
@@ -59,8 +66,10 @@ export class Frame {
   }
   /** Every shader of the next picture. What is out of view, the mirror and hidden things follow while the game runs. */
   private async warmUp(ctx: Ctx, draw: () => void, first: (o: THREE.Object3D) => boolean, more: WarmOptions = {}) {
-    this.warming = true; try { await warm(ctx.renderer, draw, { first, ...more }); } finally { this.warming = false; this.calm = this.whole ? 0 : 30; if (!this.whole) this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
+    const all = this.whole && this.everything ? this.unmet(ctx.scene).splice(0).map((o) => { this.meet(o); const d = double(o); ctx.scene.add(d); return d; }) : []; if (all.length) this.mirror.look();
+    this.warming = true; try { await warm(ctx.renderer, draw, { first, ...more }); } finally { for (const d of all) d.removeFromParent(); this.warming = false; this.calm = this.whole ? 0 : 30; if (!this.whole) this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
     const seen = new Set<THREE.Material>(); this.later.length = 0; ctx.scene.traverseVisible((o) => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && m.frustumCulled && !seen.has(a)) { seen.add(a); this.later.push(m); } });
+    this.unmet(ctx.scene);
   }
   /** Land with its buildings, water, sky, the boat with its driver, and the rider. People, grass, loose rocks, animals, flies, props and showpieces come one after the other during the title. */
   private first(o: THREE.Object3D, camera: THREE.Camera) {
@@ -70,8 +79,18 @@ export class Frame {
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name.startsWith('boat-')) return true; return false;
   }
   private later: THREE.Mesh[] = []; private guest: THREE.Mesh | null = null;
+  /** Things that are not there yet: showpieces, areas, events. A double that draws nothing stands in the scene for a moment, so their first appearance in a ride does not hold up a picture. */
+  private hidden: THREE.Mesh[] = []; private stand: THREE.Mesh | null = null; private since = 0; private readonly met = new WeakMap<THREE.Material, Set<string>>();
+  /** Set by the game while the menu is open and no key was pressed: time for one thing after the other. */ idle = false;
+  /** Set before a new map is shown: everything hidden is met behind the loading screen, because there is no menu time in between. */ everything = false;
+  private meet(o: THREE.Mesh) { const a = o.material as THREE.Material, s = this.met.get(a); if (s) s.add(layout(o)); else this.met.set(a, new Set([layout(o)])); }
+  private unmet(scene: THREE.Scene): THREE.Mesh[] {
+    this.hidden.length = 0; const plain = (o: THREE.Object3D) => { const m = o as THREE.Mesh; return m.isMesh && !Array.isArray(m.material) && !(m as THREE.SkinnedMesh).isSkinnedMesh; }; scene.traverseVisible((o) => { if (plain(o) && !o.frustumCulled) this.meet(o as THREE.Mesh); }); // the others may be out of view, or show for a few pictures only
+    const now = new Map<THREE.Material, Set<string>>(); scene.traverse((o) => { if (!plain(o)) return; const m = o as THREE.Mesh, a = m.material as THREE.Material, k = layout(m); if (this.met.get(a)?.has(k) || now.get(a)?.has(k)) return; const s = now.get(a); if (s) s.add(k); else now.set(a, new Set([k])); this.hidden.push(m); }); return this.hidden;
+  }
   /** One thing after the other is drawn although it is out of view, so its shader is there before the camera turns to it. */
-  private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
+  private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.stand && this.ticks - this.since > 4) { this.stand.removeFromParent(); this.stand = null; }
+    if (this.idle && !this.stand && !this.later.length && this.hidden.length && this.aside!.open === 0) { const o = this.hidden.pop()!; this.meet(o); this.stand = double(o); this.since = this.ticks; this.ctx.scene.add(this.stand); this.mirror.look(); } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
   private warming = false; private calm = 0; private aside: Aside | null = null;
   private holding: Promise<void> | null = null; private again = false; private inside = false;
   /**

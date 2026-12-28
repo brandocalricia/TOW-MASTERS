@@ -169,7 +169,7 @@ export class App {
   private async whole(say?: (k: number, what: string) => void) {
     const g = this.game, land = this.land(), was = g.paused; let l: ReturnType<typeof S.loading> | null = null; g.paused = true; if (land) land.hurry = true;
     const slow = say ? 0 : window.setTimeout(() => { l = S.loading(this, g.opts.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; l.set(0.5, 'Getting the shore ready'); }, 600);
-    say?.(0.97, 'Mixing the light and the colours'); try { await this.frame.settle(g.ctx, g.view, () => g.frame(1 / 60), () => !!land && !land.whole); } finally { clearTimeout(slow); (l as ReturnType<typeof S.loading> | null)?.el.remove(); g.paused = was; if (land) land.hurry = false; }
+    say?.(0.97, 'Mixing the light and the colours'); this.frame.everything = !!say; try { await this.frame.settle(g.ctx, g.view, () => g.frame(1 / 60), () => !!land && !land.whole); } finally { clearTimeout(slow); (l as ReturnType<typeof S.loading> | null)?.el.remove(); g.paused = was; if (land) land.hurry = false; }
     window.setTimeout(() => this.land()?.prepare(this.seed), 800);
   }
   private options(): RunOptions {
@@ -288,7 +288,7 @@ export class App {
     if (now - this.asked < 40) return true; return this.cost > 7 && ++this.turn % (this.cost > 16 ? 4 : 2) !== 0;
   }
   tick(raw: number) {
-    if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
+    this.frame.idle = this.state === 'menu' && performance.now() - this.asked > 300; if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
     const now = performance.now(); if (this.waits(now)) { this.late += raw; return; } raw += this.late; this.late = 0; this.shownAt = now; this.world(raw); this.cost += (performance.now() - now - this.cost) * 0.1;
   }
   private world(raw: number) {
