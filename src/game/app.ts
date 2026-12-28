@@ -240,7 +240,7 @@ export class App {
   private camera() { const v = this.v, learn = this.state !== 'menu' && !!(this.run.tutorial || this.run.trick); this.game.cam.s = { distance: Number(v.camDist), height: Number(v.camHeight), fov: Number(v.fov), shake: v.calm ? 0 : Number(v.shake), motion: v.calm ? 0 : Number(v.motion), ramp: !v.calm && !learn && !!v.ramp }; }
   /** One line back to normal. */
   reset(id: string) { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; this.bind(k, DEFAULT_KEYS[k]); } else if (id.startsWith('g.')) this.set(id, presetValues(this.auto)[id]); else this.set(id, DEFAULTS[id]); }
-  changed(id: string): boolean { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; return this.binds[k] !== DEFAULT_KEYS[k]; } return id.startsWith('g.') ? this.v.preset !== 'auto' && this.v[id] !== presetValues(this.auto)[id] : this.v[id] !== DEFAULTS[id]; }
+  changed(id: string): boolean { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; return this.binds[k] !== DEFAULT_KEYS[k]; } return id.startsWith('g.') ? this.v.preset === 'custom' && this.v[id] !== presetValues(this.auto)[id] : this.v[id] !== DEFAULTS[id]; }
   private heard = false;
   applySettings() {
     const v = this.v, d = document.documentElement, g = this.game, on = (k: string, y: unknown) => (y ? d.setAttribute(k, '') : d.removeAttribute(k));
