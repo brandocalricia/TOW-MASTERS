@@ -36,8 +36,8 @@ export class GodRays {
         const block = depth.sample(s.clamp(0.001, 0.999)).level(0).r.lessThan(0.999999).select(inner, float(0)), wt = g.mul(g).mul(0.9).add(0.1); // what stands close to the light decides, that is what makes the fan
         sum2.addAssign(gap.mul(block.oneMinus()).mul(wt)); wsum.addAssign(wt);
       });
-      const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7)), reach = (open as N).select(float(1), float(1).sub(exp(dist.mul(air(float(5)).mul(2.5).add(0.0009)).negate())));
-      const fan: N = (seen.sub(mean).div(mean.add(0.22)).mul(wide).mul(reach).mul(0.4)).toVar();
+      const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
+      const fan: N = (seen.sub(mean).div(mean.add(0.22)).mul(wide).mul(0.4)).toVar();
       return vec4(out, dist.min(20000), fan, 1);
     })(), null, null, { resolutionScale: scale * 0.4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
@@ -54,7 +54,8 @@ export class GodRays {
       const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
       sum.addAssign(vec2(s.r, s.b).mul(k)); w.addAssign(k);
     }
-    sum.divAssign(w); const broad = this.node.sample(p).level(4.6).b, fan = sum.y.sub(broad.mul(0.8)).mul(2.5); // the wide glow is already in the sky: keep the shafts, drop the wash
+    sum.divAssign(w); const broad = this.node.sample(p).level(5.2).b, fan = sum.y.sub(broad.mul(0.85)).mul(3.6).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
+    // the wide glow is already in the sky: keep the shafts, drop the wash
     const add = vec3(this.light).mul(G.fogTint).mul(sum.x.add(fan)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
     const less = luminance(add.min(0).negate()).div(luminance(col).add(0.02).mul(1.3)).toVar(); // shaded air only gets darker, it keeps its colour
     return col.mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard

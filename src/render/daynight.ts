@@ -13,12 +13,12 @@ export interface SkyDef {
   gain: [number, number, number]; lift: [number, number, number]; sat: number; con: number;
 }
 export const SKY: Record<MapId, SkyDef> = {
-  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], rays: 1.2, city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
+  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], rays: 1.35, city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
   coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], rays: 0.9, city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04 },
-  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], rays: 1.2, city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
+  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], rays: 2.2, city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
   neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], rays: 1, city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08 },
   glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], rays: 1, city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06 },
-  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], rays: 1.35, city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
+  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], rays: 1.9, city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
   storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], rays: 1.2, city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1 },
 };
 
