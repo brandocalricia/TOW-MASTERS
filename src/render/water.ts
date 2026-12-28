@@ -97,7 +97,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const fuv = foam.uvOf(X).toVar(), fIn = smoothstep(0, 0.04, fuv.x).mul(smoothstep(1, 0.96, fuv.x)).mul(smoothstep(0, 0.04, fuv.y)).mul(smoothstep(1, 0.96, fuv.y)), fm = foam.tex.sample(fuv).level(0).rg.mul(fIn).toVar();
     const lp = vP.add(U.offP).toVar(), lA = nP.sample(lp.div(3.3)).toVar(), lB = nP.sample(rot(lp).div(1.13)).toVar(), lC = nP.sample(lp.div(9.1)).b;
     const lace = lA.b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18)).toVar();
-    const wc = smoothstep(0.62, 0.28, det.add(pat2.g.mul(0.2))).mul(U.whitecaps).toVar();
+    const wc = smoothstep(0.86, 0.5, det.add(pat2.g.sub(0.5).mul(0.3))).mul(U.whitecaps).toVar();
     const dens = max(fm.x, wc.mul(0.8)).toVar(), churn = max(fm.y, wc.mul(0.35)).toVar();
     // ---- what lies behind: refraction
     const nv0 = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), waterZ = (cameraViewMatrix as N).mul(vec4(vRel, 0)).z.negate().toVar();
