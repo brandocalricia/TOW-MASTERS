@@ -205,7 +205,7 @@ export class App {
   applySettings() {
     const v = this.v, d = document.documentElement, g = this.game, on = (k: string, y: unknown) => (y ? d.setAttribute(k, '') : d.removeAttribute(k));
     if (v.preset !== 'custom') Object.assign(v, presetValues(v.preset === 'auto' ? this.auto : (v.preset as QualityName)));
-    d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; const fa = (G as any).flashAmt; if (fa) fa.value = v.noFlash ? 0.12 : 1;
+    d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
     this.camera(); const day = Number(v.day); g.timePaused = day === 0; if (day) g.dayMinutes = day; if (this.state === 'run') g.timeScale = Number(v.speed);
     this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.binds, this.save.hud, this.save.pins); if (this.state === 'paused') this.hud.root.style.opacity = '0';
     for (const b of ['master', 'music', 'effects', 'ambience', 'driver', 'rider', 'menu'] as Bus[]) audio.setVolume(b, Number(v['v.' + b])); audio.setDriver({ on: !!v.driverOn, clean: !!v.clean, frequency: Number(v.talk), subtitles: !!v.subtitles }); audio.music.setShuffle(this.save.music.shuffle);
