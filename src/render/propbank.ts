@@ -1,6 +1,6 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
+import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
 import { G, skyIrradiance } from './shared.ts';
 
 type N = any;
@@ -9,7 +9,7 @@ export const LAYER_INFO: Record<string, { size: number; metal: number }> = {
   rust: { size: 1.6, metal: 0.25 }, steel: { size: 1.4, metal: 1 }, stone: { size: 2.6, metal: 0 }, snow: { size: 2.6, metal: 0 }, sand: { size: 1.8, metal: 0 }, redrock: { size: 2.6, metal: 0 },
   barnacle: { size: 1.1, metal: 0 }, tread: { size: 0.8, metal: 0.7 }, wreck: { size: 2.4, metal: 0.15 },
 };
-interface LodHead { nv: number; ni: number; lo: number[]; ext: number[]; um: number; p: number; n: number; u: number; c: number; o: number; a: number; i: number }
+interface LodHead { nv: number; ni: number; /** lowest corner, size of one step per axis, uv step */ lo: number[]; s: number[]; us: number }
 interface Head { name: string; tri: boolean; layers: string[]; lod: LodHead[] }
 export interface PropModel { name: string; tri: boolean; lods: THREE.BufferGeometry[] }
 
@@ -43,24 +43,27 @@ const cache = new Map<string, Promise<Map<string, PropModel>>>();
 export function loadPack(file: string): Promise<Map<string, PropModel>> {
   let p = cache.get(file); if (!p) { p = read(file); cache.set(file, p); } return p;
 }
+const LAYERS = ['plain', 'wood', 'bark', 'rock', 'lichen', 'paintrust', 'rust', 'steel', 'stone', 'snow', 'sand', 'redrock', 'barnacle', 'tread', 'wreck'];
+/** Reads packs as tools/pack-props.ts leaves them: rounded values, stored as differences in byte planes, gzipped. */
 async function read(file: string): Promise<Map<string, PropModel>> {
-  const out = new Map<string, PropModel>(); const res = await fetch(`models/props/${file}`); if (!res.ok) return out;
-  const buf = await res.arrayBuffer(), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x31504d54) return out;
-  const hl = dv.getUint32(4, true), heads = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))) as Head[], b = 8 + hl;
-  const LAYERS = ['plain', 'wood', 'bark', 'rock', 'lichen', 'paintrust', 'rust', 'steel', 'stone', 'snow', 'sand', 'redrock', 'barnacle', 'tread', 'wreck'];
-  const bk = layerBank(); await bk.need(['plain', ...new Set(heads.flatMap((h) => h.layers).filter((l) => l !== 'plain'))]);
-  const slot = LAYERS.map((l) => Math.max(0, bk.names.indexOf(l)));
+  const out = new Map<string, PropModel>(), res = await fetch(`models/props/${file}`); if (!res.ok) return out;
+  const buf = await res.arrayBuffer(), dv = new DataView(buf), kind = dv.getUint32(0, true); if (kind !== 0x32504d54) { if (kind === 0x31504d54) console.error(`${file}: run node tools/pack-props.ts first`); return out; }
+  const hl = dv.getUint32(4, true), heads = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))) as Head[], bk = layerBank();
+  const [b] = await Promise.all([new Response(new Blob([new Uint8Array(buf, 8 + hl)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then((x) => new Uint8Array(x)), bk.need(['plain', ...new Set(heads.flatMap((h) => h.layers).filter((l) => l !== 'plain'))])]);
+  const slot = LAYERS.map((l) => Math.max(0, bk.names.indexOf(l))); let at = 0;
+  /** differences of whole numbers, low bytes first and then high bytes */
+  const wide = (n: number, to: Float32Array, k: number, w: number, lo: number, step: number) => { let p = 0; for (let i = 0, h = at + n; i < n; i++) { const z = b[at + i] | (b[h + i] << 8); p = (p + ((z >> 1) ^ -(z & 1))) & 65535; to[i * w + k] = lo + p * step; } at += n * 2; };
+  const thin = (n: number, to: Uint8Array, k: number, w: number, mul: number) => { let p = 0; for (let i = 0; i < n; i++) { p = (p + b[at + i]) & 255; to[i * w + k] = Math.min(255, p * mul); } at += n; };
   for (const h of heads) {
     const lods = h.lod.map((l) => {
-      const g = new THREE.BufferGeometry(), P = new Uint16Array(buf, b + l.p, l.nv * 3), Q = new Int8Array(buf, b + l.n, l.nv * 3), U = new Uint16Array(buf, b + l.u, l.nv * 2), C = new Uint8Array(buf, b + l.c, l.nv * 3), O = new Uint8Array(buf, b + l.o, l.nv), A = new Uint8Array(buf, b + l.a, l.nv * 4);
-      const pos = new Float32Array(l.nv * 3), nor = new Float32Array(l.nv * 3), uvs = new Float32Array(l.nv * 2), col = new Uint8Array(l.nv * 4), mat = new Uint8Array(l.nv * 4);
-      for (let i = 0; i < l.nv; i++) {
-        for (let k = 0; k < 3; k++) { pos[i * 3 + k] = l.lo[k] + (P[i * 3 + k] / 65535) * l.ext[k]; nor[i * 3 + k] = Q[i * 3 + k] / 127; col[i * 4 + k] = C[i * 3 + k]; mat[i * 4 + k + 1] = A[i * 4 + k + 1]; }
-        uvs[i * 2] = (U[i * 2] / 65535) * l.um; uvs[i * 2 + 1] = (U[i * 2 + 1] / 65535) * l.um; col[i * 4 + 3] = O[i]; mat[i * 4] = slot[A[i * 4]];
-      }
+      const n = l.nv, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uvs = new Float32Array(n * 2), col = new Uint8Array(n * 4), mat = new Uint8Array(n * 4), oct = new Uint8Array(n * 2);
+      for (let k = 0; k < 3; k++) wide(n, pos, k, 3, l.lo[k], l.s[k]); thin(n, oct, 0, 2, 1); thin(n, oct, 1, 2, 1);
+      for (let i = 0; i < n; i++) { let x = (oct[i * 2] - 64) / 60, z = (oct[i * 2 + 1] - 64) / 60; const y = 1 - Math.abs(x) - Math.abs(z); if (y < 0) { const t = x; x = (1 - Math.abs(z)) * (t < 0 ? -1 : 1); z = (1 - Math.abs(t)) * (z < 0 ? -1 : 1); } const q = 1 / Math.hypot(x, y, z); nor[i * 3] = x * q; nor[i * 3 + 1] = y * q; nor[i * 3 + 2] = z * q; }
+      if (!h.tri) { wide(n, uvs, 0, 2, 0, l.us); wide(n, uvs, 1, 2, 0, l.us); }
+      for (let k = 0; k < 3; k++) thin(n, col, k, 4, 5); thin(n, col, 3, 4, 7); thin(n, mat, 0, 4, 1); for (let k = 1; k < 4; k++) thin(n, mat, k, 4, 8); for (let i = 0; i < n; i++) mat[i * 4] = slot[mat[i * 4]];
+      const I = n > 65535 ? new Uint32Array(l.ni) : new Uint16Array(l.ni); for (let i = 0, top = 0; i < l.ni; i++) { const v = b[at + i] | (b[at + l.ni + i] << 8) | (b[at + l.ni * 2 + i] << 16); I[i] = top - v; if (!v) top++; } at += l.ni * 3;
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      g.setAttribute('tint', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('matl', new THREE.BufferAttribute(mat, 4, true));
-      g.setIndex(new THREE.BufferAttribute(l.nv > 65535 ? new Uint32Array(buf, b + l.i, l.ni) : new Uint16Array(buf, b + l.i, l.ni), 1)); g.computeBoundingSphere(); return g;
+      g.setAttribute('tint', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('matl', new THREE.BufferAttribute(mat, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return g;
     });
     out.set(h.name, { name: h.name, tri: h.tri, lods });
   }
@@ -75,7 +78,7 @@ const bendNormal = (grad: N[], coords: N[]): N => {
   return normalize(nv.add(o.mul(l.max(1e-20).inverseSqrt()).mul(faceDirection)));
 };
 
-export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean }
+export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean; /** lit by the hidden area's own lamp (areaLight) */ glow?: boolean }
 /** Colour of the rim light on each object: hazards warm, ramps and rails cool. Set mesh.userData.rim (Color). */
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 /** mesh.userData.lit scales the lamps of one object (hidden areas wake up this way). */
@@ -84,6 +87,9 @@ const BLACK = new THREE.Color(0, 0, 0);
 export const lampBoost = uniform(1);
 /** Hook for water caustics on hulls and undersides: set by the integrator to `caustics` from water.ts. */
 export const causticHook: { fn: ((p: N) => N) | null } = { fn: null };
+
+/** The lamp of the hidden area that is near: xyz + reach in metres, and its colour. Only materials made with `glow` see it. */
+export const areaLight = { at: uniform(new THREE.Vector4(0, -1e4, 0, 1)), color: uniform(new THREE.Color(0, 0, 0)) };
 
 export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandardNodeMaterial {
   const bk = layerBank(), m = new THREE.MeshStandardNodeMaterial();
@@ -121,7 +127,8 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
     em = em.add(deep.mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
   }
-  if (causticHook.fn) em = em.add(colour.mul(causticHook.fn(positionWorld)).mul(smoothstep(1.2, 0, lp.y)));
+  if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.075).mul(causticHook.fn(positionWorld)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
+  if (o.glow) { const v = (areaLight.at as N).xyz.sub(positionWorld) as N, d = v.length(), k = float(1).sub(d.div((areaLight.at as N).w)).max(0), nl = dot(normalWorld as N, v.div(d.max(0.1))).mul(0.6).add(0.4).max(0); em = em.add(colour.mul(areaLight.color as N).mul(k.mul(k)).mul(nl).mul(tint.a)); }
   m.emissiveNode = em;
   return m;
 }
