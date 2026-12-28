@@ -74,9 +74,10 @@ export class App {
     this.show(S.title);
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
+    window.setTimeout(() => this.land()?.prepare(this.seed), 600); // the first ride
     if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded));
   }
-  private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: 3 + Math.floor(Math.random() * 500), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
+  private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: this.nextSeed(mapOpen(this.save, m) ? m : 'pine'), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
   private readonly links = new SoundLinks(); /** The signs and counts for open goals during a ride. */ private guide!: Guide;
   /** The Trick Book's moving picture. */
   readonly demo: TrickDemo = new TrickDemo({ game: () => this.game, ride: () => this.save.pick.ride, swap: async (o) => { this.equip(); await this.swapGear(o); }, setHour: (h) => { this.game.hour = h; this.frame.setHour?.(h, true); } });
@@ -152,17 +153,28 @@ export class App {
 
   // ---------- runs
   play(kind: RunKind = {}) { if (this.busy) return; this.wipe(() => this.begin(kind)); }
+  /** The seed of the run after this one, known early so its land can be built ahead. */
+  private seed = 1 + Math.floor(Math.random() * 1e6); private land() { return this.game.modules.find((m) => m.name === 'land')?.m as unknown as { whole: boolean; hurry: boolean; prepared(seed: number): boolean; prepare(seed: number): void } | undefined; }
+  /** Whoever starts again within the first seconds rides the same course once more: its land still stands, the next one is not built yet. */
+  private nextSeed(map: MapId): number { const l = this.land(); if (l && this.mapKey === map && !l.prepared(this.seed)) return this.game.opts.seed; const s = this.seed; this.seed = 1 + Math.floor(Math.random() * 1e6); return s; }
+  /** Nothing of a new ride is shown before its land and shaders are there and the old picture is forgotten. The ride itself stands still until then. */
+  private async whole(say?: (k: number, what: string) => void) {
+    const g = this.game, land = this.land(), was = g.paused; let l: ReturnType<typeof S.loading> | null = null; g.paused = true; if (land) land.hurry = true;
+    const slow = say ? 0 : window.setTimeout(() => { l = S.loading(this, g.opts.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; l.set(0.5, 'Getting the shore ready'); }, 600);
+    say?.(0.97, 'Mixing the light and the colours'); try { await this.frame.settle(g.ctx, g.view, () => g.frame(1 / 60), () => !!land && !land.whole); } finally { clearTimeout(slow); (l as ReturnType<typeof S.loading> | null)?.el.remove(); g.paused = was; if (land) land.hurry = false; }
+    window.setTimeout(() => this.land()?.prepare(this.seed), 800);
+  }
   private options(): RunOptions {
     const s = this.save, p = s.pick, f = !!this.run.free, w = MAPS[p.map].weather, teach = !!this.run.tutorial || !!this.run.trick;
     if (p.hour !== null) { s.clock = p.hour; p.hour = null; }
-    return { map: p.map, seed: 1 + Math.floor(Math.random() * 1e6), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock };
+    return { map: p.map, seed: this.nextSeed(p.map), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock };
   }
   private async begin(kind: RunKind) {
     this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
     this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.demo.close(); await this.settleQuality(); this.equip(); let o = this.options(); const g = this.game;
     if (kind.trick) o = { ...o, ...demoGear(this.save.pick.ride) };
     g.bot = null; g.freeCam = false; const q = JSON.stringify(qualityFrom(this.v, this.auto));
-    if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); l.el.remove(); } else { await this.swapGear(o); this.frame.setHour?.(o.hour, true); }
+    if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); await this.whole(l.set); l.el.remove(); } else { await this.swapGear(o); this.frame.setHour?.(o.hour, true); await this.whole(); }
     this.startRun();
   }
   /** What each part is built from. The driver sits in the boat, so a new boat needs a new driver as well. */
@@ -185,7 +197,7 @@ export class App {
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; if (calm && this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -200,7 +212,7 @@ export class App {
   quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
   /** From the pause menu straight into practising a trick. */
   quitTo(kind: RunKind) { if (this.demo.on) { void this.demo.close().then(() => this.quitTo(kind)); return; } this.settle(); this.game.paused = false; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); this.play(kind); }
-  toMenu(to: Make = S.menu) { this.persist(); this.wipe(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'menu'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } this.game.autopilot(true, 'strong'); this.show(to); }); }
+  toMenu(to: Make = S.menu) { this.persist(); this.wipe(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'loading'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } await this.whole(); this.state = 'menu'; this.game.autopilot(true, 'strong'); this.show(to); }); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
   private skipKey(e: KeyboardEvent) {
@@ -260,7 +272,7 @@ export class App {
     g.frame(raw); const v = g.view;
     if (this.state === 'run') { this.govern(raw); this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); this.links.tick(g, this.frame.sky?.dn, v.dt); this.guide.tick(g.sim, v.dt); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
-    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { g.restart({ ...this.attractOptions(), hour: g.hour }); g.autopilot(true, 'strong'); } }
+    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.state = 'loading'; g.restart({ ...this.attractOptions(), hour: g.hour }); void this.whole().then(() => { this.state = 'menu'; g.autopilot(true, 'strong'); }); } }
     this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
   }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }

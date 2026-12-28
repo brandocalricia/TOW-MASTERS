@@ -43,11 +43,12 @@ export class Mirror {
     c.getWorldDirection(this.fwd); this.up.setFromMatrixColumn(c.matrixWorld, 1); v.position.set(p.x, -p.y, p.z); v.up.set(-this.up.x, this.up.y, -this.up.z); this.fwd.y = -this.fwd.y; v.lookAt(this.fwd.add(v.position)); v.fov = Math.min(100, c.fov * 1.12); v.aspect = c.aspect; v.near = 0.3; v.far = c.far; v.updateProjectionMatrix(); v.updateMatrixWorld();
     U.vp.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse);
     const l = this.list, k = this.kept; for (let i = 0; i < l.length; i++) { k[i] = l[i].material as THREE.Material; l[i].material = this.simple(k[i]); }
-    const target = r.getRenderTarget(), alpha = r.getClearAlpha(); r.getClearColor(this.clear as N); r.setClearColor(this.black, 0); r.setRenderTarget(this.rt); this.drawn.scene = ctx.scene; this.drawn.r = r; const a = (this.aside ??= new Aside(r)); if (this.whole) r.render(ctx.scene, v); else { a.budget(this.draw, 5, 2); this.clean = a.missing ? 0 : this.clean + 1; this.whole = this.clean > 1; } r.setRenderTarget(target); r.setClearColor(this.clear, alpha);
+    const target = r.getRenderTarget(), alpha = r.getClearAlpha(); r.getClearColor(this.clear as N); r.setClearColor(this.black, 0); r.setRenderTarget(this.rt); this.drawn.scene = ctx.scene; this.drawn.r = r; const a = (this.aside ??= new Aside(r)); if (this.whole) r.render(ctx.scene, v); else { a.budget(this.draw, this.hurry ? 24 : 5, this.hurry ? 400 : 2); this.clean = a.missing ? 0 : this.clean + 1; this.whole = this.clean > 1; if (this.whole && this.hurry) this.fade = 1; } r.setRenderTarget(target); r.setClearColor(this.clear, alpha);
     for (let i = 0; i < l.length; i++) l[i].material = k[i]; U.tex.value = this.rt.texture;
   }
   // Its shaders are built while the game already runs, a few milliseconds per picture; until all are there the water shows the sky picture, then the mirror fades in.
-  private aside: Aside | null = null; whole = false; private clean = 0; private fade = 0; private drawn = { r: null as THREE.WebGPURenderer | null, scene: null as THREE.Scene | null }; private draw = () => this.drawn.r!.render(this.drawn.scene!, this.cam);
+  /** Behind a cover: all at once, and no fading in. */
+  hurry = false; aside: Aside | null = null; whole = false; private clean = 0; private fade = 0; private drawn = { r: null as THREE.WebGPURenderer | null, scene: null as THREE.Scene | null }; private draw = () => this.drawn.r!.render(this.drawn.scene!, this.cam);
   /** New map: forget the old one's materials. */
   reset() { for (const m of this.plain.values()) m.dispose(); this.plain.clear(); this.list.length = this.kept.length = 0; this.n = this.clean = this.fade = 0; this.whole = false; U.on.value = 0; }
 }

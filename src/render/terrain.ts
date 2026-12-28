@@ -18,7 +18,7 @@ export class LandHost {
       let left = n + 10; const one = () => { if (--left === 0) done(); };
       for (let i = 0; i < n; i++) {
         const w = new Worker(new URL('../workers/terrain.worker.ts', import.meta.url), { type: 'module' }); w.onerror = (e) => fail(new Error('terrain worker: ' + e.message));
-        w.onmessage = (e) => { const m = e.data; if (m.t === 'ready') { if (m.tex) macro = m.tex; one(); } else if (m.t === 'image') { (m.id < 5 ? col : nrm).set(m.px, (m.id % 5) * bytes); one(); } else { if (m.gen === this.gen) this.inbox.push(m); this.pending--; if (!this.pending) this.idle?.(); } };
+        w.onmessage = (e) => { const m = e.data; if (m.t === 'ready') { if (m.tex) macro = m.tex; one(); } else if (m.t === 'image') { (m.id < 5 ? col : nrm).set(m.px, (m.id % 5) * bytes); one(); } else if (m.gen < 0) this.stored(m); else { if (m.gen === this.gen) this.inbox.push(m); this.pending--; if (!this.pending) this.idle?.(); } };
         w.postMessage({ t: 'init', map: ctx.map.id, seed: ctx.seed, tile, wantTile: i === 0 }); this.workers.push(w);
       }
       b.layers!.forEach((l, i) => { this.workers[i % n].postMessage({ t: 'image', id: i, url: url(l[0] + '_c.webp') }); this.workers[(i + 1) % n].postMessage({ t: 'image', id: i + 5, url: url(l[0] + '_n.webp') }); });
@@ -28,9 +28,20 @@ export class LandHost {
     const mt = new THREE.DataTexture(half, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 4; mt.needsUpdate = true;
     this.tex = { col: arr(col, true), nrm: arr(nrm, false), macro: mt, bands: bandTexture() };
   }
-  ask(m: Record<string, unknown>, give: ArrayBufferLike[] = []) { m.gen = this.gen; this.pending++; this.workers[this.turn++ % this.workers.length].postMessage(m, give as Transferable[]); }
+  // The opening of the next run is built while this one is ridden, one piece at a time, so a new run starts with its land in place.
+  private next = { seed: -1, list: [] as Record<string, unknown>[], got: new Map<string, any>(), left: -1 }; private static key(m: any): string { return `${m.t}${m.t === 'block' ? m.kind : m.outer}${m.d0}`; }
+  prepare(seed: number, list: Record<string, unknown>[]) { if (this.next.seed === seed || !this.workers.length) return; this.next = { seed, list, got: new Map(), left: list.length }; this.more(); }
+  prepared(seed: number): boolean { return this.next.seed === seed && this.next.left === 0; }
+  private more() { const m = this.next.list.shift(); if (m) { m.gen = -1; m.seed = this.next.seed; this.workers[this.turn++ % this.workers.length].postMessage(m); } }
+  private stored(m: any) { if (m.seed !== this.next.seed) return; this.next.got.set(LandHost.key(m), m); this.next.left--; this.more(); }
+  /** True if this piece was built ahead; it is in the inbox then. */
+  take(m: Record<string, unknown>): boolean { const k = LandHost.key(m), g = this.land.seed === this.next.seed ? this.next.got.get(k) : undefined; if (!g) return false; this.next.got.delete(k); this.inbox.push(g); return true; }
+  ask(m: Record<string, unknown>, give: ArrayBufferLike[] = []) { if (this.take(m)) return; m.gen = this.gen; m.seed = this.land.seed; this.pending++; this.workers[this.turn++ % this.workers.length].postMessage(m, give as Transferable[]); }
   settled() { return this.pending ? new Promise<void>((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
-  reseed(seed: number) { this.gen++; this.inbox.length = 0; this.land = new Land(this.land.map, seed); for (const w of this.workers) w.postMessage({ t: 'seed', seed }); }
+  reseed(seed: number) { this.gen++; this.inbox.length = 0; this.land = new Land(this.land.map, seed); }
+  /** Behind a cover everything that arrived is put in place at once. */
+  hurry = false;
+  get waiting(): number { return this.pending + this.inbox.length; }
   close() { for (const w of this.workers) w.terminate(); this.workers.length = 0; if (this.tex) for (const t of Object.values(this.tex)) t.dispose(); }
 }
 
@@ -51,9 +62,18 @@ export class Terrain implements RenderModule {
   }
   private free(s: Slot | null) { if (s) { s.busy = false; s.shown = s.mesh.visible = false; } }
   /** Asks for a block and sends used vertex lists along to be filled again. */
-  private order(kind: BlockKind, d0: number) { const old = this.spare[kind].pop(); this.host.ask({ t: 'block', kind, d0, old }, old && [old.pos.buffer, old.mor.buffer, old.nrm.buffer, old.aux.buffer]); }
+  private order(kind: BlockKind, d0: number) { if (this.host.take({ t: 'block', kind, d0 })) return; const old = this.spare[kind].pop(); this.host.ask({ t: 'block', kind, d0, old }, old && [old.pos.buffer, old.mor.buffer, old.nrm.buffer, old.aux.buffer]); }
+  /** What plan() asks for first in a new run that starts at camera distance d, nearest first. */
+  opening(d = this.start): Record<string, unknown>[] {
+    const o: Record<string, unknown>[] = [], b0 = Math.floor((d - 420) / 512), b1 = Math.floor((d + AHEAD) / 512), f1 = Math.floor((d + FINE) / 512); if (!this.host.biome.layers) return o;
+    for (let b = b0; b <= b1; b++) { const fine = b <= f1; o.push({ t: 'block', kind: fine ? 3 : 4, d0: b * 512 }); if (!fine) continue; o.push({ t: 'plants', d0: b * 512, outer: true });
+      for (let i = 0; i < 4; i++) { const d0 = (b * 4 + i) * 128, gap = d0 > d ? d0 - d : d > d0 + 128 ? 400 + d - d0 : 0; o.push({ t: 'plants', d0, outer: false }, { t: 'block', kind: gap < landU.range[0] + 50 ? 0 : gap < landU.range[1] + 60 ? 1 : 2, d0 }); } }
+    return o;
+  }
+  private start = 0; private fresh = true;
   /** Which blocks should exist for a camera at distance d. */
   private plan(d: number, all = false) {
+    if (this.fresh) { this.fresh = false; this.start = d; }
     const b0 = Math.floor((d - 420) / 512), b1 = Math.floor((d + AHEAD) / 512), f1 = Math.floor((d + FINE) / 512);
     for (const [k, c] of this.outer) if (k < b0 || k > b1) { this.free(c.cur); this.outer.delete(k); }
     for (const [k, c] of this.near) if (k < b0 * 4 || k >= (b1 + 1) * 4) { this.free(c.cur); this.near.delete(k); }
@@ -90,9 +110,9 @@ export class Terrain implements RenderModule {
   private hideBehind(cam: THREE.Camera, d: number) { cam.getWorldDirection(this.look); const f = -this.look.z, on = Math.abs(f) > 0.55; for (const p of this.pools) for (const s of p) if (s.busy) { const l = s.kind < 3 ? 128 : 512; s.mesh.visible = s.shown && !(on && (f > 0 ? s.d0 + l < d - 12 : s.d0 > d + 12)); } }
   update(_v: View, ctx: Ctx) {
     if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
-    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.rush > 0 ? 8 : 1); this.hideBehind(ctx.camera, d);
+    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.host.hurry ? 1e9 : this.rush > 0 ? 8 : 1); this.hideBehind(ctx.camera, d);
   }
-  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); this.rush = 90; } this.lastKey = NaN; }
+  reset(ctx: Ctx) { this.fresh = true; if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); this.rush = 90; } this.lastKey = NaN; }
   /** Triangles and draws right now. */
   bakeList() { let tris = 0, draws = 0; for (const p of this.pools) for (const s of p) if (s.mesh.visible) { draws++; tris += s.mesh.geometry.index!.count / 3; } return { name: 'terrain', tris, draws }; }
   dispose() { this.group.removeFromParent(); for (const p of this.pools) for (const s of p) s.mesh.geometry.dispose(); for (const m of this.mats) m.dispose(); }

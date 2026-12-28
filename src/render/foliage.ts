@@ -136,8 +136,9 @@ export class Foliage implements RenderModule {
     for (const p of this.pools) p.cast = p.nn; for (let i = 0; i < this.casters; i++) { const t = this.castFrom[i]!, o = this.castAt[i], P = this.pools[t[o + 6]]; if (P.cast < 420) put(P.nA, P.nB, P.cast++, t, o); }
     for (const p of this.pools) { p.near.instanceCount = p.nn; p.mid.instanceCount = p.mn; send(p.nA, p.cast); send(p.nB, p.cast); send(p.mA, p.mn); send(p.mB, p.mn); } for (const r of this.rock) { r.g.instanceCount = r.n; send(r.a, r.n); send(r.b, r.n); }
   }
+  get waiting(): number { return this.inbox.length; }
   update(_v: View, ctx: Ctx) {
-    if (!this.ready) return; const c = ctx.camera, max = this.inbox.length > 24 ? 8 : 1; for (let i = 0; i < max && this.inbox.length; i++) this.accept(this.inbox.shift()!);
+    if (!this.ready) return; const c = ctx.camera, max = this.host.hurry ? 1e9 : this.inbox.length > 24 ? 8 : 1; for (let i = 0; i < max && this.inbox.length; i++) this.accept(this.inbox.shift()!);
     c.getWorldDirection(this.viewPlane); this.viewPlane.y = 0; this.viewPlane.normalize();
     if (this.dirty || Math.abs(c.position.x - this.lastX) + Math.abs(c.position.z - this.lastZ) > 1.5 || this.lastDir.distanceToSquared(this.viewPlane) > 0.002) {
       if (Math.abs(c.position.z - this.lastZ) > 40 || this.dirty) for (const [k, p] of this.patches) if (p.d0 + (p.outer ? 512 : 128) < -c.position.z - 520 || p.d0 > -c.position.z + 3700) { this.drop(p); this.patches.delete(k); }
