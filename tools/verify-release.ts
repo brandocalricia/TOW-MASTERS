@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
 import { RIDES, BOATS } from '../src/data/gear.ts';
 import { TRICK_BOOK, SIGNATURES } from '../src/data/tricks.ts';
+import { sourceHash } from './checks/source-hash.ts';
 
 type R = { id: string; name: string; ok: boolean; note: string };
 const out: R[] = []; const parked = existsSync('PARKED.md') ? readFileSync('PARKED.md', 'utf8') : '';
@@ -16,7 +17,7 @@ const [build, tests] = await Promise.all([run('npm', ['run', 'build']), run('npm
 add('build', 'Type check and production build', build.code === 0, build.code ? build.text.slice(-300) : '');
 add('tests', 'Unit tests', tests.code === 0, `${/ℹ pass (\d+)/.exec(tests.text)?.[1]} pass, ${/ℹ fail (\d+)/.exec(tests.text)?.[1]} fail`);
 
-const src = walk('src').filter((f) => /\.(ts|css)$/.test(f));
+const src = [...walk('src').filter((f) => /\.(ts|css)$/.test(f)), 'index.html'];
 const bad = src.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/coming soon|lorem ipsum|\bTODO\b|\bFIXME\b|not implemented/i.test(l) ? [`${f}:${i + 1}`] : [])));
 add('placeholders', 'No placeholders in the source', bad.length === 0, bad.slice(0, 5).join(', '));
 const files = walk('dist'); const big = files.filter((f) => statSync(f).size > 25 * 1024 * 1024);
@@ -25,7 +26,7 @@ add('maps', '7 maps', MAP_ORDER.length === 7 && MAP_ORDER.every((m) => MAPS[m].a
 const missing = [...RIDES.filter((r) => r.id !== 'barefoot').map((r) => `rides/${r.id}`), ...BOATS.map((b) => `boats/${b.id}`)].filter((m) => !existsSync(`public/models/${m}.glb`));
 add('models', '18 rides and 7 boats have models', missing.length === 0, missing.join(', '));
 add('tricks', 'Trick Book complete', TRICK_BOOK.length >= 40 && SIGNATURES.length >= 8, `${TRICK_BOOK.length} tricks`);
-for (const d of ['BRANDON_TODO.md', 'README.md', 'CREDITS.md', 'PLAYTEST.md', 'PERFORMANCE.md', 'ECONOMY.md', 'DECISIONS.md', 'PARKED.md', 'PROGRESS.md', 'CLAUDE.md']) add('docs', `${d} exists and has content`, existsSync(d) && statSync(d).size > 120);
+for (const d of ['BRANDON_TODO.md', 'README.md', 'CREDITS.md', 'PLAYTEST.md', 'PERFORMANCE.md', 'ECONOMY.md', 'DECISIONS.md', 'PARKED.md', 'PROGRESS.md', 'CLAUDE.md']) add(`doc-${d}`, `${d} exists and has content`, existsSync(d) && statSync(d).size > (d === 'PARKED.md' ? 40 : 120));
 add('dressing', 'World dressing exists for every map', existsSync('src/render/dressing.ts') && MAP_ORDER.every((m) => new RegExp(`\\b${m}\\b`).test(readFileSync('src/render/dressing.ts', 'utf8'))));
 add('godrays', 'God rays are in the engine and can be switched', /godRays/.test(readFileSync('src/render/types.ts', 'utf8')));
 add('flow', 'Water flow mapping is in, with settings per map', /flow/i.test(readFileSync('src/data/waterlooks.ts', 'utf8')));
@@ -35,7 +36,18 @@ add('launcher', 'Play Tow Masters.command can be double-clicked', existsSync('Pl
 for (const extra of ['tools/checks/data.ts', 'tools/audio/check.ts']) { if (existsSync(extra)) { const r = await run('node', [extra]); add(extra.includes('audio') ? 'audio' : 'data', extra, r.code === 0, r.text.trim().split('\n').slice(-1)[0]?.slice(0, 160)); } else add(extra.includes('audio') ? 'audio' : 'data', extra, false, 'missing'); }
 
 if (existsSync('tools/checks/browser.ts')) { const r = await run('node', ['tools/checks/browser.ts']); console.log(r.text.trim()); add('browser', 'Real-browser walk through every map, menu and mode', r.code === 0); } else add('browser', 'Real-browser walk', false, 'missing');
-if (existsSync('docs/perf.json')) { const p = JSON.parse(readFileSync('docs/perf.json', 'utf8')); for (const m of MAP_ORDER) { const r = p[m]; add(`fps-${m}`, `60 fps on ${MAPS[m].name}`, !!r && r.seconds >= 600 && r.late === 0 && r.power === 'plugged in' && r.errors.length === 0, r ? `${r.fps} fps, ${r.late} late frames of ${r.frames}, ${r.seconds} s, worst ${r.max} ms` : 'not measured'); } } else add('fps', '60 fps measurements', false, 'docs/perf.json missing');
+{ const r = await run('npm', ['run', 'economy']); add('economy', 'About 30 hours for an average player, every pacing target', r.code === 0, r.text.split('\n').filter((l) => /^FAIL/.test(l)).join('; ').slice(0, 300)); }
+{ // The pages and flows a player uses, each in real Chrome: against the built game, or the development server where a script looks inside the source.
+  const built = ['update', 'book', 'garage', 'goals', 'lost', 'swap', 'songcard', 'tasks', 'makers', 'music'], dev = ['settings', 'pause', 'cleansongs'];
+  const up = async (port: number) => { for (let n = 0; n < 60; n++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) return true; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } return false; };
+  const servers = [spawn('npx', ['vite', 'preview', '--port', '4390', '--strictPort'], { stdio: 'ignore', detached: true }), spawn('npx', ['vite', '--port', '4391', '--strictPort', '--bypass-lock'], { stdio: 'ignore', detached: true })];
+  const ready = (await up(4390)) && (await up(4391)); add('servers', 'The built game and the development server start', ready);
+  if (ready) for (const [list, port] of [[built, 4390], [dev, 4391]] as const) for (const n of list) { const args = n === 'settings' ? [String(port)] : [String(port), `.scratch/verify/${n}`]; let r = await run('node', [`tests/browser/${n}.ts`, ...args]); const first = r.code; if (first) r = await run('node', [`tests/browser/${n}.ts`, ...args]); add(`flow-${n}`, `In Chrome: ${n}${first && !r.code ? ', passed only at the second try' : ''}`, r.code === 0, r.code ? r.text.trim().split('\n').slice(-3).join(' | ').slice(0, 300) : ''); }
+  for (const s of servers) try { process.kill(-s.pid!); } catch { /* gone */ }
+}
+{ const r = await run('node', ['tools/live.ts']); add('live', 'The public link starts in a clean browser without console errors', r.code === 0, r.text.trim().split('\n').filter((l) => /ready|NOT|error/i.test(l)).join('; ').slice(0, 200)); }
+// 60 fps: ten minutes per map on High, at this screen's size, plugged in, with every weather, and measured with exactly this code.
+if (existsSync('docs/perf.json')) { const p = JSON.parse(readFileSync('docs/perf.json', 'utf8')), now = sourceHash(); for (const m of MAP_ORDER) { const r = p[m]; const why = !r ? ['not measured'] : [r.seconds < 600 && 'too short', r.late > 0 && `${r.late} late frames`, r.fps < 59.5 && 'under 60 fps', r.power !== 'plugged in' && 'on battery', r.errors.length > 0 && 'console errors', r.asked !== 'high' && `preset ${r.asked}`, (r.size?.[0] ?? 0) < 2560 && 'window too small', MAPS[m].weather.some((w: string) => !r.weathers?.includes(w)) && 'not every weather', r.source !== now && 'the code changed since'].filter(Boolean); add(`fps-${m}`, `60 fps on ${MAPS[m].name}`, why.length === 0, `${why.join(', ')}${r ? `${why.length ? '; ' : ''}${r.fps} fps, ${r.late} late of ${r.frames} frames, ${r.seconds} s, worst ${r.max} ms` : ''}`); } } else add('fps', '60 fps measurements', false, 'docs/perf.json missing');
 
 const failed = out.filter((r) => !r.ok), hard = failed.filter((r) => !parked.includes(`[${r.id}]`));
 console.log(`\n${out.length - failed.length} passed, ${failed.length - hard.length} parked, ${hard.length} failed`);

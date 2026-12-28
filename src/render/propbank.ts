@@ -42,7 +42,7 @@ export const layerBank = () => (bank ??= new LayerBank());
 
 const cache = new Map<string, Promise<Map<string, PropModel>>>();
 export function loadPack(file: string): Promise<Map<string, PropModel>> {
-  let p = cache.get(file); if (!p) { p = read(file); cache.set(file, p); } return p;
+  let p = cache.get(file); if (!p) { p = read(file); cache.set(file, p); p.catch(() => cache.delete(file)); /* so that Try again really tries */ } return p;
 }
 const LAYERS = ['plain', 'wood', 'bark', 'rock', 'lichen', 'paintrust', 'rust', 'steel', 'stone', 'snow', 'sand', 'redrock', 'barnacle', 'tread', 'wreck'];
 /** Reads packs as tools/pack-props.ts leaves them: rounded values, stored as differences in byte planes, gzipped. */

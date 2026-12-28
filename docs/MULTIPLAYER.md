@@ -1,6 +1,6 @@
 # Multiplayer plan (saved for later)
 
-**Status: planned, nothing built.** The owner wants single player or multiplayer once single player "fully works and I'm happy with it" (28 Dec 2026). Start only when the owner says so. Then build it from this file with as little input from them as possible.
+**Status: planned, nothing built.** The owner wants single player or multiplayer once single player is finished (28 Dec 2026). Start only when the owner says so. Then build it from this file with as little input from them as possible.
 
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 

@@ -4,6 +4,7 @@ import { h, fill, type Kid } from './dom.ts';
 import { btn } from './controls.ts';
 import { cover, listCover } from './covers.ts';
 import { audio } from '../audio/audio.ts';
+import { creditsAt } from './credits.ts';
 import { keyLabel } from '../game/input.ts';
 import type { Track } from '../audio/playlist.ts';
 import type { MusicChange } from '../audio/music.ts';
@@ -87,8 +88,9 @@ export function music(a: App): Screen {
   const box = h('input', { type: 'text', class: 'mp-find', placeholder: 'Search songs, artists and genres', 'aria-label': 'Search songs, artists and genres', spellcheck: 'false', 'data-hover': 'no' }), wipe = b('mp-ib', 'Clear the search', () => { search(''); box.focus(); }, ic('close'));
   const lists = h('div', { class: 'scroll' }), head = h('div', { class: 'mp-head', 'data-z': 'head' }), scroll = h('div', { class: 'scroll mp-scroll', 'data-z': 'songs' }), inner = h('div', { class: 'mp-inner' }), next = h('div', { class: 'scroll', 'data-z': 'next' }); scroll.append(inner);
   const make = b('mp-new', '', () => create(), [ic('plus'), 'New playlist'], { 'data-l': 'new' });
+  const names = b('mp-credits', 'Who made the songs, and their licences', () => a.go('credits', creditsAt('music')), 'Artists and licences', { 'data-l': 'credits', 'data-go': 'credits' });
   const el = h('div', { class: 'mp scrim' }, h('header', { 'data-z': 'top' }, b('mp-back', 'Back (Esc)', () => leave(), ic('back')), h('h1', null, 'Music'), h('label', { class: 'mp-search' }, ic('find'), box, wipe), hint),
-    h('div', { class: 'mp-body' }, h('nav', { class: 'mp-lists tm-panel ink', 'aria-label': 'Playlists', 'data-z': 'lists' }, lists, make), h('main', { class: 'mp-songs tm-panel' }, head, scroll), h('aside', { class: 'mp-next tm-panel yellow', 'aria-label': 'Next up' }, h('div', { class: 'mp-tape' }), next)), strip, toast, h('div', { 'data-z': 'bar', class: 'mp-foot' }, bar.el));
+    h('div', { class: 'mp-body' }, h('nav', { class: 'mp-lists tm-panel ink', 'aria-label': 'Playlists', 'data-z': 'lists' }, lists, make, names), h('main', { class: 'mp-songs tm-panel' }, head, scroll), h('aside', { class: 'mp-next tm-panel yellow', 'aria-label': 'Next up' }, h('div', { class: 'mp-tape' }), next)), strip, toast, h('div', { 'data-z': 'bar', class: 'mp-foot' }, bar.el));
   const say = (text: string, back: (() => void) | null = null, name = 'Undo') => { undo = name === 'Undo' ? back : null; fill(toast, h('span', null, text), back && b('mp-act2', '', () => { gone(); back(); }, name, { 'data-k': 'undo' })); toast.classList.add('on'); clearTimeout(toastT); toastT = window.setTimeout(hush, back ? 9000 : 3500); };
   const hush = () => { if (toast.matches(':hover') || toast.contains(document.activeElement)) { toastT = window.setTimeout(hush, 2000); return; } undo = null; toast.classList.remove('on'); }, gone = () => { undo = null; toast.classList.remove('on'); };
   const listSongs = (id: string) => p.songs(id).map((x) => p.track(x)!), playingHere = () => p.s.from === list && !!M.current && p.begun;

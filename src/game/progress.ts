@@ -148,7 +148,12 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
     s.book[id] = { n: (old?.n ?? 0) + b.n, best: Math.max(old?.best ?? 0, b.best), paid: !!old?.paid || !f.free };
   }
   for (const id of st.shows) if (!s.shows.includes(id)) s.shows.push(id);
-  if (f.free) { out.unlocks.push(...claimFeats(s)); return out; }
+  if (f.free) { // what is found stays found; only the pay is for real runs
+    for (const a of st.secrets) if (!s.areas.includes(a)) { s.areas.push(a); s.owed.push(a); } if (f.items.length) s.items[f.map] = [...new Set([...(s.items[f.map] ?? []), ...f.items])];
+    out.unlocks.push(...claimFeats(s)); return out;
+  }
+  // A quick restart is not a run yet: it uses up no bonus and leaves no trace in what was ridden last.
+  const counts = st.time >= 10 && st.tricks > 0;
 
   t.runs++; t.coins += st.coins; t.nears += st.nears; t.perfects += st.perfects; t.rails += st.rails; t.falls++;
   const add = (label: string, note: string, amount: number, kind: PayLine['kind'] = 'bonus') => { amount = Math.round(amount); if (amount) lines.push({ label, note, amount, kind }); };
@@ -158,19 +163,19 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   add('Mixed it up', `${st.kinds} different ${st.kinds === 1 ? "trick" : "tricks"}`, Math.min(PAY.kindMax, st.kinds) * PAY.kind);
   if (first.length) add(first.length > 1 ? 'First-time tricks' : 'First-time trick', first.slice(0, 3).map((id) => trick(id)?.name ?? '').join(', ') + (first.length > 3 ? ` and ${first.length - 3} more` : ''), first.reduce((a, id) => a + PAY.firstTrick * (trick(id)?.difficulty ?? 1), 0));
   const rec = s.records[f.map];
-  if (!rec) add('New map', MAPS[f.map].name, PAY.newMap);
-  if (s.recent.length && !s.recent.some((r) => r.ride === f.ride)) add('Different ride', RIDES.find((r) => r.id === f.ride)!.name, PAY.newRide);
+  if (!rec && counts) add('New map', MAPS[f.map].name, PAY.newMap);
+  if (counts && s.recent.length && !s.recent.some((r) => r.ride === f.ride)) add('Different ride', RIDES.find((r) => r.id === f.ride)!.name, PAY.newRide);
   const lastTwo = s.recent.slice(0, 2);
-  if (lastTwo.length && !lastTwo.some((r) => r.map === f.map)) add('Change of scenery', 'You switched maps', base * PAY.fresh);
-  const k = PAY.repeat[Math.min(repeatsOf(s, f.map, f.ride), PAY.repeat.length - 1)];
+  if (counts && lastTwo.length && !lastTwo.some((r) => r.map === f.map)) add('Change of scenery', 'You switched maps', base * PAY.fresh);
+  const choice = s.rides.length > 1 || MAP_ORDER.filter((m) => mapOpen(s, m)).length > 1, k = !choice || !counts ? 1 : PAY.repeat[Math.min(repeatsOf(s, f.map, f.ride), PAY.repeat.length - 1)];
   if (k < 1) add('Same run again', 'Switch map or ride for full pay', -base * (1 - k), 'cut');
   let secret = 0;
-  for (const a of st.secrets) { const isNew = !s.areas.includes(a); secret += isNew ? PAY.secretFirst : PAY.secretAgain; if (isNew) s.areas.push(a); }
+  for (const a of st.secrets) { const first1 = !s.areas.includes(a), isNew = first1 || s.owed.includes(a); secret += isNew ? PAY.secretFirst : PAY.secretAgain; if (first1) s.areas.push(a); s.owed = s.owed.filter((x) => x !== a); }
   add('Hidden places', st.secrets.join(', '), secret);
   if (st.shows.length) add('Sightseeing', MAPS[f.map].showpiece.name, PAY.show);
   if (rec && st.score > rec.score) { out.record.score = true; add('New best score', `Old best ${rec.score.toLocaleString('en-US')}`, PAY.record); }
   out.record.combo = !!rec && st.bestCombo > rec.combo; out.record.air = !!rec && st.longestAir > rec.air;
-  s.records[f.map] = { score: Math.max(rec?.score ?? 0, st.score), combo: Math.max(rec?.combo ?? 0, st.bestCombo), air: Math.max(rec?.air ?? 0, st.longestAir), runs: (rec?.runs ?? 0) + 1 };
+  if (rec || counts) s.records[f.map] = { score: Math.max(rec?.score ?? 0, st.score), combo: Math.max(rec?.combo ?? 0, st.bestCombo), air: Math.max(rec?.air ?? 0, st.longestAir), runs: (rec?.runs ?? 0) + (counts ? 1 : 0) };
 
   out.goals.push(...claimGoals(s, f));
   const had = s.items[f.map]?.length ?? 0, all = [...new Set([...(s.items[f.map] ?? []), ...f.items])]; s.items[f.map] = all;
@@ -182,7 +187,7 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   for (const g of out.goals) lines.push({ label: 'Goal', note: g.name, amount: g.pay, kind: 'goal' });
   for (const x of extras) lines.push({ label: 'Rare sight', note: x.note, amount: x.amount, kind: 'goal' });
   out.total = runPay + out.goals.reduce((a, g) => a + g.pay, 0) + extras.reduce((a, x) => a + x.amount, 0);
-  s.recent.unshift({ map: f.map, ride: f.ride }); s.recent.length = Math.min(s.recent.length, 6);
+  if (counts) { s.recent.unshift({ map: f.map, ride: f.ride }); s.recent.length = Math.min(s.recent.length, 6); }
   for (const m of MAP_ORDER) if (mapOpen(s, m) && !openAtStart.includes(m)) out.unlocks.push({ kind: 'map', id: m, name: MAPS[m].name, why: MAPS[m].tagline });
   out.unlocks.push(...claimFeats(s));
   const news = claimSponsor(s); if (news) out.unlocks.push(news); return out;

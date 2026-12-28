@@ -12,7 +12,7 @@ import { COLLECT, GOALS, goalsOf, hintLevel, secretHints, type Goal } from '../d
 import { countText, goalText, spotImg } from './goal.ts';
 import { FEATS, MAP_PRIZE, bestNextBuy, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns, sponsorOf, times } from '../game/progress.ts';
 import { audio } from '../audio/audio.ts';
-import type { DriverId } from '../game/save.ts';
+import { exportCode, type DriverId } from '../game/save.ts';
 import { keyLabel } from '../game/input.ts';
 import { garage } from './garage.ts';
 import { outfit } from '../data/outfits.ts';
@@ -21,7 +21,7 @@ import { bookAt, trickBook } from './book.ts';
 import { settings } from './settings.ts';
 import { music, quickMusic } from './music.ts';
 export { music, quickMusic };
-import CREDITS from '../../CREDITS.md?raw';
+import { credits } from './credits.ts';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const sub = (...k: Kid[]) => h('span', { class: 'dim' }, ...k);
@@ -36,6 +36,15 @@ export const notice = (kind: string) => (a: App): Screen => {
   const t = kind === 'newer' ? ['This save is from a newer version', 'Reload the page to get the newest game. Playing on now starts fresh and replaces that save.'] : kind === 'backup' ? ['Your save was damaged', 'The last good copy was loaded, so you may be missing the newest run.'] : ['Your save could not be read', 'The game starts fresh. If you have a save code, load it in Settings under Save data.'];
   return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, t[0]), h('p', null, t[1]), h('div', { class: 'btns' }, btn('Continue', () => a.back(), 'main')))), name: 'notice', back: () => a.back() };
 };
+/** The map did not load. */
+export const failed = (again: () => void, home: () => void) => (a: App): Screen => { a.sound('error'); const retry = btn('Try again', again, 'main'); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'The map did not load'), h('p', null, 'Some of the files did not arrive. Check your connection and try again. Your progress is safe.'), h('div', { class: 'btns' }, retry, btn('Back to the menu', home)))), first: retry, name: 'failed', key: (e) => e.code === 'Escape' }; };
+/** The browser keeps nothing. Said once. */
+export const notKept = (a: App): Screen => {
+  a.sound('error'); const copy = btn('Copy save code', () => { const code = exportCode(a.save), box = h('textarea', { rows: 4, readonly: '', 'aria-label': 'Save code' }) as HTMLTextAreaElement, said = (t: string) => { note.textContent = t; }; box.value = code; note.before(box); box.select(); copy.remove(); on.focus(); said('Select the code above and copy it.'); void navigator.clipboard?.writeText(code).then(() => said('Copied. Paste it somewhere safe. Settings, Save data loads it again.'), () => {}); }), on = btn('Play on', () => a.back(), 'main'), note = h('p', { class: 'msg', role: 'status' });
+  return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'Your progress cannot be kept'), h('p', null, 'This browser will not store anything for the game: its storage is full or blocked, as in some private windows. You can play on, but closing this page loses what you earn. A save code keeps a copy.'), note, h('div', { class: 'btns' }, copy, on))), first: copy, name: 'notkept', back: () => a.back() };
+};
+/** This tab was left for another one. */
+export const otherTab = (_a: App): Screen => { const use = btn('Use this one', () => location.reload(), 'main'); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'Tow Masters is open in another tab'), h('p', null, 'Only one tab can keep your progress, so this one has stopped. Go on in the other tab, or bring the game over here.'), h('div', { class: 'btns' }, use))), first: use, name: 'othertab', key: (e) => e.code === 'Escape' }; };
 export const ask = (head: string, text: string, yes: string, act: () => void) => (a: App): Screen => { const no = btn('Cancel', () => a.back()); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, head), h('p', null, text), h('div', { class: 'btns' }, no, btn(yes, act, 'danger')))), first: no, name: 'ask', back: () => a.back() }; };
 
 export function menu(a: App): Screen {
@@ -156,10 +165,5 @@ function secrets(a: App): Kid[] {
   return [FEATS.map((f) => { const q = f.progress(s), known = f.kind === 'driver' || f.kind === 'look' || /^Finish /.test(f.hint); return card(SIL[f.id] ? f.id : f.kind, owns(s, f.kind, f.id), f.name, known ? (f.kind === 'driver' ? `Drives for you after ${q[1]} goals.` : f.kind === 'look' ? `${f.hint} ${num(q[0])} of ${num(q[1])} so far.` : f.hint) : f.hint, known); }), card('monster', s.seen.includes('leviathan'), 'The big one', 'Ripples. Then a shadow. Then more ripples.'), MAP_ORDER.flatMap((m) => MAPS[m].areas.map((x) => card('area', s.areas.includes(x), x, HINT[x] ?? ''))), EVENTS.map((e) => card('event', s.seen.includes(e.id), e.name, e.hint))];
 }
 
-// ---------- credits
-export function credits(a: App): Screen {
-  const rows = CREDITS.split('\n').filter((l) => l.startsWith('|') && !/^\|\s*(-|:?-|name|item|asset)/i.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, ''))), scroll = h('div', { class: 'scroll', tabindex: '0', style: 'flex:1' }, h('p', { class: 'big' }, 'Tow Masters is free. It has no ads, no accounts and nothing to buy with real money.'), h('p', { style: 'margin:.6rem 0 1rem' }, 'Built with three.js. Every boat, brand, place and person in it is invented.'), rows.map((r) => h('div', { class: 'line' }, h('b', null, r[0]), h('span', { class: 'note' }, r[1]), h('span', null, r[2]))));
-  return { name: 'credits', first: scroll, back: () => a.back(), key: (e) => { const d = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0; if (d) scroll.scrollTop += d * 90; return !!d; }, el: page('settings scrim', 'Credits', null, h('div', { class: 'tm-panel vals' }, scroll), foot(['↑ ↓', 'Scroll'], ['Esc', 'Back'])) };
-}
 export const phone = () => h('div', { class: 'phone' }, h('div', { html: LOGO }), h('h1', null, 'Best on a computer'), h('p', null, 'Tow Masters needs a keyboard and a proper graphics chip. Open this page on a laptop or desktop in Chrome, Edge or Safari.'), h('p', null, 'It is free, and there is nothing to install.'));
 void boatStats; void levelsOf; void COLLECT; void ICON; void keyLabel; void tabs;

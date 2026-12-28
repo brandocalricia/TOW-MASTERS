@@ -10,7 +10,7 @@ import type { Goal } from '../data/goals.ts';
 
 export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['ahead', 'Goal signs', '50% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
 const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', ahead: 'h.ahead', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
-const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Super pop', 10], slowmo: ['Slow motion', 6] };
+const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Score boost', 10], slowmo: ['Slow motion', 6] };
 export const keyEl = (label: string) => h('span', { class: 'key' }, label);
 export function keysFor(t: BookTrick, b: Bindings): Kid[] { const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
 
@@ -18,13 +18,14 @@ interface Timed { el: HTMLElement; left: number; len: number }
 export class Hud {
   readonly root = h('div', { class: 'hud', 'aria-hidden': 'true' }); private p = {} as Record<string, HTMLElement>; private on: Record<string, boolean> = {};
   private score: Txt; private pts: Txt; private mult: Txt; private spd: Txt; private unit: Txt; private name: Txt; private grade: Txt; private sub: Txt; private power: Txt; private flowLab: Txt; private fps: Txt;
+  private dbl = h('div', { class: 'dbl', style: 'display:none' }, 'Score x2'); private lastX2 = false;
   private bar: HTMLElement; private flowBar: HTMLElement; private powBar: HTMLElement; private pow: HTMLElement; private fpsEl: HTMLElement; private teachEl = h('div', { class: 'teach tm-panel', style: 'display:none' });
   private trick: Timed; private toast: Timed; private song: Timed; private subs: Timed; private queue: Kid[][] = []; private shown = 0; private target = 0; private seen = 0; private comboT = 0; private lostT = 0; private lastMult = 0; private hintKey = ''; private lastFlow = -1; private fpsN = 0; private fpsT = 0; private bumpT = 0;
   private bind!: Bindings; private units = 'kmh'; private size = 1; private calm = false; private pinIds: string[] = []; private pinEls: HTMLElement[] = []; signature = SIGNATURES[0];
   constructor() {
     const part = (id: string, ...k: Kid[]) => { const e = h('div', { class: id, 'data-part': id }, ...k); this.p[id] = e; this.root.append(e); return e; }, t = (tag: 'span' | 'div' | 'small', c = '') => new Txt(h(tag, { class: c }));
     this.score = t('span', 'o'); part('score', this.score.el);
-    this.pts = t('span', 'pts o'); this.mult = t('span', 'mult'); this.bar = h('i'); part('combo', this.pts.el, this.mult.el, h('div', { class: 'meter' }, this.bar));
+    this.pts = t('span', 'pts o'); this.mult = t('span', 'mult'); this.bar = h('i'); part('combo', this.dbl, this.pts.el, this.mult.el, h('div', { class: 'meter' }, this.bar));
     this.flowBar = h('i'); this.flowLab = t('div', 'lab o'); part('flow', this.flowLab.el, h('div', { class: 'meter' }, this.flowBar));
     this.spd = t('span', 'o'); this.unit = t('small', 'o'); part('speed', this.spd.el, this.unit.el);
     this.name = t('span', 'name'); this.grade = t('span', 'grade'); this.sub = t('span', 'o'); this.trick = { el: part('trick', this.name.el, h('div', { class: 'sub' }, this.grade.el, this.sub.el)), left: 0, len: 1.9 };
@@ -54,7 +55,7 @@ export class Hud {
     if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; this.pop('Hold on', 'sketchy', sc.lost ? `Lost ${num(sc.lost)}` : 'Steer against the wobble'); }
     // combo
     const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);
-    if (this.on.combo) { if (has) { this.pts.set(num(sc.combo)); this.mult.set('x' + sc.mult); } this.p.combo.style.opacity = String(this.comboT); if (sc.mult !== this.lastMult) { this.lastMult = sc.mult; this.bumpT = 1; } this.bumpT = Math.max(0, this.bumpT - dt * 6); this.mult.el.style.transform = this.calm ? '' : `rotate(-4deg) scale(${(1 + this.bumpT * 0.28).toFixed(3)})`; this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sc.hold / 1.5)).toFixed(3)})`; }
+    if (this.on.combo) { const x2 = sc.boost > 1; if (x2 !== this.lastX2) { this.lastX2 = x2; this.dbl.style.display = x2 ? '' : 'none'; } this.p.combo.classList.toggle('only', x2 && this.comboT <= 0); if (has) { this.pts.set(num(sc.worth)); this.mult.set('x' + sc.mult); } this.p.combo.style.opacity = x2 ? '1' : String(this.comboT); if (sc.mult !== this.lastMult) { this.lastMult = sc.mult; this.bumpT = 1; } this.bumpT = Math.max(0, this.bumpT - dt * 6); this.mult.el.style.transform = this.calm ? '' : `rotate(-4deg) scale(${(1 + this.bumpT * 0.28).toFixed(3)})`; this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sc.hold / 1.5)).toFixed(3)})`; }
     if (this.flowNo > 0 && (this.flowNo -= dt) <= 0) { this.p.flow.classList.remove('no'); this.lastFlow = -1; }
     if (this.on.flow) { const f = Math.round(sim.flow * 200) / 200; if (f !== this.lastFlow) { this.lastFlow = f; this.flowBar.style.transform = `scaleX(${f})`; const full = f >= 1; this.p.flow.classList.toggle('full', full); this.flowLab.set(full ? `${keyLabel(this.bind.sig)} in the air for a signature trick` : this.flowNo > 0 ? 'Flow not full yet' : 'Flow'); } }
     if (this.on.speed) { const [n, u] = speed(sim.speed, this.units); this.spd.set(n); this.unit.set(u); }
@@ -81,6 +82,6 @@ export class Hud {
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */
-  sample(units = 'kmh') { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set('62'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set('Super pop'); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
+  sample(units = 'kmh') { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set('62'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set('Score boost'); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
   part(id: string) { return this.p[id]; }
 }

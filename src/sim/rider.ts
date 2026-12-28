@@ -365,7 +365,7 @@ export class Sim {
     return SIGNATURES[0];
   }
 
-  private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
+  private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1); }
 
   private launch(surfV: number, pop: number, ramp: boolean, spot: string, drop = false) {
     this.endSurface(null);
