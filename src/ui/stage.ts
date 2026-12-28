@@ -79,7 +79,7 @@ export class Stage {
   close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
   drags(on: boolean, dx = 0, dy = 0) { this.drag = on; if (on) { this.vel = 0; this.spin -= dx * 0.008; this.pitch = Math.max(-0.05, Math.min(0.9, this.pitch + dy * 0.005)); } }
   async show(w: Showing) {
-    const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (w && w.kind !== 'trick' && this.has(w)) { await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 0))); /* the page itself is drawn first */ if (t !== this.ticket) return; if (this.has(w)) { this.put(w); return; } } this.waits(!!w && w.kind !== this.kind); if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
+    const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (w && w.kind !== 'trick' && this.has(w)) { await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 0))); /* the page itself is drawn first */ if (t !== this.ticket) return; if (this.has(w)) { this.put(w); return; } } if (w && !this.holder.children.length && !this.demoOn) this.waits(true); if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
     // The page and its highlight come first. While someone runs down a list, only the place where they stop is built.
     await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null; if (w.kind !== this.kind) { this.clear(); this.waits(true); } /* no boat beside the text about a hat */ this.kind = w.kind;
     try {
