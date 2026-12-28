@@ -4,38 +4,38 @@ import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, dot, float, floor, fract, mix, normalize as normalize_, normalGeometry, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uv, varying as varying_, vec2 as vec2_, vec3, vec4, uniform, mod } from 'three/tsl';
 import type { Ctx, RenderModule, View } from './types.ts'; import { G } from './shared.ts'; import type { LandHost } from './terrain.ts'; import { soft } from './landMaterial.ts'; import { loadTexture, LeafMaterial } from './foliage.ts'; import * as K from './landKit.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { noise, rnd2 } from './landNoise.ts'; import means from '../data/land-means.json';
 type N = any; const S = texture as N, at = attribute as N, sst = soft, varying = varying_ as N, vec2 = vec2_ as N, normalize = normalize_ as N, cross = cross_ as N;
-interface Model { name: string; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; cap: number; reach: number; mesh: THREE.Mesh; ivy: number[] | null }
-interface Cell { key: number; items: Map<string, number[]> }
-const turnN = (n: N, r: N): N => { const c: N = r.cos(), s: N = r.sin(); return vec3(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s))); };
-const hash: N = (Fn as N)(([p]: N[]) => fract((fract as N)((dot as N)(p, vec3(0.1031, 0.11369, 0.13787)).mul(43.7)).mul(p.x.add(p.y.mul(1.31)).add(p.z.mul(2.17)).add(19.19)).mul(0.317)));
+export interface Model { name: string; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; cap: number; reach: number; mesh: THREE.Mesh; ivy: number[] | null }
+export interface Cell { key: number; items: Map<string, number[]> }
+export const turnN = (n: N, r: N): N => { const c: N = r.cos(), s: N = r.sin(); return vec3(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s))); };
+export const hash: N = (Fn as N)(([p]: N[]) => fract((fract as N)((dot as N)(p, vec3(0.1031, 0.11369, 0.13787)).mul(43.7)).mul(p.x.add(p.y.mul(1.31)).add(p.z.mul(2.17)).add(19.19)).mul(0.317)));
 
 export class Structures implements RenderModule {
-  group = new THREE.Group(); private host: LandHost; private models = new Map<string, Model>(); private cells = new Map<number, Cell>(); private at0 = NaN; private seed = 0; private mats: THREE.Material[] = []; private tex: THREE.Texture[] = []; private kind = 'none'; private ahead = 3000; private storm = false; private lampGain = uniform(1);
+  group = new THREE.Group(); protected host: LandHost; protected models = new Map<string, Model>(); protected cells = new Map<number, Cell>(); protected at0 = NaN; protected seed = 0; protected mats: THREE.Material[] = []; protected tex: THREE.Texture[] = []; protected kind = 'none'; protected label = 'structures'; protected ahead = 3000; protected storm = false; protected lampGain = uniform(1);
   constructor(host: LandHost) { this.host = host; }
   async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; const land = this.host.biome.land, map = ctx.map.id; this.kind = map; this.storm = map === 'storm';
     const paint = this.painted();
     if (map === 'pine') { this.model('cabin', K.cabin(), paint, 24, 1000, true); this.model('dock', K.dock(), paint, 24, 1000, true); }
     if (map === 'neon') { this.ahead = 8700; this.model('tower', new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.facade(), 12000, 1e9); this.model('crane', K.crane(), paint, 14, 5000, true); this.model('quay', K.quayEdge(), paint, 200, 620); this.model('crate', new K.Kit().box({ c: [1, 1, 1], rough: 0.55 }, 1, 1, 1, 0, 0.5, 0, 0, 0, 0, 0.012).geo(), this.crates(), 700, 2400, true); const t = await loadTexture('signs.webp', true); this.tex.push(t); this.model('sign', new THREE.PlaneGeometry(1, 1), this.signs(t), 900, 2600); }
-    if (land === 'ruins') { const st = this.stone(false); for (let i = 0; i < 3; i++) this.model('keep' + i, K.ruinTower(i + 1), st, 26, 1900, true, 30); for (let i = 0; i < 3; i++) this.model('wall' + i, K.ruinWall(i + 1), st, 26, 1300, true, 34); this.model('aque0', K.aqueduct(false), st, 90, 2200, true, 16); this.model('aque1', K.aqueduct(true), st, 40, 2200, true, 16); this.model('col0', K.column(10), st, 70, 900, true, 2); this.model('col1', K.column(5), st, 70, 900, true, 2); this.model('dome', K.rotunda(), st, 10, 2200, true, 44); const t = await loadTexture('leaves.webp', true); this.tex.push(t); this.model('ivy', new THREE.PlaneGeometry(1, 1), this.ivy(t), 5200, 420); this.model('shaft', new THREE.PlaneGeometry(1, 1), this.shafts(), 160, 700); }
+    if (land === 'ruins') { const st = this.stone(false); for (let i = 0; i < 3; i++) this.model('keep' + i, K.ruinTower(i + 1), st, 26, 1200, true, 30); for (let i = 0; i < 3; i++) this.model('wall' + i, K.ruinWall(i + 1), st, 26, 900, true, 34); this.model('aque0', K.aqueduct(false), st, 90, 1300, true, 16); this.model('aque1', K.aqueduct(true), st, 40, 1300, true, 16); this.model('col0', K.column(10), st, 70, 900, true, 2); this.model('col1', K.column(5), st, 70, 900, true, 2); this.model('dome', K.rotunda(), st, 10, 1500, true, 44); const t = await loadTexture('leaves.webp', true); this.tex.push(t); this.model('ivy', new THREE.PlaneGeometry(1, 1), this.ivy(t), 5200, 420); this.model('shaft', new THREE.PlaneGeometry(1, 1), this.shafts(), 160, 700); }
     if (land === 'canyon') { const st = this.stone(true); for (let i = 0; i < 2; i++) this.model('arch' + i, K.rockArch(i * 7 + 3), st, 8, 6000, true); this.ahead = 6000; }
     if (this.storm) { this.ahead = 7000; this.model('rig', K.rig(), paint, 14, 8000); this.model('ship', K.shipwreck(), paint, 14, 5000); }
     if (map !== 'coral' && map !== 'redrock' && map !== 'glacier') this.model('halo', new THREE.PlaneGeometry(1, 1), this.halo(), 1500, this.storm ? 8000 : 2200);
     if (map === 'pine' || map === 'sunken') this.model('fly', new THREE.PlaneGeometry(1, 1), this.flies(), 700, 200);
     this.refresh(-ctx.camera.position.z);
   }
-  private keep(m: THREE.MeshStandardNodeMaterial | THREE.MeshBasicNodeMaterial) { m.userData.worldStatic = true; this.mats.push(m); return m; }
-  private model(name: string, base: THREE.BufferGeometry, mat: THREE.Material, cap: number, reach: number, shadow = false, ivy = 0) {
+  protected keep(m: THREE.MeshStandardNodeMaterial | THREE.MeshBasicNodeMaterial) { m.userData.worldStatic = true; this.mats.push(m); return m; }
+  protected model(name: string, base: THREE.BufferGeometry, mat: THREE.Material, cap: number, reach: number, shadow = false, ivy = 0) {
     const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.name = name; mesh.matrixAutoUpdate = false; this.group.add(mesh); let pts: number[] | null = null;
     if (ivy) { pts = []; const p = base.attributes.position, n = base.attributes.normal, r = mulberry32(name.length * 31 + ivy + name.charCodeAt(name.length - 1)); for (let t = 0; t < 4000 && pts.length < ivy * 6; t++) { const i = Math.floor(r() * p.count), y = p.getY(i); if (y < 1.6 || Math.abs(n.getY(i)) > 0.8 && r() < 0.6) continue; pts.push(p.getX(i), y, p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)); } }
     this.models.set(name, { name, g, a, b, cap, reach, mesh, ivy: pts });
   }
   // ---- placement
-  private put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { let l = c.items.get(name); if (!l) c.items.set(name, (l = [])); l.push(x, y, z, rot, sx, sy, sz, seed); const m = this.models.get(name); if (m?.ivy) { const p = m.ivy, co = Math.cos(rot), si = Math.sin(rot); for (let i = 0; i < p.length; i += 6) { const px = p[i] * sx, pz = p[i + 2] * sz, nx = p[i + 3], nz = p[i + 5]; const h = rnd2(i, Math.round(x * 7), 3), down = Math.abs(p[i + 4]) < 0.6, w = 1.6 + h * 2.4; this.put(c, 'ivy', x + px * co + pz * si + (nx * co + nz * si) * 0.16, y + p[i + 1] * sy, z + pz * co - px * si + (nz * co - nx * si) * 0.16, Math.atan2(nx * co + nz * si, nz * co - nx * si), w, down ? w * 1.25 : w * 0.8, down ? 1 : 0, h); } } }
+  protected put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { let l = c.items.get(name); if (!l) c.items.set(name, (l = [])); l.push(x, y, z, rot, sx, sy, sz, seed); const m = this.models.get(name); if (m?.ivy) { const p = m.ivy, co = Math.cos(rot), si = Math.sin(rot); for (let i = 0; i < p.length; i += 6) { const px = p[i] * sx, pz = p[i + 2] * sz, nx = p[i + 3], nz = p[i + 5]; const h = rnd2(i, Math.round(x * 7), 3), down = Math.abs(p[i + 4]) < 0.6, w = 1.6 + h * 2.4; this.put(c, 'ivy', x + px * co + pz * si + (nx * co + nz * si) * 0.16, y + p[i + 1] * sy, z + pz * co - px * si + (nz * co - nx * si) * 0.16, Math.atan2(nx * co + nz * si, nz * co - nx * si), w, down ? w * 1.25 : w * 0.8, down ? 1 : 0, h); } } }
   /** Lamp glow: size in metres, colour index 0 warm, 1 white, 2 red, 3 flame, 4 cyan, 5 pink */
-  private lamp(c: Cell, x: number, y: number, z: number, size: number, col: number, blink = 0) { this.put(c, 'halo', x, y, z, blink, size, col, 1, rnd2(Math.round(x), Math.round(z), 1)); }
-  private fill(key: number): Cell {
+  protected lamp(c: Cell, x: number, y: number, z: number, size: number, col: number, blink = 0) { this.put(c, 'halo', x, y, z, blink, size, col, 1, rnd2(Math.round(x), Math.round(z), 1)); }
+  protected fill(key: number): Cell {
     const c: Cell = { key, items: new Map() }, L = this.host.land, d0 = key * 128, r = mulberry32(hash2(this.seed * 5 + 77, key)), zero = d0 < -300; if (zero && this.storm) return c;
     for (const side of [-1, 1]) {
       const x = (d: number, s: number) => L.x(d, side, s), rot = side > 0 ? 0 : Math.PI;
@@ -50,7 +50,7 @@ export class Structures implements RenderModule {
     }
     return c;
   }
-  private city(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
+  protected city(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
     const key = c.key, base = 2.3, yard = ((key + (side > 0 ? 3 : 0)) % 6 + 6) % 6 === 4, rot = side > 0 ? 0 : Math.PI, town = 0.55 + 0.75 * Math.max(0, noise(d0 / 900, side * 2.2, this.seed + 4) + 0.35);
     for (let i = 0; i < 8; i++) { const d = d0 + 8 + i * 16, a = this.host.land.path.slope(d); this.put(c, 'quay', x(d, 0.1), 0, -d, rot - a, 1, 1, 1, r()); if (d0 > -300) { this.lamp(c, x(d, 0.1), 9.8, -d, 9, 1); this.put(c, 'halo', x(d, 1.5), 2.42, -d, 9, 13, 1, 0, 0); } }
     if (yard) { this.put(c, 'crane', x(d0 + 64, 5), 2.3, -(d0 + 64), rot, 1, 1, 1, r()); this.lamp(c, x(d0 + 64, 7), 67, -(d0 + 64), 16, 2, 1); this.lamp(c, x(d0 + 64, 5 - 45), 47, -(d0 + 64), 14, 2, 1); this.lamp(c, x(d0 + 64, 5 - 14), 41, -(d0 + 64), 22, 1); for (let i = 0; i < 30; i++) { const s = 27 + (i % 5) * 3.1, d = d0 + 8 + Math.floor(i / 5) * 19, n = 1 + Math.floor(r() * 4); for (let k = 0; k < n; k++) this.put(c, 'crate', x(d, s), base + k * 2.62, -d, 0, 2.5, 2.6, 12.2, r()); } }
@@ -64,7 +64,7 @@ export class Structures implements RenderModule {
       }
     });
   }
-  private ruins(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
+  protected ruins(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
     if (d0 < -200) return; const L = this.host.land, key = c.key, aq = noise(key / 5.3, side * 4, this.seed + 2) > 0.02, y = (d: number, s: number) => Math.min(1.2, Math.max(-1.5, L.height(d, side, s))) - 0.4;
     if (aq) for (let i = 0; i < 10; i++) { const d = d0 + 6 + i * 12.6, q = r(); if (q < 0.14) continue; this.put(c, q < 0.36 ? 'aque1' : 'aque0', x(d, 8), -0.8, -d, Math.PI / 2 - L.path.slope(d) + (q < 0.25 ? Math.PI : 0), 1, 1, 1, r()); }
     const n = 2 + Math.floor(r() * 2); for (let i = 0; i < n; i++) { const d = d0 + ((i + 0.2 + r() * 0.6) / n) * 128, s = (aq ? 19 : 1) + r() * 17, k = r(), v = Math.floor(r() * 3), a = r() * 0.5 - 0.25 + (r() < 0.5 ? Math.PI / 2 : 0); if (k < 0.5) this.put(c, 'keep' + v, x(d, s + 3), y(d, s), -d, a, 1.25, 1.05 + r() * 0.5, 1.25, r()); else this.put(c, 'wall' + v, x(d, s), y(d, s), -d, Math.PI / 2 + (r() - 0.5) * 0.4, 1.15, 1.2, 1.15, r()); }
@@ -73,12 +73,12 @@ export class Structures implements RenderModule {
     for (let i = 0; i < 2; i++) { const d = d0 + r() * 128, s = 2 + r() * 18; this.put(c, 'shaft', x(d, s), 0.5, -d, 0, 5 + r() * 7, 34 + r() * 16, 1, r()); }
   }
   // ---- drawing lists
-  private todoCells: number[] = []; private todoModels: Model[] = []; private k0 = 0; private k1 = 0; private from = 0;
+  protected todoCells: number[] = []; protected todoModels: Model[] = []; protected k0 = 0; protected k1 = 0; protected from = 0;
   /** Works out which cells and lists are out of date. now = do it all (loading), otherwise one step per frame. */
-  private refresh(d: number, now = true) {
+  protected refresh(d: number, now = true) {
     this.from = d; this.k0 = Math.floor((d - 260) / 128); this.k1 = Math.floor((d + this.ahead) / 128); this.todoCells.length = 0; for (let k = this.k0; k <= this.k1; k++) if (!this.cells.has(k)) this.todoCells.push(k); this.todoModels.length = 0; for (const m of this.models.values()) this.todoModels.push(m);
     if (now) while (this.step()); }
-  private step(): boolean {
+  protected step(): boolean {
     const k = this.todoCells.shift(); if (k !== undefined) { this.cells.set(k, this.fill(k)); return true; }
     const m = this.todoModels.pop(); if (!m) return false; if (!this.todoModels.length) for (const c of this.cells.keys()) if (c < this.k0 || c > this.k1) this.cells.delete(c);
     const A = m.a.array as Float32Array, B = m.b.array as Float32Array; let n = 0; for (let c = this.k0; c <= this.k1 && n < m.cap; c++) { if (c * 128 - this.from > m.reach) break; const l = this.cells.get(c)?.items.get(m.name); if (l) for (let i = 0; i < l.length && n < m.cap; i += 8, n++) { const o = n * 4; A[o] = l[i]; A[o + 1] = l[i + 1]; A[o + 2] = l[i + 2]; A[o + 3] = l[i + 3]; B[o] = l[i + 4]; B[o + 1] = l[i + 5]; B[o + 2] = l[i + 6]; B[o + 3] = l[i + 7]; } }
@@ -86,17 +86,17 @@ export class Structures implements RenderModule {
   }
   update(_v: View, ctx: Ctx) { const d = -ctx.camera.position.z, k = Math.floor(d / 128); if (k !== this.at0) { const jump = !(Math.abs(k - this.at0) < 4); this.at0 = k; this.refresh(d, jump); } else this.step(); }
   reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.cells.clear(); } this.at0 = NaN; }
-  bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const m of this.models.values()) if (m.mesh.visible) { const t = (m.g.index!.count / 3) * m.g.instanceCount; tris += t; draws++; parts[m.name] = t; } return { name: 'structures', tris, draws, parts }; }
+  bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const m of this.models.values()) if (m.mesh.visible) { const t = (m.g.index!.count / 3) * m.g.instanceCount; tris += t; draws++; parts[m.name] = t; } return { name: this.label, tris, draws, parts }; }
   dispose() { this.group.removeFromParent(); for (const m of this.models.values()) m.g.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.tex) t.dispose(); }
 
   // ---- materials
-  private stand(m: THREE.NodeMaterial): N { const iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'); m.positionNode = Fn(() => { const p: N = turnN((positionGeometry as N).mul(iB.xyz), iA.w).add(iA.xyz).toVar(); (positionPrevious as N).assign(p); return p; })(); return normalize(varying(turnN((normalGeometry as N).div(iB.xyz), iA.w))); }
-  private painted() {
+  protected stand(m: THREE.NodeMaterial): N { const iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'); m.positionNode = Fn(() => { const p: N = turnN((positionGeometry as N).mul(iB.xyz), iA.w).add(iA.xyz).toVar(); (positionPrevious as N).assign(p); return p; })(); return normalize(varying(turnN((normalGeometry as N).div(iB.xyz), iA.w))); }
+  protected painted() {
     const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m), c: N = varying(at('paint', 'vec3')), p: N = varying(at('prop', 'vec3')), P: N = positionWorld, q: N = varying(positionGeometry as N), sd: N = varying(at('iB', 'vec4').w);
     const grime: N = this.host.tex ? S(this.host.tex.macro, vec2(q.x.add(q.z).mul(0.031), q.y.mul(0.009)).add(sd)).w : float(0.3), lit: N = p.z, wet: N = sst(0.7, 0.2, P.y).max(G.wet.mul(0.7)); m.colorNode = c.mul(mix(float(1), float(0.62), sst(0.3, 0.8, grime))).mul(mix(float(1), float(0.5), wet)).mul(lit.greaterThan(0.01).select(float(0.25), float(1)));
     m.roughnessNode = mix(p.x, float(0.2), wet.mul(0.7)); m.metalnessNode = p.y; m.normalNode = transformNormalToView(n) as N; m.emissiveNode = c.mul(lit).mul((G.night as N).max(this.storm ? 0.55 : 0).mul(0.75).add(0.03)); return m;
   }
-  private stone(red: boolean) {
+  protected stone(red: boolean) {
     const b = this.host.biome, tx = this.host.tex, m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m).toVar(), P: N = positionWorld, q: N = varying((positionGeometry as N).mul(at('iB', 'vec4').xyz)), nl: N = normalize(varying(normalGeometry as N)), li = red ? 3 : 4, l = b.layers![li], sc = red ? 13 : 3.4, w: N = nl.abs().pow(5), wt: N = w.div(w.x.add(w.y).add(w.z)), T = (t: any, u: N, i = li): N => S(t, u).depth(i);
     const ux: N = vec2(q.z, q.y.negate()).div(sc), uy: N = q.xz.div(sc), uz: N = vec2(q.x, q.y.negate()).div(sc), c: N = T(tx.col, ux).mul(wt.x).add(T(tx.col, uy).mul(wt.y)).add(T(tx.col, uz).mul(wt.z)).toVar(), k: N = c.rgb.div(vec3(...((means as any)[l[0]] as [number, number, number]))), tnx: N = T(tx.nrm, ux).rg.mul(2).sub(1), tnz: N = T(tx.nrm, uz).rg.mul(2).sub(1), bump: N = vec3(0, tnx.y, tnx.x).mul(wt.x).add(vec3(tnz.x, tnz.y, 0).mul(wt.z)), nw: N = normalize(n.add(turnN(bump, varying(at('iA', 'vec4').w)).mul(0.85))).toVar();
     const patch: N = S(tx.macro, vec2(q.x.add(q.z).mul(0.019), q.y.mul(0.016))).toVar(), wet: N = sst(1.1, 0.25, P.y.add(patch.w.mul(0.7))).max(G.wet.mul(0.7)); let col: N = mix(vec3((dot as N)(k, vec3(0.3, 0.55, 0.15))), k, l[3]);
@@ -105,7 +105,7 @@ export class Structures implements RenderModule {
     m.colorNode = col.mul(mix(float(1), float(0.5), wet)); m.roughnessNode = mix(float(0.9), float(0.22), wet.mul(0.8)); m.normalNode = transformNormalToView(nw) as N; m.aoNode = c.a.mul(0.7).add(0.35).min(1); return m;
   }
   /** Skyscraper front: windows, floors and edge light worked out per pixel from the building's size. Far away it settles to its average. */
-  private facade() {
+  protected facade() {
     const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m), sz: N = varying(at('iB', 'vec4').xyz), id: N = varying(at('iB', 'vec4').w), q: N = varying((positionGeometry as N).mul(at('iB', 'vec4').xyz)), nl: N = normalize(varying(normalGeometry as N)), side: N = nl.x.abs().greaterThan(0.5), top: N = nl.y.abs().greaterThan(0.5), u: N = side.select(q.z, q.x), wide: N = side.select(sz.z, sz.x), v: N = q.y, seed: N = varying(at('iA', 'vec4').x.mul(0.013).add(at('iA', 'vec4').z.mul(0.0171)).add(at('iB', 'vec4').w.mul(0.37)));
     const s0: N = fract(id.mul(0.137)), s1: N = fract(id.mul(0.291)), s2: N = fract(id.mul(0.433)), plain: N = id.lessThan(-0.5), nx: N = floor(wide.div(mix(float(1.35), float(2.9), s0.mul(s0)))).max(1), cw: N = wide.div(nx), ch: N = mix(float(3.1), float(4), s1), cu: N = u.div(cw).add(nx.mul(0.5)), cv: N = v.div(ch), f: N = vec2(fract(cu), fract(cv)), cell: N = vec3(floor(cu).add(side.select(float(31), float(0))).add(nl.x.add(nl.z).mul(57)), floor(cv), floor(seed.mul(91)));
     const aa: N = vec2(cu.fwidth(), cv.fwidth()).max(0.001).toVar(), far: N = sst(0.35, 1.1, aa.x.max(aa.y)).toVar(), gx: N = mix(float(0.04), float(0.24), fract(s2.mul(3.7))), gy: N = mix(float(0.12), float(0.3), s1), rect: N = (sst(gx.sub(aa.x), gx.add(aa.x), f.x) as N).mul(sst(float(1).sub(gx).add(aa.x), float(1).sub(gx).sub(aa.x), f.x)).mul(sst(gy.sub(aa.y), gy.add(aa.y), f.y)).mul(sst(float(0.94).add(aa.y), float(0.94).sub(aa.y), f.y)), cover: N = float(1).sub(gx.mul(2)).mul(float(0.94).sub(gy)), mull: N = mix(float(0.55), float(1), sst(0.012, 0.03, f.x.sub(0.5).abs())), glass: N = top.or(plain).select(float(0), mix(rect.mul(mull), cover, far)).toVar();
@@ -115,28 +115,28 @@ export class Structures implements RenderModule {
     m.colorNode = mix(wall, vec3(0.02, 0.03, 0.04), glass); m.roughnessNode = mix(float(0.75), float(0.1), glass).min(top.select(mix(float(0.8), float(0.2), G.wet), float(1))); m.metalnessNode = glass.mul(0.35); m.normalNode = transformNormalToView(n) as N; const nt: N = G.night;
     m.emissiveNode = warm.mul(litW).mul(0.42).mul(nt).add(neon.mul(strip).mul(0.8).mul(nt)).add(shopC.mul(shop).mul(glass.mul(0.3).add(0.05)).mul(nt)); return m;
   }
-  private crates() { const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m), q: N = varying((positionGeometry as N).mul(at('iB', 'vec4').xyz)), s: N = varying(at('iB', 'vec4').w), h: N = fract(s.mul(7.3)), c: N = h.lessThan(0.25).select(vec3(0.3, 0.06, 0.03), h.lessThan(0.5).select(vec3(0.03, 0.12, 0.22), h.lessThan(0.7).select(vec3(0.3, 0.2, 0.05), h.lessThan(0.85).select(vec3(0.05, 0.17, 0.12), vec3(0.32, 0.32, 0.3))))), rib: N = q.z.mul(18).sin().mul(float(1).sub(sst(0.3, 1.2, q.z.mul(18).fwidth()))); m.colorNode = c.mul(rib.mul(0.14).add(0.86)); m.roughnessNode = float(0.55); m.normalNode = transformNormalToView(normalize(n.add(vec3(0, 0, q.z.mul(18).cos().mul(0.3).mul(n.x.abs()))))) as N; return m; }
-  private signs(t: THREE.Texture) {
+  protected crates() { const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m), q: N = varying((positionGeometry as N).mul(at('iB', 'vec4').xyz)), s: N = varying(at('iB', 'vec4').w), h: N = fract(s.mul(7.3)), c: N = h.lessThan(0.25).select(vec3(0.3, 0.06, 0.03), h.lessThan(0.5).select(vec3(0.03, 0.12, 0.22), h.lessThan(0.7).select(vec3(0.3, 0.2, 0.05), h.lessThan(0.85).select(vec3(0.05, 0.17, 0.12), vec3(0.32, 0.32, 0.3))))), rib: N = q.z.mul(18).sin().mul(float(1).sub(sst(0.3, 1.2, q.z.mul(18).fwidth()))); m.colorNode = c.mul(rib.mul(0.14).add(0.86)); m.roughnessNode = float(0.55); m.normalNode = transformNormalToView(normalize(n.add(vec3(0, 0, q.z.mul(18).cos().mul(0.3).mul(n.x.abs()))))) as N; return m; }
+  protected signs(t: THREE.Texture) {
     const m = this.keep(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.stand(m); const w: N = at('iB', 'vec4').w, id: N = floor(w), u: N = (uv as N)(), y: N = float(1).sub(u.y), wide: N = vec2((mod as N)(id, 2).add(u.x).div(4), floor(id.div(2)).add(y).div(4)), v: N = id.sub(8), tall: N = vec2(float(0.5).add((mod as N)(v, 4).add(u.x).div(8)), floor(v.div(4)).add(y).div(2)), q: N = varying(id.lessThan(7.5).select(wide, tall)), f: N = varying(fract(w)); const buzz: N = f.greaterThan(0.44).select(G.time.mul(17).add(f.mul(90)).sin().mul(G.time.mul(2.3).sin()).greaterThan(0.72).select(float(0.35), float(1)), float(1));
     m.colorNode = S(t, q).rgb.mul((G.night as N).mul(0.95).add(0.12)).mul(buzz); return m;
   }
   /** Round glow around a lamp, always facing the camera; rot 9 lies flat on the ground as a pool of light. */
-  private halo() {
+  protected halo() {
     const m = this.keep(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), pool: N = iA.w.greaterThan(8), to: N = normalize(cameraPosition.sub(iA.xyz)), r: N = normalize(cross(vec3(0, 1, 0), to)), up: N = cross(to, r);
     m.positionNode = Fn(() => { const q: N = (positionGeometry as N).mul(iB.x), p: N = pool.select(vec3(q.x, 0, q.y).add(iA.xyz), iA.xyz.add(r.mul(q.x)).add(up.mul(q.y)).add(to.mul(0.4))).toVar(); (positionPrevious as N).assign(p); return p; })();
     const k: N = floor(iB.y.add(0.5)), col: N = varying(k.lessThan(0.5).select(vec3(1, 0.55, 0.22), k.lessThan(1.5).select(vec3(1, 0.8, 0.55), k.lessThan(2.5).select(vec3(1, 0.05, 0.02), k.lessThan(3.5).select(vec3(1.6, 0.6, 0.15), k.lessThan(4.5).select(vec3(0.1, 0.65, 1), vec3(1, 0.12, 0.55))))))), bl: N = iA.w, t: N = G.time, beat: N = varying(bl.greaterThan(8).select(float(0.35), bl.greaterThan(1.5).select(t.mul(9).sin().mul(0.12).add(t.mul(23).sin().mul(0.1)).add(0.9), bl.greaterThan(0.5).select(sst(0.5, 0.9, t.mul(2.4).add(iB.w.mul(6.28)).sin()), float(1)))));
     const u: N = (uv as N)().sub(0.5).mul(2), d: N = u.length(), g: N = float(1).sub(d).clamp(0, 1), core: N = g.pow(3).mul(0.16).add(g.pow(18).mul(1.2)), flat: N = g.mul(g).mul(0.16), dist: N = varying(cameraPosition.sub(iA.xyz).length()); m.colorNode = col.mul(varying(pool.select(float(1), float(0))).greaterThan(0.5).select(flat, core)).mul(beat).mul((G.night as N).max(this.storm ? 0.5 : 0)).mul(dist.mul(G.fogDensity).negate().exp()).mul(this.lampGain); return m;
   }
-  private flies() {
+  protected flies() {
     const m = this.keep(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), t: N = G.time, s: N = iB.w.mul(61), c: N = iA.xyz.add(vec3(t.mul(0.31).add(s).sin().mul(1.7).add(t.mul(0.83).add(s.mul(2)).sin().mul(0.5)), t.mul(0.47).add(s.mul(3)).sin().mul(0.7), t.mul(0.37).add(s.mul(1.7)).cos().mul(1.7))), to: N = cameraPosition.sub(c), d: N = to.length(), dir: N = to.div(d), r: N = normalize(cross(vec3(0, 1, 0), dir)), up: N = cross(dir, r), sz: N = d.mul(0.0055).max(0.09).mul(G.night.greaterThan(0.02).select(float(1), float(0)));
     m.positionNode = Fn(() => { const q: N = positionGeometry, p: N = c.add(r.mul(q.x.mul(sz))).add(up.mul(q.y.mul(sz))).toVar(); (positionPrevious as N).assign(p); return p; })(); const g: N = float(1).sub((uv as N)().sub(0.5).mul(2).length()).clamp(0, 1), blink: N = varying(sst(0.1, 0.9, t.mul(iB.w.mul(1.1).add(0.8)).add(s).sin())); m.colorNode = vec3(0.75, 1, 0.22).mul(g.pow(4).mul(1.6).add(g.mul(0.12))).mul(blink).mul(G.night).mul(sst(170, 60, varying(d))); return m;
   }
-  private ivy(t: THREE.Texture) {
+  protected ivy(t: THREE.Texture) {
     const m = this.keep(new LeafMaterial({ side: THREE.DoubleSide })) as THREE.MeshStandardNodeMaterial, iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), hang: N = iB.z.greaterThan(0.5); m.positionNode = Fn(() => { const q: N = positionGeometry, y: N = hang.select(q.y.sub(0.36), q.y), wave: N = hang.select(float(0.5).sub(q.y).mul(G.time.mul(1.4).add(iA.x).sin()).mul(0.07).mul((G.wind as N).length()), float(0)), p: N = turnN(vec3(q.x.mul(iB.x).add(wave), y.mul(iB.y), hang.select(float(0), q.y.mul(q.x).mul(0.8))), iA.w).add(iA.xyz).toVar(); (positionPrevious as N).assign(p); return p; })();
     const u: N = (uv as N)(), q: N = varying(vec2(hang.select(float(2), float(3)).add(u.x), float(2).add(float(1).sub(u.y))).div(4)), x: N = S(t, q).toVar(), hue: N = varying(iB.w), nn: N = normalize(varying(vec3(iA.w.sin(), 0.55, iA.w.cos()))), col: N = x.rgb.mul(mix(vec3(0.6, 0.72, 0.6), vec3(1.05, 1.05, 0.8), hue)); m.colorNode = col; m.maskNode = x.a.greaterThan(0.36); m.roughnessNode = float(0.7); m.aoNode = float(0.7); m.normalNode = transformNormalToView(nn) as N; return m;
   }
   /** Slanted beams of light between the ruins, along the real sun direction. */
-  private shafts() {
+  protected shafts() {
     const m = this.keep(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), ax: N = normalize((G.sunDir as N).add(vec3(0, 0.25, 0))), to: N = normalize(cameraPosition.sub(iA.xyz)), r: N = normalize(cross(ax, to));
     m.positionNode = Fn(() => { const q: N = positionGeometry, p: N = iA.xyz.add(ax.mul(q.y.add(0.5).mul(iB.y))).add(r.mul(q.x.mul(iB.x).mul(q.y.mul(0.3).add(1)))).toVar(); (positionPrevious as N).assign(p); return p; })(); const u: N = (uv as N)(), e: N = u.x.mul(u.x.oneMinus()).mul(4), st: N = u.x.mul(23).add(varying(iB.w).mul(40)).sin().mul(0.25).add(u.x.mul(9).add(G.time.mul(0.12)).sin().mul(0.3)).add(0.6), d: N = positionWorld.sub(cameraPosition).length();
     m.colorNode = (G.sunColor as N).mul(e.mul(e)).mul(st).mul(sst(0, 0.25, u.y)).mul(sst(1, 0.45, u.y)).mul(0.017).mul(sst(4, 22, d)).mul(sst(700, 420, d)); return m;

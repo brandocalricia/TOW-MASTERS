@@ -58,7 +58,7 @@ export function plants(d0: number, outer: boolean) {
   const b = land.biome, r = mulberry32(hash2(land.seed * 3 + (outer ? 9 : 1), Math.round(d0 / 128))), trees: number[] = [], small: number[] = [], rocks: number[] = [], len = outer ? 512 : 128, isle = b.land === 'islets', can = b.land === 'canyon';
   let total = 0; for (const t of b.trees) total += t.share;
   const steep = (d: number, side: number, q: number) => { const e = outer ? 6 : 1.5, h = land.height(d, side, q); return Math.hypot(land.height(d + e, side, q) - h, land.height(d, side, q + e) - h) / e; };
-  const home = [-1, 1].map((k) => (outer ? null : land.site(Math.round(d0 / 128), k))), clear = (d: number, side: number, q: number) => { const h = home[side < 0 ? 0 : 1]; return h !== null && ((Math.abs(d - h.d) < 7.5 && q < h.s + 7.5) || (d - h.d) ** 2 + (q - h.s) ** 2 < 90); };
+  const home = [-1, 1].map((k) => (outer ? null : land.site(Math.round(d0 / 128), k))), told = [-1, 1].map((k) => (outer ? null : land.scene(Math.round(d0 / 128), k))), clear = (d: number, side: number, q: number) => { const t = told[side < 0 ? 0 : 1]; if (t && t.s < 900 && Math.abs(d - t.d) < 9.5 && q > t.s - 2 && q < t.s + 13) return true; const h = home[side < 0 ? 0 : 1]; return h !== null && ((Math.abs(d - h.d) < 7.5 && q < h.s + 7.5) || (d - h.d) ** 2 + (q - h.s) ** 2 < 90); };
   if (total) {
     const step = outer ? b.farTreeStep : b.treeStep, q0 = outer ? 206 : isle ? 0 : 3, q1 = outer ? 1500 : 206;
     for (let side = -1; side < 2; side += 2) for (let d = d0; d < d0 + len; d += step) for (let q = q0; q < q1; q += step * (outer ? 1 + q / 1500 : 1 + q / 400)) {
