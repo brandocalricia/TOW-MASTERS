@@ -47,7 +47,7 @@ export class FoamMap {
     const vel = (this.flow ? this.flow.vel.sample(q) : vec4(0)).toVar();
     const w1 = pattern.sample(P.div(17).add(vec2((G.time as N).mul(0.013), 0))).rg.sub(0.5), old = q.add(this.shift).add(w1.mul(0.5).sub(vel.xy).mul(dt).div(FOAM_SIZE)).toVar();
     const inside = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1));
-    const was = (this.flow ? mix(this.prev.sample(old).rg, this.crisp(old), 0.7) : this.prev.sample(old).rg).mul(inside).toVar();
+    const was = (this.flow ? mix(this.prev.sample(old).rg, this.crisp(old), 0.55) : this.prev.sample(old).rg).mul(inside).toVar();
     const c = wakeCoords(X), u = c.u.toVar(), r = c.r.toVar(), au = (abs as N)(u).toVar(), wall = wakeWallN(r).toVar(), e = au.sub(wall).toVar(), sp = smoothstep(2, 9, G.boatSpeed).toVar();
     const na = pattern.sample(P.div(3.1)).b.toVar(), nb = pattern.sample(P.div(7.3).add(0.37)).a.toVar(), streak = pattern.sample(vec2(u.mul(0.42), P.y.mul(0.035)).add(vec2(0.2, 0))).a.toVar();
     // Lingering foam goes slowly, thin parts first; churn goes quickly. Inside the lane everything calms sooner.
@@ -74,7 +74,7 @@ export class FoamMap {
       // White water where the river breaks: V arms and cushions round rocks, rapids. The current then carries it off.
       const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(na.mul(0.55).add(0.5)), smoothstep(0.3, 0.8, boil.add(nb.sub(0.5).mul(0.5))).mul(0.8));
       // Thin lines of old foam drift down the river; the source moves with the water, so they do not crawl
-      const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.055, 0.012, (abs as N)(sl.r.sub(0.5))).mul(smoothstep(0.3, 0.75, sl.g)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(na.mul(0.5).add(1)), 0);
+      const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.055, 0.012, (abs as N)(sl.r.sub(0.5))).mul(smoothstep(0.3, 0.75, sl.g)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(na.mul(0.6).add(0.6)).min(0.5), 0);
     }
     if (whitecaps > 0.3) {
       const S0 = sumWaves(X, false, { geom: true }), ps = X.sub(S0.D).toVar(), S = sumWaves(ps, false, { slope: true }), C = sumWaves(ps, true, { slope: true });
