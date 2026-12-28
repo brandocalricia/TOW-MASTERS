@@ -55,10 +55,9 @@ export function sumWaves(p: N, chop: boolean, want: { geom?: boolean; slope?: bo
 export const wakeWallN = (r: N): N => r.mul(WAKE.spread).add(WAKE.wall0);
 /** Same as sim/wake.ts wakeHeight. */
 export const wakeHeightN = Fn(([u, r, h]: N[]) => {
-  const wall = wakeWallN(r), e = abs(u).sub(wall).toVar(), amp = (h as N).mul(smoothstep(WAKE.rise0, WAKE.rise1, r)).mul(exp((r as N).max(0).negate().div(WAKE.fade)));
-  const w = (e as N).lessThan(0).select(float(WAKE.inner), float(WAKE.outer)).mul((r as N).mul(0.012).add(1)).mul((h as N).mul(0.35).add(0.8));
-  const x = (e as N).div(w), t = (u as N).div(wall.mul(0.55));
-  return amp.mul(exp(x.mul(x).negate()).sub(exp(t.mul(t).negate()).mul(0.14)));
+  const wall = wakeWallN(r).toVar(), amp = h.mul(smoothstep(WAKE.rise0, WAKE.rise1, r)).mul(exp(r.max(0).negate().div(WAKE.fade))), k = r.mul(0.012).add(1).mul(h.mul(0.35).add(0.8)).toVar();
+  const one = (e: N) => exp(e.div(smoothstep(-0.9, 0.9, e).mul(WAKE.outer - WAKE.inner).add(WAKE.inner).mul(k)).pow(2).negate()), t = u.div(wall.mul(0.55));
+  return amp.mul(one(u.sub(wall)).add(one(u.negate().sub(wall))).sub(exp(t.mul(t).negate()).mul(0.14)));
 });
 /** Same as sim/wake.ts laneFactor. */
 export const laneFactorN = Fn(([u, r]: N[]) => {

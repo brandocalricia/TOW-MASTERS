@@ -91,13 +91,13 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
       // Fine feathered wavelets fan off the outside of the wake, as behind any real hull
       const fe = e.sub(1.3).max(0), fk = float(4.6).div(fe.mul(0.05).add(1)), th = fe.mul(fk).sub(r.mul(0.9)).add(pat2.r.mul(3)), fr = smoothstep(0, 0.8, fe).mul(exp(fe.mul(-0.34))).mul(behind).mul(exp(r.max(0).div(-40))).mul(G.wakeH).mul(0.16).mul(keep(float(1.4))), dv = th.cos().mul(fr).toVar();
       slope.addAssign(vec2(dv.mul(u.sign()), dv.mul(u.sign().mul(bend).sub(0.2))));
-      If((G.rain as N).greaterThan(0.01), () => { slope.addAssign(rainRings(pw.mul(3.1), foot).mul(G.rain).mul(0.5)); rough2.addAssign((G.rain as N).mul(0.0022)); });
+      If((G.rain as N).greaterThan(0.01), () => { slope.addAssign(rainRings(pw.mul(4.6), foot).mul(G.rain).mul(0.36)); rough2.addAssign((G.rain as N).mul(0.0022)); });
     }
     // ---- foam
     const fuv = foam.uvOf(X).toVar(), fIn = smoothstep(0, 0.04, fuv.x).mul(smoothstep(1, 0.96, fuv.x)).mul(smoothstep(0, 0.04, fuv.y)).mul(smoothstep(1, 0.96, fuv.y)), fm = foam.tex.sample(fuv).level(0).rg.mul(fIn).toVar();
     const lp = vP.add(U.offP).toVar(), lA = nP.sample(lp.div(3.3)).toVar(), lB = nP.sample(rot(lp).div(1.13)).toVar(), lC = nP.sample(lp.div(9.1)).b;
     const lace = lA.b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18)).toVar();
-    const wc = smoothstep(0.86, 0.5, det.add(pat2.g.sub(0.5).mul(0.3))).mul(U.whitecaps).toVar();
+    const wc = smoothstep(0.9, 0.55, det.add(pat2.g.sub(0.5).mul(0.3))).mul(U.whitecaps).toVar();
     const dens = max(fm.x, wc.mul(0.8)).toVar(), churn = max(fm.y, wc.mul(0.35)).toVar();
     // ---- what lies behind: refraction
     const nv0 = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), waterZ = (cameraViewMatrix as N).mul(vec4(vRel, 0)).z.negate().toVar();
@@ -129,9 +129,10 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, depth.add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
     const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.3), smoothstep(8, 60, dist)).toVar();
     const lit = lace.sub(nP.sample(lp.add(L.xz.mul(0.05)).div(3.3)).b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18))).mul(1.6).toVar();
-    const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)), solid = smoothstep(0.42, 1.0, churn.add(lB.a.sub(0.5).mul(0.55)).add(lA.b.sub(0.5).mul(0.3)));
-    const fa2 = max(lacy.mul(mix(float(0.5), float(0.92), cover)), solid.mul(0.95)).clamp(0, 1).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));
-    const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.35).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(0.9).add(0.95).max(0.35)))).mul(lace.mul(0.22).add(0.8));
+    const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.a.sub(0.5).mul(0.55)).add(lA.b.sub(0.5).mul(0.3))).toVar();
+    // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
+    const film = lacy.mul(lB.a.mul(0.45).add(0.3)).mul(mix(float(0.75), float(1.25), cover)), rim = smoothstep(0.35, 1, lacy).mul(0.42), fa2 = max(film.add(rim), solid.mul(lB.a.mul(0.22).add(0.76))).clamp(0, 0.97).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));
+    const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.5).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(1.5).add(0.95).max(0.3)))).mul(lB.a.mul(0.25).add(lace.mul(0.2)).add(0.66));
     col.assign(mix(col, foamCol, fa2));
     // plankton lights up where the water is stirred
     col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(churn.mul(1.1), dens.mul(0.5)).mul(lB.a.mul(lB.a).mul(1.5).add(0.15))).mul(0.55));

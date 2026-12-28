@@ -12,8 +12,8 @@ export interface WaterLook {
 }
 const cyan: [number, number, number] = [0.04, 0.55, 0.95];
 export const WATER: Record<MapId, WaterLook> = {
-  pine: { absorb: [0.62, 0.27, 0.3], scatter: [0.012, 0.036, 0.034], murk: 0.3, ripple: [0.062, 0.05], gusts: 0.9, plankton: 0.2, glow: cyan, whitecaps: 0, sss: [0.1, 0.3, 0.2], caustics: 0.7, foamTint: [0.97, 0.98, 0.97] },
-  coral: { absorb: [0.42, 0.062, 0.036], scatter: [0.012, 0.15, 0.2], murk: 0.2, ripple: [0.075, 0.055], gusts: 0.7, plankton: 0.6, glow: [0.03, 0.6, 1], whitecaps: 0.15, sss: [0.05, 0.62, 0.55], caustics: 1, foamTint: [0.98, 1, 1] },
+  pine: { absorb: [0.62, 0.27, 0.3], scatter: [0.012, 0.036, 0.034], murk: 0.3, ripple: [0.062, 0.05], gusts: 0.9, plankton: 0.2, glow: cyan, whitecaps: 0, sss: [0.07, 0.17, 0.12], caustics: 0.7, foamTint: [0.97, 0.98, 0.97] },
+  coral: { absorb: [0.42, 0.062, 0.036], scatter: [0.006, 0.085, 0.125], murk: 0.2, ripple: [0.075, 0.055], gusts: 0.7, plankton: 0.6, glow: [0.03, 0.6, 1], whitecaps: 0.15, sss: [0.04, 0.42, 0.42], caustics: 1, foamTint: [0.98, 1, 1] },
   redrock: { absorb: [0.34, 0.3, 0.55], scatter: [0.05, 0.062, 0.034], murk: 0.7, ripple: [0.085, 0.06], gusts: 0.6, plankton: 0, glow: cyan, whitecaps: 0.1, sss: [0.28, 0.32, 0.12], caustics: 0.4, foamTint: [1, 0.97, 0.92] },
   neon: { absorb: [0.6, 0.33, 0.3], scatter: [0.008, 0.02, 0.028], murk: 0.4, ripple: [0.075, 0.06], gusts: 0.7, plankton: 0.25, glow: cyan, whitecaps: 0.05, sss: [0.04, 0.22, 0.24], caustics: 0.4, foamTint: [0.95, 0.97, 1] },
   glacier: { absorb: [0.5, 0.14, 0.1], scatter: [0.045, 0.135, 0.155], murk: 0.8, ripple: [0.075, 0.055], gusts: 0.8, plankton: 0.15, glow: cyan, whitecaps: 0.1, sss: [0.14, 0.5, 0.52], caustics: 0.6, foamTint: [0.97, 1, 1] },

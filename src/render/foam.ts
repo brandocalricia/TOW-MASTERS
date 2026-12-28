@@ -63,7 +63,7 @@ export class FoamMap {
     for (let i = 0; i < RINGS; i++) { const s = this.rings.element(i), d = L.sub(s.xy).length().sub(s.z).toVar(), lap = (G.time as N).mul(1.7).add(i * 1.9).sin().mul(0.1); const k = smoothstep(lap.add(0.55), 0.02, d.add(nb.sub(0.5).mul(0.5))).mul(smoothstep(-0.6, -0.1, d)).mul(s.w).toVar(); put(k.mul(na.mul(0.6).add(0.2)), k.mul(0.35)); }
     if (whitecaps > 0.3) {
       const S0 = sumWaves(X, false, { geom: true }), ps = X.sub(S0.D).toVar(), S = sumWaves(ps, false, { slope: true }), C = sumWaves(ps, true, { slope: true });
-      const J = float(1).sub(S.jxx).sub(C.jxx).mul(float(1).sub(S.jzz).sub(C.jzz)).sub(S.jxz.add(C.jxz).pow(2)); const w = smoothstep(0.8, 0.45, J.add(nb.sub(0.5).mul(0.3))).mul(float(1).sub(lane)).mul(whitecaps).toVar();
+      const J = float(1).sub(S.jxx).sub(C.jxx).mul(float(1).sub(S.jzz).sub(C.jzz)).sub(S.jxz.add(C.jxz).pow(2)); const w = smoothstep(0.86, 0.52, J.add(nb.sub(0.5).mul(0.3))).mul(float(1).sub(lane)).mul(whitecaps).toVar();
       put(w.mul(na.mul(0.55).add(0.35)), w.mul(0.7));
     }
     return vec4(min(f, 1).mul(this.fade), min(g, 1).mul(this.fade), 0, 1);
