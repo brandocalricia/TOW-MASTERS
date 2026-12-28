@@ -9,7 +9,7 @@ export class Mesher {
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
   /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = []; /** hair only: strand direction, and [kind, cut] */ tan: number[] = []; hk: number[] = [];
-  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number>; /** tight cloth: how much each point goes along with loose cloth next to it */ by?: Map<number, number> }[] = []; rim = new Map<number, [number, number]>();
+  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number>; /** covers the seat: spans it like cloth */ span: boolean; /** tight cloth: how much each point goes along with loose cloth next to it */ by?: Map<number, number> }[] = []; rim = new Map<number, [number, number]>();
   constructor(base: Base) { this.base = base; }
   /** Drops everything after vertex n and index i (parts that depend on the exact shape are added again). */
   cut(n: number, i: number) { this.b.length = this.w.length = this.o.length = n * 3; this.uv.length = n * 2; this.k.length = this.off.length = this.bone.length = this.own.length = this.weld.length = this.expr.length = n; this.idx.length = i; }
@@ -29,9 +29,9 @@ export class Mesher {
   }
   /** Loose cloth over the hips moves as one piece, and so does tight cloth where it touches loose cloth: both take the same evened bone weights from the skin below. */
   private drape(si: Uint16Array, sw: Float32Array) {
-    if (!this.smooth.some((g) => g.it >= 20 || g.by?.size)) return; const { bones, slot, A } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
-    for (const { start, end, it, by } of this.smooth) for (let i = start; i < end; i++) {
-      let t = it >= 20 ? 1 : by?.get(i) ?? 0; if (t) t *= Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue;
+    if (!this.smooth.some((g) => g.span || g.by?.size)) return; const { bones, slot, A } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
+    for (const { start, end, span, by } of this.smooth) for (let i = start; i < end; i++) {
+      let t = span ? 1 : by?.get(i) ?? 0; if (t) t *= Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue;
       tmp.clear(); for (let q = 0; q < 4; q++) if (sw[i * 4 + q]) tmp.set(si[i * 4 + q], sw[i * 4 + q] * (1 - t)); for (let b = 0; b < K; b++) if (acc[b] > 1e-4) tmp.set(bones[b], (tmp.get(bones[b]) ?? 0) + (acc[b] / tot) * t);
       const top = [...tmp].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((x, y) => x + y[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / sum; }
     }
