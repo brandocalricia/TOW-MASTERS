@@ -62,9 +62,10 @@ export class Frame {
     this.warming = true; try { await warm(ctx.renderer, draw, { first }); } finally { this.warming = false; this.calm = 30; this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
     const seen = new Set<THREE.Material>(); this.later.length = 0; ctx.scene.traverseVisible((o) => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && m.frustumCulled && !seen.has(a)) { seen.add(a); this.later.push(m); } });
   }
-  /** Land, water, sky, the boat with its driver, and the rider. Camps, rocks, animals, flies, props and showpieces come one after the other during the title. */
+  /** Land with its buildings, water, sky, the boat with its driver, and the rider. People, grass, loose rocks, animals, flies, props and showpieces come one after the other during the title. */
   private first(o: THREE.Object3D, camera: THREE.Camera) {
-    if (/^(Sky|Stars|water|deep|spray|land|backdrop|trees-mid|trees-far)/.test(o.name)) return true; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; if (!g || g.isInstancedBufferGeometry || (o as THREE.InstancedMesh).isInstancedMesh) return false;
+    if (/^(Sky|Stars|water|deep|spray|land|backdrop|trees-mid|trees-far)/.test(o.name)) return true; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; if (!g) return false;
+    if (g.isInstancedBufferGeometry || (o as THREE.InstancedMesh).isInstancedMesh) return o.name !== '' && !/^(fly|smoke|stand|sit|tufts|boulders|trees-near)/.test(o.name); // everything the land places has a name, props and showpieces have none
     if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere!, d = at.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position), size = b.radius * o.matrixWorld.getMaxScaleOnAxis(); if (size < d * 0.018) return false; if (d < 14) return size < 3;
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name.startsWith('boat-')) return true; return false;
   }
