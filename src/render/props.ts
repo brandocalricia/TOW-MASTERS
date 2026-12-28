@@ -99,7 +99,7 @@ export class Props implements RenderModule {
           if (near) { const sx = ctx.waterY(x + 1, i.z) - w, sz = ctx.waterY(x, i.z + 1) - w; i.roll += (sx - i.roll) * a; i.ph += (sz - i.ph) * a; } i.seen = true;
         }
         y += i.pitch; const sway = i.tilt ? 0.035 * Math.sin(t * 1.3 + f.variant) : 0;
-        if (f.skin === 'spout') i.ph = i.roll = 0;
+        if (f.skin === 'spout') i.ph = i.roll = 0; if (f.skin === 'mine' && this.dark > 0.02 && dd < 110 && dd > -4) this.glow.put(x, y + 1.25, i.z, 3.4, 4, this.dark * Math.min(1, (110 - dd) / 25)); // its lamp: a floating mine sits so low that the swell hides the rest
         e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
         if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
@@ -156,7 +156,7 @@ class Glow {
   begin() { this.n = 0; }
   put(x: number, y: number, z: number, s: number, c: number, k = 1) {
     if (this.n >= GLOWS) return; m4.compose(p.set(x, y, z - 0.1), q.identity(), s3.set(s, s, s)); m4.toArray(this.mesh.instanceMatrix.array, this.n * 16);
-    if (c === 0) this.a.setXYZ(this.n++, 0.2, 0.75, 1); else if (c === 1) this.a.setXYZ(this.n++, 1, 0.55, 0.15); else if (c === 3) this.a.setXYZ(this.n++, 0.42 * k, 0.24 * k, 0.05 * k); else this.a.setXYZ(this.n++, 0.6, 0.25, 1);
+    if (c === 0) this.a.setXYZ(this.n++, 0.2, 0.75, 1); else if (c === 1) this.a.setXYZ(this.n++, 1, 0.55, 0.15); else if (c === 3) this.a.setXYZ(this.n++, 0.42 * k, 0.24 * k, 0.05 * k); else if (c === 4) this.a.setXYZ(this.n++, 1.1 * k, 0.2 * k, 0.06 * k); else this.a.setXYZ(this.n++, 0.6, 0.25, 1);
   }
   end() { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
