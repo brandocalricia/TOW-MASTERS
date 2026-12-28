@@ -7,11 +7,12 @@ import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import type { Sky } from './sky.ts';
 type N = any;
-/** size of the shafts' own picture against the inner picture */ const SMALL = trial('fog') ? 0.2 : 0.3;
+/** size of the shafts' own picture against the inner picture */ const SMALL = trial('fog') ? 0.25 : 0.3;
 
+/** 0 to 3 in the order that spreads best over a square of 2x2 */ const four = (c: N): N => c.x.mul(2).add(c.y.mul(3)).mod(4);
 const blank = new THREE.DepthTexture(4, 4); blank.compareFunction = THREE.LessEqualCompare; blank.minFilter = blank.magFilter = THREE.LinearFilter;
 export class GodRays {
-  node: N; private map: N = texture(blank); private toMap: N = uniform(new THREE.Matrix4()); private has = uniform(0); private cam: N = uniform(new THREE.Vector3()); private world: N; private toScreen: N = uniform(new THREE.Matrix4()); private light: N = uniform(new THREE.Color()); private sky: Sky; private roll = uniform(0); private depth: N;
+  node: N; private raw: N = null; private map: N = texture(blank); private toMap: N = uniform(new THREE.Matrix4()); private has = uniform(0); private cam: N = uniform(new THREE.Vector3()); private world: N; private toScreen: N = uniform(new THREE.Matrix4()); private light: N = uniform(new THREE.Color()); private sky: Sky; private roll = uniform(0); private depth: N;
 
   private bank: N = uniform(new THREE.Vector4()); private bankTint: N = uniform(new THREE.Vector3(1, 1, 1)); private lamp: N = uniform(new THREE.Vector3()); private fog: boolean;
 
@@ -22,7 +23,7 @@ export class GodRays {
     const inv: N = uniform(ctx.camera.projectionMatrixInverse); this.world = uniform(ctx.camera.matrixWorld); this.depth = depth;
     this.node = (rtt as N)(Fn(() => {
       const at = uv(), z = depth.sample(at).level(0).r.toVar(), vp = getViewPosition(at, z, inv).toVar(), dist = vp.length().toVar(), dir = normalize(this.world.mul(vec4(vp.div(dist), 0)).xyz).toVar(), open = z.greaterThanEqual(0.999999) as N, out = float(0).toVar();
-      const L = G.sunDir as N, c = dir.dot(L), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5)), phase = hg(0.7).add(hg(0.2).mul(0.35)).toVar(), j = fract(interleavedGradientNoise(screenCoordinate).add(this.roll)).toVar();
+      const L = G.sunDir as N, c = dir.dot(L), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5)), phase = hg(0.7).add(hg(0.2).mul(0.35)).toVar(), cell = screenCoordinate.floor().mod(2) as N, j = fract((trial('even') ? four(cell).mul(4).add(four(screenCoordinate.floor().div(2).floor().mod(2))).div(16) : interleavedGradientNoise(screenCoordinate)).add(this.roll)).toVar();
       const air = (h: N): N => G.fogDensity.mul(exp(h.max(0).div(G.fogHeight).negate())).mul(1.5).add(2.6e-5);
       // near: things that throw shadows
       const n = 12, end = dist.min(fog ? 420 : 260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar(), lit = float(0).toVar(), tau = float(0).toVar();
@@ -51,6 +52,13 @@ export class GodRays {
       const seen = sum2.div(wsum).toVar(), mean = (varying as N)(this.usual()), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
       const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
       return vec4(out, dist.min(20000), fan, exp(tau.negate()));
+    })(), null, null, { resolutionScale: scale * SMALL, type: THREE.HalfFloatType, generateMipmaps: !trial('even'), minFilter: trial('even') ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter });
+    if (!trial('even')) return;
+    // Every 4x4 pixels hold all 16 starts of the march once: their plain average is one march in 16 times finer steps, without any pattern. Kept apart at outlines.
+    const raw = (this.raw = this.node); this.node = (rtt as N)(Fn(() => {
+      const at = uv(), px = vec2(1).div(vec2(raw.size())).toVar(), mid = raw.sample(at).level(0).g.toVar(), sum = vec4(0).toVar(), w = float(0).toVar();
+      for (const [x, y] of [[-0.5, -0.5], [1.5, -0.5], [-0.5, 1.5], [1.5, 1.5]] as const) { const s = raw.sample(at.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(mid).abs().div(mid.max(1)).mul(14).add(0.06)).toVar(); sum.addAssign(s.mul(k)); w.addAssign(k); }
+      const o = sum.div(w).toVar(); return vec4(o.r, mid, o.b, o.a);
     })(), null, null, { resolutionScale: scale * SMALL, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   /** How open the sky around the light is on average, so shafts brighten and darken about evenly in any weather. */
@@ -63,7 +71,7 @@ export class GodRays {
   over(col: N, p: N, dist: N): N {
     const px = vec2(1).div(vec2(this.node.size())).toVar(), sum = vec3(0).toVar(), w = float(0).toVar();
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { // four soft reads cover 4x4 small pixels, which cancels the march's dither
-      const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
+      const s = this.node.sample(p.add(px.mul(vec2(x, y).mul(trial('even') ? 0.5 : 1)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
       sum.addAssign(vec3(s.r, s.b, s.a).mul(k)); w.addAssign(k);
     }
     sum.divAssign(w); const broad = this.node.sample(p).level(4.2).b.mul(0.6).add(this.node.sample(p).level(5.4).b.mul(0.4)), dev = sum.y.sub(broad).toVar(), fan = dev.div(dev.abs().mul(6).add(1)).mul(2).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
@@ -73,7 +81,7 @@ export class GodRays {
     const pale = this.fog ? (skyIrradiance as N)(vec3(0, 1, 0)).mul(0.85).add(vec3(this.lamp)).mul(vec3(this.bankTint)) : vec3(0), thin = this.fog ? sum.z.max(0.3) : float(1); // never thicker than this: what is coming stays in sight
     return mix(pale, col, thin).mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
   }
-  setScale(s: number) { this.node.setResolutionScale(s * SMALL); }
+  setScale(s: number) { this.node.setResolutionScale(s * SMALL); this.raw?.setResolutionScale(s * SMALL); }
   private odd = false;
   update(ctx: Ctx, sky: Sky, all = false) {
     // Every second picture: the shafts are small and soft, and what they are compared with is distance, so one picture of age does not show.
@@ -83,5 +91,5 @@ export class GodRays {
     const d = sky.dn, t = d.def.bankTint, l = d.def.lamp; this.bank.value.set(d.bank, d.bankH, 0, 0); this.bankTint.value.set(t[0], t[1], t[2]); this.lamp.value.set(l[0], l[1], l[2]).multiplyScalar(d.night);
     this.toScreen.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   }
-  dispose() { this.node.dispose(); void this.depth; }
+  dispose() { this.node.dispose(); this.raw?.dispose(); void this.depth; }
 }
