@@ -2,10 +2,12 @@
 // march goes from each view direction to the light across the cloud dome and the picture's outlines: rays past clouds and far ridges.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, exp, float, fract, getViewPosition, interleavedGradientNoise, luminance, mix, normalize, pow, rtt, screenCoordinate, smoothstep, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { trial } from './trial.ts';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import type { Sky } from './sky.ts';
 type N = any;
+/** size of the shafts' own picture against the inner picture */ const SMALL = trial('fog') ? 0.2 : 0.3;
 
 const blank = new THREE.DepthTexture(4, 4); blank.compareFunction = THREE.LessEqualCompare; blank.minFilter = blank.magFilter = THREE.LinearFilter;
 export class GodRays {
@@ -49,7 +51,7 @@ export class GodRays {
       const seen = sum2.div(wsum).toVar(), mean = (varying as N)(this.usual()), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
       const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
       return vec4(out, dist.min(20000), fan, exp(tau.negate()));
-    })(), null, null, { resolutionScale: scale * 0.3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    })(), null, null, { resolutionScale: scale * SMALL, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   /** How open the sky around the light is on average, so shafts brighten and darken about evenly in any weather. */
   private usual(): N {
@@ -71,8 +73,11 @@ export class GodRays {
     const pale = this.fog ? (skyIrradiance as N)(vec3(0, 1, 0)).mul(0.85).add(vec3(this.lamp)).mul(vec3(this.bankTint)) : vec3(0), thin = this.fog ? sum.z.max(0.3) : float(1); // never thicker than this: what is coming stays in sight
     return mix(pale, col, thin).mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
   }
-  setScale(s: number) { this.node.setResolutionScale(s * 0.3); }
-  update(ctx: Ctx, sky: Sky) {
+  setScale(s: number) { this.node.setResolutionScale(s * SMALL); }
+  private odd = false;
+  update(ctx: Ctx, sky: Sky, all = false) {
+    // Every second picture: the shafts are small and soft, and what they are compared with is distance, so one picture of age does not show.
+    if (trial('rays')) { this.odd = !this.odd; this.node.autoUpdate = false; this.node.textureNeedsUpdate = this.odd || all; }
     const cam = ctx.camera, ring = sky.shadow.rings[2], sh = ring?.light.shadow, tex = (sh?.map as N)?.depthTexture; this.roll.value = (this.roll.value + 0.61803) % 1; this.cam.value.copy(cam.position); this.light.value.copy(G.sunColor.value).multiplyScalar(1 / Math.max(0.3, sky.dn.w.sun)); // shafts are the light that does get through
     this.has.value = tex ? 1 : 0; if (tex) { this.map.value = tex; this.toMap.value.copy(sh!.matrix); }
     const d = sky.dn, t = d.def.bankTint, l = d.def.lamp; this.bank.value.set(d.bank, d.bankH, 0, 0); this.bankTint.value.set(t[0], t[1], t[2]); this.lamp.value.set(l[0], l[1], l[2]).multiplyScalar(d.night);
