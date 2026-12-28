@@ -282,7 +282,7 @@ export class App {
   quiet() { this.said = performance.now(); }
   sound(s: UiSound) { this.said = performance.now(); audio.ui(s); }
   /** The plain click of a key press. A page that plays its own sound for it wins, so nothing sounds twice. */
-  private hint(s: UiSound) { setTimeout(() => { if (performance.now() - this.said > 30) audio.ui(s); }, 0); }
+  private hint(s: UiSound) { const t = window.event?.timeStamp ?? performance.now(); setTimeout(() => { if (this.said < t) audio.ui(s); }, 0); }
   get night() { return isNight(this.game.hour); }
 }
 /** The creator offers six voices, the recordings have four. */
