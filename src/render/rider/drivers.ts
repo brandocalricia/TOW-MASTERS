@@ -7,6 +7,7 @@ import type { SimEvent } from '../../sim/rider.ts';
 import { clamp, damp } from '../../core/rng.ts';
 import type { Ctx, RenderModule, View } from '../types.ts';
 import { buildRider, type RiderParts } from './create.ts';
+import { FarSwap, lensDistance } from './far.ts';
 import { SIDES, Rig } from './rig.ts';
 import { Chain } from './rider.ts';
 
@@ -45,11 +46,12 @@ export class DriverBody {
 export class Driver implements RenderModule {
   body!: DriverBody; readonly id: DriverId; private boat: THREE.Object3D | null = null; private seat = V(); private wheel: THREE.Object3D | null = null; private wheelR = 0.175; private yaw = 0; private lastY = 0; private steer = 0;
   constructor(o: { id?: DriverId } = {}) { const u = new URLSearchParams(location.search).get('driver'); this.id = o.id ?? (u && u in DRIVER_LOOKS ? (u as DriverId) : undefined) ?? LOADOUT?.driver ?? 'earl'; }
-  async init(ctx: Ctx) { this.body = await DriverBody.create(this.id, ctx.quality.taa); this.attach(ctx.scene); }
+  private swap: FarSwap | null = null; private eye = V();
+  async init(ctx: Ctx) { this.body = await DriverBody.create(this.id, ctx.quality.taa); this.swap = new FarSwap(this.body.parts, ctx.camera); this.attach(ctx.scene); }
   /** Finds the boat already in the scene. Works before or after the boat module, as long as both exist by the first frame. */
   private attach(scene: THREE.Object3D) { let seat: THREE.Object3D | null = null; for (const o of scene.children) if (o.name.startsWith('boat-')) { this.boat = o; o.traverse((c) => { if (c.name === 'driverSeat') seat = c; else if (c.name === 'wheel') this.wheel = c; }); } if (this.boat) { if (seat) { this.seat.copy((seat as THREE.Object3D).position); this.wheelR = (seat as THREE.Object3D).userData.wheelR ?? 0.175; } else this.seat.set(0.38, 0.43, 2.05); this.boat.add(this.body.parts.group); } }
   react(k: Reaction, sec?: number) { this.body.react(k, sec); } talk(sec: number) { this.body.talk = sec; }
   onEvent(e: SimEvent) { if (e.t === 'land' && (e.trick.grade === 'perfect' || e.trick.sig || Math.abs(e.trick.spin) >= 540)) this.react('cheer', 1.8); else if (e.t === 'land' && e.trick.grade === 'sketchy') this.react('look', 1.4); else if (e.t === 'fall') this.react(e.why === 'solid' ? 'look' : 'facepalm', 3.2); else if (e.t === 'pop' || e.t === 'sig') this.react('look', 1.6); else if (e.t === 'near') this.react('point', 1); }
-  update(v: View, ctx: Ctx) { if (!this.boat) { this.attach(ctx.scene); if (!this.boat) return; } const dt = v.dt; if (dt > 0) { this.steer = damp(this.steer, clamp(((v.boat.yaw - this.yaw) / dt) * 8, -1, 1), 4, dt); } this.yaw = v.boat.yaw; const bump = dt > 0 ? clamp((v.boat.pos.y - this.lastY) / dt, -3, 3) * 0.05 : 0; this.lastY = v.boat.pos.y; this.body.update(dt, v.time, this.seat, this.wheel, this.wheelR, -this.steer, v.speed, bump, this.boat); }
-  dispose() { this.body.parts.dispose(); this.body.parts.atlas.dispose(); }
+  update(v: View, ctx: Ctx) { if (!this.boat) { this.attach(ctx.scene); if (!this.boat) return; } const dt = v.dt; if (dt > 0) { this.steer = damp(this.steer, clamp(((v.boat.yaw - this.yaw) / dt) * 8, -1, 1), 4, dt); } this.yaw = v.boat.yaw; const bump = dt > 0 ? clamp((v.boat.pos.y - this.lastY) / dt, -3, 3) * 0.05 : 0; this.lastY = v.boat.pos.y; this.body.update(dt, v.time, this.seat, this.wheel, this.wheelR, -this.steer, v.speed, bump, this.boat); this.swap?.at(lensDistance(ctx.camera as THREE.PerspectiveCamera, this.eye.copy(this.boat.position))); }
+  dispose() { this.swap?.dispose(); this.body.parts.dispose(); this.body.parts.atlas.dispose(); }
 }
