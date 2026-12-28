@@ -8,8 +8,8 @@ import type { Sim } from '../sim/rider.ts';
 import type { Values } from '../data/settings.ts';
 import type { Goal } from '../data/goals.ts';
 
-export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
-const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
+export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['ahead', 'Goal signs', '50% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
+const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', ahead: 'h.ahead', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
 const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Super pop', 10], slowmo: ['Slow motion', 6] };
 export const keyEl = (label: string) => h('span', { class: 'key' }, label);
 export function keysFor(t: BookTrick, b: Bindings): Kid[] { const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
@@ -29,7 +29,7 @@ export class Hud {
     this.spd = t('span', 'o'); this.unit = t('small', 'o'); part('speed', this.spd.el, this.unit.el);
     this.name = t('span', 'name'); this.grade = t('span', 'grade'); this.sub = t('span', 'o'); this.trick = { el: part('trick', this.name.el, h('div', { class: 'sub' }, this.grade.el, this.sub.el)), left: 0, len: 1.9 };
     this.power = t('span', 'o'); this.powBar = h('i'); this.pow = part('power', this.power.el, h('div', { class: 'meter' }, this.powBar));
-    part('pins'); part('hints'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
+    part('pins'); part('hints'); part('ahead'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
     this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
   }
   apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {

@@ -121,20 +121,21 @@ export class World {
     // two half-sections per chunk
     for (let half = 0; half < 2; half++) {
       const d = d0 + half * 50 + 6;
-      const roll = r();
+      // The named ramp and the named rail of the map are always there, every sixth stretch: goals ask for them, so they must not be luck.
+      const roll = named ? (r(), half ? 0.4 : 0.2) : r();
       const s = half ? -side : side;
-      if (!danger || roll < 0.13 - 0.07 * it) {
+      if (!named && (!danger || roll < 0.13 - 0.07 * it)) {
         const k = r();
-        if (k < 0.4) this.ramp(out, r, d + 20, s * (5.6 + r() * 3), half === 0 && named ? spotRamp : '');
+        if (k < 0.4) this.ramp(out, r, d + 20, s * (5.6 + r() * 3));
         else if (k < 0.62) this.rail(out, r, d + 24, s * (5 + r() * 3.5));
         else this.coins(out, d + 8, s * 7, -s * 7, 9);
       } else if (roll < 0.34) {
         this.ramp(out, r, d + 14, s * (5.4 + r() * 3.4), named && half === 0 ? spotRamp : '');
-        if (r() < it) out.push(this.solid(r, d + 40, -s * (4 + r() * 6)));
-        if (r() < it * 0.7) out.push(this.solid(r, d + 18, -s * (4 + r() * 5)));
+        if (danger && r() < it) out.push(this.solid(r, d + 40, -s * (4 + r() * 6)));
+        if (danger && r() < it * 0.7) out.push(this.solid(r, d + 18, -s * (4 + r() * 5)));
       } else if (roll < 0.52) {
         this.rail(out, r, d + 24, s * (4.8 + r() * 3.6), named && half === 1 ? spotRail : '');
-        if (r() < it * 0.8) out.push(this.solid(r, d + 26, -s * (4 + r() * 6)));
+        if (danger && r() < it * 0.8) out.push(this.solid(r, d + 26, -s * (4 + r() * 6)));
       } else if (roll < 0.7) { // slalom
         const n = 2 + Math.round(it * 2.4);
         for (let i = 0; i < n; i++) out.push(this.solid(r, d + 6 + (i * 40) / n, (i % 2 ? -s : s) * (3.6 + r() * 4.4)));

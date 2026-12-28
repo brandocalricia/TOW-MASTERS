@@ -1,5 +1,6 @@
 // Creates the renderer and draws a frame. Owner: sky helper (passes, upscaling, post).
 import * as THREE from 'three/webgpu';
+import { warm } from './warm.ts';
 import type { Ctx, Quality, View } from './types.ts';
 import { Sky } from './sky.ts';
 import { Post } from './post.ts';
@@ -44,7 +45,12 @@ export class Frame {
   async setup(ctx: Ctx, view: View) {
     this.mirror.reset(); this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
     await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx);
-    this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.post.compile(ctx.renderer);
+    this.sky.update(view, ctx); await warm(ctx.renderer, () => this.sky.render(ctx.renderer, -1), { clean: 1 }); await this.warmUp(ctx, view);
+  }
+  /** Every shader of every pass, also of what is hidden, beside or behind the camera now and turns up a second later. */
+  private async warmUp(ctx: Ctx, view: View) {
+    const shy: THREE.Object3D[] = [], hidden: THREE.Object3D[] = [], empty: THREE.InstancedBufferGeometry[] = [], p = ctx.camera.position, y = p.y; ctx.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; shy.push(o); } const n = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined; if (n?.instanceCount === Infinity) { n.instanceCount = 1; empty.push(n); } /* no copies placed yet */ if (!o.visible) { o.visible = true; hidden.push(o); } }); if (y < 1.5) p.y = 1.5; ctx.camera.updateMatrixWorld(); // the mirror sleeps below the surface
+    try { await warm(ctx.renderer, () => this.render(ctx, view)); } finally { for (const o of shy) o.frustumCulled = true; for (const o of hidden) o.visible = false; for (const n of empty) n.instanceCount = Infinity; p.y = y; this.post.snap = 12; }
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
   setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }

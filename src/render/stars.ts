@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, acos, atan, attribute, cos, exp, float, fract, interleavedGradientNoise, mix, modelViewProjection, mrt, normalize, positionLocal, pow, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4, varying } from 'three/tsl';
 import { mulberry32 } from '../core/rng.ts';
 import { G } from './shared.ts';
+import { warm } from './warm.ts';
 import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
@@ -14,7 +15,7 @@ export class NightSky {
   private band = new THREE.RenderTarget(1024, 512, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); private bandTex: N = texture(this.band.texture);
   private aur = new THREE.RenderTarget(AW, AH, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping }); private aurTex: N = texture(this.aur.texture); private aurQuad!: THREE.QuadMesh; private aurOn = uniform(0); private aurClear = false; private bow = uniform(0); private moonGain = uniform(0);
 
-  init(r: THREE.WebGPURenderer, noise: THREE.Data3DTexture, hidden: (dir: N) => N) {
+  async init(r: THREE.WebGPURenderer, noise: THREE.Data3DTexture, hidden: (dir: N) => N) {
     this.noise = noise; const n3 = (p: N) => (texture3D as N)(noise, p, 0).rg;
     const q = fsq('Milky Way', Fn(() => {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.sub(0.5).mul(Math.PI), d = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar();
@@ -23,7 +24,7 @@ export class NightSky {
       const dust = smoothstep(0.42, 0.85, n3(d.mul(0.8).add(0.17)).r.mul(0.6).add(n3(d.mul(2.4).add(0.6)).r.mul(0.45))).mul(exp(g.add(0.015).div(0.075).pow(2).negate())).mul(0.88);
       return vec4(mix(vec3(0.62, 0.78, 1.1), vec3(1.12, 0.86, 0.66), core.mul(0.8)).mul(glow).mul(dust.oneMinus()).add(vec3(0.5, 0.16, 0.22).mul(glow).mul(smoothstep(0.75, 1, n3(d.mul(1.9).add(0.8)).r)).mul(0.4)), 1);
     })());
-    r.setRenderTarget(this.band); q.render(r); r.setRenderTarget(null); (q.material as THREE.Material).dispose();
+    await warm(r, () => { r.setRenderTarget(this.band); q.render(r); r.setRenderTarget(null); }, { clean: 1 }); (q.material as THREE.Material).dispose();
 
     this.aurQuad = fsq('Northern lights', Fn(() => {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.mul(p.y).mul(Math.PI / 2), d = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar(), sum = vec3(0).toVar(), n = 26, j = interleavedGradientNoise(screenCoordinate);

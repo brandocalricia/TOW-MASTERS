@@ -10,7 +10,7 @@ import { Clouds } from './clouds.ts';
 import { NightSky } from './stars.ts';
 type N = any;
 
-const EW = 768, EH = 384;
+const EW = 512, EH = 256;
 export function fsq(name: string, frag: N): THREE.QuadMesh { const m = new THREE.NodeMaterial(); m.name = name; m.fragmentNode = frag; m.depthTest = m.depthWrite = false; const q = new THREE.QuadMesh(m); q.name = name; return q; }
 
 /** Reflections and soft sky light for every lit material, read straight from the live sky picture. */
@@ -23,7 +23,7 @@ class LiveEnvNode extends (THREE as any).Node {
 }
 
 export class Sky {
-  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private raw = false; private turn = 0;
+  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private raw = false; private turn = 3; private lastHour = 0; private lit = false;
   env = new THREE.RenderTarget(EW, EH, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping });
   irr = [0, 1].map(() => new THREE.RenderTarget(32, 16, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); private flip = 0;
   light = new THREE.DirectionalLight(0xffffff, 1); shadow!: RingShadowNode; dome!: THREE.Mesh; private envQuad!: THREE.QuadMesh; private irrQuad!: THREE.QuadMesh; private envIn: N;
@@ -72,7 +72,7 @@ export class Sky {
   });
 
   async setup(ctx: Ctx, weather: string, hour: number) {
-    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.clouds.setSeed(ctx.seed + ctx.map.id.length * 7 + ctx.map.id.charCodeAt(0)); this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
+    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); await this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.clouds.setSeed(ctx.seed + ctx.map.id.length * 7 + ctx.map.id.charCodeAt(0)); this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
     const l = this.light; l.castShadow = true; (l as N).colorNode = vec3(G.sunColor as N).mul((cloudShadow as N)(positionWorld.xz)); s.add(l, l.target);
     this.setShadows(ctx.quality, s, ctx.renderer);
     (s as N).environmentNode = new LiveEnvNode(); (s as N).fogNode = vec4((aerial as N)(output.rgb, positionWorld), output.a);
@@ -93,10 +93,12 @@ export class Sky {
   }
   /** Sky table, reflection map and soft light. */
   render(r: THREE.WebGPURenderer, dt: number) {
-    this.atm.render(r); if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt); this.nights.render(r);
-    const all = dt < 0 || this.dn.fading > 0; this.turn ^= 1; // reflection map and its helpers take turns: nothing in the sky changes visibly in one frame
-    if (all || this.turn) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
-    if (all || !this.turn) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
+    // Four beats take turns: reflection map, cloud strip, soft light, cloud strip. The sky changes over minutes, so nobody sees it; only lightning and a clock that jumps or is being dragged need everything at once.
+    const fast = Math.abs(this.dn.hour - this.lastHour) > 0.0015; this.lastHour = this.dn.hour; const all = dt < 0 || fast || this.dn.fading > 0 || G.flash.value > 0.004 || this.lit, beat = this.turn = (this.turn + 1) & 3; this.lit = G.flash.value > 0.004; // one more round after the flash
+    if (all || beat === 0) this.atm.render(r);
+    if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt, all || (beat & 1) === 1); this.nights.render(r);
+    if (all || beat === 0) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
+    if (all || beat === 2) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
   }
   dispose() { this.shadow?.dispose(); this.nights.dispose(); this.dome?.removeFromParent(); this.light.removeFromParent(); }
 }

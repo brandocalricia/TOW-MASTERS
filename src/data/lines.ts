@@ -1,4 +1,5 @@
-// Everything the boat drivers say. A line is either one string, or [with swearing, clean twin].
+// Everything the boat drivers say at the 'clean' and 'medium' language levels; the 'wild' level is in lines-wild.ts.
+// A line is either one string, or [with swearing, clean twin].
 // Ids come from driver + tag + position, and tools/audio/check.ts proves that every text has its own recording.
 import type { DriverId } from '../audio/audio.ts';
 
@@ -44,14 +45,14 @@ const earl: Record<LineTag, RawLine[]> = {
   power: ["Shiny thing. Finders keepers.", "I don't know what's in that. Works, though."], shield: ["That bubble just paid for itself."], smash: ["Shark ate it. I'm not getting involved."],
 };
 
-const roxy: Record<LineTag, RawLine[]> = {
-  start: ["Big hair, big air, let's GO!", "It's show time, superstar!", "Rope's hot, motor's hot, move it!", ["Let's kick some ass out there!", "Let's kick some butt out there!"], "Nineteen eighty-six called! It wants a show!", "Turn it up! All of it!", "Smile! Somebody's always filming!"],
+const randy: Record<LineTag, RawLine[]> = {
+  start: ["Big mullet, big air, let's GO!", "It's show time, superstar!", "Rope's hot, motor's hot, move it!", ["Let's kick some ass out there!", "Let's kick some butt out there!"], "Nineteen eighty-six called! It wants a show!", "Turn it up! All of it!", "Smile! Somebody's always filming!"],
   respawn: ["Get back up! Champions drip dry!", "Again! With MORE!", "Round two! Louder this time!", "Up, up, up! The crowd's still here!", "Fell down! So what? I fell off a podium!"],
-  bigair: ["You just got frequent flyer miles!", ["Holy shit, that was HIGH!", "Holy smokes, that was HIGH!"], "Hang time, baby! HANG TIME!", "Say hi to the satellites!", "That's higher than my hair in eighty-seven!", "I lost you behind a cloud!", ["Get the hell up there! YES!", "Get right on up there! YES!"], "Gravity called! You hung up!"],
-  perfect: ["PERFECT! Frame it!", "Smooth as a power ballad!", "Ten! Ten! Ten! And a TEN!", ["That was damn GORGEOUS!", "That was plain GORGEOUS!"], "Butter! Pure, glorious butter!", "Stick it! You STUCK it!", "I just got goosebumps in a wetsuit!"],
+  bigair: ["You just got frequent flyer miles!", ["Holy shit, that was HIGH!", "Holy smokes, that was HIGH!"], "Hang time, baby! HANG TIME!", "Say hi to the satellites!", "That's higher than my mullet in eighty-seven!", "I lost you behind a cloud!", ["Get the hell up there! YES!", "Get right on up there! YES!"], "Gravity called! You hung up!"],
+  perfect: ["PERFECT! Frame it!", "Smooth as a power ballad!", "Ten! Ten! Ten! And a TEN!", ["That was damn GORGEOUS!", "That was plain GORGEOUS!"], "Butter! Pure, glorious butter!", "Stick it! You STUCK it!", "I just got goosebumps in my racing tights!"],
   combo: ["Don't stop! Don't you DARE stop!", "It just keeps going! Guitar solo!", ["Holy hell, keep it rolling!", "Holy cow, keep it rolling!"], "More! More! MORE!", "That's a mixtape, baby!", "You're on FIRE! Stay near the water!", "Somebody call the scoreboard! It's sweating!"],
   signature: ["THAT'S the poster! That's the POSTER!", "I invented hype and I'm speechless!", ["What the hell was THAT? Do it again!", "What on earth was THAT? Do it again!"], "Freeze frame! Roll credits!", "Air guitar for that one! Wow!", "That move needs its own theme song!"],
-  nearmiss: ["WOO! I felt that breeze!", ["Damn, that was close! Love it!", "Wow, that was close! Love it!"], "You just high-fived disaster!", "Close shave! Free haircut!", "My shoulder pads just clenched!", "Dancing with danger! And leading!", ["You reckless, glorious badass!", "You reckless, glorious rock star!"]],
+  nearmiss: ["WOO! I felt that breeze!", ["Damn, that was close! Love it!", "Wow, that was close! Love it!"], "You just high-fived disaster!", "Close shave! Free haircut!", "My mustache just clenched!", "Dancing with danger! And leading!", ["You reckless, glorious badass!", "You reckless, glorious rock star!"]],
   hazard: ["Heads up! Big and pointy!", "Incoming! Look alive, superstar!", "Trouble ahead! Dodge it with style!", "Move it, move it, MOVE it!", "Obstacle! Make it jealous!"],
   hazardL: ["On your LEFT!", "Left side! Watch it!"],
   hazardR: ["On your RIGHT!", "Right side! Look out!"],
@@ -64,7 +65,7 @@ const roxy: Record<LineTag, RawLine[]> = {
   'fall:signature': ["So close! It was almost legendary!", "Huge move! Tiny problem: the end!"],
   'fall:rail': ["The rail had a second verse! You left!", "Slid off early! Encore, please!"],
   record: ["NEW RECORD! Somebody cue the fireworks!", ["You magnificent badass! New best!", "You magnificent maniac! New best!"], "That's a personal best! Pop the soda!", "History! You just made HISTORY!"],
-  goal: ["Goal! Cross it off in glitter!", "Nailed it! What's next, superstar?"],
+  goal: ["Goal! Cross it off with a flamethrower!", "Nailed it! What's next, superstar?"],
   secret: ["Ooh! Backstage pass!", "You found the VIP section!", "Secret spot! I am SO jealous!"],
   show: ["Look at that! Best stage in the world!", "Now THAT is a special effect!"],
   monster: ["Did the lake just BLINK?", "Something huge is down there! It's a fan!", ["That shadow is big as hell!", "That shadow is big as a bus!"], "Don't panic! I'm panicking for both of us!", "Okay, who invited THAT?"],
@@ -72,9 +73,9 @@ const roxy: Record<LineTag, RawLine[]> = {
   rareevent: ["Are you SEEING this? Tell me you see this!", "And I didn't bring a camera! NO!", "The universe just did a guitar solo!"],
   'map:pine': ["Pine Hollow! Fresh air and fresh tricks!"], 'map:coral': ["Coral Cay! Water like a swimming pool!"], 'map:redrock': ["Redrock! Yell something! It yells back!"],
   'map:neon': ["Neon Harbor! Finally, my kind of lighting!"], 'map:glacier': ["Glacier Fjord! Cool as ice! Because ice!"], 'map:sunken': ["Sunken City! Best pool party ever!"], 'map:storm': [["Storm Front! Let's raise some hell!", "Storm Front! Let's raise some thunder!"]],
-  rain: ["Rain? That's just free sparkle!", "My mascara was built for this!"], snow: ["It's snowing! Nature's confetti!"], fog: ["Fog machine! They got a FOG machine!", "Can't see! Don't care! Go faster!"], wind: ["Wind in the hair! That's a music video!"], squall: [["This storm can kiss my ass!", "This storm can kiss my trophy!"], "Waves like a drum solo! Hang on!"],
+  rain: ["Rain? That's just free hair gel!", "My mustache was built for this!"], snow: ["It's snowing! Nature's confetti!"], fog: ["Fog machine! They got a FOG machine!", "Can't see! Don't care! Go faster!"], wind: ["Wind in the hair! That's a music video!"], squall: [["This storm can kiss my ass!", "This storm could kiss my trophy!"], "Waves like a drum solo! Hang on!"],
   night: ["Night ride! Now we're talking!", "The world sleeps! We DON'T!", "Moonlight's the best spotlight, baby!"], golden: ["Golden hour! You look like an album cover!"],
-  idle: ["Hey! The crowd's checking their watches!", "Give me something! Anything! A hop!", "I've seen flashier luggage!", "Is this the ballad? Speed it up!", "Do a trick, or I start singing!", ["Come on, show me some damn sparkle!", "Come on, show me some real sparkle!"], "I won nine trophies standing on ONE leg!", "Wakey wakey, wake rider!"],
+  idle: ["Hey! The crowd's checking their watches!", "Give me something! Anything! A hop!", "I've seen flashier luggage!", "Is this the ballad? Speed it up!", "Do a trick, or I start flexing!", ["Come on, show me some damn FIRE!", "Come on, show me some real FIRE!"], "I won nine trophies standing on ONE leg!", "Wakey wakey, wake rider!"],
   power: ["Power up! Crank it to eleven!", "Ooh, grab it! It glows!"], shield: ["Bubble saved you! Kiss that bubble!"], smash: ["The shark ate it! Best show EVER!"],
 };
 
@@ -114,10 +115,11 @@ const nigel: Record<LineTag, RawLine[]> = {
 
 export const DRIVERS: Record<DriverId, DriverDef> = {
   earl: { name: 'Earl', title: 'Fisherman, mostly retired', lines: earl },
-  roxy: { name: 'Roxy', title: 'Ski champion, 1984 to 1989', lines: roxy },
+  randy: { name: 'Randy', title: 'Ski champion, 1984 to 1989. Still talks about it', lines: randy },
   nigel: { name: 'Nigel', title: 'Admiral, retired, reluctantly', lines: nigel },
 };
-export interface Line { id: string; driver: DriverId; tag: LineTag; text: string; clean: string | null }
+/** part: which pack holds the recording: '' for lines everyone hears, or a number for one of the wild packs. */
+export interface Line { id: string; driver: DriverId; tag: LineTag; text: string; clean: string | null; part?: number }
 /** Flat list. The clean twin of a line has the id plus "c". */
 export const LINES: readonly Line[] = (Object.keys(DRIVERS) as DriverId[]).flatMap((driver) =>
   (Object.entries(DRIVERS[driver].lines) as [LineTag, RawLine[]][]).flatMap(([tag, list]) =>

@@ -60,29 +60,117 @@ Rider: 0 Tripo credits used.
 
 ## Music
 
-Licences were read on each track's own page or, for Kevin MacLeod, in the site's own catalogue, on 28 December 2026. Changes made: loudness matched, converted to AAC.
+Every song is a recording by the named artist, under the licence shown. Changes made: silence cut at the start and end, some endings faded, loudness matched, saved as AAC.
 
-| Title | Artist | Licence | Link |
-|---|---|---|---|
-| Funky House | Of Far Different Nature | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/funky-house |
-| Electric Dream | Of Far Different Nature | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://opengameart.org/content/electric-dream |
-| Vengeance | Of Far Different Nature | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/vengeance-electro |
-| Bouncer | Of Far Different Nature | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/bouncer-0 |
-| Slampe | Fupi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/slampe-synthwave-house |
-| Surf Shimmy | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018 |
-| Happy Bee - Surf | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015 |
-| Bummin on Tremelo | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032 |
-| Surf Inspector | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497 |
-| Sock Hop | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495 |
-| Now This Is A Waterpark! | 3xBlast | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/7-pop-punk-chiptune-tracks |
-| The Best Move Is To Keep Going | 3xBlast | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/7-pop-punk-chiptune-tracks |
-| Let's Go, Olive Boy! | 3xBlast | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/7-pop-punk-chiptune-tracks |
-| Babe, You Look Poggers Tonight! | 3xBlast | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/7-pop-punk-chiptune-tracks |
-| The Wreck | Zander Noriega | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/the-wreck |
-| Flesh and Blood | Pro Sensory | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/punk-hardcore |
-
-Kevin MacLeod's tracks: Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0.
-The Wreck: Zander Noriega, https://opengameart.org/users/zander-noriega. Flesh and Blood: Pro Sensory (Alex McCulloch).
+| Song | Artist | Year | Licence | Source |
+| --- | --- | --- | --- | --- |
+| My Everything (Original Mix) | Infraction | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1250532 |
+| Operator | Amandel Ear | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1572573 |
+| Organic Drifting | Tilman Schwarz | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://archive.org/details/Tilman-Undefinable |
+| Exotic Gyako | GYAKO | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1447527 |
+| Open World | GYAKO | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1515917 |
+| Ibiza (feat. Astrofox) | Axel Perra | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1420107 |
+| Deadfro5h | starfrosch | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1712714 |
+| Neon Flamingo (Original Mix) | V6k | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1538375 |
+| New Quiz | BACKIT | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1561880 |
+| Stardust | Angry 'n' Foolish | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1309801 |
+| Sax & Soul | Luigi Talluto | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1071073 |
+| SAL 9000 | MEDBERG | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1524480 |
+| Barbershop | Rataxes | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/901445 |
+| Submerge | Rataxes | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1195787 |
+| Monotony (Original Mix) | Spencer Newton | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1674328 |
+| We Run & Go (Original Mix) | Spencer Newton | 2019 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1674325 |
+| Rue de l'amour | Reversal | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1188893 |
+| Waiting for you | Groove Epidemic | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1565797 |
+| Deep Lounge | Sevennotes | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1869177 |
+| Beauty Fashion Lounge | Sevennotes | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1900259 |
+| Take It Easy (Original Mix) | Jack Greenwood | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1432179 |
+| Straw Hat | Ariel Sven | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://archive.org/details/Boughw |
+| Hawaii in Deep House | Dashou | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1281888 |
+| What Can Do | Felixjd | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/367005 |
+| Rock This House | Anthem of Rain | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1849468 |
+| Around the Bend | Evan Schaeffer | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Evan_Schaeffer/Glow_1216/Evan_Schaeffer_-_09_-_Around_the_Bend |
+| Constant | Evan Schaeffer | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Evan_Schaeffer/Glow_1216/Evan_Schaeffer_-_17_-_Constant |
+| It's Over | Valdisriff | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1607234 |
+| Last Call | Lee Rosevere | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Lee_Rosevere/Music_For_Podcasts_2/Lee_Rosevere_-_Music_for_Podcasts_2_-_16_Last_Call |
+| Keep swinging | Oilboy's Aftersun | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1321708 |
+| Hot Summer | Ninu | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1549316 |
+| Alone | OptiKill | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1708614 |
+| Funk in My Pocket | OptiKill | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1715120 |
+| The Big House | Jason Shaw | 2011 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://audionautix.com/free-music/dance |
+| Pyramids | Jason Shaw | 2011 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://audionautix.com/free-music/dance |
+| Mi mente | Fafalé R&R | 2020 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/y-que-arda-troya |
+| No es oro todo lo que luce | Fafalé R&R | 2020 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/y-que-arda-troya |
+| El fuego | Fafalé R&R | 2020 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/y-que-arda-troya |
+| Super Duper Powers | John Travoltage | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1187704 |
+| Sea Monster | The Crypts! | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_04_-_Sea_Monstermp3 |
+| Yeti-Bo-Betty | The Crypts! | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_09_-_Yeti_Bo_Bettymp3 |
+| Gerbilicious | The Crypts! | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_02_-_Gerbiliciousmp3_1145 |
+| Rock Zombie | The Crypts! | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_09_-_Rock_Zombiemp3 |
+| Love Dream | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_02_Love_Dream |
+| Living in Darkness | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_07_Living_in_Darkness |
+| Red The Hunter | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_12_Red_The_Hunter |
+| Zombie Dandies | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Zombie_Dandies/Zombie_Dandies_EP/The_Zombie_Dandies_-_Zombie_Dandies_EP_-_04_Zombie_Dandies |
+| Volo | Coraggio Dell'Incoscienza | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1244125 |
+| Goodbye, Old Life | Miyazaki! | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1346070 |
+| Kashyyyk | Miyazaki! | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1346078 |
+| An Abridged History of Underachievement | Miyazaki! | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1346076 |
+| Хей, Детка | Чокнутый Пропеллер | 2014 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Mad_Screw/___1684/02_-_Hej_Detka |
+| Terve Teille | Чокнутый Пропеллер | 2014 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Mad_Screw/___1684/01_-_Terve-Teille |
+| The Soundtrack Of Our Summer | The League | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/319978 |
+| Out of Control | The League | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/319981 |
+| Greedy for Nonsense | Abrids | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1136843 |
+| Weird Dog | Abrids | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/759141 |
+| Stuck Up | Lamprey | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Lamprey/The_Greener_Grass/Stuck_Up |
+| Сказочное Бали | Watta Funk | 2020 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1729550 |
+| Methylchloroisothiazolinone | Josh Woodward | 2007 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/78313 |
+| Airplane Mode | Josh Woodward | 2014 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Josh_Woodward/The_Beautiful_Machine/JoshWoodward-TBM-11-AirplaneMode |
+| Shame of the Company | De Fuckups | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/389257 |
+| Gimme Your Leg | De Fuckups | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/389254 |
+| Pivo, ska i football | 100PydOFF | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/471370 |
+| Тачки | 100PydOFF | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/781469 |
+| Martyr | Shearer | 2020 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/shearer-martyr |
+| Ce soir | Udigrudi | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1237272 |
+| Philia | The Skans | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/660700 |
+| Military Industrial Complex | Punk Rock Opera | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Punk_Rock_Opera/Nerve_Damage/Punk_Rock_Opera_-_The_Bad_Plants_-_Nerve_Damage_-1982-_Album_-_09_Millitary_Industrial_Complex |
+| Esto es la guerra | gargamboig | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1228398 |
+| Lightbulb | Sinkhole | 1997 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/263673 |
+| Smell Isn't Everything | Sinkhole | 1997 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/263668 |
+| The Werewolf Rock | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_13_The_Werewolf_Rock |
+| Now or Never | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_01_Now_or_Never |
+| Werebear | The Crypts! | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_05_-_Werebearmp3 |
+| One Eyed Ghost | The Crypts! | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_01_-_One_Eyed_Ghostmp3 |
+| Invisible Friend | The Crypts! | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/ItsAGoshDarnCryptsParty |
+| Rumble in Margate | The Testables | 2019 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/seaandsand |
+| Sea and Sand | The Testables | 2019 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/seaandsand |
+| Wipe In | The Testables | 2019 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/seaandsand |
+| Pulque | The Testables | 2019 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://archive.org/details/seaandsand |
+| Break My Heart | The Busks | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1205274 |
+| Let Me Be Free | The Busks | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1205273 |
+| Surfing Blood Tears | Tequila Moonrise | 2017 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://archive.org/details/TequilaMoonrise-IHateMyselfAndIWantToTieAndDye |
+| Drifting And Glooming | Iltarusko | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1404089 |
+| To The Coast | Iltarusko | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1404084 |
+| Calmao | Atomos | 2012 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://archive.org/details/Atomos-VivaLaRevolucion |
+| Ahogar esta pena | Atomos | 2010 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://archive.org/details/Atomos-CitaACiegas |
+| Come Bonnie & Clyde | Gli Shakers | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1027315 |
+| Ragazzi retrò | Gli Shakers | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1027314 |
+| I Take the Road for You | Wild Raccoon | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1111143 |
+| Kaos | Salmo | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Salmo/Kaos_O_Labo_Piece_of_Wood/06_Kaos |
+| Between | Abrids | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/759138 |
+| How Low Can You Go | Droopies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Droopies/Droopies/Droopies_-_Droopies_-_10_How_Low_Can_You_Go |
+| Blues de Maule | Burkina Faso | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/987495 |
+| Powerful and Energetic | Nerevarin | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1490955 |
+| Run Run Superman | Rinzo & The Hey Hey Panthers | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1415133 |
+| Love Me in My Mercedes Benz | Rinzo & The Hey Hey Panthers | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1415142 |
+| Pokerman | Rinzo & The Hey Hey Panthers | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1415137 |
+| Open Range | Damn Hands | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1475404 |
+| Embers | Mikhail Shapiro | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1183448 |
+| To Mexico | Surf-Gods | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1178260 |
+| Bummin on Tremelo | Kevin MacLeod | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032 |
+| Surf Shimmy | Kevin MacLeod | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018 |
+| Happy Bee - Surf | Kevin MacLeod | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015 |
+| Surf Inspector | Kevin MacLeod | 2008 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497 |
+| Sock Hop | Kevin MacLeod | 2008 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495 |
 
 ## Sound effects and ambience
 
@@ -191,7 +279,7 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 | Role | Library voice |
 |---|---|
 | Earl | Grampa Werthers - Old & Cranky |
-| Roxy | Veronica - Sassy & Energetic |
+| Randy | Johnny Dynamite - Vintage Radio DJ |
 | Nigel | Timothy Pemberton Smythe - British Posh |
 | Rider, laid-back | Jacob L. - Laid-Back California Surfer |
 | Rider, gruff | Josh - Expressive Character Actor |
@@ -200,3 +288,5 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 
 - Terms read on 28 December 2026: https://elevenlabs.io/terms-of-use (updated 9 October 2026) lets paid subscribers use the service commercially and keep the rights to their output. The plan in use is Creator (paid).
 - Budget: 120,000 characters. Sent: about 26,000 characters in 19 takes. Account counter before: 0, after: 18,685 of 249,126.
+- Randy and the Unhinged level: 46 more takes with the same model, 46,299 credits. Account counter after: 64,984 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.
+| Roxy | Veronica - Sassy & Energetic |

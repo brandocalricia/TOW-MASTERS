@@ -44,3 +44,7 @@ test('whoever still rode a ready-made rider makes their own, and loses nothing e
   const old: any = { ...newSave(), v: 1, bucks: 50, look: { ...TEST_LOOKS[3] }, slots: [{ look: { ...TEST_LOOKS[0] }, img: '' }] }; old.flags = { tutorial: true, intro: true };
   const s = repair(migrate(old)); assert.equal(s.look, null); assert.ok(!s.flags.intro && s.flags.tutorial); assert.equal(s.bucks, 50); assert.equal((s.slots[0] as any).look.name, '');
 });
+test('version 2 saves: Roxy becomes Randy, and the clean-language switch becomes a level', () => {
+  const old = (clean?: boolean) => { const s: any = { ...newSave(), v: 2, drivers: ['earl', 'roxy'] }; s.pick = { ...s.pick, driver: 'roxy' }; s.settings = { units: 'mph', ...(clean === undefined ? {} : { clean }) }; return repair(migrate(s)); };
+  const a = old(true), b = old(false), c = old(); assert.deepEqual(a.drivers, ['earl', 'randy']); assert.equal(a.pick.driver, 'randy'); assert.deepEqual(a.settings, { units: 'mph', lang: 'clean' }); assert.deepEqual(b.settings, { units: 'mph' }); assert.deepEqual(c.settings, { units: 'mph' });
+});
