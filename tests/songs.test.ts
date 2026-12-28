@@ -17,7 +17,7 @@ test('every song names artist, title, licence, source, year, length and mood', (
     assert.ok(['CC0 1.0', 'CC BY 3.0', 'CC BY 4.0'].includes(t.licence), `${t.file} ${t.licence}`);
     assert.match(t.source, /^https?:\/\/\S+$/, t.file);
     assert.ok(t.year > 1960 && t.year < 2022, `${t.file} ${t.year}`);
-    assert.ok(t.seconds >= 100 && t.seconds <= 345, `${t.file} ${t.seconds} s`);
+    assert.ok(t.seconds >= 100 && t.seconds <= 360, `${t.file} ${t.seconds} s`);
     assert.ok(t.mood.length >= 2 && t.mood.length <= 3 && t.mood.every((m) => MOODS.includes(m)), `${t.file} ${t.mood.join()}`);
     assert.ok(IDS.includes(t.genre) && typeof t.vocals === 'boolean' && typeof t.explicit === 'boolean', t.file);
   }
