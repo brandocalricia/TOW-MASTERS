@@ -43,7 +43,7 @@ export class Nav {
       const main = v ? (b.top + b.bottom - a.top - a.bottom) / 2 : (b.left + b.right - a.left - a.right) / 2;
       const gap = v ? Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)) : Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
       const off = v ? Math.abs(b.left - a.left) : Math.abs(b.top + b.bottom - a.top - a.bottom) / 2;
-      if (main * sg > 4) { const d = Math.abs(main) + gap * (v ? 2.5 : 6) + off * 0.15; if (d < bd) { bd = d; best = x; } }
+      if (main * sg > 4) { const d = Math.abs(main) + gap * (v ? 2.5 : 6) + (!v && gap > 0 ? 600 : 0) + off * 0.15; if (d < bd) { bd = d; best = x; } }
       else if (v && gap === 0 && main * sg < -4) { const d = -Math.abs(main) + off * 0.15; if (d < wd) { wd = d; wrap = x; } }
     }
     this.focus(best ?? wrap);

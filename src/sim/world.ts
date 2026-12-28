@@ -154,7 +154,7 @@ export class World {
     if (ci % 5 === 2 && ci > 2) out.push(this.f('power', POWERS[Math.floor(r() * POWERS.length)], d0 + 48, (r() * 2 - 1) * 9, { y: 1.1, r: 1.1 }));
     if (ci % 4 === 1 && ci > 3) out.push(this.f('item', 'item', d0 + 92, (r() < 0.5 ? -1 : 1) * (10 + r() * 2.5), { y: 1.1, r: 1.1, variant: Math.floor(ci / 4) % 5 }));
     // Hidden areas: a marker far out past two obstacles, needing a late, hard cut.
-    if (ci % 13 === 9) {
+    if (ci % 13 === (showEvery % 1300 === 0 ? 5 : 9)) { // never the chunk the showpiece takes
       const a = Math.floor(ci / 13) % 2, sg = a ? 1 : -1;
       out.push(this.f('secret', this.map.areas[a], d0 + 74, sg * 13.4, { y: 1.2, r: 1.5, variant: a }));
       if (danger) out.push(this.solid(r, d0 + 60, sg * 9.4));
