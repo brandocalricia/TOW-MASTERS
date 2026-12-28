@@ -83,7 +83,7 @@ export class Rider implements RenderModule {
   private faces: THREE.SkinnedMesh[] = [];
   private face(x: readonly number[]) { if (!this.faces.length) this.faces.push(this.parts.body, this.parts.hair); for (const o of this.faces) { const m = o.morphTargetInfluences; if (m) for (let i = 0; i < 5; i++) m[i] = x[i]; } }
   update(v: View, ctx: Ctx) {
-    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.time = v.time;
+    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { speed: v.speed, r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.speed = v.speed; this.st.time = v.time;
     if (this.falling) {
       this.doll.step(dt, ctx.waterY); this.doll.apply(this.rig, g); this.fly.step(dt, ctx.waterY, 0.02); this.hatFly.step(dt, ctx.waterY, 0.02); if (this.fly.on) this.board.matrix.compose(this.fly.p, this.fly.q, this.s); if (this.hat && this.hatFly.on) { this.hat.matrix.compose(this.hatFly.p, this.hatFly.q, this.s).multiply(this.m.makeTranslation(-this.hatC.x, -this.hatC.y, -this.hatC.z)); }
       const x = A.expr, calm = Math.min(1, this.doll.settled); x[0] = damp(x[0], 0, 9, dt); x[1] = damp(x[1], 0, 9, dt); x[3] = damp(x[3], 1 - calm, 12, dt); x[2] = damp(x[2], calm * 0.8, 6, dt); x[4] = 0; this.face(x);
