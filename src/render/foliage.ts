@@ -69,7 +69,7 @@ export class Foliage implements RenderModule {
   private bake(ctx: Ctx) {
     const kinds = this.pools.length, rows = kinds * 2, cell = 256, sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, VIEWS, 0, -rows, 0.1, 20); cam.position.z = 10; const meshes: THREE.Mesh[] = [], mk = (geo: THREE.BufferGeometry, bark: number, nrm: boolean) => {
       const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), { c, a } = this.leafColour(), info: N = at('info', 'vec4'), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5); m.maskNode = isB.or(a.greaterThan(0.3)); m.toneMapped = false; m.fog = false;
-      const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15); m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(0.6).add(0.4)), 1); return m;
+      const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15); m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(1.0).add(0.12)), 1); return m;
     };
     for (const nrm of [false, true]) {
       const rt = new THREE.RenderTarget(VIEWS * cell, rows * cell, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: nrm ? THREE.NoColorSpace : THREE.SRGBColorSpace }); rt.texture.anisotropy = 4; this.targets.push(rt);
@@ -87,9 +87,9 @@ export class Foliage implements RenderModule {
     m.positionNode = Fn(() => { const q: N = positionGeometry, h: N = q.y.add(0.5), sz: N = W.mul(iA.w); const p: N = mid.add(right.mul(q.x.mul(sz))).add(up.mul(q.y.mul(sz))).add(vec3(G.wind.x, 0, G.wind.y).mul(h.mul(h).mul(0.12).mul(G.time.mul(1.3).add(iA.x.mul(0.05)).sin()))).toVar(); const o: N = gone.select(iA.xyz, p); (positionPrevious as N).assign(o); return o; })();
     const ang: N = (atan as N)(flat.x, flat.z).sub(iB.x).div(Math.PI * 2).add(2).mul(VIEWS), va: N = varying(ang), vk: N = varying(kind), vh: N = varying(hi), vb: N = varying(iB), q: N = varying((positionGeometry as N).xy);
     const fr: N = fract(va), col: N = floor(va).add(sst(0.32, 0.68, fr).greaterThan(still.mul(0.98).add(0.01)).select(float(1), float(0))).mod(VIEWS), row: N = floor(vk.add(0.5)).mul(2).add(vh.greaterThan(0.5).select(float(1), float(0)));
-    const tuv: N = vec2(col.add(q.x.add(0.5).clamp(0.004, 0.996)).div(VIEWS), row.add(float(0.5).sub(q.y).clamp(0.004, 0.996)).div(rows)); const gx: N = q.x.dFdx().abs().max(q.y.dFdx().abs(), q.x.dFdy().abs(), q.y.dFdy().abs()).mul(256), lod: N = gx.max(1).log2().min(5);
-    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).mul(0.84).toVar();
-    m.colorNode = c; m.roughnessNode = float(0.8); m.maskNode = ct.a.mul(lod.mul(0.22).add(1)).greaterThan(0.4).and(still.greaterThanEqual(fadeOut(d, LOD.mid)));
+    const tuv: N = vec2(col.add(q.x.add(0.5).clamp(0.004, 0.996)).div(VIEWS), row.add(float(0.5).sub(q.y).clamp(0.004, 0.996)).div(rows)); const gx: N = q.x.dFdx().abs().max(q.y.dFdx().abs(), q.x.dFdy().abs(), q.y.dFdy().abs()).mul(256), lod: N = gx.max(1).log2().sub(0.6).clamp(0, 5);
+    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).mul(1.12).toVar();
+    m.colorNode = c; m.roughnessNode = float(0.8); m.maskNode = ct.a.mul(lod.mul(0.16).add(1)).greaterThan(0.5).and(still.greaterThanEqual(fadeOut(d, LOD.mid)));
     m.normalNode = transformNormalToView(normalize(turn(nt.xyz.mul(2).sub(1), vb))) as N; m.aoNode = sst(-0.6, 0.35, q.y).mul(0.55).add(0.45); m.emissiveNode = glow(c, sst(-0.45, 0.5, q.y).mul(0.42)); this.keep(m); return m;
   }
   private smallMaterial(): THREE.Material {
