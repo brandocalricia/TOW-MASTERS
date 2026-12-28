@@ -20,7 +20,7 @@ import { mulberry32 } from '../../src/core/rng.ts';
 type SkillName = keyof typeof SKILLS;
 type Slim = Omit<RunFacts, 'free' | 'boat' | 'hour'>;
 interface Job { map: MapId; skill: SkillName; tier: number; seed: number }
-const N = Number(process.env.N ?? 16);
+const N = Number(process.env.N ?? 16); // JOBS=1: the bot runs on one core
 /** SHIFT=1.1 or 0.9: would the targets still hold if every run paid that much more or less? N and SHIFT runs do not write ECONOMY.md. */
 const SHIFT = Number(process.env.SHIFT ?? 1); for (const m of MAP_ORDER) PAY.map[m] *= SHIFT;
 const SEEDS = 12, TIERS = [1, 2, 3, 4, 5], CAP = 420;
@@ -40,7 +40,7 @@ async function runs(): Promise<Record<string, Slim[]>> {
   const id = h.update(`${SEEDS},${CAP}`).digest('hex'), file = new URL('./economy-cache.json', import.meta.url);
   if (existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.id === id) return c.runs; }
   const jobs: Job[] = []; for (let seed = 1; seed <= SEEDS; seed++) for (const map of MAP_ORDER) for (const skill of Object.keys(SKILLS) as SkillName[]) for (const tier of TIERS) jobs.push({ map, skill, tier, seed });
-  const n = Math.max(2, availableParallelism() - 1), t0 = Date.now(), out: Record<string, Slim[]> = {};
+  const n = Number(process.env.JOBS) || Math.max(2, availableParallelism() - 1), t0 = Date.now(), out: Record<string, Slim[]> = {};
   const parts = await Promise.all(Array.from({ length: n }, (_, w) => new Promise<{ j: Job; f: Slim }[]>((ok, bad) => { const k = new Worker(new URL(import.meta.url), { workerData: jobs.filter((_, i) => i % n === w) }); k.on('message', ok); k.on('error', bad); })));
   for (const { j, f } of parts.flat()) (out[key(j.map, j.skill, j.tier)] ??= []).push(f);
   writeFileSync(file, JSON.stringify({ id, runs: out })); console.log(`${jobs.length} bot runs in ${((Date.now() - t0) / 1000).toFixed(0)} s`); return out;
@@ -129,6 +129,7 @@ async function main() {
   const [strE, strL] = pc('average', (c) => c.big.filter((x) => { const n = c.prize.filter((y) => y === x).length; return c.big.filter((y) => y === x).length > n; })), nBig = med(A.map((c) => c.big.length)), nAll = nBig + med(A.map((c) => c.small.length)), nE = med(A.map((c) => c.big.filter((x) => x < 120).length));
   const drought = A.map((c) => { const b = [3, ...c.big]; return Math.max(...b.slice(1).map((x, k) => x - b[k])); });
   ok.push(['No wait over 90 min for a new thing, in a typical career', med(drought) <= 90, `${med(drought).toFixed(0)} min, worst of all careers ${Math.max(...drought).toFixed(0)}`]);
+  ok.push(['No average career ever waits over 2 hours for a new thing', Math.max(...drought) <= 120, `${Math.max(...drought).toFixed(0)} min`]);
   if (process.argv.includes('--waits')) for (const c of A.slice(0, 3)) console.log(c.marks.join(' | ')); if (process.argv.includes('--waits')) for (const c of A) { const b = [3, ...c.big]; console.log(b.slice(1).map((x, k) => [x - b[k], b[k] / 60] as const).sort((x, y) => y[0] - x[0]).slice(0, 6).map(([d, at]) => `${d.toFixed(0)} min from ${at.toFixed(1)} h`).join('; ')); }
   // income by stage of the career
   // Tenths of each career, so that quick and slow careers count the same at every stage.

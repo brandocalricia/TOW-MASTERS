@@ -31,7 +31,7 @@ export const RIDES: RideDef[] = [
   { id: 'couch', name: 'Living-Room Couch', blurb: 'Remote included. Lost in cushions.', tier: 5, price: 35500, cls: 'heavy', stats: S(4, 10, 4, 10, 6), bonus: 3.2, stance: 'sit', feet: two(0.16, 0.43, 0.02) },
   { id: 'shark', name: 'Mechanical Shark', blurb: 'Eats buoys. Asks no questions.', tier: 5, price: 40000, cls: 'shark', stats: S(8, 9, 7, 8, 7), bonus: 1.3, stance: 'sit', feet: two(0.3, 0.72, 0.03) },
   { id: 'piano', name: 'Grand Piano', blurb: 'Every trick is a tune.', tier: 5, price: 43500, cls: 'heavy', stats: S(5, 10, 8, 8, 10), bonus: 3.2, stance: 'stand', feet: two(0.18, 0.988, 0.2) },
-  { id: 'bathtub', name: 'Royal Bathtub', blurb: 'Hot water. Cold blood.', tier: 5, price: 0, secret: 'Find all 14 hidden areas.', cls: 'heavy', stats: S(6, 10, 9, 9, 8), bonus: 3.6, stance: 'sit', feet: two(0.16, 0.3, 0.1) },
+  { id: 'bathtub', name: 'Royal Bathtub', blurb: 'Hot water. Cold blood.', tier: 5, price: 0, secret: 'Find 12 of the 14 hidden areas.', cls: 'heavy', stats: S(6, 10, 9, 9, 8), bonus: 3.6, stance: 'sit', feet: two(0.16, 0.3, 0.1) },
   { id: 'trolley', name: 'Runaway Trolley', blurb: 'One wheel always wobbles.', tier: 4, price: 0, secret: 'Save 330 wobbles.', cls: 'skate', stats: S(7, 8, 9, 2, 7), bonus: 1.5, stance: 'stand', feet: two(0.12, 0.436, -0.03) },
   { id: 'saucer', name: 'Borrowed Saucer', blurb: 'They will want this back.', tier: 5, price: 0, secret: 'Something in the night sky.', cls: 'hover', stats: S(9, 10, 10, 8, 10), bonus: 0.95, stance: 'stand', feet: two(0.18, 0.4, 0) },
 ];

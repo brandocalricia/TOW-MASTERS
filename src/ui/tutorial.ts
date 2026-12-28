@@ -51,7 +51,7 @@ export class Tutorial {
     this.sim = s; const st = STEPS[this.i]; if (!st) return; steady(s, false); if (st.flow && s.mode === 'water' && !this.wait) s.flow = Math.max(s.flow, st.flow);
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next(); return; }
     this.t += dt; this.all += dt; if (!this.hinted && this.t > 9) { this.hinted = true; this.draw(); }
-    if (st.bring) { const had = this.course.mine; this.course.bring(st.bring, s); if (had !== this.course.mine && st.bring === 'solid') this.boxes = [...this.course.mine]; }
+    if (st.bring) { const had = this.course.mine; this.course.bring(st.bring, s); this.course.guide(s, dt); if (had !== this.course.mine && st.bring === 'solid') this.boxes = [...this.course.mine]; }
     if (!this.stuck && (this.course.passed >= 2 || this.all > 40)) { this.stuck = true; this.draw(); }
     if (st.bring === 'rail') { const w = this.course.where(s); if (w !== this.said) { this.said = w; this.draw(); } }
     this.got(st.tick?.(s, dt, this) ?? 0);
