@@ -137,7 +137,7 @@ export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) =>
   const levelOf = (l: Piece[], full: THREE.BufferGeometry, lv: number) => { let n = 0, off = 0; for (const p of l) n += p.far[lv]?.count ?? 0; if (!n) return null; const ix = new Uint32Array(n); let q = 0; for (const p of l) { const a = p.far[lv]; if (a) for (let i = 0; i < a.count; i++) ix[q++] = a.getX(i) + off; off += p.g.attributes.position.count; } const g = new THREE.BufferGeometry(); for (const k of Object.keys(full.attributes)) g.setAttribute(k, full.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; };
   const emit = (l: Piece[], k: string, to: THREE.Object3D) => {
     const g = l.length > 1 ? mergeGeometries(l.map((p) => p.g))! : l[0].g; if (g !== l[0].g || to === group) geos.push(g); const m = mesh(g, k); to.add(m); if (l.every((p) => !p.far.length)) { for (const lv of levels) lv.push(m); return g; }
-    levels[0].push(m); for (const i of [0, 1]) { const f = levelOf(l, g, i); if (!f) continue; geos.push(f); const w = mesh(f, k); w.visible = false; to.add(w); levels[i + 1].push(w); } return g;
+    levels[0].push(m); for (const i of to === group ? [0, 1] : [0]) { /* wheel and propeller are gone in the farthest version */ const f = levelOf(l, g, i); if (!f) continue; geos.push(f); const w = mesh(f, k); w.visible = false; to.add(w); levels[i + 1].push(w); } return g;
   };
   src.updateMatrixWorld(true);
   const meshesOf = (o?: THREE.Object3D) => { const l: THREE.Mesh[] = []; o?.traverse((c) => { if ((c as THREE.Mesh).isMesh) l.push(c as THREE.Mesh); }); return l; };
