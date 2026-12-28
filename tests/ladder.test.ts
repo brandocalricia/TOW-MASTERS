@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Breather, Governor, LADDER, LadderSearch, RUNG_HIGH, SIZES, verdict } from '../src/data/ladder.ts';
+import { Backlog, Breather, Governor, LADDER, LadderSearch, RUNG_HIGH, SIZES, verdict } from '../src/data/ladder.ts';
 import { QUALITY } from '../src/render/types.ts';
 
 const run = (cost: number[], start = RUNG_HIGH, target = 12.5) => { const s = new LadderSearch(start, target, cost.length); let n = 0; for (let i = s.next(); i !== null; i = s.next()) { s.report(cost[i]); if (++n > 20) throw new Error('never ends'); } return { ...s.result(), n }; };
@@ -33,4 +33,11 @@ const until = (b: Breather, late: number) => { let t = 0; for (let i = 0; t < 40
 test('the inner picture grows back only after a long calm, and more slowly after growing too early', () => {
   const b = new Breather(); assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const first = until(b, 0); assert.equal(b.at, 0); assert.ok(first >= 28 && first < 40, `${first}`);
   assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const second = until(b, 0); assert.equal(b.at, 0); assert.ok(second >= 1.8 * first, `${second} after ${first}`);
+});
+
+test('pictures may line up while the chip keeps up; when it cannot, the line shrinks one at a time, and the long one gets another try', () => {
+  const b = new Backlog(), go = (dt: number, s: number) => { for (let t = 0; t < s * 1000; t += dt) b.frame(dt); };
+  go(16.7, 60); assert.equal(b.most, 99); for (let i = 0; i < 20; i++) b.frame(40); go(16.7, 5); assert.equal(b.most, 99, 'one rough second is nothing');
+  let last = 7; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 99) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
+  go(16.7, 31); assert.equal(b.most, 99, 'tries again'); go(16.7, 60); assert.equal(b.most, 99, 'and stays when it keeps up');
 });

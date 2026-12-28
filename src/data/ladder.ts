@@ -90,3 +90,20 @@ export class Breather {
   private grew = false;
   reset() { this.at = this.late = this.n = this.calm = this.since = 0; this.patience = 30; this.grew = false; }
 }
+
+const OPEN = 99, SHORT = 2;
+/**
+ * How many pictures may wait in front of the graphics chip. Left alone the browser lines up four to six. While the chip keeps up that is right: a full
+ * line keeps it at speed, and a short one lost 169 pictures in half a minute on Neon. When it cannot keep up, the long line wins nothing (20.9
+ * against 21.2 ms on Pine) and shows everything the player does 90 ms later, so then it is kept short. Now and then the long one gets another try.
+ */
+export class Backlog {
+  /** Pictures that may wait. It shrinks one at a time, so nobody sees a stop. */ most = OPEN; private short = false; private sum = 0; private n = 0; private slow = 0; private left = 0; private rest = 30000;
+  /** dt: milliseconds since the last picture. */
+  frame(dt: number) {
+    if (dt > 250) return; this.sum += dt; if (this.short && (this.left -= dt) <= 0) { this.short = false; this.most = OPEN; this.sum = this.n = 0; this.slow = 0; return; } this.n++; if (this.short) { if (this.most > SHORT && this.n % 12 === 0) this.most--; return; } if (this.n < 90) return;
+    const mean = this.sum / this.n; this.sum = this.n = 0;
+    if (mean < 18.5) { this.slow = 0; this.rest = 30000; return; } if (++this.slow < 3) return;
+    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(240000, this.rest * 2);
+  }
+}
