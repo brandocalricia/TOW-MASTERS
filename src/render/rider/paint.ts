@@ -10,6 +10,9 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export const HEAD: Rect = { x: 0, y: 0, w: 1400, h: 736 }, BODY: Rect = { x: 0, y: 738, w: 1024, h: 1310 }, CLOTH: Rect = { x: 1024, y: 738, w: 1024, h: 1310 }, LAYER2: Rect = { x: 1412, y: 268, w: 632, h: 464 };
 /** part of the body area that the second cloth layer shows: the torso */
 const L2SRC: Rect = { x: 136, y: 0, w: 744, h: 650 };
+/** One plain colour for the T-shirt under an open jacket. */
+const PLAIN: Rect = { x: 1440, y: 10, w: 40, h: 40 };
+export const plainUV = (x: number, y: number): [number, number] => [(PLAIN.x + 20 + x * 2.5) / A, (PLAIN.y + 20 - y * 1.8) / A];
 export const IRIS: Rect = { x: 1786, y: 4, w: 258, h: 258 }, TEETH: Rect = { x: 1600, y: 104, w: 128, h: 128 };
 /** Body-area uv -> cloth-area uv. */
 export function clothUV(u: number, v: number, layer: 0 | 1): [number, number] {
@@ -157,11 +160,12 @@ async function stamp(o: Buffers, name: string, r: Rect, ro: number, tint?: (px: 
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const s = (Math.min(im.height - 1, Math.floor((y / r.h) * im.height)) * im.width + Math.min(im.width - 1, Math.floor((x / r.w) * im.width))) * 4, at = (y + r.y) * A + x + r.x, q = at * 4; c[0] = im.data[s]; c[1] = im.data[s + 1]; c[2] = im.data[s + 2]; const L = lum(c[0], c[1], c[2]) / 255; tint?.(im.data, s, c); o.col[q] = c[0]; o.col[q + 1] = c[1]; o.col[q + 2] = c[2]; o.orm[q] = 0; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = (L - 0.5) * 1.2; }
 }
 export interface Stamp { /** drawn by code instead of a picture: x, y in 0..1 */ draw?: (x: number, y: number, o: Tex) => void; tex: string; rect: Rect; rough: number; tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void }
-function bakeShell(b: Base, s: Shell, o: Buffers) {
+function bakeShell(b: Base, s: Shell, o: Buffers, done: Uint8Array) {
+  if (s.flat) { fill(o, PLAIN, s.flat.map((x) => x * 255) as [number, number, number], 0.85, 0.23); for (let y = PLAIN.y; y < PLAIN.y + PLAIN.h; y++) for (let x = PLAIN.x; x < PLAIN.x + PLAIN.w; x++) { const q = (y * A + x) * 4; o.nrm[q] = o.nrm[q + 1] = 128; o.nrm[q + 2] = 255; } return; }
   const M = restMaps(b).body, L = s.layer ?? 0, pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 }, t: Tex = { r: 0, g: 0, b: 0, h: 0, ro: 0.6, me: 0 }, W = L ? LAYER2.w : M.w, H = L ? LAYER2.h : M.h, R = L ? LAYER2 : CLOTH;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const mx = L ? Math.floor(((x + 0.5) / W) * L2SRC.w + L2SRC.x) : x, my = L ? Math.floor(((y + 0.5) / H) * L2SRC.h + L2SRC.y) : y, i = my * M.w + mx; if (!M.hit[i]) continue;
-    pt.x = M.p[i * 4]; pt.y = M.p[i * 4 + 1]; pt.z = M.p[i * 4 + 2]; pt.arm = M.p[i * 4 + 3]; if (L) { const ux = ((x + 0.5) / W) * L2SRC.w + L2SRC.x - 0.5, uy = ((y + 0.5) / H) * L2SRC.h + L2SRC.y - 0.5, X0 = Math.floor(ux), Y0 = Math.floor(uy), fx = ux - X0, fy = uy - Y0, j = Y0 * M.w + X0; if (M.hit[j] && M.hit[j + 1] && M.hit[j + M.w] && M.hit[j + M.w + 1]) { const g = (k: number) => (M.p[j * 4 + k] * (1 - fx) + M.p[j * 4 + 4 + k] * fx) * (1 - fy) + (M.p[(j + M.w) * 4 + k] * (1 - fx) + M.p[(j + M.w) * 4 + 4 + k] * fx) * fy; pt.x = g(0); pt.y = g(1); pt.z = g(2); pt.arm = g(3); } } pt.ax = Math.abs(pt.x); pt.f = s.field(pt.x, pt.y, pt.z, pt.arm); if (pt.f < -0.25) continue; if (pt.f < 0) pt.f = 0;
+    pt.x = M.p[i * 4]; pt.y = M.p[i * 4 + 1]; pt.z = M.p[i * 4 + 2]; pt.arm = M.p[i * 4 + 3]; if (L) { const ux = ((x + 0.5) / W) * L2SRC.w + L2SRC.x - 0.5, uy = ((y + 0.5) / H) * L2SRC.h + L2SRC.y - 0.5, X0 = Math.floor(ux), Y0 = Math.floor(uy), fx = ux - X0, fy = uy - Y0, j = Y0 * M.w + X0; if (M.hit[j] && M.hit[j + 1] && M.hit[j + M.w] && M.hit[j + M.w + 1]) { const g = (k: number) => (M.p[j * 4 + k] * (1 - fx) + M.p[j * 4 + 4 + k] * fx) * (1 - fy) + (M.p[(j + M.w) * 4 + k] * (1 - fx) + M.p[(j + M.w) * 4 + 4 + k] * fx) * fy; pt.x = g(0); pt.y = g(1); pt.z = g(2); pt.arm = g(3); } } pt.ax = Math.abs(pt.x); pt.f = s.field(pt.x, pt.y, pt.z, pt.arm); if (pt.f < -0.25) continue; const own = (y + R.y) * A + x + R.x; if (pt.f < -0.035 && done[own]) continue; /* another garment shows right up to this hem */ if (pt.f > 0) done[own] = 1; else pt.f = 0;
     t.me = 0; t.h = 0; s.paint(pt, t); if (pt.f < 0.2) { const q = (pt.f - 0.07) / 0.075; if (Math.abs(q) < 1) t.h += 1.1 * Math.sqrt(1 - q * q); const g = 1 - 0.32 * (1 - ss(0, 0.025, Math.abs(pt.f - 0.155))); t.r *= g; t.g *= g; t.b *= g; } // a rolled hem on every edge
     const at = (y + R.y) * A + x + R.x, q = at * 4; o.col[q] = t.r * 255; o.col[q + 1] = t.g * 255; o.col[q + 2] = t.b * 255; o.orm[q] = s.weave ? 60 : 0; o.orm[q + 1] = t.ro * 255; o.orm[q + 2] = t.me * 255; o.hgt[at] = t.h;
   }
@@ -184,7 +188,7 @@ let lastSkin = '';
 export async function paint(b: Base, l: RiderLook, shells: Shell[]): Promise<Buffers> {
   const o = buffers(), sk = paintKey(l), same = sk === lastSkin; lastSkin = ''; for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
   if (!same) { await bakeSkin(b, l, o); fill(o, { x: 1400, y: 0, w: 648, h: 264 }, [112, 42, 40], 0.35, 1); } fill(o, CLOTH, [40, 40, 44], 0.7, 0); fill(o, LAYER2, [40, 40, 44], 0.7, 0); if (!same) { bakeEyes(o, l); await stamp(o, 'teeth', TEETH, 0.22, (_px, _i, c) => { for (let k = 0; k < 3; k++) c[k] = c[k] * 0.45 + [236, 229, 216][k] * 0.55; }); }
-  for (const s of shells) bakeShell(b, s, o); if (shells.some((s) => !s.layer)) soften(b, o, 0); if (shells.some((s) => s.layer)) soften(b, o, 1);
+  const done = new Uint8Array(A * A); for (const s of shells) bakeShell(b, s, o, done); if (shells.some((s) => !s.layer)) soften(b, o, 0); if (shells.some((s) => s.layer)) soften(b, o, 1);
   if (!same) { normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3); } normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); lastSkin = sk; return o;
 }
 /** Ready-made pictures on top (suits, shoes), on whichever thread holds the buffers. */

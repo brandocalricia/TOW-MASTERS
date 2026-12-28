@@ -7,7 +7,7 @@ import { BOATS, RIDES, boat as boatDef, ride as rideDef, type BoatDef, type Ride
 import { BOAT_STAT_INFO, RIDE_STAT_INFO, type BoatStat, type RideStat } from '../data/stats.ts';
 import { CLOTHES, forSale, GRAPHICS, ROPES, SPRAYS, type ShopItem } from '../data/cosmetics-shop.ts';
 import { outfit } from '../data/outfits.ts';
-import { bestNextBuy, boatStats, buy, FEATS, levelsOf, type Offer } from '../game/progress.ts';
+import { bestNextBuy, boatStats, buy, claimSponsor, FEATS, levelsOf, type Offer } from '../game/progress.ts';
 import { MAX_LEVEL, upgradePrice } from '../data/economy.ts';
 
 type Tab = 'rides' | 'boats' | 'clothes' | 'colours';
@@ -31,14 +31,14 @@ export function garage(a: App): Screen {
   const tryBuy = (o: Offer, then: () => void) => {
     if (o.price > s.bucks) { a.sound('deny'); return note(`You need ${(o.price - s.bucks).toLocaleString('en-US')} more Tow Bucks.`); }
     if (armed !== o.id) { armed = o.id; draw(cur); return; }
-    armed = ''; if (buy(s, o) === 'ok') { a.sound('buy'); then(); a.equip(); a.persist(); purseEl(); draw(cur); } else a.sound('deny');
+    armed = ''; if (buy(s, o) === 'ok') { a.sound('buy'); then(); a.equip(); a.persist(); purseEl(); draw(cur); const up = claimSponsor(s); if (up) { a.sound('unlock'); note(`${up.name} sponsors you now. ${up.why}`); } } else a.sound('deny');
   };
   const msg = h('p', { class: 'warn', style: 'display:none', role: 'status' }); let mt = 0; const note = (t: string) => { msg.textContent = t; msg.style.display = ''; clearTimeout(mt); mt = window.setTimeout(() => { msg.style.display = 'none'; }, 2600); };
   const tail = (id: string, price: number, owned: boolean, on: boolean, feat = ''): Kid => (owned ? (on ? h('span', { class: 'stamp' }, 'In use') : h('span', { class: 'tick' }, icon('check'))) : feat ? icon('lock') : armed === id ? h('span', { class: 'stamp' }, 'Enter to buy') : buck(price, price > s.bucks));
   const row = (id: string, name: Kid, end: Kid, show: () => void, act: () => void, lead?: Kid) => h('button', { class: 'row', 'data-row': id, onfocus: () => { if (cur !== id) { if (armed && armed !== id) { armed = ''; } cur = id; } show(); }, onclick: act }, lead, h('b', { class: 'grow' }, name), end);
   const hint = (id: string) => (best()?.id === id ? h('span', { class: 'stamp', style: 'align-self:flex-start' }, 'Best next buy') : null);
 
-  const prize = (i: ShopItem) => { const f = FEATS.find((x) => x.kind === 'outfit' && x.id === i.id), q = f?.progress(s); return h('p', null, h('b', null, i.earn), q && q[0] > 0 ? ` ${q[0]} of ${q[1]} so far.` : ''); };
+  const prize = (i: ShopItem) => { const f = FEATS.find((x) => x.id === i.id), q = f?.progress(s); return h('p', null, h('b', null, i.earn), q && q[0] > 0 ? ` ${q[0]} of ${q[1]} so far.` : ''); };
   function rideInfo(r: RideDef) {
     const now = rideDef(s.pick.ride), own = s.rides.includes(r.id), sec = !!r.secret && !own; void a.stage.show(sec ? null : { kind: 'ride', id: r.id, graphic: String(a.save.pick.graphic === 'graphic-stock' ? 0 : GRAPHICS.findIndex((g) => g.id === s.pick.graphic)) });
     info.replaceChildren(...kids(h('h2', null, sec ? 'Secret ride' : r.name), h('p', null, sec ? FEATS.find((f) => f.id === r.id)?.hint : r.blurb), hint(r.id), !sec && (Object.keys(r.stats) as RideStat[]).map((k) => statBar(RIDE_STAT_INFO[k].name, RIDE_STAT_INFO[k].what, r.stats[k], now.stats[k])), !sec && h('p', null, h('b', null, `Score x${r.bonus} `), h('span', { class: 'dim' }, r.bonus >= 1.5 ? 'Hard to trick on, so every trick counts for more.' : 'Every trick is multiplied by this.')), !sec && r.id !== now.id && h('p', { class: 'dim' }, `Compared with your ${now.name}.`), msg));
@@ -65,7 +65,7 @@ export function garage(a: App): Screen {
       if (own && on) { const lv = levelsOf(s, b.id); for (const k of Object.keys(lv) as BoatStat[]) { const id = `${b.id}.${k}`, full = lv[k] >= MAX_LEVEL, price = upgradePrice(b.upCost, lv[k] + 1); out.push(row(id, BOAT_STAT_INFO[k].name, full ? h('span', { class: 'tick' }, 'Full') : armed === id ? h('span', { class: 'stamp' }, 'Enter to buy') : buck(price, price > s.bucks), () => boatInfo(b, full ? undefined : k), () => { if (!full) tryBuy({ kind: 'upgrade', id, boat: b.id, stat: k, name: id, price }, () => {}); }, h('span', { class: 'levels', style: 'margin-left:1rem', 'aria-label': `level ${lv[k]} of 5` }, [0, 1, 2, 3, 4].map((i) => h('i', { class: i < lv[k] ? 'on' : '' }))))); } }
     }
     const item = (i: ShopItem, on: boolean, use: () => void) => row(i.id, i.secret && !s.cosmetics.includes(i.id) ? '???' : i.name, tail(i.id, i.price, s.cosmetics.includes(i.id), on, forSale(i) ? '' : 'prize'), () => lookInfo(i), () => { if (s.cosmetics.includes(i.id)) { use(); a.sound('equip'); a.equip(); a.persist(); draw(i.id); } else if (!forSale(i)) { a.sound('deny'); note(i.earn ?? 'Not for sale. Go and look for it.'); } else tryBuy({ kind: 'cosmetic', id: i.id, name: i.name, price: i.price }, use); }, i.color !== undefined && h('span', { class: 'chip', style: `background:linear-gradient(120deg,${css(i.color)} 55%,${css(i.color2)} 55%)` }));
-    if (tab === 'clothes') { const worn = Object.values(a.look().outfit).map((w) => w?.id), names: [string, string][] = [['full', 'Full outfits'], ['suit', 'Wetsuits'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['vest', 'Vests'], ['head', 'Headgear'], ['eyes', 'Eyewear'], ['gloves', 'Gloves'], ['feet', 'Footwear'], ['neck', 'Neck']]; for (const [slot, n] of names) { const l = CLOTHES.filter((c) => c.wear === slot).sort((x, y2) => (forSale(x) ? x.price : x.secret ? 9e9 : 8e9) - (forSale(y2) ? y2.price : y2.secret ? 9e9 : 8e9)); if (l.length) out.push(h('h3', { class: 'group' }, n), ...l.map((i) => item(i, worn.includes(i.id), () => a.wear(i.id)))); } }
+    if (tab === 'clothes') { const worn = Object.values(a.look().outfit).map((w) => w?.id), names: [string, string][] = [['full', 'Full outfits'], ['suit', 'Wetsuits'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['vest', 'Vests'], ['head', 'Headgear'], ['eyes', 'Eyewear'], ['gloves', 'Gloves'], ['feet', 'Footwear'], ['neck', 'Neck'], ['back', 'Back']]; for (const [slot, n] of names) { const l = CLOTHES.filter((c) => c.wear === slot).sort((x, y2) => (forSale(x) ? x.price : x.secret ? 9e9 : 8e9) - (forSale(y2) ? y2.price : y2.secret ? 9e9 : 8e9)); if (l.length) out.push(h('h3', { class: 'group' }, n), ...l.map((i) => item(i, worn.includes(i.id), () => a.wear(i.id)))); } }
     if (tab === 'colours') for (const [n, l, k] of [['Board graphics', GRAPHICS, 'graphic'], ['Ropes', ROPES, 'rope'], ['Spray', SPRAYS, 'spray']] as [string, ShopItem[], 'graphic' | 'rope' | 'spray'][]) out.push(h('h3', { class: 'group' }, n), ...l.map((i) => item(i, s.pick[k] === i.id, () => { s.pick[k] = i.id; })));
     list.replaceChildren(...kids(...out)); list.scrollTop = y; if (focus) { const f = list.querySelector(`[data-row="${focus}"]`) as HTMLElement | null; f?.focus({ preventScroll: true }); }
   }

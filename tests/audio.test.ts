@@ -59,5 +59,5 @@ test('effects, ambience, engines and music files are all there', () => {
   for (const m of Object.values(MAPS)) for (const w of m.weather) for (let h = 0; h < 24; h += 2) { const a = ambience(m.id, h, w); assert.ok(Object.values(a).reduce((x, y) => x + y, 0) > 0.2, `${m.id} is silent at ${h} in ${w}`); for (const k in a) { assert.ok(s.loops[k], k); assert.ok(existsSync(`public/sfx/loops/${k}.m4a`)); } }
   for (const b of BOATS) assert.ok(s.loops[ENGINES[b.id]?.loop], b.id);
   for (const n of PIANO_ROOTS) assert.ok(s.shots['piano' + n], 'piano ' + n);
-  const t = json('public/music/tracks.json') as { genre: string; file: string; licence: string; source: string; bytes: number }[]; for (const g of ['house', 'surf', 'punk']) assert.ok(t.filter((x) => x.genre === g).length >= 4); for (const x of t) { assert.ok(existsSync('public/music/' + x.file)); if (x.licence !== 'added by owner') assert.match(x.licence, /^CC(0| BY) /); }
+  const t = json('public/music/tracks.json') as { genre: string; file: string; licence: string; source: string; bytes: number }[]; for (const g of new Set(['house', 'surf', 'punk', ...t.map((x) => x.genre)])) assert.ok(t.filter((x) => x.genre === g).length >= 4); for (const x of t) { assert.ok(existsSync('public/music/' + x.file)); if (x.licence !== 'added by owner') assert.match(x.licence, /^CC(0| BY) /); }
 });

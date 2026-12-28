@@ -1,6 +1,5 @@
 // What each outfit item looks like: where it covers the body (a signed field in canonical decimetres), how far it stands off, and how it is painted.
 // Paint functions run once per texel while baking. Nothing here runs during play.
-import type { Worn } from '../../data/look.ts';
 
 /** One surface point in canonical space. arm: 0 shoulder, 1 elbow, 2 wrist, 3 finger tip, -1 elsewhere. ax = |x|. f = garment field here. */
 export interface Pt { x: number; y: number; z: number; arm: number; ax: number; f: number }
@@ -11,18 +10,18 @@ export type Paint = (p: Pt, o: Tex) => void;
 export interface Shell {
   field: Field; paint: Paint; /** metres off the skin */ off: number | ((x: number, y: number, z: number, arm: number, f: number) => number);
   /** smoothing passes: irons out anatomy, higher = looser cloth */ smooth: number; /** 0 = main cloth area of the atlas, 1 = second layer (torso only) */ layer?: 0 | 1;
-  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number;
+  /** remove skin this far inside the edge (dm) */ hide?: number; /** may sink past the skin (boots over toes) */ free?: boolean; rim?: number; /** 1 = woven cloth look, 0 = neoprene */ weave?: number; /** wide at the bottom: hangs over any boot instead of going inside */ flare?: boolean; /** hard: the chest is one smooth curve that ignores the body below */ stiff?: boolean; /** one plain colour, for cloth that only shows in the gap of an open jacket */ flat?: RGB;
 }
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 export const rgb = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const shade = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
-const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const set = (o: Tex, c: RGB, k = 1) => { o.r = c[0] * k; o.g = c[1] * k; o.b = c[2] * k; };
-const blend = (o: Tex, c: RGB, t: number) => { if (t <= 0) return; o.r += (c[0] - o.r) * t; o.g += (c[1] - o.g) * t; o.b += (c[2] - o.b) * t; };
+export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const shade = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
+export const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const set = (o: Tex, c: RGB, k = 1) => { o.r = c[0] * k; o.g = c[1] * k; o.b = c[2] * k; };
+export const blend = (o: Tex, c: RGB, t: number) => { if (t <= 0) return; o.r += (c[0] - o.r) * t; o.g += (c[1] - o.g) * t; o.b += (c[2] - o.b) * t; };
 /** 1 inside |d| < w with a soft edge of e */
-const band = (d: number, w: number, e = 0.018) => 1 - ss(w - e, w + e, Math.abs(d));
-const hash = (x: number, y: number, z = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647 ^ 0x5bd1e995); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const band = (d: number, w: number, e = 0.018) => 1 - ss(w - e, w + e, Math.abs(d));
+export const hash = (x: number, y: number, z = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647 ^ 0x5bd1e995); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function noise(x: number, y: number, z: number): number {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), u = x - xi, v = y - yi, w = z - zi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w), H = (i: number, j: number, k: number) => hash(xi + i, yi + j, zi + k), L = (p: number, q: number, t: number) => p + (q - p) * t;
   return L(L(L(H(0, 0, 0), H(1, 0, 0), a), L(H(0, 1, 0), H(1, 1, 0), a), b), L(L(H(0, 0, 1), H(1, 0, 1), a), L(H(0, 1, 1), H(1, 1, 1), a), b), c);
@@ -31,41 +30,41 @@ export const fbm = (x: number, y: number, z: number) => noise(x, y, z) * 0.55 + 
 const hash2 = hash;
 
 // ---------- shapes on the body
-const ARM_L = 1.95; // canonical upper arm length in dm, turns arm parameter into decimetres
-const neck = (y: number, z: number, h = 5.95) => h - 0.35 * (z - 0.1) - y;
+export const ARM_L = 1.95; // canonical upper arm length in dm, turns arm parameter into decimetres
+export const neck = (y: number, z: number, h = 5.95) => h - 0.35 * (z - 0.1) - y;
 /** Sleeve ends at `s`; without sleeves the opening follows the shoulder at |x| = cut. */
-const sleeve = (x: number, y: number, arm: number, s: number, cut = 1.62) => (s > 0 ? (arm < 0 ? 1 : (s - arm) * ARM_L) : cut + 0.7 * ss(4.3, 2.4, y) - Math.abs(x));
-const scoop = (x: number, y: number, z: number, w: number, d: number) => (y < 4 || z < -0.6 && d < 0 ? 1 : Math.hypot(x / w, (Math.min(y, 6.1) - 6.1) / d) - 1); // >0 outside the opening
-const sm = (a: number, b: number, k = 0.12) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+export const sleeve = (x: number, y: number, arm: number, s: number, cut = 1.62) => (s > 0 ? (arm < 0 ? 1 : (s - arm) * ARM_L) : cut + 0.7 * ss(4.3, 2.4, y) - Math.abs(x));
+export const scoop = (x: number, y: number, z: number, w: number, d: number) => (y < 4 || z < -0.6 && d < 0 ? 1 : Math.hypot(x / w, (Math.min(y, 6.1) - 6.1) / d) - 1); // >0 outside the opening
+export const sm = (a: number, b: number, k = 0.12) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
-const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, cut), arm >= 0 ? 9 : y - hem);
-const tank = (hem: number): Field => (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.45) + 6 * ss(1.3, 0.3, y), (0.3 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.86, 0.8 + 0.55 * ss(-0.15, 0.75, z)) * 0.8); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - hem); };
-const bottoms = (waist: number, hem: number): Field => (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(waist + 0.12 * (0.3 - z) - y, y - hem - (hem > -7 ? 0.1 * Math.abs(x) : 0)));
-const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
-const brief: Field = (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(0.95 + 0.1 * (0.3 - z) - y, y + 0.95 - Math.max(0, Math.abs(x) - 0.25) * (z > 0.2 ? 1.05 : 0.62)));
+export const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk) + 0.6 * ss(0.75, 1.25, Math.abs(x)), sleeve(x, y, arm, sl, cut), arm >= 0 ? 9 : y - hem);
+export const tank = (hem: number): Field => (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.45) + 6 * ss(1.3, 0.3, y), (0.3 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.86, 0.8 + 0.55 * ss(-0.15, 0.75, z)) * 0.8); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - hem); };
+export const bottoms = (waist: number, hem: number): Field => (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(waist + 0.12 * (0.3 - z) - y, y - hem - (hem > -7 ? 0.1 * Math.abs(x) : 0)));
+const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk) + 0.6 * ss(0.75, 1.25, Math.abs(x)), sleeve(x, y, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
+export const brief: Field = (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(0.95 + 0.1 * (0.3 - z) - y, y + 0.95 - Math.max(0, Math.abs(x) - 0.25) * (z > 0.2 ? 1.05 : 0.62)));
 
 // ---------- paint kit
-const folds = (p: Pt, k = 1) => (fbm(p.x * 0.9 + 3, p.y * 0.55, p.z * 0.9 + 7) - 0.5) * 3.2 * k + (noise(p.x * 3, p.y * 1.4, p.z * 3) - 0.5) * 0.9 * k;
+export const folds = (p: Pt, k = 1) => (fbm(p.x * 0.9 + 3, p.y * 0.55, p.z * 0.9 + 7) - 0.5) * 3.2 * k + (noise(p.x * 3, p.y * 1.4, p.z * 3) - 0.5) * 0.9 * k;
 /** Stitch line at distance d (dm): a shallow groove with thread bumps. */
-function seam(o: Tex, d: number, along: number, c: RGB | null, w = 0.022) { const a = Math.abs(d); if (a > 0.09) return; o.h -= 0.35 * (1 - ss(0, 0.05, a)); const t = band(a - 0.035, w * 0.5, 0.006) * (Math.sin(along * 70) > -0.35 ? 1 : 0); if (t > 0) { o.h += 0.3 * t; if (c) blend(o, c, t * 0.85); } }
-function hemline(o: Tex, f: number, along: number, c: RGB | null) { if (f < 0.35) { o.h += 0.35 * (1 - ss(0.16, 0.2, f)); seam(o, f - 0.18, along, c, 0.014); } }
+export function seam(o: Tex, d: number, along: number, c: RGB | null, w = 0.022) { const a = Math.abs(d); if (a > 0.09) return; o.h -= 0.35 * (1 - ss(0, 0.05, a)); const t = band(a - 0.035, w * 0.5, 0.006) * (Math.sin(along * 70) > -0.35 ? 1 : 0); if (t > 0) { o.h += 0.3 * t; if (c) blend(o, c, t * 0.85); } }
+export function hemline(o: Tex, f: number, along: number, c: RGB | null) { if (f < 0.35) { o.h += 0.35 * (1 - ss(0.16, 0.2, f)); seam(o, f - 0.18, along, c, 0.014); } }
 /** Side of the body: angle around the vertical axis, 0 = front, pi = back. */
-const angle = (p: Pt, cx = 0, cz = 0.25) => Math.atan2(p.x - cx, p.z - cz);
-const legA = (p: Pt) => { const s = p.x < 0 ? -1 : 1, k = Math.min(1, Math.max(0, -p.y / 7.5)); return Math.atan2((p.x - s * (1.05 + 1.1 * k)) * s, p.z - 0.25 + 0.2 * k); }; // 0 front, +-pi back, + = outside
-const zip = (o: Tex, d: number, y: number, c: RGB) => { const a = Math.abs(d); if (a < 0.12) { o.h += a < 0.03 ? 0.7 + 0.35 * Math.sign(Math.sin(y * 160 + (d > 0 ? Math.PI : 0))) : 0.25; if (a < 0.03) { set(o, c); o.ro = 0.35; o.me = 0.8; } else blend(o, [0.06, 0.06, 0.07], 0.8); } };
-const NEO = (o: Tex, c: RGB) => { set(o, c); o.ro = 0.62; o.me = 0; o.h = 0; };
-const CLOTH = (o: Tex, c: RGB, p: Pt, k = 1) => { set(o, c); o.ro = 0.82; o.me = 0; o.h = folds(p, k); };
+export const angle = (p: Pt, cx = 0, cz = 0.25) => Math.atan2(p.x - cx, p.z - cz);
+export const legA = (p: Pt) => { const s = p.x < 0 ? -1 : 1, k = Math.min(1, Math.max(0, -p.y / 7.5)); return Math.atan2((p.x - s * (1.05 + 1.1 * k)) * s, p.z - 0.25 + 0.2 * k); }; // 0 front, +-pi back, + = outside
+export const zip = (o: Tex, d: number, y: number, c: RGB) => { const a = Math.abs(d); if (a < 0.12) { o.h += a < 0.03 ? 0.7 + 0.35 * Math.sign(Math.sin(y * 160 + (d > 0 ? Math.PI : 0))) : 0.25; if (a < 0.03) { set(o, c); o.ro = 0.35; o.me = 0.8; } else blend(o, [0.06, 0.06, 0.07], 0.8); } };
+export const NEO = (o: Tex, c: RGB) => { set(o, c); o.ro = 0.62; o.me = 0; o.h = 0; };
+export const CLOTH = (o: Tex, c: RGB, p: Pt, k = 1) => { set(o, c); o.ro = 0.82; o.me = 0; o.h = folds(p, k); };
 
 /** Simple original emblem: a wave in a circle. Returns coverage 0..1 at local coordinates in -1..1. */
 export function badge(u: number, v: number): number {
   const r = Math.hypot(u, v); if (r > 1.02) return 0; const ring = band(r - 0.92, 0.07, 0.03), w1 = band(v - 0.18 - 0.2 * Math.sin(u * 5), 0.08, 0.03), w2 = band(v + 0.12 - 0.2 * Math.sin(u * 5 + 0.7), 0.08, 0.03), w3 = band(v + 0.42 - 0.2 * Math.sin(u * 5 + 1.4), 0.08, 0.03);
   return Math.max(ring, r < 0.82 ? Math.max(w1, w2, w3) : 0);
 }
-const chestBadge = (o: Tex, p: Pt, c: RGB, x = -0.62, y = 4.55, s = 0.34) => { if (p.z > 0.4 && p.arm < 0) { const t = badge((p.x - x) / s, (p.y - y) / s); if (t) { blend(o, c, t); o.h += 0.15 * t; } } };
-const backBadge = (o: Tex, p: Pt, c: RGB, y = 4.4, s = 0.8) => { if (p.z < 0.1 && p.arm < 0) { const t = badge(-p.x / s, (p.y - y) / s); if (t) { blend(o, c, t); o.h += 0.15 * t; } } };
+export const chestBadge = (o: Tex, p: Pt, c: RGB, x = -0.62, y = 4.55, s = 0.34) => { if (p.z > 0.4 && p.arm < 0) { const t = badge((p.x - x) / s, (p.y - y) / s); if (t) { blend(o, c, t); o.h += 0.15 * t; } } };
+export const backBadge = (o: Tex, p: Pt, c: RGB, y = 4.4, s = 0.8) => { if (p.z < 0.1 && p.arm < 0) { const t = badge(-p.x / s, (p.y - y) / s); if (t) { blend(o, c, t); o.h += 0.15 * t; } } };
 
 type Pattern = (p: Pt, o: Tex, c: RGB[]) => void;
-const flower = (p: Pt, o: Tex, c: RGB[], s: number) => { // hibiscus-like blooms on a jittered grid around the body
+export const flower = (p: Pt, o: Tex, c: RGB[], s: number) => { // hibiscus-like blooms on a jittered grid around the body
   const a = p.arm >= 0 ? p.arm * 2.1 : p.y, b = p.arm >= 0 ? Math.atan2(p.z - 0.3, p.y) * 1.4 : Math.atan2(p.x, p.z - 0.2) * 1.55, gx = Math.floor(b / s), gy = Math.floor(a / s);
   for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
     const h = hash2(gx + i, gy + j, 5), h2 = hash2(gx + i, gy + j, 9), dx = b / s - (gx + i + 0.2 + h * 0.6), dy = a / s - (gy + j + 0.2 + h2 * 0.6), r = Math.hypot(dx, dy) * 2.1, t = Math.atan2(dy, dx) + h * 6;
@@ -122,7 +121,7 @@ function topPaint(id: string, c: RGB[]): Paint {
     const rash = id.startsWith('rash') || id === 'croptop' || id === 'bikinitop'; if (rash) NEO(o, c[0]); else CLOTH(o, c[0], p, 1.1); const a = angle(p);
     if (id === 'rashshort' || id === 'rashlong') { if (p.arm > 0.02) { blend(o, c[1], 1); } if (p.arm >= 0) blend(o, c[2], band((p.arm - 0.03) * ARM_L, 0.05)); const s = Math.abs(Math.abs(a) - 1.57) - 0.35; if (p.arm < 0) { blend(o, c[1], 1 - ss(-0.01, 0.01, s)); blend(o, c[2], band(s, 0.03)); } chestBadge(o, p, c[2]); backBadge(o, p, c[2], 4.5, 0.6); o.h += folds(p, 0.25); if (p.arm > 1) blend(o, c[2], band((p.arm - 1.72) * 1.2, 0.05)); }
     if (id === 'tank') { chestBadge(o, p, c[1], 0, 4.2, 0.62); }
-    if (id === 'stripetee') { const y = p.arm >= 0 ? p.arm * 1.95 : p.y; blend(o, c[1], (p.arm >= 0 || p.y < 5.15 ? 1 : 0) * band((((y / 0.42) % 1) + 1) % 1 - 0.5, 0.2, 0.02)); }
+    if (id === 'stripetee') { const y = p.arm >= 0 ? p.arm * 1.95 : p.y; blend(o, c[1], (p.arm > 0.12 || (p.arm < 0 && p.y < 5.15) ? 1 : 0) * band((((y / 0.42) % 1) + 1) % 1 - 0.5, 0.2, 0.02)); }
     if (id === 'hawaiian') { flower(p, o, c, 1.0); if (p.z > 0.3 && p.arm < 0) { seam(o, p.x - 0.12, p.y, null); if (Math.abs(p.x) < 0.05) { const d = Math.abs((((p.y - 1.3) / 0.75) % 1) - 0.5) * 0.75; if (d < 0.05) { set(o, [0.95, 0.93, 0.86]); o.h += 1; o.ro = 0.3; } } const col = Math.abs(p.x) - (p.y - 4.55) * 0.55; if (p.y > 4.5) { seam(o, col - 0.42, p.y, null); if (col > 0 && col < 0.42) o.h += 1.1; } } }
     if (id === 'croptop') { blend(o, c[1], band(Math.abs(Math.abs(a) - 1.57), 0.14)); chestBadge(o, p, c[1], 0, 3.9, 0.3); if (p.y < 2.95) blend(o, shade(c[0], 0.6), 1); blend(o, c[1], band(p.y - 2.97, 0.03)); }
     if (id === 'bikinitop') { flowerless(o, p, c); if (p.y < 3.05) { blend(o, c[1], 1); o.h += 0.5; } }
@@ -132,12 +131,12 @@ function topPaint(id: string, c: RGB[]): Paint {
 const flowerless = (o: Tex, p: Pt, c: RGB[]) => { blend(o, shade(c[0], 0.9), 0.5 * ss(0.3, 0.9, noise(p.x * 2, p.y * 2, p.z * 2))); o.h += 0.3 * band(p.x, 0.1, 0.05); };
 
 // ---------- the list
-type Make = (c: RGB[]) => Shell[];
-const loose = (a: number, b: number, y0: number, y1: number) => (_x: number, y: number) => a + (b - a) * ss(y0, y1, y);
+export type Make = (c: RGB[]) => Shell[];
+export const loose = (a: number, b: number, y0: number, y1: number) => (_x: number, y: number) => a + (b - a) * ss(y0, y1, y);
 const SHORTS = (hem: number, kind: string, flare = 0.03): Make => (c) => [{ field: bottoms(1.5, hem), off: loose(0.007, flare, 1.2, hem), smooth: 22, hide: 0.7, rim: 0.004, weave: 1, paint: shortsPaint(c, kind) }];
-const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.36), (0.28 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.78, 0.55 + 0.65 * ss(-0.15, 0.75, z)) * 0.7); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - 1.35); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.14, rim: 0.004, paint: vestPaint(id, c) }];
+export const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(Math.min(sleeve(x, y, arm, 0, 1.36), (0.28 - arm) * 2.2 + 4 * ss(4.2, 4.8, y)), scoop(x, y, z, 0.78, 0.55 + 0.65 * ss(-0.15, 0.75, z)) * 0.7); return Math.min(f, (6.5 - y) * 2, arm >= 0 ? 9 : y - 1.35); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.14, rim: 0.004, paint: vestPaint(id, c) }];
 const SUIT = (id: string, sl: number, hem: number, off = 0.0035, nk = 6.15): Make => (c) => [{ field: sl > 0 ? all(sl, hem, nk) : (x, y, z, arm) => Math.min(tank(hem)(x, y, z, arm)), off, smooth: 7, hide: 0.12, rim: 0.003, paint: suitPaint(id, c) }];
-const GLOVE = (id: string, tip: number): Make => (c) => [{ field: (_x, _y, _z, arm) => (arm < 0 ? -1 : Math.min((arm - 1.86) * 1.2, (tip - arm) * 1.4)), off: 0.0022, smooth: 1, hide: 0.08, rim: 0.0015, paint: (p, o) => { NEO(o, c[0]); o.ro = id === 'whitegloves' ? 0.85 : 0.6; if (id !== 'whitegloves') { if (p.arm < 2.08) { set(o, c[1]); o.h += 0.8; } else if (noise(p.x * 5, p.y * 5, p.z * 5) > 0.5 && p.arm < 2.5) blend(o, shade(c[0], 1.35), 0.4); blend(o, c[1], 0.8 * band((p.arm - 2.42) * 1.4, 0.04)); o.h += 0.3 * noise(p.x * 30, p.y * 30, p.z * 30); } else { o.h += 0.8 * band((p.arm - 2.3) * 1.4 % 0.2, 0.02); if (p.arm < 1.95) blend(o, c[1], 0.8); } hemline(o, p.f, p.x * 3 + p.z * 3, null); } }];
+export const GLOVE = (id: string, tip: number): Make => (c) => [{ field: (_x, _y, _z, arm) => (arm < 0 ? -1 : Math.min((arm - 1.86) * 1.2, (tip - arm) * 1.4)), off: 0.0022, smooth: 1, hide: 0.08, rim: 0.0015, paint: (p, o) => { NEO(o, c[0]); o.ro = id === 'whitegloves' ? 0.85 : 0.6; if (id !== 'whitegloves') { if (p.arm < 2.08) { set(o, c[1]); o.h += 0.8; } else if (noise(p.x * 5, p.y * 5, p.z * 5) > 0.5 && p.arm < 2.5) blend(o, shade(c[0], 1.35), 0.4); blend(o, c[1], 0.8 * band((p.arm - 2.42) * 1.4, 0.04)); o.h += 0.3 * noise(p.x * 30, p.y * 30, p.z * 30); } else { o.h += 0.8 * band((p.arm - 2.3) * 1.4 % 0.2, 0.02); if (p.arm < 1.95) blend(o, c[1], 0.8); } hemline(o, p.f, p.x * 3 + p.z * 3, null); } }];
 
 export const SHELLS: Record<string, Make> = {
   boardshorts: SHORTS(-3.35, 'stripe'), shortshorts: SHORTS(-1.75, 'short', 0.02), kneeshorts: SHORTS(-4.15, 'cargo', 0.034), floralshorts: SHORTS(-3.2, 'floral'), checkshorts: SHORTS(-3.0, 'check'), flameshorts: SHORTS(-3.35, 'flame'),
@@ -184,10 +183,11 @@ function bones(p: Pt): number {
   return k;
 }
 const onesie = (sl = 1.95, hem = -7.25): Field => all(sl, hem, 6.4);
-const MITT: Field = (_x, _y, _z, arm) => (arm < 0 ? -1 : (arm - 1.84) * 1.2);
+export const MITT: Field = (_x, _y, _z, arm) => (arm < 0 ? -1 : (arm - 1.84) * 1.2);
 const BOOT = (paint: Paint, topY = -7.0, off = 0.014): Shell => ({ field: (_x, y, _z, arm) => (arm >= 0 ? -1 : topY - y), off: (_x, y, z) => off * (y < -7.95 ? 1.3 : 1) * (z > 1.1 ? 1.3 : 1), smooth: 14, free: true, hide: 0.05, rim: 0.004, paint });
-const solid = (c: RGB, ro: number, me = 0, f?: (p: Pt, o: Tex) => void): Paint => (p, o) => { set(o, c); o.ro = ro; o.me = me; o.h = 0; f?.(p, o); };
-Object.assign(SHELLS, {
+export const solid = (c: RGB, ro: number, me = 0, f?: (p: Pt, o: Tex) => void): Paint => (p, o) => { set(o, c); o.ro = ro; o.me = me; o.h = 0; f?.(p, o); };
+/** Whole costumes. Nobody wears these directly: the items below are cut out of them. */
+const COSTUME = {
   sharksuit: (c: RGB[]) => [{ field: onesie(), off: PUFF(0.03), smooth: 16, hide: 0.5, rim: 0.004, paint: solid(c[0], 0.68, 0, (p, o) => { o.h = folds(p, 1.3) + noise(p.x * 22, p.y * 22, p.z * 22) * 0.25; const e = (p.arm < 0 && p.y > -0.3 ? 1.05 - 0.05 * p.y : 0.5) - Math.abs(p.x) * (p.y > -0.3 ? 1 : 0) - (p.y <= -0.3 ? Math.abs(legA(p)) * 0.55 : 0) + 0.12 * Math.sin(p.y * 2); if (p.z > 0.2 && p.arm < 0) blend(o, c[1], ss(-0.02, 0.02, e)); seam(o, e, p.y, null); }) }, { field: MITT, off: 0.006, smooth: 2, rim: 0.003, paint: solid(c[0], 0.65, 0, (p, o) => { if (p.f < 0.12) o.h += 0.8; }) }],
   astronaut: (c: RGB[]) => [{ field: onesie(), off: PUFF(0.05), smooth: 18, hide: 0.7, rim: 0.006, weave: 1, paint: solid(c[0], 0.72, 0, (p, o) => { const a = p.arm >= 0 ? p.arm * 2.4 : -99, jt = Math.min(Math.abs((p.arm - 1) * 1.6), Math.abs(p.y + 3.7), 9); o.h = folds(p, 1.5); if ((p.arm > 0.7 && p.arm < 1.3) || (p.arm < 0 && p.y < -3 && p.y > -4.4)) o.h += 2.2 * Math.abs(Math.sin((p.arm >= 0 ? a : p.y) * 9)); void jt; const cuff = (p.arm > 1.62 && p.arm < 1.74) || (p.arm < 0 && p.y < -6.3 && p.y > -6.6) || (p.arm > 0.2 && p.arm < 0.3); if (cuff) { blend(o, c[1], 1); o.h += 1.2; } if (p.y < -6.8) { set(o, [0.55, 0.56, 0.58]); if (p.y < -7.95) set(o, [0.1, 0.1, 0.11]); } if (p.arm > 1.76) set(o, [0.72, 0.73, 0.75]); seam(o, angle(p) - 0.0, p.y, null); chestBadge(o, p, c[1], -0.85, 4.75, 0.33); if (p.arm > 0.35 && p.arm < 0.6) { const b = Math.abs(p.z - 0.1); if (b < 0.35) { blend(o, Math.floor((p.arm - 0.35) * 24) % 2 ? c[1] : [0.1, 0.2, 0.5], 1); } } }) }, { field: MITT, off: 0.009, smooth: 3, rim: 0.004, paint: solid([0.7, 0.71, 0.73], 0.6, 0, (p, o) => { if (p.arm < 2.02) { set(o, c[1]); o.h = 1; } }) }],
   dinosaur: (c: RGB[]) => [{ field: onesie(1.4), off: (_x: number, y: number, _z: number, arm: number) => (arm > 0.2 ? 0.05 + 0.02 * Math.sin(arm * 5) : y < -7 ? 0.04 : y > 5.6 ? 0.03 : 0.075 + 0.05 * Math.exp(-(((y - 1.4) / 2.4) ** 2)) + (y < -1 && y > -5 ? 0.02 : 0)), smooth: 26, hide: 0.9, rim: 0.01, paint: solid(c[0], 0.34, 0, (p, o) => { o.h = folds(p, 1.8) + 1.6 * Math.max(0, noise(p.x * 2, p.y * 5, p.z * 2) - 0.6); const belly = p.arm < 0 && p.z > 0.2 ? 1.0 - Math.abs(p.x) - (p.y < -0.4 ? 1.2 : 0) : -1; if (belly > 0) { blend(o, c[1], ss(0, 0.04, belly)); o.h -= 1.2 * band(((p.y / 0.55) % 1 + 1) % 1 - 0.5, 0.05, 0.05); } else if (Math.sin((p.arm >= 0 ? p.arm * 2 : p.y) * 5.2 + noise(p.x * 2, p.y, p.z * 2) * 3) > 0.55) blend(o, shade(c[0], 0.62), 1); seam(o, Math.abs(angle(p)) - 1.57, p.y, null); }) }, BOOT(solid(c[0], 0.34, 0, (p, o) => { if (p.z > 1.35) { if (Math.sin(Math.abs(p.x) * 17 + 0.6) > -0.1) { set(o, [0.95, 0.92, 0.82]); o.h = 2; } } else if (Math.sin(p.y * 9 + p.z * 5) > 0.6) blend(o, shade(c[0], 0.62), 1); if (p.y < -7.95) set(o, c[1]); }), -6.9, 0.045)],
@@ -200,5 +200,23 @@ Object.assign(SHELLS, {
   secret_yeti: () => { const F: RGB = [0.62, 0.71, 0.79], fur = solid(F, 0.95, 0, (p, o) => { const n = noise(p.x * 16, p.y * 5, p.z * 16); set(o, F, 0.7 + 0.4 * n); o.h = 2 * n; }), pad = solid([0.2, 0.23, 0.29], 0.8, 0, (p, o) => { o.h = 0.7 * noise(p.x * 12, p.y * 12, p.z * 12); if (p.f < 0.2) { set(o, F, 0.85); o.h += 1.5; } }); return [{ field: onesie(2.02, -7.3), off: PUFF(0.026), smooth: 14, hide: 0.5, weave: 1, paint: fur }, { field: MITT, off: 0.008, smooth: 3, rim: 0.004, paint: pad }]; },
   secret_skeleton: () => { const suit = solid([0.045, 0.047, 0.055], 0.55, 0, (p, o) => { o.h = folds(p, 0.25); const k = bones(p); if (k > 0) { blend(o, mix([0.72, 0.68, 0.57], [0.95, 0.93, 0.86], ss(0, 0.07, k)), ss(0, 0.018, k)); o.ro = 0.6; o.h += 0.5 * ss(0, 0.05, k); } hemline(o, p.f, p.x + p.y, null); }); return [{ field: onesie(1.95, -7.1), off: 0.0035, smooth: 7, rim: 0.002, paint: suit }, { field: MITT, off: 0.0025, smooth: 1, rim: 0.0015, paint: suit }]; },
   secret_diver: () => { const cv: RGB = [0.66, 0.56, 0.38]; return [{ field: onesie(1.92, -7.2), off: PUFF(0.034), smooth: 16, hide: 0.7, rim: 0.005, weave: 1, paint: solid(cv, 0.9, 0, (p, o) => { o.h = folds(p, 2.2); const n = fbm(p.x * 1.6, p.y * 1.6, p.z * 1.6); set(o, cv, 0.75 + 0.45 * n); seam(o, Math.abs(angle(p)) - 1.57, p.y, [0.3, 0.24, 0.15]); if (p.arm < 0 && p.y > 5.0) set(o, [0.16, 0.13, 0.1]); const pt = Math.max(Math.abs(p.y + 3.7) - 0.6, Math.abs(legA(p)) - 0.8); if (p.arm < 0 && pt < 0 && p.y < 0) { set(o, shade(cv, 0.7)); o.h += 0.8; seam(o, pt + 0.06, p.y, [0.9, 0.85, 0.7]); } if (p.f < 0.3 && p.arm > 1) { set(o, [0.15, 0.14, 0.13]); o.h += 1; } }) }, { field: MITT, off: 0.007, smooth: 3, rim: 0.003, paint: solid([0.3, 0.17, 0.09], 0.7, 0, (p, o) => { o.h = folds(p, 0.6); }) }, BOOT(solid([0.2, 0.12, 0.07], 0.6, 0, (p, o) => { if (p.y < -7.75) { set(o, [0.3, 0.31, 0.33]); o.me = 0.8; o.ro = 0.5; o.h = 2; } else if (Math.abs(p.z - 0.5) < 0.12 || Math.abs(p.z - 1.1) < 0.12) { set(o, [0.55, 0.36, 0.14]); o.me = 0.7; o.h = 2; } if (p.z > 1.45) { set(o, [0.7, 0.42, 0.15]); o.me = 1; o.ro = 0.35; } }), -6.7, 0.035)]; },
+} satisfies Record<string, Make>;
+/** The top or the bottom half of a shell; the halves overlap at the waist. */
+const waisted = (s: Shell, y0: number): Shell['off'] => (x, y, z, arm, f) => { const o = typeof s.off === 'number' ? s.off : s.off(x, y, z, arm, f), k = arm >= 0 ? 0 : Math.max(0, 1 - Math.abs(y - y0) / 1.0); return o > 0.02 ? o + (0.02 + (o - 0.02) * 0.25 - o) * k * k * (3 - 2 * k) : o; }; // thick suits draw in at the join
+const above = (s: Shell, y0 = 1.1): Shell => ({ ...s, off: waisted(s, y0), field: (x, y, z, arm) => Math.min(s.field(x, y, z, arm), arm >= 0 ? 9 : y - y0) }), below = (s: Shell, y1 = 1.5): Shell => ({ ...s, off: waisted(s, y1 - 0.4), field: (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(s.field(x, y, z, arm), y1 + 0.12 * (0.3 - z) - y)) });
+const TRUNK = (m: Make, y0?: number): Make => (c) => [above(m(c)[0], y0)], LEGS = (m: Make, y1?: number): Make => (c) => [below(m(c)[0], y1)], PART = (m: Make, i: number): Make => (c) => [m(c)[i]], Q = COSTUME;
+const LAPEL = (p: Pt) => { const ax = Math.abs(p.x), V = 0.1 + (p.y - 2.75) * 0.3; return { ax, shirt: p.z > 0.2 && p.arm < 0 && p.y > 2.75 ? V - ax : -1, lap: p.z > 0.1 && p.arm < 0 && p.y > 2.75 ? V + 0.42 * ss(2.75, 3.6, p.y) * (p.y > 4.72 ? 0.8 : 1) - ax : -1 }; };
+Object.assign(SHELLS, {
+  sharktop: TRUNK(Q.sharksuit), sharktail: LEGS(Q.sharksuit), sharkmitts: PART(Q.sharksuit, 1),
+  moontop: TRUNK(Q.astronaut), moonlegs: LEGS(Q.astronaut), moongloves: PART(Q.astronaut, 1), dinotop: TRUNK(Q.dinosaur), dinolegs: LEGS(Q.dinosaur), dinofeet: PART(Q.dinosaur, 1),
+  breastplate: (c) => [{ ...above(Q.knight(c)[0], 1.0), stiff: true }], legplates: LEGS(Q.knight), gauntlets: (c) => Q.knight([c[0], c[0], c[1]]).slice(1), bananapeel: PART(Q.banana, 0), bananalegs: PART(Q.banana, 1), lobstershell: TRUNK(Q.lobster), lobstertail: LEGS(Q.lobster),
+  discojacket: PART(Q.discosuit, 0), discoflares: (c) => [{ ...Q.discosuit(c)[1], flare: true }], luchatights: PART(Q.wrestler, 0), luchaboots: (c) => [Q.wrestler([c[0], c[1], c[0]])[1]], penguintop: (c) => { const [a, b] = Q.penguin(c); return [above(a), b]; }, penguinlegs: LEGS(Q.penguin),
+  yeticoat: TRUNK(Q.secret_yeti), yetilegs: LEGS(Q.secret_yeti), yetipaws: PART(Q.secret_yeti, 1), bonetop: TRUNK(Q.secret_skeleton), boneleggings: LEGS(Q.secret_skeleton), bonegloves: PART(Q.secret_skeleton, 1), divertop: TRUNK(Q.secret_diver), diverlegs: LEGS(Q.secret_diver), divergloves: PART(Q.secret_diver, 1), diverboots: PART(Q.secret_diver, 2),
+  tuxjacket: (c) => [{ field: (x, y, z, arm) => Math.min(top(1.8, 0.35, 6.1)(x, y, z, arm), z > 0.4 && y < 1.6 && arm < 0 ? Math.abs(x) - (1.6 - y) * 0.45 : 9), off: (_x, y, _z, arm) => (arm > 0.1 ? 0.013 : 0.011 + 0.012 * ss(2.4, 0.6, y)), smooth: 24, hide: 0.6, rim: 0.005, weave: 1, paint: solid(c[0], 0.72, 0, (p, o) => {
+    o.h = folds(p, 0.55); const { ax, shirt, lap } = LAPEL(p); if (shirt > 0) { set(o, c[1]); o.ro = 0.8; o.h = -1.6; if (ax < 0.13) o.h += 0.35; seam(o, ax - 0.13, p.y, null); o.h += ax > 0.16 ? 0.35 * Math.abs(Math.sin(ax * 30)) : 0; const b = Math.hypot(p.x, (((p.y - 2.9) / 0.52) % 1 - 0.5) * 0.52); if (b < 0.045) { set(o, [0.05, 0.05, 0.06]); o.ro = 0.2; o.h = 1; } return; }
+    if (lap > 0) { set(o, c[0], 1.25); o.ro = 0.28; o.h = 1.5 * ss(0, 0.05, lap); if (Math.abs(p.y - 4.72) < 0.03 && lap < 0.2) { set(o, c[0], 0.4); o.h = 0; } return; } o.h -= 0.9 * ss(-0.12, 0, lap);
+    if (p.z > 0.3 && p.arm < 0) { if (p.y < 2.75) seam(o, p.x - 0.06, p.y, null); if (Math.hypot(p.x + 0.12, p.y - 2.45) < 0.07 || Math.hypot(p.x + 0.12, p.y - 1.75) < 0.07) { set(o, c[0], 1.5); o.ro = 0.2; o.h += 1.6; } const pk = Math.max(Math.abs(ax - 1.05) - 0.36, Math.abs(p.y - 1.75) - 0.06); if (pk < 0) { o.h += 1; o.ro = 0.35; } }
+    if (p.z < 0 && p.arm < 0) seam(o, p.x, p.y, null); if (p.arm > 1.74) { set(o, c[1]); o.ro = 0.8; } else if (p.arm > 1.5 && Math.hypot((((p.arm - 1.5) * 8) % 1) - 0.5, (p.z - 0.2) * 3) < 0.2) { set(o, c[0], 1.6); o.h += 1; }
+  }) }],
+  tuxtrousers: (c) => [{ field: bottoms(1.7, -7.15), off: (_x, y) => 0.008 + 0.016 * ss(0, -4, y), smooth: 20, hide: 0.7, rim: 0.004, weave: 1, paint: solid(c[0], 0.75, 0, (p, o) => { o.h = folds(p, 0.6); const l = legA(p); if (p.y < 1.25 && Math.abs(l - 1.57) < 0.13) { set(o, c[0], 1.3); o.ro = 0.25; } if (p.y < 0.2) o.h += 1.1 * band(l, 0.02, 0.05); if (p.y > 1.25) { set(o, c[1]); o.ro = 0.35; o.h = 0.9 * Math.abs(Math.sin((p.y - 1.25) * 26)); } }) }],
 } satisfies Record<string, Make>);
-export const shellsFor = (w: Worn): Shell[] => SHELLS[w.id]?.(w.c.map(rgb)) ?? [];

@@ -5,8 +5,9 @@ import { btn } from './controls.ts';
 import { cover, listCover } from './covers.ts';
 import { audio } from '../audio/audio.ts';
 import { keyLabel } from '../game/input.ts';
+import type { Track } from '../audio/playlist.ts';
 import type { MusicChange } from '../audio/music.ts';
-import type { ListKind, Repeat } from '../audio/playlist.ts';
+import type { ListInfo, ListKind, Repeat } from '../audio/playlist.ts';
 import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
 
@@ -46,9 +47,9 @@ function dial(cls: string, label: string, o: { get: () => number; max: () => num
 }
 
 /** The playing song with its buttons. The full page, and the small one during a run, both use it. */
-function deck(a: App, small: boolean) {
+function deck(a: App, small: boolean, open?: (artist: string) => void) {
   const M = audio.music, p = M.player, K = (k: 'nextSong' | 'pauseSong') => keyLabel(a.binds[k]);
-  const art = h('img', { alt: '' }), title = h('b'), artist = h('span'), like = b('mp-ib mp-heart', 'Like', () => { if (p.s.now) { p.like(p.s.now.id); M.changed(); } }, ic('heart'));
+  const art = h('img', { alt: '' }), title = h('b'), artist = h('span', open ? { onclick: () => { if (M.current && M.state !== 'ended') open(M.current.artist); } } : null), like = b('mp-ib mp-heart', 'Like', () => { if (p.s.now) { p.like(p.s.now.id); M.changed(); } }, ic('heart'));
   const shuffle = b('mp-pill', '', () => M.setShuffle(!p.s.shuffle), null), repeat = b('mp-pill', '', () => M.setRepeat(({ off: 'all', all: 'one', one: 'off' } as Record<Repeat, Repeat>)[p.s.repeat]), null), play = b('mp-go', '', () => M.toggle(), null, { 'data-k': 'play' });
   const now = h('span', { class: 'mp-t' }), all = h('span', { class: 'mp-t' }), seek = dial('seek', 'Place in the song', { get: () => M.time, max: () => M.length, put: () => { now.textContent = mmss(seek.held >= 0 ? seek.held : M.time); }, done: (v) => M.seek(v), step: 5, text: (v) => `${mmss(v)} of ${mmss(M.length)}` });
   const level = () => Math.round(Number(a.v['v.music']) * 100), setLevel = (v: number) => { a.set('v.music', Math.round(Math.max(0, Math.min(100, v))) / 100); volume(); }, quiet = h('div', { class: 'mp-quiet', role: 'status' }), speaker = h('span', { class: 'mp-spk' });
@@ -61,7 +62,7 @@ function deck(a: App, small: boolean) {
   const time = () => { if (seek.held < 0) text(now, mmss(M.time)); text(all, M.length ? mmss(M.length) : ''); seek.draw(); };
   const draw = (c: MusicChange = 'list') => {
     if (c === 'time') { time(); return; } const t = M.current, s = p.s;
-    if (shown !== (t?.id ?? '-')) { shown = t?.id ?? '-'; art.src = t ? cover(t) : listCover('all', []); } text(title, t?.title ?? 'Nothing playing'); text(artist, M.state === 'ended' ? 'The playlist is finished' : t?.artist ?? 'Pick a playlist or a song');
+    if (shown !== (t?.id ?? '-')) { shown = t?.id ?? '-'; art.src = t ? cover(t) : listCover('all', []); } text(title, t?.title ?? 'Nothing playing'); artist.classList.toggle('mp-an', !!open && !!t && M.state !== 'ended'); text(artist, M.state === 'ended' ? 'The playlist is finished' : t?.artist ?? 'Pick a playlist or a song');
     const on = !!t && p.liked(t.id); like.classList.toggle('on', on); like.setAttribute('aria-pressed', String(on)); like.title = on ? 'Remove from Liked songs' : 'Add to Liked songs'; like.setAttribute('aria-label', like.title); like.disabled = !t;
     const q = M.playing; if (play.dataset.on !== String(q)) { play.dataset.on = String(q); fill(play, ic(q ? 'pause' : 'play')); play.title = `${q ? 'Pause' : 'Play'} (${K('pauseSong')})`; play.setAttribute('aria-label', q ? 'Pause' : 'Play'); }
     fill(shuffle, ic('shuffle'), h('span', null, s.shuffle ? 'Shuffle on' : 'Shuffle off')); shuffle.classList.toggle('on', s.shuffle); shuffle.setAttribute('aria-pressed', String(s.shuffle)); shuffle.title = 'Mixes the playlist. Your queue always keeps its order.';
@@ -78,27 +79,35 @@ const bars = () => h('span', { class: 'mp-eq' }, h('i'), h('i'), h('i'));
 
 /** Remembered while the game is open. */
 let seen = '';
+const ARTISTS = 'artists', who = (name: string) => 'artist:' + name;
 export function music(a: App): Screen {
-  const M = audio.music, p = M.player, ROW = 3.7, first = seen && p.info(seen) ? seen : p.info(p.s.from) ? p.s.from : 'all';
+  const M = audio.music, p = M.player, ROW = 3.7, inf = (id: string): ListInfo | null => (id === ARTISTS ? { id, name: 'Artists', kind: 'all' } : p.info(id)), first = seen && inf(seen) ? seen : p.info(p.s.from) ? p.s.from : 'all';
   let list = first, find = '', adding = false, naming = false, ids: string[] = [], menu: HTMLElement | null = null, menuFrom: HTMLElement | null = null, undo: (() => void) | null = null, toastT = 0;
-  const bar = deck(a, false), strip = h('div', { class: 'mp-strip', role: 'alert' }), toast = h('div', { class: 'mp-toast', role: 'status' }), hint = h('div', { class: 'mp-hint' });
-  const box = h('input', { type: 'text', class: 'mp-find', placeholder: 'Search all songs and artists', 'aria-label': 'Search all songs and artists', spellcheck: 'false', 'data-hover': 'no' }), wipe = b('mp-ib', 'Clear the search', () => { search(''); box.focus(); }, ic('close'));
+  let from: { list: string; find: string; y: number } | null = null; const bar = deck(a, false, (n) => toArtist(n)), strip = h('div', { class: 'mp-strip', role: 'alert' }), toast = h('div', { class: 'mp-toast', role: 'status' }), hint = h('div', { class: 'mp-hint' });
+  const box = h('input', { type: 'text', class: 'mp-find', placeholder: 'Search songs, artists and genres', 'aria-label': 'Search songs, artists and genres', spellcheck: 'false', 'data-hover': 'no' }), wipe = b('mp-ib', 'Clear the search', () => { search(''); box.focus(); }, ic('close'));
   const lists = h('div', { class: 'scroll' }), head = h('div', { class: 'mp-head', 'data-z': 'head' }), scroll = h('div', { class: 'scroll mp-scroll', 'data-z': 'songs' }), inner = h('div', { class: 'mp-inner' }), next = h('div', { class: 'scroll', 'data-z': 'next' }); scroll.append(inner);
   const make = b('mp-new', '', () => create(), [ic('plus'), 'New playlist'], { 'data-l': 'new' });
-  const el = h('div', { class: 'mp scrim' }, h('header', { 'data-z': 'top' }, b('mp-back', 'Back (Esc)', () => a.back(), ic('back')), h('h1', null, 'Music'), h('label', { class: 'mp-search' }, ic('find'), box, wipe), hint),
+  const el = h('div', { class: 'mp scrim' }, h('header', { 'data-z': 'top' }, b('mp-back', 'Back (Esc)', () => leave(), ic('back')), h('h1', null, 'Music'), h('label', { class: 'mp-search' }, ic('find'), box, wipe), hint),
     h('div', { class: 'mp-body' }, h('nav', { class: 'mp-lists tm-panel ink', 'aria-label': 'Playlists', 'data-z': 'lists' }, lists, make), h('main', { class: 'mp-songs tm-panel' }, head, scroll), h('aside', { class: 'mp-next tm-panel yellow', 'aria-label': 'Next up' }, h('div', { class: 'mp-tape' }), next)), strip, toast, h('div', { 'data-z': 'bar', class: 'mp-foot' }, bar.el));
   const say = (text: string, back: (() => void) | null = null, name = 'Undo') => { undo = name === 'Undo' ? back : null; fill(toast, h('span', null, text), back && b('mp-act2', '', () => { gone(); back(); }, name, { 'data-k': 'undo' })); toast.classList.add('on'); clearTimeout(toastT); toastT = window.setTimeout(hush, back ? 9000 : 3500); };
   const hush = () => { if (toast.matches(':hover') || toast.contains(document.activeElement)) { toastT = window.setTimeout(hush, 2000); return; } undo = null; toast.classList.remove('on'); }, gone = () => { undo = null; toast.classList.remove('on'); };
-  const listSongs = (id: string) => p.songs(id).map((x) => p.track(x)!), playingHere = () => p.s.from === list && !!M.current;
+  const listSongs = (id: string) => p.songs(id).map((x) => p.track(x)!), playingHere = () => p.s.from === list && !!M.current && p.begun;
 
   // ---------- left: playlists
   const TITLES: Partial<Record<ListKind, string>> = { own: 'My playlists', genre: 'Genres', mood: 'Moods' };
   function drawLists() {
-    const f = (document.activeElement as HTMLElement)?.dataset?.l, y = lists.scrollTop, out: Kid[] = []; let kind = '';
-    for (const l of p.lists()) { if (l.kind !== kind && TITLES[l.kind]) out.push(h('h3', null, TITLES[l.kind])); kind = l.kind; const s = listSongs(l.id), here = p.s.from === l.id && !!M.current; out.push(b('mp-li' + (l.id === list && !find ? ' on' : ''), '', () => open(l.id), [h('span', { class: 'mp-art' + (here ? ' here' : '') }, h('img', { src: listCover(l.id, s), alt: '' }), bars()), h('span', { class: 'grow' }, h('b', null, l.name), h('small', null, count(s.length)))], { 'data-l': l.id, 'aria-current': l.id === list ? 'page' : undefined })); }
+    const f = (document.activeElement as HTMLElement)?.dataset?.l, y = lists.scrollTop, out: Kid[] = [], moods: Kid[] = []; let kind = '';
+    const item = (l: { id: string; name: string }, s: Track[], small: string, here: boolean, on = l.id === list) => b('mp-li' + (on && !find ? ' on' : ''), '', () => open(l.id), [h('span', { class: 'mp-art' + (here ? ' here' : '') }, h('img', { src: listCover(l.id, s), alt: '' }), bars()), h('span', { class: 'grow' }, h('b', null, l.name), h('small', null, small))], { 'data-l': l.id, 'aria-current': on ? 'page' : undefined });
+    for (const l of p.lists()) { if (l.kind !== kind && TITLES[l.kind]) out.push(h('h3', null, TITLES[l.kind])); kind = l.kind; const here = p.s.from === l.id && !!M.current && p.begun;
+      if (l.kind === 'mood') { moods.push(b('mp-chip' + (l.id === list && !find ? ' on' : '') + (here ? ' here' : ''), '', () => open(l.id), l.name, { 'data-l': l.id, 'aria-current': l.id === list ? 'page' : undefined })); continue; }
+      const s = listSongs(l.id); out.push(item(l, s, count(s.length), here)); if (l.kind === 'liked') out.push(item({ id: ARTISTS, name: 'Artists' }, [], String(p.artists().length), p.s.from.startsWith('artist:') && !!M.current, list === ARTISTS || list.startsWith('artist:'))); }
+    if (moods.length) out.push(h('div', { class: 'mp-chips' }, moods));
     fill(lists, out); lists.scrollTop = y; if (f) (el.querySelector(`[data-l="${CSS.escape(f)}"]`) as HTMLElement)?.focus({ preventScroll: true });
   }
-  function open(id: string) { list = seen = id; adding = naming = false; closeMenu(); find = box.value = ''; wipe.style.visibility = 'hidden'; fresh(); (lists.querySelector('.on') as HTMLElement)?.scrollIntoView({ block: 'nearest' }); }
+  /** One step back: from an artist to where he was opened, otherwise out of the page. */
+  function leave() { const f = from; if (!f) { a.back(); return; } open(f.list); if (f.find) search(f.find); scroll.scrollTop = f.y; view(); if (!focusTop()) focusHead(); }
+  const toArtist = (name: string) => { open(who(name)); focusHead(); };
+  function open(id: string) { if (!id.startsWith('artist:')) from = null; else if (!list.startsWith('artist:')) from = { list, find, y: scroll.scrollTop }; else if (from && find) from = { list: from.list, find, y: scroll.scrollTop }; list = seen = id; adding = naming = false; closeMenu(); find = box.value = ''; wipe.style.visibility = 'hidden'; fresh(); (lists.querySelector('.on') as HTMLElement)?.scrollIntoView({ block: 'nearest' }); }
   function create(song?: string) {
     const l = p.create(song ? [song] : []); if (!l) { say('That is the most playlists there can be. Delete one first.'); return; } M.changed();
     if (song) { say(`Added to ${l.name}.`, () => open(l.id), 'Open it'); return; } open(l.id); adding = naming = true; fresh(); const i = head.querySelector('input'); i?.focus(); i?.select();
@@ -107,13 +116,15 @@ export function music(a: App): Screen {
 
   // ---------- middle: songs
   function drawHead() {
-    if (find) { fill(head, h('div', { class: 'mp-ht' }, h('h2', null, ids.length ? `${count(ids.length)} found` : 'Nothing found'), h('small', null, ids.length ? `for “${find}”` : `No song or artist matches “${find}”. Try fewer letters.`)), adding && b('mp-big', '', done, 'Done')); return; }
+    if (find) { const hits = adding ? [] : p.searchLists(find).slice(0, 6); fill(head, h('div', { class: 'mp-ht' }, h('h2', null, ids.length ? `${count(ids.length)} found` : 'Nothing found'), h('small', null, ids.length ? `for “${find}”` : `No song, artist or genre matches “${find}”. Try fewer letters.`), hits.length > 0 && h('div', { class: 'mp-hits' }, hits.map((x) => b('mp-hit', '', () => { open(x.id); focusHead(); }, [h('img', { src: listCover(x.id, listSongs(x.id)), alt: '' }), h('span', null, x.name)], { title: `Open ${x.name}` })))), adding && b('mp-big', '', done, 'Done')); return; }
+    if (list === ARTISTS && !adding) { fill(head, h('img', { src: listCover(ARTISTS, []), alt: '' }), h('div', { class: 'mp-ht' }, h('h2', null, 'Artists'), h('small', null, `${p.artists().length} from A to Z. Pick one to see all of the songs.`))); return; }
     const l = p.info(list)!, s = listSongs(list), sec = s.reduce((n, t) => n + (t.seconds ?? 0), 0), own = l.kind === 'own', here = playingHere() && M.playing, key = (document.activeElement as HTMLElement)?.dataset?.h;
     const name = naming ? h('input', { type: 'text', class: 'mp-name', value: l.name, maxlength: 40, 'aria-label': 'Name of the playlist', spellcheck: 'false', 'data-hover': 'no', onblur: () => rename(true) }) : h('h2', null, l.name);
     fill(head, h('img', { src: listCover(list, s), alt: '' }), h('div', { class: 'mp-ht' }, h('div', { class: 'mp-hn' }, name, own && !adding && !naming && [b('mp-lnk', '', () => { naming = true; drawHead(); const i = head.querySelector('input')!; i.focus(); i.select(); }, 'Rename', { 'data-h': 'name' }), b('mp-lnk', '', () => remove(list), 'Delete', { 'data-h': 'del' })]), h('small', null, naming ? 'Type a name and press Enter' : adding ? `${count(s.length)} so far. Press Add on the songs you want.` : `${count(s.length)}${sec > 0 && s.every((t) => t.seconds) ? `, ${total(sec)}` : ''}`),
-      h('div', { class: 'mp-hb' }, adding ? b('mp-big', '', done, 'Done', { 'data-h': 'done' }) : [s.length > 0 && b('mp-big', '', () => { if (here) M.pause(); else if (playingHere() && M.state !== 'ended') M.play(); else playList({ shuffle: false }); }, [ic(here ? 'pause' : 'play'), here ? 'Pause' : 'Play'], { 'data-h': 'play' }), s.length > 0 && b('mp-big two', '', () => playList({ shuffle: true }), [ic('shuffle'), 'Shuffle play'], { 'data-h': 'shuffle' }), own && b(s.length ? 'mp-lnk' : 'mp-big', '', () => { adding = true; fresh(); box.focus(); }, [ic('plus'), 'Add songs'], { 'data-h': 'add' })])));
+      h('div', { class: 'mp-hb' }, adding ? b('mp-big', '', done, 'Done', { 'data-h': 'done' }) : [s.length > 0 && b('mp-big', '', () => { if (here) M.pause(); else if (playingHere() && M.state !== 'ended') M.play(); else playList({ shuffle: false }); }, [ic(here ? 'pause' : 'play'), here ? 'Pause' : 'Play'], { 'data-h': 'play' }), s.length > 0 && b('mp-big two', '', () => playList({ shuffle: true }), [ic('shuffle'), 'Shuffle play'], { 'data-h': 'shuffle' }), s.length > 0 && !!M.current && M.state !== 'ended' && p.s.from !== list && b('mp-lnk', '', playNext, [ic('next'), 'Play next'], { 'data-h': 'next', title: 'Starts when this song and your queue are done' }), own && b(s.length ? 'mp-lnk' : 'mp-big', '', () => { adding = true; fresh(); box.focus(); }, [ic('plus'), 'Add songs'], { 'data-h': 'add' })])));
     if (key) (head.querySelector(`[data-h="${key}"]`) as HTMLElement)?.focus({ preventScroll: true });
   }
+  function playNext() { const n = p.info(list)!.name; if (!p.startNext(list)) { playList({}); return; } M.changed(); focusHead(); say(`${n} comes after this song${p.s.queue.length ? ' and your queue' : ''}.`); }
   const done = () => { adding = false; search(''); focusHead(); };
   function rename(keep: boolean) { if (!naming) return; naming = false; const i = head.querySelector('input'); if (keep && i) p.rename(list, i.value); M.changed(); }
   function playList(o: { song?: string; shuffle?: boolean }) { if (!M.playList(list, o)) say(a.v.lang === 'clean' ? 'Language is set to Clean, so songs with swearing are skipped. Change it in Settings under Sound.' : 'These songs do not load right now. Check your internet connection.'); }
@@ -121,16 +132,22 @@ export function music(a: App): Screen {
   function pressSong(id: string) { if (id === p.s.now?.id) { M.toggle(); return; } if (!find && !adding) { playList({ song: id }); return; } const t = p.track(id)!, from = !adding && p.songs(list).includes(id) ? list : 'genre:' + t.genre; if (!M.playList(from, { song: id })) sayClean(t.title); }
   const sayClean = (title: string) => say(`“${title}” is skipped, because clean language is on. Change it in Settings under Audio.`), barred = (id: string) => { const t = p.track(id)!; if (!p.clean || !t.explicit) return false; sayClean(t.title); return true; };
   const queue = (id: string, by: HTMLElement) => { if (barred(id)) return; const n = p.s.queue.length; p.add(id); M.changed(); if (p.s.queue.length === n) { say('The queue is full.'); return; } flash(n); by.classList.add('on'); fill(by, ic('check'), 'Queued'); clearTimeout(Number(by.dataset.t)); by.dataset.t = String(setTimeout(() => { by.classList.remove('on'); fill(by, ic('plus'), 'Queue'); }, 1100)); };
-  const rows = new Map<number, HTMLElement>(); let H = 40; const pad = 6;
+  const rows = new Map<number, HTMLElement>(); let H = 40; const pad = 6, people = () => list === ARTISTS && !find && !adding;
+  function person(i: number): HTMLElement {
+    const x = p.artists()[i], id = who(x.name), g = [...new Set(x.songs.map((s) => p.track(s)!.genre))].map((q) => p.info('genre:' + q)?.name ?? q).join(', ');
+    return h('div', { class: 'mp-row', 'data-row': i, style: `transform:translateY(${i * H}px)` }, b('mp-main', '', () => toArtist(x.name), [h('span', { class: 'mp-art' }, h('img', { src: listCover(id, listSongs(id)), alt: '' }), bars()), h('span', { class: 'mp-names' }, h('b', null, x.name), h('span', null, `${count(x.songs.length)}, ${g}`))], { 'data-c': 'play', 'aria-label': `Open ${x.name}` }),
+      b('mp-add mp-act', `Play ${x.name}`, () => { if (!M.playList(id)) say('These songs are skipped, because clean language is on. Change it in Settings under Audio.'); }, [ic('play'), 'Play'], { 'data-c': 'go' }));
+  }
   function song(i: number): HTMLElement {
     const id = ids[i], t = p.track(id)!, own = !!p.own(list) && !find && !adding, name = `${t.title} by ${t.artist}`;
     return h('div', { class: 'mp-row' + (own ? ' own' : ''), 'data-row': i, style: `transform:translateY(${i * H}px)`, oncontextmenu: (e: Event) => { e.preventDefault(); openMenu(id, i, (e.currentTarget as HTMLElement).querySelector('[data-c=more]')!); } }, own && h('span', { class: 'mp-grip', title: 'Drag to change the order' }, ic('grip')),
-      b('mp-main', '', () => pressSong(id), [h('span', { class: 'mp-art' }, h('img', { src: cover(t), alt: '' }), ic('play'), bars()), h('span', { class: 'mp-names' }, h('b', null, t.title, t.explicit && h('em', { title: 'Has swearing' }, 'E')), h('span', null, t.artist))], { 'data-c': 'play', 'aria-label': `Play ${name}`, title: undefined }),
+      b('mp-main', '', (e) => { if (!adding && (e.target as HTMLElement).closest('.mp-an')) toArtist(t.artist); else pressSong(id); }, [h('span', { class: 'mp-art' }, h('img', { src: cover(t), alt: '' }), ic('play'), bars()), h('span', { class: 'mp-names' }, h('b', null, t.title, t.explicit && h('em', { title: 'Has swearing' }, 'E')), h('span', null, h('i', { class: list === who(t.artist) || adding ? undefined : 'mp-an', title: list === who(t.artist) || adding ? undefined : `All songs by ${t.artist}` }, t.artist)))], { 'data-c': 'play', 'aria-label': `Play ${name}`, title: undefined }),
       b('mp-ib mp-heart mp-act', '', () => { p.like(id); M.changed(); }, ic('heart'), { 'data-c': 'like' }), h('span', { class: 'mp-len' }, t.seconds ? mmss(t.seconds) : ''),
       adding ? b('mp-add mp-act', '', () => { const l = p.own(list)!; p.setSongs(list, l.songs.includes(id) ? l.songs.filter((x) => x !== id) : [...l.songs, id]); M.changed(); }, null, { 'data-c': 'add' }) : [b('mp-add mp-act', `Add ${name} to the queue`, (e) => queue(id, e.currentTarget as HTMLElement), [ic('plus'), 'Queue'], { 'data-c': 'queue', title: 'Add to queue' }), b('mp-ib mp-act', `More for ${name}`, (e) => openMenu(id, i, e.currentTarget as HTMLElement), ic('dots'), { 'data-c': 'more', title: 'Play next, add to a playlist' })]);
   }
   /** Brings a row that is already there up to date. */
   function mark(e: HTMLElement, i: number) {
+    if (people()) { e.classList.toggle('now', p.s.from === who(ids[i]) && !!M.current); return; }
     const id = ids[i], t = p.track(id)!, now = p.s.now?.id === id, q = (c: string) => e.querySelector(`[data-c=${c}]`) as HTMLElement | null, on = p.liked(id), like = q('like')!; e.classList.toggle('now', now); e.classList.toggle('live', now && M.playing); e.classList.toggle('skip', p.clean && !!t.explicit);
     like.classList.toggle('on', on); like.setAttribute('aria-pressed', String(on)); like.title = on ? 'Remove from Liked songs' : 'Add to Liked songs'; like.setAttribute('aria-label', `${like.title}: ${t.title}`);
     const add = q('add'); if (add) { const has = !!p.own(list)?.songs.includes(id); if (add.dataset.on !== String(has)) { add.dataset.on = String(has); add.classList.toggle('on', has); fill(add, ic(has ? 'check' : 'plus'), has ? 'Added' : 'Add'); add.setAttribute('aria-label', has ? `Take ${t.title} out again` : `Add ${t.title}`); } }
@@ -138,11 +155,11 @@ export function music(a: App): Screen {
   function view() {
     const y = scroll.scrollTop, from = Math.max(0, Math.floor(y / H) - pad), to = Math.min(ids.length, Math.ceil((y + scroll.clientHeight) / H) + pad);
     for (const [i, e] of rows) if ((i < from || i >= to) && !e.contains(document.activeElement)) { e.remove(); rows.delete(i); }
-    for (let i = from; i < to; i++) if (!rows.has(i)) { const e = song(i); rows.set(i, e); mark(e, i); inner.append(e); }
+    for (let i = from; i < to; i++) if (!rows.has(i)) { const e = people() ? person(i) : song(i); rows.set(i, e); mark(e, i); inner.append(e); }
   }
   let kind = '';
   function drawSongs(top = false) {
-    const all = find ? p.search(find) : adding ? p.songs('all') : p.songs(list), k = `${list}|${adding}|${!!find}`, same = k === kind && all.length === ids.length && all.every((x, i) => x === ids[i]); H = Math.round(ROW * rem());
+    const all = find ? p.search(find) : adding ? p.songs('all') : list === ARTISTS ? p.artists().map((x) => x.name) : p.songs(list), k = `${list}|${adding}|${!!find}`, same = k === kind && all.length === ids.length && all.every((x, i) => x === ids[i]); H = Math.round(ROW * rem());
     if (same && !top) { for (const [i, e] of rows) mark(e, i); return; } const at = cell(); kind = k; ids = all; for (const e of rows.values()) e.remove(); rows.clear(); inner.style.height = `${ids.length * H}px`; inner.style.setProperty('--h', `${H}px`); if (top) scroll.scrollTop = 0;
     const none = !ids.length && !find && (list === 'liked' ? 'Press the heart on any song and it shows up here.' : 'This playlist is empty. Press Add songs to fill it.'); scroll.classList.toggle('none', !!none); scroll.dataset.none = none || ''; view(); if (at && ids.length) focusSong(Math.min(at[0], ids.length - 1), at[1]);
   }
@@ -156,7 +173,7 @@ export function music(a: App): Screen {
   // ---------- the small menu of a song
   function openMenu(id: string, i: number, by: HTMLElement) {
     if (menu) { const same = menuFrom === by; closeMenu(); if (same) return; } const own = p.own(list) && !find ? p.own(list)! : null, it = (t: Kid, f: () => void) => b('', '', () => { closeMenu(true); f(); }, t);
-    menu = h('div', { class: 'mp-menu', role: 'menu' }, it('Play next', () => { if (barred(id)) return; p.addNext(id); M.changed(); flash(0); say(`“${p.track(id)!.title}” plays next.`); }), own && [it('Move up', () => focusSong(moveSong(i, i - 1), 'more')), it('Move down', () => focusSong(moveSong(i, i + 1), 'more')), it(`Remove from ${own.name}`, () => takeOut(id))], h('h3', null, 'Add to playlist'), h('div', { class: 'mp-ml' }, p.s.lists.filter((l) => l !== own).map((l) => it([l.name, l.songs.includes(id) && h('small', null, 'Already in it')], () => { if (l.songs.includes(id)) { say(`It is already in ${l.name}.`); return; } const was = l.songs.slice(); p.setSongs(l.id, [...was, id]); M.changed(); say(`Added to ${l.name}.`, () => { p.setSongs(l.id, was); M.changed(); }); })), it([ic('plus'), 'New playlist'], () => create(id))));
+    menu = h('div', { class: 'mp-menu', role: 'menu' }, it('Play next', () => { if (barred(id)) return; p.addNext(id); M.changed(); flash(0); say(`“${p.track(id)!.title}” plays next.`); }), list !== who(p.track(id)!.artist) && it(`All songs by ${p.track(id)!.artist}`, () => toArtist(p.track(id)!.artist)), own && [it('Move up', () => focusSong(moveSong(i, i - 1), 'more')), it('Move down', () => focusSong(moveSong(i, i + 1), 'more')), it(`Remove from ${own.name}`, () => takeOut(id))], h('h3', null, 'Add to playlist'), h('div', { class: 'mp-ml' }, p.s.lists.filter((l) => l !== own).map((l) => it([l.name, l.songs.includes(id) && h('small', null, 'Already in it')], () => { if (l.songs.includes(id)) { say(`It is already in ${l.name}.`); return; } const was = l.songs.slice(); p.setSongs(l.id, [...was, id]); M.changed(); say(`Added to ${l.name}.`, () => { p.setSongs(l.id, was); M.changed(); }); })), it([ic('plus'), 'New playlist'], () => create(id))));
     menuFrom = by; by.classList.add('open'); el.append(menu); const r = by.getBoundingClientRect(), m = menu.getBoundingClientRect(); menu.style.left = `${Math.max(8, r.right - m.width)}px`; menu.style.top = `${r.bottom + m.height + 8 > innerHeight ? Math.max(8, r.top - m.height - 4) : r.bottom + 4}px`; (menu.querySelector('button') as HTMLElement).focus({ preventScroll: true });
   }
   function closeMenu(back = false) { if (!menu) return; menu.remove(); menu = null; menuFrom?.classList.remove('open'); if (back && menuFrom?.isConnected) menuFrom.focus({ preventScroll: true }); menuFrom = null; }
@@ -215,12 +232,12 @@ export function music(a: App): Screen {
       const name = f.classList.contains('mp-name');
       if (e.code === 'Escape') { if (name) { rename(false); focusHead(); return true; } if (f === box && box.value) { search(''); return true; } if (f === bar.num) { bar.num.value = String(bar.level()); bar.play.focus(); return true; } return false; }
       if (e.code === 'Enter') { if (name) { rename(true); if (adding) put(box); else focusHead(); return true; } if (f === box) { focusSong(0); return true; } return false; }
-      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { if (f === bar.num) { bar.setLevel(bar.level() + (e.code === 'ArrowUp' ? 1 : -1)); bar.num.value = String(bar.level()); return true; } if (f === box && e.code === 'ArrowDown') return focusSong(0) || focusHead(); return true; }
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { if (f === bar.num) { bar.setLevel(bar.level() + (e.code === 'ArrowUp' ? 1 : -1)); bar.num.value = String(bar.level()); return true; } if (f === box && e.code === 'ArrowDown') return (!!head.querySelector('.mp-hit') && focusHead()) || focusSong(0) || focusHead(); return true; }
       return 'pass';
     }
     if (e.key === '/') { box.focus(); box.select(); return true; }
     if (e.code === 'Delete' || e.code === 'Backspace') { if (z === 'next' && Number(f.dataset.n) < p.s.queue.length) { dropQ(Number(f.dataset.n)); return true; } if (at && p.own(list) && !find && !adding) { takeOut(ids[at[0]]); return true; } return e.code === 'Delete' || !!at; }
-    if (e.code === 'Escape' && (find || adding)) { if (find) search(''); else done(); return true; }
+    if (e.code === 'Escape' && (find || adding)) { if (find) search(''); else done(); return true; } if (e.code === 'Escape' && from) { leave(); return true; }
     const code = ({ KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' } as Record<string, string>)[e.code] ?? e.code;
     if (code.startsWith('Arrow')) { if (f?.dataset.adjust && (code === 'ArrowLeft' || code === 'ArrowRight')) return false; arrows(code.slice(5), e.shiftKey); return true; }
     if (e.code === 'PageDown' || e.code === 'PageUp') { const n = Math.max(1, Math.floor(scroll.clientHeight / H) - 1); if (at) focusSong(Math.max(0, Math.min(ids.length - 1, at[0] + (e.code === 'PageDown' ? n : -n))), at[1]); return true; }
@@ -230,7 +247,7 @@ export function music(a: App): Screen {
   const undoKey = (e: KeyboardEvent) => { if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey) && undo && act()?.tagName !== 'INPUT') { e.preventDefault(); const f = undo; gone(); f(); } };
 
   // ---------- keeping the page true
-  const update = (c: MusicChange) => { bar.draw(c); if (c === 'time') return; if (!p.info(list)) { list = 'all'; adding = naming = false; } const t = trouble(); fill(strip, t); strip.classList.toggle('on', !!t); el.classList.toggle('stuck', !!t); if (c === 'list') { drawLists(); drawSongs(); } else for (const [i, e] of rows) mark(e, i); if (!naming) drawHead(); drawNext(); el.classList.toggle('live', M.playing); };
+  const update = (c: MusicChange) => { bar.draw(c); if (c === 'time') return; if (!inf(list)) { list = 'all'; from = null; adding = naming = false; } const t = trouble(); fill(strip, t); strip.classList.toggle('on', !!t); el.classList.toggle('stuck', !!t); if (c === 'list') { drawLists(); drawSongs(); } else for (const [i, e] of rows) mark(e, i); if (!naming) drawHead(); drawNext(); el.classList.toggle('live', M.playing); };
   const size = new ResizeObserver(() => { const h1 = Math.round(ROW * rem()); if (h1 !== H) { kind = ''; const l = ids; ids = []; void l; drawSongs(); } view(); }); size.observe(scroll);
   dropPopup(); const off = M.listen(update); window.addEventListener('keydown', undoKey); M.listenTo(true); fresh(); update('list'); if (!M.tracks.length && M.state !== 'empty') void M.load();
   return { el, name: 'music', first: lists.querySelector('.on') as HTMLElement, back: () => a.back(), key, closed: () => { off(); size.disconnect(); clearTimeout(toastT); window.removeEventListener('keydown', undoKey); M.listenTo(false); } };

@@ -1,3 +1,4 @@
+import { BOATS, RIDES } from '../src/data/gear.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NEUTRAL } from '../src/data/look.ts';
@@ -47,4 +48,8 @@ test('whoever still rode a ready-made rider makes their own, and loses nothing e
 test('version 2 saves: Roxy becomes Randy, and the clean-language switch becomes a level', () => {
   const old = (clean?: boolean) => { const s: any = { ...newSave(), v: 2, drivers: ['earl', 'roxy'] }; s.pick = { ...s.pick, driver: 'roxy' }; s.settings = { units: 'mph', ...(clean === undefined ? {} : { clean }) }; return repair(migrate(s)); };
   const a = old(true), b = old(false), c = old(); assert.deepEqual(a.drivers, ['earl', 'randy']); assert.equal(a.pick.driver, 'randy'); assert.deepEqual(a.settings, { units: 'mph', lang: 'clean' }); assert.deepEqual(b.settings, { units: 'mph' }); assert.deepEqual(c.settings, { units: 'mph' });
+});
+test('version 4: saved money still buys what it bought, whatever was owned', () => {
+  const old = { slalom: 350, trickskis: 1500, kneeboard: 2400, piano: 24500, bowrider: 3000, hydroplane: 24000 } as Record<string, number>, all = [...RIDES, ...BOATS];
+  for (const bucks of [0, 200, 900, 2600, 7000, 25000, 90000]) for (const owned of [['woodskis'], ['woodskis', 'slalom', 'trickskis', 'kneeboard']]) { const s: any = newSave(); s.v = 3; s.bucks = bucks; s.rides = owned; const n = repair(migrate(s)); assert.ok(n.bucks >= bucks); for (const id in old) if (!owned.includes(id) && old[id] <= bucks) assert.ok(n.bucks >= all.find((x) => x.id === id)!.price, `${id} with ${bucks}`); }
 });

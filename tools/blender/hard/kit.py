@@ -7,7 +7,8 @@ from mathutils import Vector as V, Matrix, noise
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
-SURF = ['gel', 'tint', 'flake', 'chrome', 'steel', 'plast', 'rubber', 'vinyl', 'wood', 'deck', 'carbon', 'glass', 'lens', 'rust', 'fabric', 'graphic', 'skin']
+SURF = ['gel', 'tint', 'flake', 'chrome', 'steel', 'plast', 'rubber', 'vinyl', 'wood', 'deck', 'carbon', 'glass', 'lens', 'rust', 'fabric', 'graphic', 'skin',
+        'hull', 'hullt', 'hullf', 'hullr', 'ink', 'inkt']  # outer skin of a boat that a paint scheme covers (white, tinted, flake, rust), and lettering on it
 pi, tau = math.pi, math.tau
 DECAL = .5  # colour alpha of paint and pads laid on another surface; the game lifts these a little more with distance
 sin, cos = math.sin, math.cos
@@ -77,7 +78,7 @@ def circle(r, n=24, ry=None): return [(r * cos(tau * i / n), (ry or r) * sin(tau
 # ---------- parts
 class P:
     def __init__(s, bm=None, mat='plast', col='#777777', ang=34):
-        s.bm = bm or bmesh.new(); s.ang = ang
+        s.bm = bm or bmesh.new(); s.ang = ang; s.skin = None  # 'hull': a boat's paint scheme covers it, 'ink': lettering
         s.uv = s.bm.loops.layers.uv.verify(); s.cl = s.bm.loops.layers.float_color.get('c') or s.bm.loops.layers.float_color.new('c')
         if bm is not None: s.paint(mat, col)
     def paint(s, mat=None, col=None, where=None):
@@ -103,7 +104,7 @@ class P:
     def rot(s, x=0, y=0, z=0):
         return s.xf(Matrix.Rotation(math.radians(z), 4, 'Z') @ Matrix.Rotation(math.radians(y), 4, 'Y') @ Matrix.Rotation(math.radians(x), 4, 'X'))
     def scale(s, x, y=None, z=None): return s.xf(Matrix.Diagonal((x, x if y is None else y, x if z is None else z, 1)))
-    def copy(s): q = P(); q.bm.free(); q.bm = s.bm.copy(); q.uv = q.bm.loops.layers.uv.verify(); q.cl = q.bm.loops.layers.float_color.get('c'); q.ang = s.ang; return q
+    def copy(s): q = P(); q.bm.free(); q.bm = s.bm.copy(); q.uv = q.bm.loops.layers.uv.verify(); q.cl = q.bm.loops.layers.float_color.get('c'); q.ang = s.ang; q.skin = s.skin; return q
     def mirrored(s): return s.copy().xf(Matrix.Diagonal((-1, 1, 1, 1)))
     def add(s, *o):
         for q in flat(o): merge_into(s.bm, q)
@@ -316,7 +317,7 @@ def text(s, size, d=.004, mat='gel', col='#111111', font=None, sub=0, shear=0, s
     c = bpy.data.curves.new('t', 'FONT'); c.body = s; c.size = size; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.resolution_u = 3; c.extrude = d / 2; c.shear = shear; c.space_character = space
     c.font = bpy.data.fonts.load(font or os.path.join(ROOT, 'public/fonts/barlow-800.woff2'), check_existing=True)  # OFL, see CREDITS.md
     o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bm = bmesh.new(); bm.from_mesh(me); bpy.data.objects.remove(o)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p = P(bm, mat, col, 30).boxuv(0)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p = P(bm, mat, col, 30).boxuv(0); p.skin = 'ink'
     return p
 def slice_(p, step, axis=0):
     lo, hi = p.bb(); x = lo[axis] + step
@@ -326,6 +327,7 @@ def slice_(p, step, axis=0):
     return p
 def decal(shape, target, at, side='x', off=.003, flip=False, step=.12, skirt=False):
     """Lay a flat xy shape (text, stripe) onto a surface. side 'x': on the starboard side, shape x -> forward (or aft when flip), y -> up. side 'z': on top, x -> right, y -> forward."""
+    shape.skin = (shape.skin or 'hull') if target.skin == 'hull' else None
     slice_(shape, step, 0); slice_(shape, step, 1); bvh = BVHTree.FromBMesh(target.bm); bad = []; off = max(off, .003)
     lo = min(v.co.z for v in shape.bm.verts)
     bmesh.ops.delete(shape.bm, geom=[f for f in shape.bm.faces if f.calc_center_median().z < (lo + max(v.co.z for v in shape.bm.verts)) / 2 - 1e-7], context='FACES') if max(v.co.z for v in shape.bm.verts) - lo > 1e-6 else None
@@ -444,7 +446,7 @@ def hull(lines, spans, n=34, transom=('gel', '#eeeeee')):
         prof = [r[0] for r in rows]; poly = prof + [V((-p.x, p.y, p.z)) for p in reversed(prof) if p.x > 1e-4]; g = P(ang=22); f = g.bm.faces.new([g.bm.verts.new(p) for p in poly]); f.normal_update()
         if f.normal.y > 0: f.normal_flip()
         bmesh.ops.triangulate(g.bm, faces=g.bm.faces); g.paint(*transom).boxuv(0); out.add(g)
-    return out, L
+    out.skin = 'hull'; return out, L
 def rings(rs, paints=None, to='up', mat='gel', col='#eeeeee', cap=None, ang=30, c=None): return grid_rows(rs, True, False, mat, col, paints, to, ang, c, capb=cap or False)
 def floor(half, k=8, camber=0, mat='gel', col='#eeeeee', to='up'):
     """Fills the area between a starboard half line and its mirror."""
@@ -466,12 +468,21 @@ class Model:
         if pivot is not None: s.piv[node] = V(pivot)
         if tilt is not None: s.tilt[node] = tilt  # degrees about x: the node's own z is then the part's axle
         return s
+    def skin_big(s, area, node='base', only=('gel', 'tint')):
+        """Marks every large painted part as outer skin, for boats that are more than one hull."""
+        for p in s.nodes[node]:
+            if not p.skin and sum(f.calc_area() for f in p.bm.faces if SURF[f.material_index] in only) > area: p.skin = 'hull'
     def empty(s, name, at, yaw=0, pitch=0, extras=None): s.empties.append((name, V(at), yaw, pitch, extras or {})); return s
     def export(s, path, ao_dist=.55, rays=28, seed=1):
         rnd = random.Random(seed); obs = {}
         for name, parts in s.nodes.items():
             bm = bmesh.new(); P(bm)
-            for p in parts: merge_into(bm, p)
+            for p in parts:
+                if p.skin:
+                    to = {'gel': 'hull', 'tint': 'hullt', 'flake': 'hullf', 'rust': 'hullr'} if p.skin == 'hull' else {'gel': 'ink', 'tint': 'inkt'}
+                    if p.skin == 'hull' and getattr(s, 'skin_only', None): to = {k: v for k, v in to.items() if k in s.skin_only}
+                    for f in p.bm.faces: f.material_index = SURF.index(to.get(SURF[f.material_index], SURF[f.material_index]))
+                merge_into(bm, p)
             bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY'); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
             for x in SURF: me.materials.append(bpy.data.materials.get(x) or bpy.data.materials.new(x))
             o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); w = o.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60; w.mode = 'FACE_AREA_WITH_ANGLE'; obs[name] = o

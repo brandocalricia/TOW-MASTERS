@@ -2,7 +2,7 @@
 import type { RiderLook, SlotId } from '../../data/look.ts';
 import { visibleOutfit } from '../../data/outfits.ts';
 import { loadBase } from './body.ts';
-import { shellsFor } from './garments.ts';
+import { shellsFor } from './cloth.ts';
 import { setRoot } from './load.ts';
 import { paint, restMaps } from './paint.ts';
 let queue: Promise<unknown> = Promise.resolve();
