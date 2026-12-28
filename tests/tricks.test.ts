@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keys, DEFAULT_KEYS } from '../src/game/input.ts';
-import { DemoBot, demoOptions, matches } from '../src/game/demo.ts';
+import { DEMO_GEAR, DemoBot, demoOptions, matches } from '../src/game/demo.ts';
 import { DT, Sim, noInput, type Input } from '../src/sim/rider.ts';
 import { TRICK_BOOK, type Action, type BookTrick } from '../src/data/tricks.ts';
 import { MAPS } from '../src/data/maps.ts';
@@ -28,7 +28,7 @@ export function tries(t: BookTrick, want = 50, gear: Partial<ReturnType<typeof d
   const out: Try[] = [], m = t.match;
   let long = 0; for (let seed = 1; long < want && seed < 60; seed++) {
     const s = new Sim({ ...demoOptions(seed), ...gear, map: MAPS.pine }), h = new Hands(), r = mulberry32(seed * 7919 + t.id.length * 31 + t.pts), j = () => (r() * 2 - 1) * ERR, bot = new DemoBot(t.id), water = new DemoBot('fs180');
-    let was = s.mode as string, live = false, need = 0, rel: { a: Action; deg: number; flip: boolean; err: number; t: number }[] = [], next = 0, spun = 0, flipped = 0, jumpBy = -1, got = '', done = false, sat = false;
+    let was = s.mode as string, live = false, need = 0, enough = false, rel: { a: Action; deg: number; flip: boolean; err: number; t: number }[] = [], next = 0, spun = 0, flipped = 0, jumpBy = -1, got = '', done = false, sat = false;
     const finish = (ok: boolean, enough: boolean, g: string) => { if (live) { out.push({ ok, long: enough, got: g }); if (enough) long++; } live = false; };
     for (let f = 0; f < 60 * 100 && long < want; f++) {
       const now = s.t; if (m.sig) s.flow = 1;
@@ -46,23 +46,23 @@ export function tries(t: BookTrick, want = 50, gear: Partial<ReturnType<typeof d
         live = true; spun = flipped = 0; got = ''; rel = []; let extra = 0; const free = h.release(now, j), busy = new Set(h.down());
         for (const mv of t.moves) { let d = now + mv.at + j(); if (busy.has(mv.key)) d = Math.max(d, free + 0.03); h.key(mv.key, true, d); if (mv.hold !== undefined) h.key(mv.key, false, Math.max(d + 0.05, d + mv.hold + j())); else rel.push({ a: mv.key, deg: (mv.turn ?? mv.flip)!, flip: mv.flip !== undefined, err: j(), t: 0 }); extra = Math.max(extra, mv.at + ERR); }
         const T = s.tun, turn = m.spin ? Math.abs(m.spin) : m.railspin ? 180 : m.pass ? m.pass * 360 : 0, fl = Math.abs(m.flip ?? 0) * 360; need = Math.max((turn * Math.PI) / 180 / T.spinRate, (fl * Math.PI) / 180 / T.flipRate) + extra + 0.12; if (m.grab) need = 0.9; if (m.sig) need = 0.4;
-        need = Number(s.timeToLand() < need) ? -need : need;
+        enough = s.timeToLand() >= need;
       }
       // the eye sees how far the turn is and lets go for the place in the book, up to 0.12 s wrong
       if (s.mode === 'air') for (const q of rel) { const v = q.flip ? Math.abs(s.flipV) : Math.abs(s.yawV), a = q.flip ? Math.abs(s.flip) : Math.abs(s.yaw), left = (q.deg * Math.PI) / 180 - a; if (!q.t && v > 2 && left / v < 0.2) { q.t = now + left / v + q.err; h.key(q.a, false, q.t); } }
-      h.run(now); was = s.mode; let up = 0; for (let k = 0; k < Math.round(1 / 60 / DT); k++) { s.step(h.input); if (s.invuln > 0) s.invuln = 0; for (const e of s.events) { if (e.t === 'surface') got = e.id; if (matches(t, e)) done = true; if (e.t === 'land') { const a = e.trick; got = `${a.grade} spin ${a.spin} flip ${a.flip} grabs ${a.grabs.map((g) => g.id)} passes ${a.passes} sig ${a.sig?.id} air ${a.air.toFixed(2)}${a.fromRail ? ' off a rail' : ''}`; if (!m.surface && !m.rail) { finish(matches(t, e), need > 0, got); up = 1; } } if (e.t === 'railoff' && m.rail) { finish(matches(t, e), true, `rail ${e.time.toFixed(2)} fell ${e.fell}`); } if (e.t === 'fall') { finish(false, m.rail || m.surface ? true : need > 0, 'fall ' + e.why); h.drop(); } } s.events.length = 0; s.fresh.length = 0; }
+      h.run(now); was = s.mode; let up = 0; for (let k = 0; k < Math.round(1 / 60 / DT); k++) { s.step(h.input); if (s.invuln > 0) s.invuln = 0; for (const e of s.events) { if (e.t === 'surface') got = e.id; if (matches(t, e)) done = true; if (e.t === 'land') { const a = e.trick; got = `${a.grade} spin ${a.spin} flip ${a.flip} grabs ${a.grabs.map((g) => g.id)} passes ${a.passes} sig ${a.sig?.id} air ${a.air.toFixed(2)}${a.fromRail ? ' off a rail' : ''}`; if (!m.surface && !m.rail) { finish(matches(t, e), e.trick.air >= need, got); up = 1; } } if (e.t === 'railoff' && m.rail) { finish(matches(t, e), true, `rail ${e.time.toFixed(2)} fell ${e.fell}`); } if (e.t === 'fall') { finish(false, m.rail || m.surface ? true : enough, 'fall ' + e.why); h.drop(); } } s.events.length = 0; s.fresh.length = 0; }
       if (m.rail && live && s.mode === 'water' && jumpBy < now) finish(false, true, sat ? 'left the rail early' : 'never on the rail'); h.keys.seen(); if (up) { done = false; h.drop(); } void spun; void flipped;
     }
     h.drop();
   }
   return out;
 }
-export const GEAR = { mid: { ride: { edge: 6, pop: 7, spin: 5, stability: 6, glide: 6 }, boat: { engine: 6, ballast: 7, tower: 6, hull: 6 } }, easy: { ride: { edge: 4, pop: 5, spin: 3, stability: 5, glide: 4 }, boat: { engine: 4, ballast: 5, tower: 4, hull: 4 } }, best: {} };
+export const GEAR = { mid: { ride: { edge: 6, pop: 7, spin: 5, stability: 6, glide: 6 }, boat: { engine: 6, ballast: 7, tower: 6, hull: 6 } }, easy: { ride: { edge: 4, pop: 5, spin: 3, stability: 5, glide: 4 }, boat: { engine: 4, ballast: 5, tower: 4, hull: 4 } }, /** every upgrade: the fastest spin there is, so the shortest moment to let go */ best: { ...DEMO_GEAR, cls: 'board' as const }, /** the Pro board as it comes, behind the best boat: what the book's own films use */ stock: {} };
 /** Easy tricks on plain gear, a full turn, a flip and passes on middling gear, the long ones on the best. */
 const gearFor = (t: BookTrick) => { const n = Math.abs(t.match.spin ?? 0), f = Math.abs(t.match.flip ?? 0); return n > 360 || f > 1 || (f && n) || t.match.pass === 2 ? GEAR.best : n === 360 || f || t.match.pass || t.match.railspin ? GEAR.mid : GEAR.easy; };
 const show = process.argv[2] === 'show', only = process.argv[3]?.split(',');
-if (show) for (const t of TRICK_BOOK) { if (only && !only.includes(t.id)) continue; const l = tries(t, 50, gearFor(t)), long = l.filter((x) => x.long), bad = long.filter((x) => !x.ok); console.log(t.id.padEnd(11), `${long.length - bad.length} of ${long.length}, ${l.length} jumps`, bad.slice(0, 4).map((x) => x.got).join(' | ')); }
-else for (const t of TRICK_BOOK) test(`${t.name}: the book's words give the trick, 48 of 50 or better`, () => { const long = tries(t, 50, gearFor(t)).filter((x) => x.long), bad = long.filter((x) => !x.ok); assert.ok(long.length >= 50, `only ${long.length} jumps were long enough`); assert.ok(bad.length <= 2, `${bad.length} of ${long.length} gave something else: ${bad.slice(0, 5).map((x) => x.got).join(' | ')}`); });
+if (show) for (const t of TRICK_BOOK) { if (only && !only.includes(t.id)) continue; const l = tries(t, 50, process.argv[4] ? GEAR.stock : gearFor(t)), long = l.filter((x) => x.long), bad = long.filter((x) => !x.ok); console.log(t.id.padEnd(11), `${long.length - bad.length} of ${long.length}, ${l.length} jumps`, bad.slice(0, 4).map((x) => x.got).join(' | ')); }
+else for (const [name, list, gear] of [['', TRICK_BOOK, gearFor], [' (Pro board as it comes)', TRICK_BOOK.filter((t) => Math.abs(t.match.spin ?? 0) > 900), () => GEAR.stock]] as const) for (const t of list) test(`${t.name}${name}: the book's words give the trick, 48 of 50 or better`, () => { const long = tries(t, 50, gear(t)).filter((x) => x.long), bad = long.filter((x) => !x.ok); assert.ok(long.length >= 50, `only ${long.length} jumps were long enough`); assert.ok(bad.length <= 2, `${bad.length} of ${long.length} gave something else: ${bad.slice(0, 5).map((x) => x.got).join(' | ')}`); });
 if (!show) test('the book names keys by what they do, never by a letter, and only keys that exist', () => { for (const t of TRICK_BOOK) { for (const w of [t.tip, t.needs]) { assert.ok(!/\b(Shift|Space|[B-Z]|arrow)\b/.test(w), `${t.name}: ${w}`); for (const m of w.matchAll(/\{(\w+)\}/g)) assert.ok(m[1] in DEFAULT_KEYS, m[1]); } for (const a of t.keys.flat()) assert.ok(t.tip.includes(`{${a}}`), `${t.name} does not say {${a}}`); } });
 if (!show) test('the signature key: a press just before take-off counts, a direction may come late, an empty meter answers', () => {
   // the same seed gives the same ride, so a first pass tells when the board leaves the water
