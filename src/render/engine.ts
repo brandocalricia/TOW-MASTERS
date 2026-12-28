@@ -1,18 +1,37 @@
 // Creates the renderer and draws a frame. Owner: sky helper (passes, upscaling, post).
 import * as THREE from 'three/webgpu';
-import type { Ctx } from './types.ts';
+import type { Ctx, Quality, View } from './types.ts';
+import { Sky } from './sky.ts';
+import { Post } from './post.ts';
 
 export async function createRenderer(forceWebGL = false): Promise<THREE.WebGPURenderer> {
-  const r = new THREE.WebGPURenderer({ antialias: false, forceWebGL, powerPreference: 'high-performance' });
-  await r.init(); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true;
+  // more textures per shader than the bare minimum, where the machine has them (water needs many)
+  const requiredLimits: Record<string, number> = {};
+  if (!forceWebGL && (navigator as any).gpu) { const a = await (navigator as any).gpu.requestAdapter({ powerPreference: 'high-performance' }); if (a) for (const k of ['maxSampledTexturesPerShaderStage', 'maxSamplersPerShaderStage']) requiredLimits[k] = Math.min(a.limits[k], 48); }
+  const r = new THREE.WebGPURenderer({ antialias: false, forceWebGL, powerPreference: 'high-performance', requiredLimits } as any);
+  await r.init(); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   return r;
 }
+
+/** Even pacing: on a 120 Hz screen every second tick draws, on 60 Hz every tick. Returns true when this tick should draw. */
+export function createPacer(target = 60) {
+  let last = -1, hz = 60, n = 0, seen = 0;
+  return (t: number): boolean => {
+    if (last >= 0) { const d = t - last; if (d > 2 && d < 40) { const k = seen < 30 ? 0.2 : 0.02; hz += (1000 / d - hz) * k; seen++; } }
+    last = t; const every = Math.max(1, Math.round(hz / target)); if (++n >= every) { n = 0; return true; } return false;
+  };
+}
+
 export class Frame {
-  private hemi?: THREE.HemisphereLight; private sun?: THREE.DirectionalLight;
-  async setup(ctx: Ctx) {
-    ctx.scene.background = new THREE.Color(0x9cc7e0); this.hemi = new THREE.HemisphereLight(0xcfe8ff, 0x35505a, 2.2); this.sun = new THREE.DirectionalLight(0xffe2b8, 3); this.sun.position.set(30, 50, -40);
-    ctx.scene.add(this.hemi, this.sun);
+  sky!: Sky; post!: Post;
+  async setup(ctx: Ctx, view: View) {
+    this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
+    await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality); this.resize(ctx);
+    this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.post.compile(ctx.renderer);
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  render(ctx: Ctx) { ctx.renderer.render(ctx.scene, ctx.camera); }
+  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q); }
+  /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
+  setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
+  render(ctx: Ctx, view: View) { this.sky.update(view, ctx); this.sky.render(ctx.renderer, view.dt); this.post.render(ctx, this.sky.dn, view.dt); }
 }

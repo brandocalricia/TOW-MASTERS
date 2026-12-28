@@ -16,15 +16,15 @@ const opts = (): RunOptions => ({
   ride: strong ? { edge: 9, pop: 10, spin: 10, stability: 7, glide: 10 } : { edge: 2, pop: 2, spin: 2, stability: 5, glide: 2 }, boat: strong ? { engine: 9, ballast: 10, tower: 10, hull: 9 } : { engine: 1, ballast: 1, tower: 1, hull: 1 },
 });
 await game.load(opts(), QUALITY[(P.get('q') ?? 'high') as QualityName]);
-await frame.setup(game.ctx);
+await frame.setup(game.ctx, game.view);
 const keys = new Keys(game.input);
 keys.onAction = (a) => { if (a === 'restart') game.restart(opts()); if (a === 'pause') game.paused = !game.paused; };
 if (P.get('bot')) game.autopilot(true, P.get('bot') as 'strong');
 addEventListener('resize', () => frame.resize(game.ctx));
 let last = performance.now(), hold = false;
-renderer.setAnimationLoop((t: number) => { if (hold) return; const dt = Math.max(0, (t - last) / 1000); last = t; game.frame(dt); frame.render(game.ctx); });
+renderer.setAnimationLoop((t: number) => { if (hold) return; const dt = Math.max(0, (t - last) / 1000); last = t; game.frame(dt); frame.render(game.ctx, game.view); });
 /** Test hook: advance the game by exact time without waiting for it. */
 (window as any).__tm = {
   game, frame, ready: true, hold: (v: boolean) => { hold = v; last = performance.now(); },
-  skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx); },
+  skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx, game.view); },
 };
