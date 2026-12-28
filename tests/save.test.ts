@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, type Store } from '../src/game/save.ts';
+
+const mem = (): Store & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
+const rich = () => { const s = newSave(); s.bucks = 1234; s.rides.push('kneeboard'); s.pick.ride = 'kneeboard'; s.goals.push('pine1'); s.book.fs360 = { n: 3, best: 500, paid: true }; s.look = { hair: 'Zoë ✂️' }; return s; };
+
+test('a save survives writing, reading and a round trip through the code', () => {
+  const st = mem(), s = rich(); assert.ok(storeSave(st, s)); assert.deepEqual(loadSave(st), { save: s, note: 'ok' });
+  assert.deepEqual(importCode(exportCode(s)), s); assert.deepEqual(importCode('  ' + exportCode(s).replace(/(.{40})/g, '$1\n')), s);
+});
+test('a damaged or cut-off code is refused with a clear message', () => {
+  const c = exportCode(rich()); assert.throws(() => importCode(c.slice(0, -8)), /missing|damaged/); assert.throws(() => importCode('hello'), /TOW/); assert.throws(() => importCode(c.replace(/-([0-9a-z]+)-/, '-zz-')), /missing or changed/);
+});
+test('a corrupted save falls back to the last good copy and keeps the broken text', () => {
+  const st = mem(), s = rich(); storeSave(st, s); s.bucks = 2000; storeSave(st, s); st.setItem(SAVE_KEY, '{"v":1,"bucks":'); const r = loadSave(st);
+  assert.equal(r.note, 'backup'); assert.equal(r.save.bucks, 1234); assert.ok(st.m.get(BROKEN_KEY));
+  storeSave(st, r.save); assert.equal(JSON.parse(st.m.get(BACKUP_KEY)!).bucks, 1234, 'broken text never replaces the good backup');
+  const st2 = mem(); st2.setItem(SAVE_KEY, 'garbage'); assert.equal(loadSave(st2).note, 'reset'); assert.equal(loadSave(mem()).note, 'new');
+});
+test('single bad values are repaired without losing the rest', () => {
+  const s: any = rich(); s.bucks = 'lots'; s.rides.push('jetpack'); s.boats.skiff.engine = 99; s.pick.map = 'moon'; s.pins = ['fs360', 'nope', 'indy', 'tail', 'nose']; s.totals = null;
+  const r = repair(s); assert.equal(r.bucks, 0); assert.deepEqual(r.rides, ['woodskis', 'kneeboard']); assert.equal(r.boats.skiff!.engine, 5); assert.equal(r.pick.map, 'pine'); assert.equal(r.pick.ride, 'kneeboard'); assert.deepEqual(r.pins, ['fs360', 'indy', 'tail']); assert.equal(r.totals.runs, 0); assert.deepEqual(r.goals, ['pine1']);
+  for (const bad of [null, 5, [], 'x', {}]) assert.deepEqual(repair(bad), newSave());
+});
+test('migrations run one after another, and newer or unknown saves are refused', () => {
+  const steps = { 1: (o: any) => ({ ...o, gold: o.bucks }), 2: (o: any) => ({ ...o, gold: o.gold * 2 }) };
+  assert.deepEqual(migrate({ v: 1, bucks: 5 }, steps, 3), { v: 3, bucks: 5, gold: 10 });
+  assert.throws(() => migrate({ v: SAVE_VERSION + 1 }), /newer/); assert.throws(() => migrate({ v: 1 }, {}, 2), /No way/); assert.throws(() => migrate({}), /not a Tow/);
+  const st = mem(); st.setItem(SAVE_KEY, JSON.stringify({ v: 999 })); assert.equal(loadSave(st).note, 'newer');
+});
+test('storage that refuses to work never crashes the game; wiping removes everything', () => {
+  const bad: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); }, removeItem: () => {} };
+  assert.equal(loadSave(bad).note, 'new'); assert.equal(storeSave(bad, newSave()), false);
+  const st = mem(); storeSave(st, rich()); wipeSave(st); assert.equal(st.m.size, 0);
+});
