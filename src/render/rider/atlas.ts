@@ -1,0 +1,177 @@
+// Bakes one rider's skin, paint, tattoos and clothes into a single set of 2048 textures. Runs once per look change.
+import * as THREE from 'three/webgpu';
+import type { RiderLook } from '../../data/look.ts';
+import type { Base } from './body.ts';
+import { loadPixels } from './load.ts';
+import { fbm, noise, rgb, type Pt, type Shell, type Tex } from './garments.ts';
+import { tattooAt } from './tattoos.ts';
+
+export const A = 2048;
+export interface Rect { x: number; y: number; w: number; h: number }
+export const HEAD: Rect = { x: 0, y: 0, w: 1400, h: 736 }, BODY: Rect = { x: 0, y: 738, w: 1024, h: 1310 }, CLOTH: Rect = { x: 1024, y: 738, w: 1024, h: 1310 }, LAYER2: Rect = { x: 1412, y: 268, w: 632, h: 464 };
+/** part of the body area that the second cloth layer shows: the torso */
+const L2SRC: Rect = { x: 136, y: 0, w: 744, h: 650 };
+export const IRIS: Rect = { x: 1786, y: 4, w: 258, h: 258 }, TEETH: Rect = { x: 1600, y: 104, w: 128, h: 128 };
+/** Body-area uv -> cloth-area uv. */
+export function clothUV(u: number, v: number, layer: 0 | 1): [number, number] {
+  if (!layer) return [u + 0.5, v]; const x = u * A - BODY.x - L2SRC.x, y = v * A - BODY.y - L2SRC.y; return [(LAYER2.x + (x / L2SRC.w) * LAYER2.w) / A, (LAYER2.y + (y / L2SRC.h) * LAYER2.h) / A];
+}
+
+// ---------- rest-pose map: canonical position under every texel (kept once)
+interface Map5 { w: number; h: number; p: Float32Array; hit: Uint8Array }
+let maps: { head: Map5; body: Map5 } | null = null;
+export function restMaps(b: Base) {
+  if (maps) return maps; const mk = (r: Rect): Map5 => ({ w: r.w, h: r.h, p: new Float32Array(r.w * r.h * 4), hit: new Uint8Array(r.w * r.h) }), head = mk(HEAD), body = mk(BODY);
+  const { idxFull: ix, rv, uv, v, armT } = b;
+  for (let t = 0; t < ix.length; t += 3) {
+    const U: number[] = [], V: number[] = []; for (let k = 0; k < 3; k++) { U.push(uv[ix[t + k] * 2] * A); V.push(uv[ix[t + k] * 2 + 1] * A); }
+    const m = V[0] >= BODY.y - 1 ? body : U[0] < HEAD.w ? head : null; if (!m) continue; if (m === body) for (let k = 0; k < 3; k++) V[k] -= BODY.y;
+    const d = (U[1] - U[0]) * (V[2] - V[0]) - (U[2] - U[0]) * (V[1] - V[0]); if (Math.abs(d) < 1e-9) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(...U)) - 1), x1 = Math.min(m.w - 1, Math.ceil(Math.max(...U)) + 1), y0 = Math.max(0, Math.floor(Math.min(...V)) - 1), y1 = Math.min(m.h - 1, Math.ceil(Math.max(...V)) + 1), a = [0, 1, 2].map((k) => rv[ix[t + k]]);
+    const arm = a.map((i) => armT[i]);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5 - U[0], py = y + 0.5 - V[0], q = (px * (V[2] - V[0]) - (U[2] - U[0]) * py) / d, r = ((U[1] - U[0]) * py - px * (V[1] - V[0])) / d, s = 1 - q - r, i = y * m.w + x, inside = q >= -1e-4 && r >= -1e-4 && s >= -1e-4;
+      if (inside ? m.hit[i] === 2 : m.hit[i] || q < -0.6 || r < -0.6 || s < -0.6) continue; m.hit[i] = inside ? 2 : 1; const o = i * 4;
+      for (let k = 0; k < 3; k++) m.p[o + k] = v[a[0] * 3 + k] * s + v[a[1] * 3 + k] * q + v[a[2] * 3 + k] * r; m.p[o + 3] = arm[0] * s + arm[1] * q + arm[2] * r;
+    }
+  }
+  return (maps = { head, body });
+}
+
+// ---------- skin
+const lum = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b, ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bell = (x: number, w: number) => Math.exp(-(x * x) / (w * w));
+type Src = { px: Uint8ClampedArray; avg: [number, number, number]; w: number }[];
+async function sources(l: RiderLook, part: 'head' | 'body', dark: number): Promise<Src> {
+  const g = l.body.gender, male = g > 0.5, old = Math.min(1, Math.max(l.wrinkles, ss(0.3, 0.95, l.body.age) * 0.9)), want: [string, number][] = dark > 0.5 ? [[male ? 'md' : 'fd', 1 - old * 0.5], [male ? 'm1' : 'f1', old * 0.5]] : [[male ? 'm0' : 'f0', 1 - old], [male ? 'm1' : 'f1', old]], out: Src = [];
+  for (const [n, w] of want) { if (w < 0.02) continue; const im = await loadPixels(`${n}_${part}`); out.push({ px: im.data, avg: average(n + part, im), w }); } return out;
+}
+const avgs = new Map<string, [number, number, number]>();
+function average(key: string, im: ImageData): [number, number, number] {
+  let a = avgs.get(key); if (a) return a; const head = key.endsWith('head'), s = [0, 0, 0]; let n = 0;
+  for (let y = Math.floor(im.height * (head ? 0.42 : 0.1)); y < im.height * (head ? 0.75 : 0.45); y += 3) for (let x = Math.floor(im.width * (head ? 0.36 : 0.28)); x < im.width * (head ? 0.64 : 0.6); x += 3) { const i = (y * im.width + x) * 4; s[0] += im.data[i]; s[1] += im.data[i + 1]; s[2] += im.data[i + 2]; n++; }
+  a = [s[0] / n, s[1] / n, s[2] / n]; avgs.set(key, a); return a;
+}
+export interface Buffers { col: Uint8ClampedArray; nrm: Uint8ClampedArray; orm: Uint8ClampedArray; hgt: Float32Array }
+let shared: Buffers | null = null;
+const buffers = (): Buffers => (shared ??= { col: new Uint8ClampedArray(A * A * 4), nrm: new Uint8ClampedArray(A * A * 4), orm: new Uint8ClampedArray(A * A * 4), hgt: new Float32Array(A * A) });
+
+/** Where hair grows on the scalp, 0..1, canonical space. Shared with the hair builder. */
+export function scalp(x: number, y: number, z: number): number {
+  const ax = Math.abs(x); if (y < 6.55) return 0;
+  const line = 7.76 - 0.16 * ss(0.3, 0.64, ax) + 0.05 * ss(0, 0.28, ax) * (1 - ss(0.32, 0.52, ax)); // front hairline, slight temple recess
+  const front = z > 0.95 ? y - line : 9, sideY = z > 0.62 ? Math.min(line, 7.12 + (z - 0.62) * 2.0) : z > 0.2 ? 7.35 : 6.75 + 0.12 * ax; // side burn, over the ear, nape
+  return ss(-0.06, 0.1, Math.min(front, (y - sideY)));
+}
+/** Beard growth area, 0..1. */
+export function beardMask(x: number, y: number, z: number, id: string): number {
+  const ax = Math.abs(x); if (y > 7.25 || y < 5.95 || z < 0.35) return 0; const lip = Math.hypot(ax / 0.3, (y - 6.68) / 0.13) - 1, mou = z > 1.15 ? ss(0.44, 0.33, ax) * ss(6.925 - ax * 0.3, 6.86 - ax * 0.3, y) * ss(6.69, 6.74, y + ax * 0.12) : 0;
+  const jaw = ss(-0.05, 0.12, 6.62 + 0.5 * ss(0.45, 0.85, ax) + 0.3 * ss(0.8, 0.9, ax) - y) * ss(-0.1, 0.06, y - 6.2 - 0.45 * ss(1.25, 0.6, z)) * (lip > 0.15 ? 1 : 0), chin = z > 1.0 && lip > 0.1 ? ss(0.36, 0.26, ax) * ss(6.62, 6.56, y) * ss(6.12, 6.22, y) : 0, side = ax > 0.62 && y > 6.35 ? jaw : 0;
+  switch (id) { case 'none': return 0; case 'moustache': case 'handlebar': return mou; case 'goatee': return Math.max(mou, chin, z > 1.05 ? ss(0.22, 0.28, ax) * ss(0.43, 0.36, ax) * ss(6.88, 6.8, y) * ss(6.24, 6.34, y) : 0); case 'chops': return Math.max(side, ax > 0.4 ? jaw : 0); default: return Math.max(jaw, mou, chin); }
+}
+const BROW: Record<string, [number, number, number]> = { natural: [0.062, 0.05, 0.85], thin: [0.036, 0.07, 0.85], thick: [0.088, 0.045, 1], arched: [0.055, 0.11, 0.92], straight: [0.066, 0.01, 0.9], bushy: [0.108, 0.05, 1], slit: [0.066, 0.05, 0.95], none: [0, 0, 0] };
+function brow(x: number, y: number, z: number, id: string): number {
+  if (z < 0.85 || y < 7.3 || y > 7.85) return 0; const [th, arch, d] = BROW[id] ?? BROW.natural, ax = Math.abs(x), t = (ax - 0.12) / 0.5; if (!d || t < -0.08 || t > 1.08) return 0; if (id === 'slit' && x > 0 && Math.abs(t - 0.68 - (y - 7.5) * 0.6) < 0.045) return 0;
+  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.62 * ss(0.45, 1.05, t)) * (0.75 + 0.25 * ss(-0.08, 0.15, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
+  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.3, (y - cy) * 16 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.35, 1.5, Math.abs(e)); return Math.min(1, body * d * (0.5 + 0.65 * ss(0.25, 0.75, hair)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
+}
+
+function paintFace(id: string, x: number, y: number, z: number): [number, number] { // [coverage colour 1, coverage colour 2]
+  if (z < 0.5 && id !== 'split' && id !== 'lucha') return [0, 0]; const ax = Math.abs(x), e = 0.012, rough = (noise(x * 14, y * 14, z * 9) - 0.5) * 0.05, B = (d: number, w: number) => 1 - ss(w - e, w + e, Math.abs(d + rough));
+  switch (id) {
+    case 'zinc': return [Math.max(1 - ss(0.85, 1, Math.hypot(x / 0.17, (y - 7.08) / 0.24) + rough * 3), ax > 0.3 ? B(y - 6.98 - (ax - 0.5) * 0.25, 0.05) * (1 - ss(0.62, 0.68, ax)) * ss(0.34, 0.38, ax) : 0) * 0.93, 0];
+    case 'eyeblack': return [ax > 0.17 && ax < 0.52 ? B(y - 7.05 + Math.abs(ax - 0.34) * 0.12, 0.052) * 0.95 : 0, 0];
+    case 'stripes': return [ax > 0.3 && ax < 0.75 ? B(y - 7.02 + (ax - 0.5) * 0.12, 0.035) : 0, ax > 0.3 && ax < 0.75 ? B(y - 6.9 + (ax - 0.5) * 0.12, 0.035) : 0];
+    case 'tiger': { const t = Math.atan2(y - 7.05, ax) * 6 + noise(x * 2, y * 2, 4) * 1.5, k = ax > 0.28 || y > 7.55 ? 1 : 0; return [k * (1 - ss(-0.1, 0.1, Math.sin(t * 1.6) + 0.55 - 0.6 * ss(0.3, 0.85, ax))), 0.55 * ss(6.1, 6.4, y) * (1 - ss(8, 8.2, y))]; }
+    case 'skull': { const eye = 1 - ss(0.95, 1.05, Math.hypot((ax - 0.32) / 0.24, (y - 7.27) / 0.22) + rough), nose = y < 7.1 && y > 6.86 && ax < 0.11 * (7.12 - y) / 0.2 ? 1 : 0, mo = Math.abs(y - 6.68) < 0.13 && ax < 0.55 ? Math.max(B(y - 6.68, 0.015), B(((ax / 0.11) % 1) - 0.5, 0.12) * 0.9) : 0, cheek = ax > 0.52 ? 1 - ss(0.9, 1.1, Math.hypot((ax - 0.72) / 0.18, (y - 6.85) / 0.22)) : 0; return [0.92 * ss(6.15, 6.3, y) * (1 - ss(8.0, 8.15, y)) * (1 - ss(0.82, 0.88, ax)), Math.max(eye, nose, mo, cheek * 0.8)]; }
+    case 'bandit': return [1 - ss(0.95, 1.05, Math.hypot((ax - 0.34) / 0.36, (y - 7.3 - ax * 0.1) / 0.19) + rough) , 0];
+    case 'bolt': { const u = x - 0.34, v = y - 7.2; if (x < 0 || Math.abs(v) > 0.62) return [0, 0]; const c = v > 0.12 ? -0.05 + v * 0.28 : v > -0.1 ? 0.13 - v * 0.9 : 0.02 + v * 0.3, w = 0.1 * (1 - Math.abs(v) / 0.68) + 0.02; return [B(u - c, w + 0.02), B(u - c, w + 0.02) - B(u - c, w - 0.012)]; }
+    case 'shark': { const mY = y - 6.68 + ax * ax * -0.45, o = Math.abs(mY) < 0.15 && ax < 0.72 ? 1 : 0, tooth = Math.abs(mY) > 0.13 - 0.12 * Math.abs(((ax / 0.13) % 1) * 2 - 1) ? 1 : 0; return [o * tooth, o * (1 - tooth)]; }
+    case 'star': { const u = x + 0.31, v = y - 7.29, r = Math.hypot(u, v), t = Math.atan2(v, u) - Math.PI / 2, k = Math.cos((((t / (Math.PI * 2 / 5)) % 1 + 1.5) % 1 - 0.5) * Math.PI * 2 / 5); const m = r - 0.2 / (1.55 - k * 0.98); return [1 - ss(-0.012, 0.012, m), 0]; }
+    case 'lucha': { const eye = 1 - ss(0.95, 1.05, Math.hypot((ax - 0.33) / 0.2, (y - 7.28 - ax * 0.12) / 0.15)), rim = 1 - ss(0.95, 1.05, Math.hypot((ax - 0.35) / 0.31, (y - 7.3 - ax * 0.18) / 0.27)), mo = 1 - ss(0.95, 1.05, Math.hypot(ax / 0.34, (y - 6.67) / 0.17)), mr2 = 1 - ss(0.95, 1.05, Math.hypot(ax / 0.45, (y - 6.67) / 0.27)), fl = Math.abs(ax - 0.12 - 0.25 * ss(7.6, 8.3, y)) < 0.05 && y > 7.6 ? 1 : 0; return [(1 - Math.max(eye, mo)) * ss(5.98, 6.02, y), Math.max(rim - eye, mr2 - mo, fl, 0)]; }
+    case 'split': return [x > 0.0 + rough && y > 6.1 ? 0.92 * ss(6.1, 6.25, y) * (1 - ss(8.0, 8.1, y)) * (z > 0.35 ? 1 : 0) : 0, 0];
+    case 'camo': { const n = fbm(x * 2.6 + 4, y * 3.4, z * 2), k = ss(6.05, 6.2, y) * (1 - ss(8.0, 8.1, y)) * (z > 0.4 ? 0.9 : 0); return [k * ss(0.5, 0.52, n), k * (1 - ss(0.43, 0.45, n))]; }
+  } return [0, 0];
+}
+function scarAt(id: string, x: number, y: number, z: number): number { // signed ridge strength
+  if (id === 'none' || z < 0.6) return 0; const L: Record<string, [number, number, number, number]> = { brow: [0.3, 7.72, 0.42, 7.08], cheek: [-0.42, 7.0, -0.68, 6.66], chin: [0.05, 6.42, 0.16, 6.22], nose: [-0.18, 7.12, 0.2, 7.02], lip: [-0.14, 6.9, -0.11, 6.66] }, q = L[id]; if (!q) return 0;
+  const dx = q[2] - q[0], dy = q[3] - q[1], t = ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy); if (t < 0 || t > 1) return 0; const d = Math.hypot(x - q[0] - dx * t, y - q[1] - dy * t) + (noise(y * 9, x * 9, 1) - 0.5) * 0.02; return (1 - ss(0.008, 0.026, Math.abs(d))) * ss(0, 0.12, t) * ss(1, 0.88, t);
+}
+
+const HAIRPAINT: Record<string, number> = { shaved: 0.32, buzz: 0.86, crew: 0.8, fade: 0.9, undercut: 0.75, mohawk: 0.25, cornrows: 0.55, bald: 0.7, hitop: 0.9 };
+async function bakeSkin(b: Base, l: RiderLook, o: Buffers) {
+  const m = restMaps(b), tone = rgb(l.skin), tl = lum(...tone), dark = 1 - ss(0.3, 0.42, tl), natural = tone[0] > tone[2] * 1.12 && tone[0] >= tone[1], pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 };
+  const hc = rgb(l.hair.color), bc = rgb(l.beard.color), wc = rgb(l.brows.color), p1 = rgb(l.paint.color), p2 = rgb(l.paint.color2), male = l.body.gender, tatt = l.tattoos.map((t) => ({ ...t, c: rgb(t.color) }));
+  const hp = HAIRPAINT[l.hair.id] ?? 0.88, stub = l.beard.id === 'stubble' ? 0.62 : l.beard.id === 'none' ? male * 0.1 * (1 - l.body.age * 0.3) : 0.55, stubId = l.beard.id === 'none' || l.beard.id === 'stubble' ? 'full' : l.beard.id;
+  for (const part of ['head', 'body'] as const) {
+    const R = part === 'head' ? HEAD : BODY, M = m[part], src = await sources(l, part, dark), pad = part === 'head' ? 4 : 2, sw = R.w - (part === 'head' ? 8 : 6), sh = R.h - (part === 'head' ? 8 : 6), H = part === 'head';
+    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+      const i = y * R.w + x, at = ((y + R.y) * A + x + R.x), q = at * 4, sx = Math.min(sw - 1, Math.max(0, x - pad)), sy = Math.min(sh - 1, Math.max(0, y - pad)), si = (sy * sw + sx) * 4; if (!M.hit[i]) { o.col[q] = tone[0] * 255; o.col[q + 1] = tone[1] * 255; o.col[q + 2] = tone[2] * 255; o.orm[q] = 255; o.orm[q + 1] = 120; o.orm[q + 2] = 0; o.hgt[at] = 0; continue; }
+      const X = M.p[i * 4], Y = M.p[i * 4 + 1], Z = M.p[i * 4 + 2], arm = M.p[i * 4 + 3];
+      let r = 0, g = 0, bl = 0; for (const s of src) { r += (s.px[si] / s.avg[0]) * s.w; g += (s.px[si + 1] / s.avg[1]) * s.w; bl += (s.px[si + 2] / s.avg[2]) * s.w; }
+      const sc = H ? scalp(X, Y, Z) : 0; if (sc) { const k = Math.min(1, sc * 1.2); r += (1 - r) * k; g += (1 - g) * k; bl += (1 - bl) * k; } // the photo scalp has its own stubble; ours is painted
+      const dl = lum(r, g, bl); let h = H ? (dl - 1) * (0.25 + 0.5 * l.wrinkles + 0.35 * l.body.age) * 2.2 : (dl - 1) * 0.5; if (h < -0.7) h = -0.7;
+      const con = H ? (dark > 0.5 ? 0.85 : 0.94) : 0.7; if (!natural) { r = g = bl = dl; }
+      r = tone[0] * (1 + (r - 1) * con); g = tone[1] * (1 + (g - 1) * con); bl = tone[2] * (1 + (bl - 1) * con);
+      let ro = 0.5, sk = 1;
+      if (H) {
+        const ax = Math.abs(X), front = Z > 0.6 ? 1 : 0;
+        if (front) {
+          const bz = l.blush * (bell(Math.hypot((ax - 0.5) / 1, Y - 6.98), 0.24) * 0.9 + bell(Math.hypot(X, (Y - 7.0) * 0.9), 0.17) * 0.55) + 0.25 * l.blush * bell(Y - 8, 0.2); if (natural) { r *= 1 + 0.1 * bz; g *= 1 - 0.13 * bz; bl *= 1 - 0.1 * bz; } // sun-kissed cheeks and nose
+          ro -= 0.09 * bell(ax, 0.3) * (Y > 6.9 ? 1 : 0.5); const lip = 1 - ss(0.75, 1.05, Math.hypot(ax / 0.27, (Y - 6.68) / 0.12)); if (lip > 0) ro -= 0.16 * lip;
+          if (l.freckles) { const c = 21, cx = Math.floor(X * c), cy = Math.floor(Y * c); let f = 0; for (let a = -1; a < 2; a++) for (let e = -1; e < 2; e++) { const n1 = noise(cx + a + 0.5, cy + e + 0.5, 2.5), n2 = noise(cx + a + 40.5, cy + e + 0.5, 7.5), n3 = noise(cx + a + 0.5, cy + e + 80.5, 4.5); const d = Math.hypot(X * c - cx - a - n1, Y * c - cy - e - n2); f = Math.max(f, (1 - ss(0.1, 0.3, d / (0.25 + 0.9 * n3))) * ss(0.35, 0.7, n3)); } const k = f * l.freckles * (bell(Math.hypot((ax - 0.36) * 0.8, Y - 7.03), 0.34) + 0.25 * bell(Y - 7.8, 0.3)) * 0.42; r *= 1 - k * 0.42; g *= 1 - k * 0.72; bl *= 1 - k * 0.9; }
+          const bw = brow(X, Y, Z, l.brows.id); if (bw) { const k = bw * 0.92; r += (wc[0] * 0.72 - r) * k; g += (wc[1] * 0.72 - g) * k; bl += (wc[2] * 0.72 - bl) * k; h += bw * 0.25; ro += 0.1 * bw; }
+          const sr = scarAt(l.scar, X, Y, Z); if (sr) { r += (Math.min(1, tone[0] * 1.12 + 0.05) - r) * sr * 0.75; g += (tone[1] * 0.98 - g) * sr * 0.7; bl += (tone[2] * 1.0 - bl) * sr * 0.7; h += 0.7 * sr; ro -= 0.12 * sr; }
+        }
+        const bm = beardMask(X, Y, Z, stubId) * stub; if (bm) { const n = ss(0.42, 0.72, noise(X * 95, Y * 95, Z * 95)), k = bm * (0.3 + 0.75 * n) * (l.beard.id === 'none' ? 0.5 : 0.8); r += (bc[0] * 0.6 - r) * k; g += (bc[1] * 0.6 - g) * k; bl += (bc[2] * 0.6 - bl) * k; h += bm * n * 0.12; ro += 0.12 * bm; }
+        if (sc) { let k = sc * hp; const ang = Math.atan2(X, Z - 0.5); if (l.hair.id === 'bald') { k *= 1 - ss(-0.15, 0.1, Y - 7.62 - 0.2 * ss(0.4, -0.3, Z)); } if (l.hair.id === 'fade' || l.hair.id === 'undercut' || l.hair.id === 'hitop' || l.hair.id === 'crew') k *= 0.12 + 0.88 * ss(6.95, 7.75, Y); const n = noise(X * 46 + ang * 6, Y * 34, Z * 46), kk = k * (0.5 + 0.75 * ss(0.3, 0.7, n)); r += (hc[0] * 0.55 - r) * Math.min(1, kk); g += (hc[1] * 0.55 - g) * Math.min(1, kk); bl += (hc[2] * 0.55 - bl) * Math.min(1, kk); h += 0.22 * k * n; ro += 0.2 * k; }
+        if (l.paint.id !== 'none') { const [a, c] = paintFace(l.paint.id, X, Y, Z), wear = 0.82 + 0.3 * noise(X * 9, Y * 9, Z * 9), ka = Math.min(1, a * wear), kc = Math.min(1, c * wear); r += (p1[0] - r) * ka; g += (p1[1] - g) * ka; bl += (p1[2] - bl) * ka; r += (p2[0] - r) * kc; g += (p2[1] - g) * kc; bl += (p2[2] - bl) * kc; ro += 0.14 * Math.max(ka, kc); h += 0.1 * Math.max(ka, kc); }
+        h += (noise(X * 30, Y * 30, Z * 30) - 0.5) * 0.09;
+      } else if (arm > 2.55) ro = 0.45;
+      for (const t of tatt) { const k = tattooAt(t.design, t.spot, t.size, X, Y, Z, arm); if (k > 0) { const c = 0.86 * k; r += (t.c[0] * 0.75 + tone[0] * 0.12 - r) * c; g += (t.c[1] * 0.75 + tone[1] * 0.1 - g) * c; bl += (t.c[2] * 0.75 + tone[2] * 0.1 - bl) * c; } }
+      o.col[q] = r * 255; o.col[q + 1] = g * 255; o.col[q + 2] = bl * 255; o.orm[q] = 255 * sk; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = h;
+    }
+  }
+  void pt;
+}
+function fill(o: Buffers, r: Rect, c: [number, number, number], ro: number, sk: number) { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const at = y * A + x, q = at * 4; o.col[q] = c[0]; o.col[q + 1] = c[1]; o.col[q + 2] = c[2]; o.orm[q] = sk * 255; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = 0; } }
+function bakeEyes(o: Buffers, l: RiderLook) {
+  const c = rgb(l.eyes), R = IRIS, old = l.body.age;
+  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { // polar layout seen from the front: centre = pupil, edge = back of the ball
+    const u = (x / (R.w - 1)) * 2 - 1, v = (y / (R.h - 1)) * 2 - 1, d = Math.min(1, Math.hypot(u, v)), a = Math.atan2(v, u), at = (y + R.y) * A + x + R.x, q = at * 4; const lid = 0.72 + 0.28 * ss(-0.5, -0.12, v) * ss(0.75, 0.35, Math.abs(u)); let r = 0.8 * lid, g = 0.765 * lid, b = 0.74 * lid;
+    const vein = ss(0.62, 0.74, noise(Math.cos(a) * 9, Math.sin(a) * 9, d * 3)) * ss(0.45, 0.9, d); r -= 0.05 * vein; g -= 0.2 * vein; b -= 0.2 * vein; r *= 1 - 0.1 * old; b *= 1 - 0.18 * old; const E = 0.33, k = 1 - ss(E - 0.022, E + 0.018, d);
+    if (k > 0) { const t = d / E, f = noise(Math.cos(a) * 22, Math.sin(a) * 22, t * 1.6), f2 = noise(Math.cos(a) * 60, Math.sin(a) * 60, t * 3), ring = 1 - 0.82 * ss(0.78, 1, t), col = 0.62 + 0.75 * f * 0.9 + 0.35 * f2; let ir = c[0] * col, ig = c[1] * col, ib = c[2] * col; const in1 = bell(t - 0.44, 0.13) * 0.4 * (0.6 + f); ir += in1 * 0.42; ig += in1 * 0.27; ib += in1 * 0.08; ir *= ring; ig *= ring; ib *= ring; const pu = ss(0.33, 0.39, t + (f2 - 0.5) * 0.03); ir *= pu; ig *= pu; ib *= pu; r += (ir - r) * k; g += (ig - g) * k; b += (ib - b) * k; }
+    o.col[q] = r * 255; o.col[q + 1] = g * 255; o.col[q + 2] = b * 255; o.orm[q] = 0; o.orm[q + 1] = 12; o.orm[q + 2] = 0; o.hgt[at] = 0;
+  }
+}
+/** Draws a ready-made picture (tuxedo, teeth...) into an area. */
+async function stamp(o: Buffers, name: string, r: Rect, ro: number, tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void) {
+  const im = await loadPixels(name), c: [number, number, number] = [0, 0, 0];
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const s = (Math.min(im.height - 1, Math.floor((y / r.h) * im.height)) * im.width + Math.min(im.width - 1, Math.floor((x / r.w) * im.width))) * 4, at = (y + r.y) * A + x + r.x, q = at * 4; c[0] = im.data[s]; c[1] = im.data[s + 1]; c[2] = im.data[s + 2]; const L = lum(c[0], c[1], c[2]) / 255; tint?.(im.data, s, c); o.col[q] = c[0]; o.col[q + 1] = c[1]; o.col[q + 2] = c[2]; o.orm[q] = 0; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = (L - 0.5) * 1.2; }
+}
+export interface Stamp { tex: string; rect: Rect; rough: number; tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void }
+function bakeShell(b: Base, s: Shell, o: Buffers) {
+  const M = restMaps(b).body, L = s.layer ?? 0, pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 }, t: Tex = { r: 0, g: 0, b: 0, h: 0, ro: 0.6, me: 0 }, W = L ? LAYER2.w : M.w, H = L ? LAYER2.h : M.h, R = L ? LAYER2 : CLOTH;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const mx = L ? Math.floor(((x + 0.5) / W) * L2SRC.w + L2SRC.x) : x, my = L ? Math.floor(((y + 0.5) / H) * L2SRC.h + L2SRC.y) : y, i = my * M.w + mx; if (!M.hit[i]) continue;
+    pt.x = M.p[i * 4]; pt.y = M.p[i * 4 + 1]; pt.z = M.p[i * 4 + 2]; pt.arm = M.p[i * 4 + 3]; pt.ax = Math.abs(pt.x); pt.f = s.field(pt.x, pt.y, pt.z, pt.arm); if (pt.f < -0.25) continue; if (pt.f < 0) pt.f = 0;
+    t.me = 0; t.h = 0; s.paint(pt, t); const at = (y + R.y) * A + x + R.x, q = at * 4; o.col[q] = t.r * 255; o.col[q + 1] = t.g * 255; o.col[q + 2] = t.b * 255; o.orm[q] = s.weave ? 60 : 0; o.orm[q + 1] = t.ro * 255; o.orm[q + 2] = t.me * 255; o.hgt[at] = t.h;
+  }
+}
+/** Height (mm) -> tangent-space normal, per area because texel size differs. */
+function normals(o: Buffers, R: Rect, mm: number, k = 1) {
+  const { hgt: h, nrm: n } = o, s = k / (2 * mm);
+  for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const i = y * A + x, x0 = x > R.x ? i - 1 : i, x1 = x < R.x + R.w - 1 ? i + 1 : i, y0 = y > R.y ? i - A : i, y1 = y < R.y + R.h - 1 ? i + A : i; let dx = (h[x0] - h[x1]) * s, dy = (h[y0] - h[y1]) * s; const l = 1 / Math.hypot(dx, dy, 1); dx *= l; dy *= l; const q = i * 4; n[q] = dx * 127 + 128; n[q + 1] = dy * 127 + 128; n[q + 2] = l * 127 + 128; n[q + 3] = 255; }
+}
+let lastSkin = '', queue: Promise<unknown> = Promise.resolve();
+export interface Atlas { col: THREE.DataTexture; nrm: THREE.DataTexture; orm: THREE.DataTexture; dispose(): void }
+/** One bake at a time: riders share the working buffers. */
+export function bakeAtlas(b: Base, l: RiderLook, shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> { const p = queue.then(() => bake(b, l, shells, stamps, reuse)); queue = p.catch(() => {}); return p; }
+async function bake(b: Base, l: RiderLook, shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> {
+  const o = buffers(), sk = JSON.stringify([l.skin, l.eyes, l.freckles, l.wrinkles, l.blush, l.scar, l.body.gender, l.body.age, l.hair.id, l.hair.color, l.beard, l.brows, l.paint, l.tattoos]), same = sk === lastSkin; lastSkin = ''; for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
+  if (!same) { await bakeSkin(b, l, o); fill(o, { x: 1400, y: 0, w: 648, h: 264 }, [112, 42, 40], 0.35, 1); } fill(o, CLOTH, [40, 40, 44], 0.7, 0); fill(o, LAYER2, [40, 40, 44], 0.7, 0); if (!same) { bakeEyes(o, l); await stamp(o, 'teeth', TEETH, 0.22); }
+  for (const s of shells) bakeShell(b, s, o); for (const s of stamps) await stamp(o, s.tex, s.rect, s.rough, s.tint);
+  if (!same) { normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3); } normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); lastSkin = sk;
+  const mk = (d: Uint8ClampedArray, srgb: boolean, old?: THREE.DataTexture) => { if (old) { (old.image.data as Uint8Array).set(d); old.needsUpdate = true; return old; } const t = new THREE.DataTexture(new Uint8Array(d), A, A, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const a = { col: mk(o.col, true, reuse?.col), nrm: mk(o.nrm, false, reuse?.nrm), orm: mk(o.orm, false, reuse?.orm) }; return { ...a, dispose() { a.col.dispose(); a.nrm.dispose(); a.orm.dispose(); } };
+}
