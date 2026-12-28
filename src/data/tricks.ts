@@ -46,7 +46,7 @@ export interface BookTrick {
 
 export interface Move { key: Action; /** seconds after take-off (for a second tap: after the first) */ at: number; /** let go when the turn has reached this many degrees */ turn?: number; /** or the flip */ flip?: number; /** or after this many seconds */ hold?: number }
 /** How Flow is filled. Said once, on the signature pages of the book. */
-export const FLOW_HELP = 'Flow fills with every clean landing (long jumps and perfect landings fill it fastest), every rail slide, and every obstacle you pass closely. Hidden places give half a meter. Sketchy landings add nothing. Six perfect jumps or ten clean ones fill it. A full meter waits until you use it, and one signature trick empties it.';
+export const FLOW_HELP = 'Fill Flow with clean landings, rail slides and close passes. Six perfect or ten clean jumps fill it; sketchy ones add nothing. One signature trick empties it.';
 /** Degrees a second with a plain ride and with the best one: how long a key is held depends on it. */
 const SLOW = 390, FAST = 740, FLIP_SLOW = 375, FLIP_FAST = 635, sec = (deg: number, rate: number) => (deg / rate + 0.03).toFixed(1);
 const held = (deg: number, slow = SLOW, fast = FAST) => `about ${sec(deg, slow)} seconds on a plain ride, ${sec(deg, fast)} on the best`;
