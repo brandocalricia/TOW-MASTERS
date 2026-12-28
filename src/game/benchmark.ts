@@ -6,7 +6,7 @@ import type { Ctx, Quality, View } from '../render/types.ts';
 import { LADDER, LadderSearch, RUNG_HIGH, TARGET_MS, verdict } from '../data/ladder.ts';
 import { MAPS } from '../data/maps.ts';
 
-interface FrameLike { setQuality?(ctx: Ctx, q: Quality): void; render(ctx: Ctx, view: View): void; setHour?(h: number, instant?: boolean): void }
+interface FrameLike { setQuality?(ctx: Ctx, q: Quality): void; /** pictures are held back until the new quality is complete */ complete?(): Promise<void>; render(ctx: Ctx, view: View): void; setHour?(h: number, instant?: boolean): void }
 export interface Step { rung: number; name: string; ms: number; cpu: number; worst: number }
 export interface BenchResult { rung: number; name: string; ms: number; fps: number; ok: boolean; text: string; steps: Step[]; backend: string; pixels: [number, number]; when: number }
 
@@ -40,10 +40,10 @@ export async function run(game: Game, frame: FrameLike, o: { progress?: (part: n
   };
   for (let i = search.next(); i !== null; i = search.next()) {
     const rung = LADDER[i]; o.progress?.(Math.min(0.98, steps.length / total), rung.name); stop();
-    game.restart({ ...BENCH_RUN }); game.autopilot(true, 'strong'); apply(rung.q); // every rung rides the same stretch
+    game.restart({ ...BENCH_RUN }); game.autopilot(true, 'strong'); apply(rung.q); await frame.complete?.(); // every rung rides the same stretch
     await time(6); // new shaders and warm caches do not count
     const { all, cpu } = await time(24), ms = middle(all); steps.push({ rung: i, name: rung.name, ms, cpu: middle(cpu), worst: Math.max(...all) }); search.report(ms);
   }
-  const best = search.result(); apply(LADDER[best.rung].q); await settle(r); o.progress?.(1, LADDER[best.rung].name);
+  const best = search.result(); apply(LADDER[best.rung].q); await frame.complete?.(); await settle(r); o.progress?.(1, LADDER[best.rung].name);
   return { ...best, name: LADDER[best.rung].name, fps: Math.round(1000 / best.ms), text: verdict(best), steps, backend: (r.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', pixels: [r.domElement.width, r.domElement.height], when: Date.now() };
 }

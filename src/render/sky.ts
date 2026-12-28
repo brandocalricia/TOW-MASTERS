@@ -82,8 +82,8 @@ export class Sky {
   setShadows(q: Quality, scene: THREE.Scene, r?: THREE.WebGPURenderer) { if (r) this.raw = !!(r.backend as N).isWebGPUBackend; if (this.shadow && this.shadow.level === q.shadows && this.shadow.raw === this.raw) { this.shadow.moveTo(scene); return; } this.shadow?.dispose(); this.shadow = new RingShadowNode(this.light, scene, q.shadows, this.raw); (this.light.shadow as N).shadowNode = this.shadow; }
 
   update(v: View, ctx: Ctx) {
-    if (ctx.quality.aerial) G.airScatter.value.set(9e-6, 20e-6, 46e-6); else G.airScatter.value.set(0, 0, 0); // distance haze; fog that belongs to the weather stays
     const d = this.dn, w = d.w; d.setWeather(v.weather); d.update(v.dt, v.hour);
+    if (ctx.quality.aerial) G.airScatter.value.set(9e-6, 20e-6, 46e-6); else { G.airScatter.value.set(0, 0, 0); G.fogDensity.value -= 0.8 * Math.min(G.fogDensity.value, 0.00022); } // distance haze: the air and most of the mist of a clear day; fog that belongs to the weather stays
     this.atm.sun.value.copy(d.sun); this.atm.moon.value.copy(d.moon); this.atm.sunLight.value.copy(d.sunTop); this.atm.moonLight.value.copy(d.moonTop); this.atm.haze.value = d.haze;
     this.light.target.position.copy(G.focus.value); this.light.position.copy(G.focus.value).addScaledVector(G.sunDir.value, 100); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
     this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.place(ctx.camera);

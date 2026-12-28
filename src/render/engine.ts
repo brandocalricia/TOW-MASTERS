@@ -75,7 +75,7 @@ export class Frame {
   /** One thing after the other is drawn although it is out of view, so its shader is there before the camera turns to it. */
   private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
   private warming = false; private calm = 0; private aside: Aside | null = null;
-  private holding: Promise<void> | null = null; private again = false; private inside = false;
+  private holding: Promise<void> | null = null; private again = false; private inside = false; private changed = false;
   /**
    * At the start, and after setQuality (frame and modules): builds the shaders of the new level at the side. Until then the last picture stays on the screen and render() does nothing, so menus keep moving.
    * WebGL has one canvas only and would show unfinished pictures: put a loading screen over it.
@@ -96,11 +96,14 @@ export class Frame {
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const old = ctx.quality, whole = (Object.keys(q) as (keyof Quality)[]).some((k) => old[k] !== q[k] && !PLAIN.has(k)), s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } if (whole) this.post.build(ctx, q, this.sky); }
+  setQuality(ctx: Ctx, q: Quality) { const old = ctx.quality, whole = (Object.keys(q) as (keyof Quality)[]).some((k) => old[k] !== q[k] && !PLAIN.has(k)), s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } if (whole) this.post.build(ctx, q, this.sky);
+    if ((whole || old.caustics !== q.caustics) && this.view && this.ctx === ctx) { this.changed = true; queueMicrotask(() => { this.changed = false; void this.ready(ctx, this.view, () => true); }); } } // once the modules have changed too: the last picture stays until the new one is whole
+  /** Waits until a change of quality is complete and pictures are drawn again. */
+  async complete() { await null; while (this.changed || this.holding) await this.holding; }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture, this.calm > 0 ? 0 : 2); if (this.calm > 0) this.calm--; else this.introduce(); }
+    if ((this.holding || this.changed) && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture, this.calm > 0 ? 0 : 2); if (this.calm > 0) this.calm--; else this.introduce(); }
   }
   private ctx!: Ctx; private view!: View;
   private readonly picture = () => {
