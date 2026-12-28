@@ -23,7 +23,7 @@ class LiveEnvNode extends (THREE as any).Node {
 }
 
 export class Sky {
-  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private turn = 0;
+  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private raw = false; private turn = 0;
   env = new THREE.RenderTarget(EW, EH, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping });
   irr = [0, 1].map(() => new THREE.RenderTarget(32, 16, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); private flip = 0;
   light = new THREE.DirectionalLight(0xffffff, 1); shadow!: RingShadowNode; dome!: THREE.Mesh; private envQuad!: THREE.QuadMesh; private irrQuad!: THREE.QuadMesh; private envIn: N;
@@ -74,12 +74,12 @@ export class Sky {
   async setup(ctx: Ctx, weather: string, hour: number) {
     const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.clouds.setSeed(ctx.seed + ctx.map.id.length * 7 + ctx.map.id.charCodeAt(0)); this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
     const l = this.light; l.castShadow = true; (l as N).colorNode = vec3(G.sunColor as N).mul((cloudShadow as N)(positionWorld.xz)); s.add(l, l.target);
-    this.setShadows(ctx.quality, s);
+    this.setShadows(ctx.quality, s, ctx.renderer);
     (s as N).environmentNode = new LiveEnvNode(); (s as N).fogNode = vec4((aerial as N)(output.rgb, positionWorld), output.a);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }); m.name = 'Sky'; m.fog = false; m.lights = false; m.colorNode = (this.view as N)(); m.vertexNode = Fn(() => { const p = (modelViewProjection as N).toVar(); return vec4(p.xy, p.w, p.w); })();
     void positionGeometry; this.dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), m); this.dome.name = 'Sky'; this.dome.frustumCulled = false; this.dome.renderOrder = 1000; this.dome.castShadow = this.dome.receiveShadow = false; s.add(this.dome, this.nights.mesh);
   }
-  setShadows(q: Quality, scene: THREE.Scene) { this.shadow?.dispose(); this.shadow = new RingShadowNode(this.light, scene, q.shadows); (this.light.shadow as N).shadowNode = this.shadow; }
+  setShadows(q: Quality, scene: THREE.Scene, r?: THREE.WebGPURenderer) { if (r) this.raw = !!(r.backend as N).isWebGPUBackend; this.shadow?.dispose(); this.shadow = new RingShadowNode(this.light, scene, q.shadows, this.raw); (this.light.shadow as N).shadowNode = this.shadow; }
 
   update(v: View, ctx: Ctx) {
     const d = this.dn, w = d.w; d.setWeather(v.weather); d.update(v.dt, v.hour);

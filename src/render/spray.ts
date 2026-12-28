@@ -38,7 +38,7 @@ export class Spray {
   constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); return a; };
     g.setAttribute('sA', this.A = at()); g.setAttribute('sB', this.B = at()); g.setAttribute('sC', this.C = at()); g.instanceCount = 0;
     this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
   }
@@ -46,7 +46,7 @@ export class Spray {
   clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; this.cr.t = 0; }
 
   private build() {
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false;
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false; m.forceSinglePass = true;
     const q = (attribute('position', 'vec3') as N).xy, A = attribute('sA', 'vec4') as N, B = attribute('sB', 'vec4') as N, C = attribute('sC', 'vec4') as N; // A: offset from camera, size. B: velocity, alpha. C: kind, turn, height above water, stretch
     const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
     // Sheets and beads point where they fly; mist tumbles freely.

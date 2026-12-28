@@ -1,0 +1,26 @@
+# Graphics: the eleven effects
+
+The same frame with each effect off (left) and on (right): `docs/shots/effects.jpg`.
+
+Cost is graphics-chip time per picture at 2880x1864 on High, M4 MacBook, measured by switching one thing on and off inside one page (28 Dec 2026, other programs running, so give or take 0.3 ms). "In X" means the effect is part of that cost and has no price of its own that could be measured.
+
+| Effect | Where in the code | Where you see it | Cost (ms) | Setting |
+|---|---|---|---|---|
+| Procedural noise | `workers/fft.worker.ts` (ripples), `clouds.ts`, `landNoise.ts`, fog banks in `rays.ts` | Ripples and gusts on the water, clouds, rock, drifting fog | In water (1.9) and clouds (0.7) | Water detail, Clouds |
+| Normal maps | `landMaterial.ts`, `propbank.ts`, `hard.ts`, `rider/materials.ts` | Cracks in the Redrock walls, rust, cloth, skin | In land and props | None, always on |
+| Roughness maps | Same files | Wet stone against dry sand, dull rust beside bare metal | In land and props | None, always on |
+| Ambient occlusion | Baked per model, plus a live pass in `post.ts` | Inside the boat, under seats, between folds | 0.6 | Contact shading |
+| Soft directional shadows | `shadows.ts`: crisp at the contact, wider with distance | Hair on neck, arm on leg, boat, props | 1.7 to 2.0 with all shadow maps | Shadows |
+| Subsurface scattering | `water.ts` (crests), `rider/materials.ts` (skin), `foliage.ts` (leaves), `propbank.ts` (ice); shared `throughLight` in `shared.ts` | Green light in wave crests, warm skin and bright leaves against the sun, blue ice | In each material | None, always on |
+| Planar reflection | `mirror.ts`, read in `water.ts` | Neon signs, shore, boat and rider in the water, also from outside the picture | 0.7, and it saved 1.0 in the water shader | Water reflections |
+| Fresnel rim light | `rimLight` in `shared.ts` | Edge of light on rider, boat and hazards, strongest against the light and at night | Not measured on its own | Light edges |
+| Volumetric fog | `rays.ts`, per map in `daynight.ts` | Morning mist in Pine, dust in Redrock, harbour fog in Neon, haze in Sunken, spray in Storm | 0.1 on top of the rays; both together 0.9 to 2.1 | Drifting fog, God rays |
+| Emissive bloom | `post.ts`, strong at night and light by day | Neon, lamps, sun glitter | 0.6 | Glow |
+| ACES filmic tone mapping | `filmic` in `post.ts`, see DECISIONS.md 7 | The whole picture | Not measured on its own | None, it is the look |
+
+The rim light needs a few lines in three material files (rider, boat, props). Until those are in, its switch has nothing to act on; the sheet was made with them in place.
+
+## Notes for later work
+- A buffer flagged `DynamicDrawUsage` is sent to the graphics chip on every draw, changed or not. `engine.ts` takes the flag off; use `needsUpdate` for real changes.
+- Several pictures inside one screen tick do not redraw the scene unless `nodeFrame.update()` is called in between. A benchmark that forgets this measures far too little.
+- On WebGL shadows keep a fixed softness, because raw shadow depth cannot be read there.

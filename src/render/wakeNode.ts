@@ -75,15 +75,15 @@ export function wakeCoords(X: N): { u: N; r: N; bend: N } {
   return { u: X.x.add(SEA.origin.x).sub(c), r: SEA.r0.add(X.y), bend: (pathCentre as N)(d.add(0.5)).sub((pathCentre as N)(d.sub(0.5))) };
 }
 
-export interface Surface { X: N; y: N; vel: N; u: N; r: N; bend: N; lane: N; wake: N; swellY: N }
+export interface Surface { S: WaveSum; X: N; y: N; vel: N; u: N; r: N; bend: N; lane: N; wake: N; swellY: N }
 /** Where the water that rests at source point p is right now, wake and calm lane included. X and p are xz offsets from the origin. */
-export function surfaceAt(p: N, fade?: (len: N) => N): Surface {
-  const S = sumWaves(p, false, { geom: true }), C = sumWaves(p, true, { geom: true }, fade), base = p.add(S.D).toVar();
+export function surfaceAt(p: N, fade?: (len: N) => N, swellSlope = false): Surface {
+  const S = sumWaves(p, false, { geom: true, slope: swellSlope }), C = sumWaves(p, true, { geom: true }, fade), base = p.add(S.D).toVar();
   const w0 = wakeCoords(base.add(C.D.mul(0.5))), u0 = w0.u.sub(C.D.x.mul(0.5)).sub(w0.bend.mul(C.D.y).mul(0.5)).toVar(), r0 = w0.r.sub(C.D.y.mul(0.5)).toVar(), bend = w0.bend.toVar(), k = float(1).toVar();
   // The calm lane scales the chop, and the chop moves the point in the lane: settle it in three short steps.
   for (let i = 0; i < 3; i++) k.assign(float(1).sub((laneFactorN as N)(u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)), r0.add(C.D.y.mul(k))).mul(G.laneSmooth)));
   const X = base.add(C.D.mul(k)).toVar(), u = u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)).toVar(), r = r0.add(C.D.y.mul(k)).toVar(), wake = (wakeHeightN as N)(u, r, G.wakeH).toVar();
-  return { X, y: S.y.add(C.y.mul(k)).add(wake), vel: S.vel.add(C.vel.mul(k)), u, r, bend, lane: float(1).sub(k), wake, swellY: S.y };
+  return { S, X, y: S.y.add(C.y.mul(k)).add(wake), vel: S.vel.add(C.vel.mul(k)), u, r, bend, lane: float(1).sub(k), wake, swellY: S.y };
 }
 /** Slope of the wake alone in world x and z. */
 export function wakeSlope(u: N, r: N, bend: N): N {

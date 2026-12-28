@@ -22,7 +22,8 @@ export function statBar(name: string, what: string, v: number, from = v): HTMLEl
 const rank = (i: ShopItem) => (i.secret ? 'One of a kind' : i.earn ? 'Prize' : i.price === 0 ? 'Basic' : i.price < 1000 ? 'Everyday' : i.price < 3000 ? 'Fancy' : 'Showpiece');
 let tab: Tab = 'rides', goTo = '';
 /** Opens the garage on one item of clothing. */
-export const garageAt = (id: string) => (a: App) => { tab = 'clothes'; goTo = id; return garage(a); };
+/** The clothes shop on one item. `home`: where Esc leads, for whoever came from the mirror. */
+export const garageAt = (id: string, home?: () => void) => (a: App): Screen => { tab = 'clothes'; goTo = id; const s = garage(a); return home ? { ...s, back: home } : s; };
 export function garage(a: App): Screen {
   const s = a.save, el = h('div', { class: 'page garage' }), list = h('div', { class: 'scroll', style: 'flex:1' }), info = h('div', { class: 'info tm-panel' }), top = h('div'); let armed = '', cur = '', rt = 0;
   a.stage.offset = -0.015;
