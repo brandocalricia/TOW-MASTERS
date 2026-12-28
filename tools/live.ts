@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 const url = process.argv[2] ?? 'https://tow-masters.brandocalricia.workers.dev/', out = process.argv[3] ?? '/tmp/live';
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal'] }), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+setTimeout(() => { console.log('GAVE UP after 150 s: the browser does not answer'); process.exit(2); }, 150000).unref();
 const errs: string[] = []; let bytes = 0; const big: [number, string][] = [];
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 250)); }); p.on('pageerror', (e) => errs.push('PAGE ' + e.message.slice(0, 250))); p.on('requestfailed', (r) => errs.push('request ' + r.url().slice(-80) + ' ' + r.failure()?.errorText));
 p.on('response', async (r) => { try { const n = (await r.request().sizes()).responseBodySize; bytes += n; big.push([n, r.url().replace(url, '')]); if (r.status() >= 400) errs.push(`${r.status()} ${r.url()}`); } catch { /* closed */ } });
