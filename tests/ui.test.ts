@@ -9,7 +9,7 @@ import { MAPS } from '../src/data/maps.ts';
 import { clock, speed } from '../src/ui/dom.ts';
 
 test('settings: bad stored values fall back, good ones stay, ranges are kept in limits', () => {
-  const v = readSettings({ fov: 900, shake: 'lots', units: 'mph', preset: 'cinema', clean: true, junk: 1 }); assert.equal(v.fov, 85); assert.equal(v.shake, DEFAULTS.shake); assert.equal(v.units, 'mph'); assert.equal(v.preset, 'auto'); assert.equal(v.clean, true); assert.ok(!('junk' in v));
+  const v = readSettings({ fov: 900, shake: 'lots', units: 'mph', preset: 'cinema', lang: 'filthy', junk: 1 }); assert.equal(v.fov, 85); assert.equal(v.shake, DEFAULTS.shake); assert.equal(v.units, 'mph'); assert.equal(v.preset, 'auto'); assert.equal(v.lang, 'medium'); assert.ok(!('junk' in v));
 });
 test('graphics presets survive the trip through the single settings', () => {
   for (const n of ['low', 'medium', 'high', 'ultra'] as const) { assert.equal(qualityFrom({ ...DEFAULTS, preset: n }, 'low'), QUALITY[n]); assert.deepEqual({ ...qualityFrom({ ...DEFAULTS, ...presetValues(n), preset: 'custom' }, 'low'), name: n }, QUALITY[n]); }

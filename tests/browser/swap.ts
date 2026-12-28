@@ -4,11 +4,11 @@ import { chromium } from 'playwright';
 import { newLevels, newSave, SAVE_KEY } from '../../src/game/save.ts';
 const [port = '5207', out = ''] = process.argv.slice(2), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1100, height: 700 } }), bad: string[] = [];
 p.on('pageerror', (e) => bad.push('page error: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 200)); });
-const s = newSave(); s.flags = { tutorial: true, intro: true }; s.boats.bowrider = newLevels(); s.boats.wakeboat = newLevels(); s.drivers = ['earl', 'roxy', 'nigel']; s.rides.push('slalom');
+const s = newSave(); s.flags = { tutorial: true, intro: true }; s.boats.bowrider = newLevels(); s.boats.wakeboat = newLevels(); s.drivers = ['earl', 'randy', 'nigel']; s.rides.push('slalom');
 await p.addInitScript(([k, v]) => { localStorage.setItem(k, v); (window as any).__tmNoFocus = true; }, [SAVE_KEY, JSON.stringify(s)]);
 await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 90000 }); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
 let base = -1;
-for (const [boat, driver, ride] of [['skiff', 'earl', 'woodskis'], ['skiff', 'roxy', 'woodskis'], ['wakeboat', 'roxy', 'woodskis'], ['bowrider', 'nigel', 'slalom'], ['skiff', 'earl', 'woodskis']]) {
+for (const [boat, driver, ride] of [['skiff', 'earl', 'woodskis'], ['skiff', 'randy', 'woodskis'], ['wakeboat', 'randy', 'woodskis'], ['bowrider', 'nigel', 'slalom'], ['skiff', 'earl', 'woodskis']]) {
   const r = await p.evaluate(async ([boat, driver, ride]) => {
     const a = (window as any).__tm.app, W = (ms: number) => new Promise((k) => setTimeout(k, ms)); Object.assign(a.save.pick, { boat, driver, ride }); const t0 = performance.now(); a.play({}); await W(50); while (a.busy || a.state !== 'run') await W(20); await W(900);
     const g = a.game, S = g.ctx.scene, boats = S.children.filter((c: any) => c.name.startsWith('boat-')), mod = (n: string) => g.modules.find((m: any) => m.name === n)?.m, d = mod('driver'), grp = d.body.parts.group; let holders = 0; S.traverse((o: any) => { if (o === grp) holders++; });
