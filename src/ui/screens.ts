@@ -12,7 +12,7 @@ import { COLLECT, GOALS, goalsOf, hintLevel, secretHints, type Goal } from '../d
 import { countText, goalText, spotImg } from './goal.ts';
 import { FEATS, MAP_PRIZE, bestNextBuy, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns, sponsorOf, times } from '../game/progress.ts';
 import { audio } from '../audio/audio.ts';
-import type { DriverId } from '../game/save.ts';
+import { exportCode, type DriverId } from '../game/save.ts';
 import { keyLabel } from '../game/input.ts';
 import { garage } from './garage.ts';
 import { outfit } from '../data/outfits.ts';
@@ -36,6 +36,13 @@ export const notice = (kind: string) => (a: App): Screen => {
   const t = kind === 'newer' ? ['This save is from a newer version', 'Reload the page to get the newest game. Playing on now starts fresh and replaces that save.'] : kind === 'backup' ? ['Your save was damaged', 'The last good copy was loaded, so you may be missing the newest run.'] : ['Your save could not be read', 'The game starts fresh. If you have a save code, load it in Settings under Save data.'];
   return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, t[0]), h('p', null, t[1]), h('div', { class: 'btns' }, btn('Continue', () => a.back(), 'main')))), name: 'notice', back: () => a.back() };
 };
+/** The browser keeps nothing. Said once. */
+export const notKept = (a: App): Screen => {
+  a.sound('error'); const copy = btn('Copy save code', () => { const code = exportCode(a.save), box = h('textarea', { rows: 4, readonly: '', 'aria-label': 'Save code' }) as HTMLTextAreaElement, said = (t: string) => { note.textContent = t; }; box.value = code; note.before(box); box.select(); copy.remove(); on.focus(); said('Select the code above and copy it.'); void navigator.clipboard?.writeText(code).then(() => said('Copied. Paste it somewhere safe. Settings, Save data loads it again.'), () => {}); }), on = btn('Play on', () => a.back(), 'main'), note = h('p', { class: 'msg', role: 'status' });
+  return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'Your progress cannot be kept'), h('p', null, 'This browser will not store anything for the game: its storage is full or blocked, as in some private windows. You can play on, but closing this page loses what you earn. A save code keeps a copy.'), note, h('div', { class: 'btns' }, copy, on))), first: copy, name: 'notkept', back: () => a.back() };
+};
+/** This tab was left for another one. */
+export const otherTab = (_a: App): Screen => { const use = btn('Use this one', () => location.reload(), 'main'); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'Tow Masters is open in another tab'), h('p', null, 'Only one tab can keep your progress, so this one has stopped. Go on in the other tab, or bring the game over here.'), h('div', { class: 'btns' }, use))), first: use, name: 'othertab', key: (e) => e.code === 'Escape' }; };
 export const ask = (head: string, text: string, yes: string, act: () => void) => (a: App): Screen => { const no = btn('Cancel', () => a.back()); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, head), h('p', null, text), h('div', { class: 'btns' }, no, btn(yes, act, 'danger')))), first: no, name: 'ask', back: () => a.back() }; };
 
 export function menu(a: App): Screen {

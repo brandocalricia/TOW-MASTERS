@@ -13,7 +13,7 @@ import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
 
 export const SAVE_VERSION = 4;
-export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
+export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken', /** which tab writes, see keeper.ts */ TAB_KEY = 'towmasters.tab';
 export type DriverId = 'earl' | 'randy' | 'nigel';
 export type Levels = Record<BoatStat, number>;
 export interface Mix { name: string; outfit: RiderLook['outfit'] }
@@ -96,6 +96,8 @@ export function migrate(raw: any, steps = MIGRATIONS, to = SAVE_VERSION): any {
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, d: number, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, max) : d);
 const strs = (v: unknown, ok?: (s: string) => boolean): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 80 && (!ok || ok(x))))] : []);
+/** A saved rider. Its picture may only be one that is contained in the save itself: a save code from somebody else must not load anything. */
+const slotOf = (q: unknown): unknown => { if (!isObj(q) || !isObj(q.look)) return null; const img = typeof q.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.img) ? q.img : undefined; return img ? { look: q.look, img } : { look: q.look }; };
 /** Keeps every good field and replaces every damaged one, so one bad value never costs a player their progress. */
 export function repair(raw: any): Save {
   const n = newSave(), s = isObj(raw) ? raw : {};
@@ -118,7 +120,7 @@ export function repair(raw: any): Save {
   if (isObj(s.records)) for (const m of MAP_ORDER) { const r = s.records[m]; if (isObj(r)) n.records[m] = { score: num(r.score, 0), combo: num(r.combo, 0), air: num(r.air, 0), runs: num(r.runs, 0) }; }
   if (isObj(s.totals)) for (const k of Object.keys(n.totals) as (keyof Save['totals'])[]) n.totals[k] = num(s.totals[k], 0);
   if (Array.isArray(s.recent)) n.recent = s.recent.filter((r: any) => isObj(r) && mapOk(r.map) && rideOk(r.ride)).slice(0, 6);
-  n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12) : [];
+  n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12).map(slotOf) : [];
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
@@ -156,8 +158,10 @@ export function loadSave(st: Store): LoadResult {
   const b = read(BACKUP_KEY); if (b && typeof b === 'object') return { save: b, note: 'backup' };
   return { save: newSave(), note: a === 'newer' ? 'newer' : a === 'bad' ? 'reset' : 'new' };
 }
-/** Writes the save and moves the previous good one to the backup slot. Returns false when the browser refuses. */
+/** Writes the save and moves the previous good one to the backup slot. Returns false when the browser refuses. The save itself matters more than the backup, so a full storage costs the old copies first. */
 export function storeSave(st: Store, s: Save): boolean {
-  try { const old = st.getItem(SAVE_KEY); if (old) { let good = false; try { good = JSON.parse(old)?.v >= 1; } catch { /* damaged: keep the older backup */ } if (good) st.setItem(BACKUP_KEY, old); } st.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; }
+  const text = JSON.stringify(s); try { const old = st.getItem(SAVE_KEY); let good = false; if (old) try { good = JSON.parse(old)?.v >= 1; } catch { /* damaged: keep the older backup */ } if (old && good) st.setItem(BACKUP_KEY, old); } catch { /* no room for the backup */ }
+  const put = () => { try { st.setItem(SAVE_KEY, text); return st.getItem(SAVE_KEY) === text; } catch { return false; } }; if (put()) return true;
+  for (const k of [BROKEN_KEY, BACKUP_KEY]) { try { if (st.getItem(k) === null) continue; st.removeItem(k); } catch { return false; } if (put()) return true; } return false;
 }
 export function wipeSave(st: Store) { for (const k of [SAVE_KEY, BACKUP_KEY, BROKEN_KEY]) st.removeItem(k); }

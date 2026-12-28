@@ -18,7 +18,8 @@ import { TrickDemo } from './trickdemo.ts';
 import { SoundLinks } from './soundlinks.ts';
 import type { DriverId } from './save.ts';
 import { audio, type Bus, type UiSound } from '../audio/audio.ts';
-import { loadSave, newSave, storeSave, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
+import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
+import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
 import { LADDER, Governor } from '../data/ladder.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
@@ -51,9 +52,9 @@ const DRIVER_NAME = { earl: 'Earl', randy: 'Randy', nigel: 'Captain Nigel' };
 export class App {
   state: State = 'boot'; save: Save; loaded: LoadResult['note']; v: Values; binds: Bindings; readonly ui: HTMLElement; readonly nav = new Nav(); readonly hud = new Hud(); readonly stage: Stage; readonly keys: Keys;
   readonly game: Game; readonly frame: any; readonly renderer: THREE.WebGPURenderer; private readonly guess: QualityName; private readonly store: Store; private stack: { make: Make; s: Screen; stage: boolean; name: string; last?: HTMLElement }[] = []; private wipeEl = h('div', { class: 'wipe' });
-  tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private saveT = 0; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
+  tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
-    this.renderer = renderer; this.ui = ui; this.store = store; const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
+    this.renderer = renderer; this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
     this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
@@ -61,8 +62,8 @@ export class App {
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
     window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('blur', () => { if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => this.masterVolume());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
+    window.addEventListener('blur', () => { if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.keeper.check(); this.masterVolume(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true)); window.addEventListener('storage', (e) => { if (e.key === TAB_KEY || e.key === null) this.keeper.check(); });
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
     let px = 0, py = 0, drag = false; ui.addEventListener('pointerdown', (e) => { if (this.stage.active && (e.target as HTMLElement).closest('.gap')) { drag = true; px = e.clientX; py = e.clientY; } }); window.addEventListener('pointermove', (e) => { if (!drag) return; this.stage.drags(true, e.clientX - px, e.clientY - py); px = e.clientX; py = e.clientY; }); window.addEventListener('pointerup', () => { drag = false; this.stage.drags(false); });
   }
@@ -124,7 +125,7 @@ export class App {
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
   // ---------- screens. Never more than two deep under the main menu.
-  private mount(make: Make, stage: boolean, name = '') { dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
+  private mount(make: Make, stage: boolean, name = '') { if (this.keeper.taken) make = S.otherTab; dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
   /** Replaces everything on screen. */
   show(make: Make, stage = false) { this.clear(); if (stage) this.stage.open(); this.mount(make, stage); }
   /** Opens a page over the current one. `name` is the button to return to. */
@@ -200,7 +201,7 @@ export class App {
     audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: VOICE[loadout.look?.voice ?? 'v3'] ?? 'chill', ...{ sim: g.sim }, best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
     this.tut = null; if (this.run.tutorial) { const t = (this.tut = new Tutorial(this.hud, this.binds)); t.mult = () => g.score.mult; t.onStep = () => audio.cue('tutorialstep'); t.done = () => { audio.cue('tutorialdone'); this.save.flags.tutorial = true; this.persist(); this.tut = null; this.hud.message('You are ready', 'Now ride for real.'); this.play({}); }; t.start(); }
     if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, ...keyText(t.tip, this.binds))); }
-    if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
+    if (this.keeper.taken) { this.sleep(); return; } if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
   restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
@@ -232,7 +233,7 @@ export class App {
   mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
   /** Clean language passes over songs with swearing. One that is on right now stops too, and a paused one does not come back. */
   private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (on !== was) p.respread(); if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
-  private masterVolume() { audio.setVolume('master', this.muted ? 0 : Number(this.v['v.master'])); }
+  private masterVolume() { audio.setVolume('master', this.muted || this.keeper.taken ? 0 : Number(this.v['v.master'])); }
   /** The music keys work while riding and in every menu. */
   private songKey(a: string) {
     const M = audio.music, top = this.top?.name;
@@ -289,16 +290,22 @@ export class App {
     if (this.state === 'run') { this.govern(raw); this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); this.links.tick(g, this.frame.sky?.dn, v.dt); this.guide.tick(g.sim, v.dt); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
     if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.state = 'loading'; g.restart({ ...this.attractOptions(), hour: g.hour }); void this.whole().then(() => { this.state = 'menu'; g.autopilot(true, 'strong'); }); } }
-    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
+    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v);
   }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 
   // ---------- settings and save
-  private dirty = false;
-  persist(now = false) { this.dirty = true; if (!now) { this.saveT ||= window.setTimeout(() => { this.saveT = 0; if (this.dirty) (window.requestIdleCallback ?? setTimeout)(() => { if (this.dirty) this.persist(true); }); }, 500); return; } clearTimeout(this.saveT); this.saveT = 0; this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; if (this.wiped) return; storeSave(this.store, this.save); this.dirty = false; }
-  private wiped = false;
-  wipeAll() { this.wiped = true; wipeSave(this.store); location.reload(); }
-  replaceSave(s: Save) { this.save = s; storeSave(this.store, s); this.wiped = true; location.reload(); }
+  /** Something changed. It is written within a second, or at once when it must not get lost. */
+  persist(now = false) { if (now) this.keeper.now(); else this.keeper.soon(); }
+  private keeper: Keeper;
+  private packed(): Save { this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; return this.save; }
+  /** The browser keeps nothing. Said once, as soon as nobody is riding. */
+  private refused() { const ask = () => { if (this.keeper.taken) return; if ((this.state === 'menu' || this.state === 'results') && this.stack.length && this.top?.name !== 'title' && !this.top?.el.classList.contains('dialog')) this.over(S.notKept); else setTimeout(ask, 700); }; ask(); }
+  /** Another tab took over: this one stops and writes nothing any more. */
+  private sleep() { this.keys.clear(); this.keys.enabled = false; this.game.paused = true; this.covered = true; audio.setPaused(true); this.masterVolume(); this.hud.root.style.display = 'none'; this.show(S.otherTab); }
+  wipeAll() { this.keeper.shut = true; wipeSave(this.store); location.reload(); }
+  /** False: the browser could not store it, and the old save is still in place. */
+  replaceSave(s: Save): boolean { if (!this.keeper.replace(s)) return false; location.reload(); return true; }
   set(id: string, value: boolean | number | string) {
     if (id === 'lang' && value === 'wild' && !this.save.flags.adult) { // asked once
       this.over(S.ask('Adults only', 'Unhinged drivers swear nonstop and tell filthy jokes. Only turn this on if you are 18 or older.', 'I am 18 or older', () => { this.save.flags.adult = true; this.back(); this.set('lang', 'wild'); window.dispatchEvent(new Event('tm-lang')); })); return;
