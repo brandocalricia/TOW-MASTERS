@@ -134,7 +134,9 @@ export class Frame {
   async complete() { await null; while (this.changed || this.holding) await this.holding; }
   /** Size of the inner picture as a share of what the level asks for, see Breather in data/ladder.ts. Costs no shader and keeps the picture memory. */
   share = 1;
-  size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); }
+  size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); this.post.crisp.value = 0.175 + Math.max(0, 0.9 - share) * 0.4; /* a softer picture is sharpened a little more */ }
+  /** Draws the mirror, the sky maps and the far shadows less often, see REST in data/ladder.ts. */
+  rest(on: boolean) { this.mirror.every = on ? 3 : 2; this.sky.slow = on; }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {

@@ -93,7 +93,7 @@ export class Post {
       const mid = img.sample(at).rgb.toVar(), col = mid.toVar();
       // sharpen: only as much as the neighbours allow, so edges never ring
       const a = img.sample(at.add(vec2(px.x, 0))).rgb, b = img.sample(at.sub(vec2(px.x, 0))).rgb, c = img.sample(at.add(vec2(0, px.y))).rgb, d = img.sample(at.sub(vec2(0, px.y))).rgb, lo = min(min(a, b), min(min(c, d), mid)), hi = max(max(a, b), max(max(c, d), mid));
-      col.assign(mid.mul(1.7).sub(a.add(b).add(c).add(d).mul(0.175)).clamp(lo, hi));
+      col.assign(mid.mul(this.crisp.mul(4).add(1)).sub(a.add(b).add(c).add(d).mul(this.crisp)).clamp(lo, hi));
       if (q.motionBlur) {
         const T: N = this.taa?.boxA ? this.taa : null, cell = T ? ivec2(at.mul(vec2(colour.size()))) : null, near = float(1).toVar(), v0 = (T ? vec2(T.boxA.load(cell).w, T.boxB.load(cell).w) : vel.sample(at).xy).toVar(), lp = vec2(1).div(vec2(colour.size()));
         if (!T) near.assign(depth.sample(at).r); if (!T) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
@@ -129,5 +129,6 @@ export class Post {
   /** After pictures nobody was meant to see: exposure and upscaler start anew. */
   fresh() { this.snap = 12; this.taa?.forget(); }
   /** Size of the inner picture as a share of the screen, with everything that hangs on it. Only textures change, no shader. */
+  /** How much is sharpened. */ readonly crisp: N = uniform(0.175);
   setScale(s: number) { if (!this.passNode) return; this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * 0.5; this.rays?.setScale(s); }
 }
