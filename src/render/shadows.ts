@@ -16,7 +16,7 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
     const px = level === 2 ? 2048 : 1024, sizes = level === 0 ? [{ r: 28, ahead: 12, every: 1, back: 120 }] : SIZES;
     sizes.forEach((s, i) => {
       const l = new Caster(); l.castShadow = true; l.name = 'Shadow ring ' + i;
-      const sh = light.shadow.clone(); sh.mapSize.set(px, px); const cam = sh.camera; cam.left = cam.bottom = -s.r; cam.right = cam.top = s.r; cam.near = 0; cam.far = s.back + s.r * 1.5; cam.updateProjectionMatrix();
+      const sh = light.shadow.clone(); sh.mapSize.set(px, px); const cam = sh.camera; cam.left = cam.bottom = -s.r; cam.right = cam.top = s.r; cam.near = 0; cam.far = s.back + s.r * 1.5; cam.updateProjectionMatrix(); cam.layers.enable(3); // the simple rider and driver cast the shadows, see rider/far.ts
       const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
       l.shadow = sh as any; scene.add(l, l.target);
       this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });

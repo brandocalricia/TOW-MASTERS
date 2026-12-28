@@ -68,11 +68,11 @@ export function beardMask(x: number, y: number, z: number, id: string): number {
   const jaw = ss(-0.09, 0.16, 6.62 + 0.5 * ss(0.45, 0.85, ax) + 0.3 * ss(0.8, 0.9, ax) - y) * ss(-0.14, 0.1, y - 6.2 - 0.45 * ss(1.25, 0.6, z)) * (lip > 0.15 ? 1 : 0), chin = z > 1.0 && lip > 0.1 ? ss(1.15, 0.72, Math.hypot(ax / 0.34, (y - 6.42) / 0.3)) * ss(6.62, 6.56, y) : 0, side = ax > 0.62 && y > 6.35 ? jaw : 0, ear = ss(0.5, 0.82, z);
   switch (id) { case 'none': return 0; case 'moustache': case 'handlebar': return mou; case 'goatee': return Math.max(mou, chin, z > 1.05 ? ss(0.26, 0.31, ax) * ss(0.42, 0.35, ax) * ss(6.86, 6.78, y) * ss(6.3, 6.42, y) : 0); case 'chops': return Math.max(side, ax > 0.4 ? jaw : 0) * ear; default: return Math.max(jaw, mou, chin) * ear; }
 }
-const BROW: Record<string, [number, number, number]> = { natural: [0.062, 0.05, 0.85], thin: [0.036, 0.07, 0.85], thick: [0.078, 0.05, 1], arched: [0.055, 0.11, 0.92], straight: [0.066, 0.01, 0.9], bushy: [0.095, 0.05, 1], slit: [0.066, 0.05, 0.95], none: [0, 0, 0] };
+const BROW: Record<string, [number, number, number]> = { natural: [0.045, 0.055, 0.8], thin: [0.028, 0.07, 0.8], thick: [0.059, 0.055, 0.95], arched: [0.041, 0.11, 0.86], straight: [0.047, 0.015, 0.84], bushy: [0.074, 0.05, 0.95], slit: [0.049, 0.05, 0.9], none: [0, 0, 0] };
 function brow(x: number, y: number, z: number, id: string): number {
   if (z < 0.85 || y < 7.3 || y > 7.85) return 0; const [th, arch, d] = BROW[id] ?? BROW.natural, ax = Math.abs(x), t = (ax - 0.12) / 0.5; if (!d || t < -0.08 || t > 1.08) return 0; if (id === 'slit' && x > 0 && Math.abs(t - 0.68 - (y - 7.5) * 0.6) < 0.045) return 0;
-  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.62 * ss(0.45, 1.05, t)) * (0.75 + 0.25 * ss(-0.08, 0.15, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
-  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.6, (y - cy) * 9 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.35, 1.5, Math.abs(e)); return Math.min(1, body * d * (0.78 + 0.3 * ss(0.2, 0.8, hair)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
+  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.74 * ss(0.4, 1.05, t)) * (0.62 + 0.38 * ss(-0.08, 0.3, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
+  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.6, (y - cy) * 9 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.15, e > 0 ? 1.6 : 1.35, Math.abs(e)); return Math.min(1, body * d * (0.5 + 0.62 * ss(0.22, 0.72, hair)) * (0.55 + 0.45 * ss(0, 0.4, t)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
 }
 
 function paintFace(id: string, x: number, y: number, z: number): [number, number] { // [coverage colour 1, coverage colour 2]

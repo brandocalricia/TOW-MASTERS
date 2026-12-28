@@ -110,7 +110,7 @@ export class Stage {
     const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };
     if (this.demoOn && this.demo && this.clip) {
       const g = this.demo, air = g.sim.mode === 'air'; g.timeScale = air ? 0.62 : 1; g.frame(dt); this.step += dt * g.timeScale * 120; if (this.step > this.clip.to) this.rewind();
-      const c = g.ctx.camera, r = g.view.rider, back = 4.4, x = r.pos.x + this.side * 4.6, y = Math.max(r.waterY + 0.8, r.pos.y * 0.8 + 1.3); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
+      const c = g.ctx.camera, r = g.view.rider, back = 6.4, x = r.pos.x + this.side * 0.7, y = Math.max(r.waterY + 1.2, r.pos.y * 0.7 + 2.1); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
       this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + back); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
     }
     if (!this.drag && !this.body) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } if (this.body) { this.clockT += dt; this.act = Math.max(0, this.act - dt); this.body.idle(this.body.rig, this.body.parts, this.body.look, this.clockT, this.act); } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);

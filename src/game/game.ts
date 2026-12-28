@@ -26,7 +26,7 @@ export class Game {
   view: View; hour = 12; dayMinutes = 60; timePaused = false; timeScale = 1; paused = false; private acc = 0; private a = snap(); private b = snap();
   private ws = { y: 0, sx: 0, sd: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
   readonly renderer: THREE.WebGPURenderer; readonly set: ModuleSet;
-  readonly recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
+  recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
   /** cost in ms per part of the frame, for the debug overlay */
   cost: Record<string, number> = {};
 
@@ -57,6 +57,14 @@ export class Game {
   }
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
   restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
+  /** Sets the present run aside, so that another one can play in the same world. The result brings it back exactly as it was. */
+  park(): () => void {
+    const v = this.view, k = { opts: this.opts, sim: this.sim, score: this.score, bot: this.bot, fallWhy: this.fallWhy, recorder: this.recorder, hour: this.hour, paused: this.paused, timeScale: this.timeScale, freeCam: this.freeCam, acc: this.acc, a: this.a, b: this.b }, weather = v.weather;
+    this.recorder = new Recorder(); this.a = snap(); this.b = snap(); this.replay = null;
+    return () => { Object.assign(this, k); this.replay = null; v.weather = weather; this.ctx.sim = this.sim; this.ctx.seed = this.opts.seed; this.cam.snap(); this.fillView(1, 0); this.uploadSea(); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); };
+  }
+  /** Rides n steps ahead without drawing. */
+  ahead(n: number) { for (let i = 0; i < n; i++) { this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.sim.events.length = 0; } if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh); this.acc = 0; this.take(this.a); this.take(this.b); this.cam.snap(); this.fillView(1, 0); }
   unload() { for (const { m } of this.modules) m.dispose(); this.modules.length = 0; }
   /** Plays the best trick of the finished run. Returns false if there is none worth showing. */
   startReplay(): boolean {
