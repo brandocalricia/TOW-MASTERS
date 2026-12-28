@@ -66,7 +66,7 @@ export class Rider implements RenderModule {
     this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2); this.rope = new Rope(rope.color, rope.color2); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
     const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130)]; if (parts.look.outfit.full || this.opts.secret) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
     this.extra = (parts as any).tick ?? null;
-    if (parts.gear && (parts as any).loose !== false) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
+    if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
   }
   reset(ctx: Ctx) { this.seed = ctx.seed; this.getUp(); this.anim.reset(); for (const c of this.chains) c.reset(); this.wet = 0.35; }
   private getUp() { this.falling = false; this.fly.on = this.hatFly.on = false; if (this.parts.gear) this.parts.gear.visible = true; this.hat?.matrix.makeScale(0, 0, 0); for (const c of this.chains) c.reset(); }
