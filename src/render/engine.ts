@@ -27,11 +27,11 @@ export class Frame {
   async setup(ctx: Ctx, view: View) {
     this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
     await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality); this.resize(ctx);
-    this.sky.update(view, ctx); this.sky.render(ctx.renderer); await this.post.compile(ctx.renderer);
+    this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); await this.post.compile(ctx.renderer);
   }
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); this.post.build(ctx, q); }
+  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
-  render(ctx: Ctx, view: View) { this.sky.update(view, ctx); this.sky.render(ctx.renderer); this.post.render(ctx, this.sky.dn, view.dt); }
+  render(ctx: Ctx, view: View) { this.sky.update(view, ctx); this.sky.render(ctx.renderer, view.dt); this.post.render(ctx, this.sky.dn, view.dt); }
 }
