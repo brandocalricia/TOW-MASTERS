@@ -38,6 +38,8 @@ const quiet = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if 
 
 const at = new THREE.Vector3();
 
+/** Settings the picture passes do not depend on: the screen keeps its picture when only these change. */
+const PLAIN = new Set<keyof Quality>(['name', 'viewDist', 'foliage', 'particles', 'caustics', 'aerial']);
 export class Frame {
   private ticks = 0;
   private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
@@ -92,7 +94,7 @@ export class Frame {
   private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.stand && this.ticks - this.since > 4) { this.stand.removeFromParent(); this.stand = null; }
     if (this.idle && !this.stand && !this.later.length && this.hidden.length && this.aside!.open === 0) { const o = this.hidden.pop()!; this.meet(o); this.stand = double(o); this.since = this.ticks; this.ctx.scene.add(this.stand); this.mirror.look(); } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
   private warming = false; private calm = 0; private aside: Aside | null = null;
-  private holding: Promise<void> | null = null; private again = false; private inside = false;
+  private holding: Promise<void> | null = null; private again = false; private inside = false; private changed = false;
   /**
    * At the start, and after setQuality (frame and modules): builds the shaders of the new level at the side. Until then the last picture stays on the screen and render() does nothing, so menus keep moving.
    * WebGL has one canvas only and would show unfinished pictures: put a loading screen over it.
@@ -115,14 +117,17 @@ export class Frame {
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); if (this.share !== 1) this.size(this.share, q); }
+  setQuality(ctx: Ctx, q: Quality) { const old = ctx.quality, whole = (Object.keys(q) as (keyof Quality)[]).some((k) => old[k] !== q[k] && !PLAIN.has(k)), s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } if (whole) { this.post.build(ctx, q, this.sky); if (this.share !== 1) this.size(this.share, q); }
+    if ((whole || old.caustics !== q.caustics) && this.view && this.ctx === ctx) { this.changed = true; queueMicrotask(() => { this.changed = false; void this.ready(ctx, this.view, () => true); }); } } // once the modules have changed too: the last picture stays until the new one is whole
+  /** Waits until a change of quality is complete and pictures are drawn again. */
+  async complete() { await null; while (this.changed || this.holding) await this.holding; }
   /** Size of the inner picture as a share of what the level asks for, see Breather in data/ladder.ts. Costs no shader and keeps the picture memory. */
   share = 1;
   size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture, this.calm > 0 ? 0 : 2); if (this.calm > 0) this.calm--; else this.introduce(); }
+    if ((this.holding || this.changed) && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture, this.calm > 0 ? 0 : 2); if (this.calm > 0) this.calm--; else this.introduce(); }
   }
   private ctx!: Ctx; private view!: View;
   private readonly picture = () => {

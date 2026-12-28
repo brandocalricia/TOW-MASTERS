@@ -1,6 +1,7 @@
 // The character creator: live 3D rider, tabs for every part, sliders and swatches, undo, save slots. Works with the keyboard alone.
 //   openCreator(host, look, (look | null) => ..., { owned, slots, saveSlots, buy, title, done, extra, cancel })
 // The ui part styles tm-panel, tm-btn, tm-tabs, tm-slider, tm-swatch and tm-grid; the CSS here is structure only.
+import { Aside } from '../render/warm.ts';
 import * as THREE from 'three/webgpu';
 import { BEARDS, BODY_BASE, BODY_SHAPE, BROWS, CELEBRATIONS, EYE_COLORS, FACE, FACE_GROUPS, HAIR, HAIR_COLORS, PAINTS, PAINT_COLORS, NEUTRAL, SCARS, SKIN_FANTASY, SKIN_NATURAL, TATTOOS, TATTOO_SPOTS, VOICES, WIPEOUTS, cleanLook, randomLook, type Named, type RiderLook, type SliderDef, type SlotId } from '../data/look.ts';
 import { type Outfit, OUTFITS, isBasic, outfit, randomOutfit, visibleOutfit, wear } from '../data/outfits.ts';
@@ -37,13 +38,16 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
     catch (e) { console.error(e); busy.textContent = 'That did not load. Check the connection and try again.'; busy.classList.add('on'); }
     clearTimeout(slow); working = false; if (dirty) void rebuild();
   };
+  // The first rider needs a dozen shaders. Built in the middle of a picture they stopped the whole page for two to four seconds; so they are built at the side, and the rider shows when all of him is there.
+  const aside = new Aside(r), picture = () => { r.render(scene, cam); }; let whole = false; canvas.style.opacity = '0'; canvas.style.transition = 'opacity .25s'; const slow = performance.now();
+  const show = () => { if (whole) { picture(); return; } aside.live(picture, 4); if (parts && !aside.missing || performance.now() - slow > 20000) { whole = true; canvas.style.opacity = ''; } };
   let last = performance.now();
   const frame = () => {
     if (closed) return; const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000), w = canvas.clientWidth, h = canvas.clientHeight; last = now; if (!w || !h) return;
     const s = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * s) || canvas.height !== Math.floor(h * s)) { r.setPixelRatio(s); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     yaw += vy * dt; vy *= Math.exp(-dt * 5); act = Math.max(0, act - dt); const [ta, td] = VIEW[tab], k = Math.min(1, dt * 7); aim += (ta - aim) * k; dist += (td * zoom - dist) * k;
     if (parts && rig) { parts.uni.wet.value = 0.06; const wy = Math.atan2(Math.sin(yaw), Math.cos(yaw)); idlePose(rig, parts, look, now / 1000, act, Math.abs(wy) < 1.5 ? { yaw: wy, pitch } : null, act > 0 ? 1 : 0.25); const y = parts.shaped.height * aim, d = dist * Math.max(1, 0.75 / cam.aspect); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, y + Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d); cam.lookAt(0, y, 0); }
-    light.aim(tab === 'Face' || tab === 'Hair' || tab === 'Skin' ? (parts?.shaped.height ?? 1.7) * 0.9 : 0.9, dist > 2.4 ? 1.25 : 0.62); r.render(scene, cam); light.restore(); // the game's own sun comes back right away
+    light.aim(tab === 'Face' || tab === 'Hair' || tab === 'Skin' ? (parts?.shaped.height ?? 1.7) * 0.9 : 0.9, dist > 2.4 ? 1.25 : 0.62); show(); light.restore(); // the game's own sun comes back right away
   };
   r.setAnimationLoop(frame);
 

@@ -55,7 +55,7 @@ export class App {
   readonly game: Game; readonly frame: any; readonly renderer: THREE.WebGPURenderer; private readonly guess: QualityName; private readonly store: Store; private stack: { make: Make; s: Screen; stage: boolean; name: string; last?: HTMLElement }[] = []; private wipeEl = h('div', { class: 'wipe' });
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
-    this.renderer = renderer; this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
+    this.renderer = renderer; { const told = renderer.onDeviceLost; renderer.onDeviceLost = (i) => { told.call(renderer, i); this.gone(); }; } this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
     this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.ahead = new Ahead(renderer, () => this.state === 'menu' && !this.busy && !document.hidden && performance.now() - this.asked > 300); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
@@ -71,13 +71,14 @@ export class App {
 
   // ---------- start
   async boot() {
-    this.guide = new Guide(this.hud);
+    this.guide = new Guide(this.hud); void audio.prepare();
     this.applySettings(); this.equip(); const cover = document.getElementById('boot'), bar = cover?.querySelector<HTMLElement>('.bar i'); let top = 0.02;
     await this.loadMap(this.attractOptions(), (k) => { if (bar && k > top + 0.004) { top = k; bar.style.transform = `scaleX(${k})`; } }); warmPosters(MAP_ORDER); await this.stage.warm(); this.state = 'menu'; this.game.autopilot(true, 'strong');
     this.show(S.title);
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
     window.setTimeout(() => this.land()?.prepare(this.seed), 600); // the first ride
+    window.setTimeout(() => void audio.warm(), 300);
     window.setInterval(() => this.lookAhead(), 500);
     if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded));
   }
@@ -130,7 +131,7 @@ export class App {
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
   // ---------- screens. Never more than two deep under the main menu.
-  private mount(make: Make, stage: boolean, name = '') { if (this.keeper.taken) make = S.otherTab; dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
+  private mount(make: Make, stage: boolean, name = '') { if (this.keeper.taken) make = S.otherTab; else if (this.dead) make = S.lost; dropPopup(); const s = make(this); s.el.classList.add('tm-screen'); this.ui.insertBefore(s.el, this.wipeEl); this.stack.push({ make, s, stage, name }); this.keys.enabled = false; this.nav.open(s); }
   /** Replaces everything on screen. */
   show(make: Make, stage = false) { this.clear(); if (stage) this.stage.open(); this.mount(make, stage); }
   /** Opens a page over the current one. `name` is the button to return to. */
@@ -330,6 +331,9 @@ export class App {
   private refused() { const ask = () => { if (this.keeper.taken) return; if ((this.state === 'menu' || this.state === 'results') && this.stack.length && this.top?.name !== 'title' && !this.top?.el.classList.contains('dialog')) this.over(S.notKept); else setTimeout(ask, 700); }; ask(); }
   /** Another tab took over: this one stops and writes nothing any more. */
   private sleep() { this.keys.clear(); this.keys.enabled = false; this.game.paused = true; this.covered = true; audio.setPaused(true); this.masterVolume(); this.hud.root.style.display = 'none'; this.show(S.otherTab); }
+  /** The browser took the graphics chip away (driver restart, sleep, too little memory). Nothing can be drawn until the page loads again: the ride is paid out and written first. */
+  private dead = false;
+  private gone() { if (this.dead) return; this.dead = true; if (this.keeper.taken) return; try { if (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout') this.settle(); } catch (e) { console.error(e); } this.persist(true); this.keys.clear(); this.keys.enabled = false; this.game.paused = true; this.covered = true; this.wipeEl.className = 'wipe'; audio.setPaused(true); this.hud.root.style.display = 'none'; this.show(S.lost); }
   wipeAll() { this.keeper.shut = true; wipeSave(this.store); location.reload(); }
   /** False: the browser could not store it, and the old save is still in place. */
   replaceSave(s: Save): boolean { if (!this.keeper.replace(s)) return false; location.reload(); return true; }

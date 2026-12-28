@@ -25,6 +25,8 @@ export class Core {
   world: GainNode; private worldF: BiquadFilterNode; private worldFq: Knob; private worldG: Knob; private echo: ConvolverNode; private echoG: Knob;
   shots: Record<string, AudioBuffer> = {}; private strips: Strip[] = [];
   readonly rnd = mulberry32(77);
+  /** False until the player pressed something: a browser complains about anything that wants to be heard before that. */
+  awake = false;
   constructor(vol: Record<Bus, number>) {
     const c = (this.c = new AudioContext({ latencyHint: 'interactive' }));
     const G = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
@@ -37,7 +39,11 @@ export class Core {
     for (const k of Object.keys(this.bus) as Bus[]) if (k !== 'master') { if (vol[k] > 0) this.plug(k); else this.off.add(k); }
     // the echo is fed after each channel's volume, so that no channel is heard through another one's slider
     this.echo = c.createConvolver(); const eg = G(0.5); this.echo.connect(eg).connect(this.w); this.echoG = new Knob(c, eg.gain, 0.2);
-    for (let i = 0; i < 40; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null, on: 'effects', send: 0 }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
+  }
+  /** The channels for short sounds, 40 in all; made in parts, so that the page never stands still for it. */
+  addStrips(n: number) {
+    const c = this.c, G = (v: number) => { const g = c.createGain(); g.gain.value = v; return g; };
+    for (let i = 0; i < n; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null, on: 'effects', send: 0 }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
   }
   private plug(b: Bus) { this.bus[b].connect(WORLD.includes(b) ? this.w : this.bus.master); this.trial[b].connect(this.bus.master); }
   /** Is this channel audible at all? When not, nothing is started, computed or fetched for it. */
@@ -45,10 +51,12 @@ export class Core {
   /** Volume of a channel, 0..1 = the slider's 0..100. At 0 the channel is taken out of the graph once it has faded; the master then stops the audio clock. */
   setVol(b: Bus, v: number) {
     if (v === this.vol[b]) return; this.vol[b] = v; const c = this.c, g = curve(v) * (TRIM[b] ?? 1); clearTimeout(this.ts[b]);
-    if (v > 0 && b === 'master' && c.state === 'suspended') void c.resume(); if (v > 0 && this.off.delete(b)) { for (const k of this.knobs[b]) k.now(0); this.plug(b); }
+    if (v > 0 && b === 'master' && this.awake && c.state === 'suspended') void c.resume(); if (v > 0 && this.off.delete(b)) { for (const k of this.knobs[b]) k.now(0); this.plug(b); }
     for (const k of this.knobs[b]) k.set(g); for (const s of this.strips) if (s.on === b && s.end > c.currentTime) s.e.gain.setTargetAtTime(s.send * g, c.currentTime, 0.03);
     if (v <= 0) this.ts[b] = setTimeout(() => { if (b === 'master') { void c.suspend(); return; } this.off.add(b); this.bus[b].disconnect(); this.trial[b].disconnect(); for (const s of this.strips) if (s.on === b && s.src) { s.src.onended = null; try { s.src.stop(); } catch { /* over */ } s.src.disconnect(); s.src = null; s.end = 0; } }, 220);
   }
+  /** After a key press or click, the only thing left to do then. */
+  wake() { this.awake = true; if (this.vol.master > 0 && this.c.state !== 'running') void this.c.resume(); }
   /** Echo of the place: size seconds, how wet, and one hard slap back from a wall (seconds). */
   place(size: number, wet: number, slap: number) {
     const sr = this.c.sampleRate, n = Math.floor(sr * size), b = this.c.createBuffer(2, n, sr);

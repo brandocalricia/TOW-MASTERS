@@ -646,10 +646,9 @@
    "heavy"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 4.0",
-  "source": "https://archive.org/details/y-que-arda-troya",
-  "backup": true
+  "source": "https://archive.org/details/y-que-arda-troya"
  },
  {
   "file": "punk/fafale-r-r-no-es-oro-todo-lo-que-luce.m4a",
@@ -683,10 +682,9 @@
    "sunny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 4.0",
-  "source": "https://archive.org/details/y-que-arda-troya",
-  "backup": true
+  "source": "https://archive.org/details/y-que-arda-troya"
  },
  {
   "file": "punk/john-travoltage-super-duper-powers.m4a",
@@ -755,7 +753,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 4.0",
-  "source": "https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_02_-_Gerbiliciousmp3_1145"
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_02_-_Gerbiliciousmp3_1145",
+  "backup": true
  },
  {
   "file": "punk/the-crypts-rock-zombie.m4a",
@@ -789,7 +788,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 4.0",
-  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_02_Love_Dream"
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_02_Love_Dream",
+  "backup": true
  },
  {
   "file": "punk/the-zombie-dandies-living-in-darkness.m4a",
@@ -856,7 +856,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1244125"
  },
@@ -923,7 +923,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 4.0",
   "source": "https://freemusicarchive.org/music/Mad_Screw/___1684/02_-_Hej_Detka"
  },
@@ -940,7 +940,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 4.0",
   "source": "https://freemusicarchive.org/music/Mad_Screw/___1684/01_-_Terve-Teille"
  },
@@ -958,7 +958,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/319978"
+  "source": "https://www.jamendo.com/track/319978",
+  "backup": true
  },
  {
   "file": "punk/the-league-out-of-control.m4a",
@@ -1131,10 +1132,9 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/471370",
-  "backup": true
+  "source": "https://www.jamendo.com/track/471370"
  },
  {
   "file": "punk/100pydoff-tachki.m4a",
@@ -1236,7 +1236,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1228398"
  },
@@ -1569,7 +1569,7 @@
    "heavy"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1027315"
  },
@@ -2077,10 +2077,9 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1031182",
-  "backup": true
+  "source": "https://www.jamendo.com/track/1031182"
  },
  {
   "file": "rock/golden-lamb-scream.m4a",
@@ -2166,7 +2165,7 @@
    "heavy"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1030798"
  },
@@ -2237,7 +2236,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/543019"
  },
@@ -2256,7 +2255,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 4.0",
-  "source": "https://freemusicarchive.org/music/The_IMG/Kaleidoscope_1819/Stolen_Prey"
+  "source": "https://freemusicarchive.org/music/The_IMG/Kaleidoscope_1819/Stolen_Prey",
+  "backup": true
  },
  {
   "file": "rock/real-estate-fight-eye-believe-big-rock.m4a",
@@ -2306,7 +2306,7 @@
    "heavy"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1031184"
  },
@@ -2391,7 +2391,7 @@
    "sunny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1177216"
  },
@@ -2443,7 +2443,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://freemusicarchive.org/music/Chamomile/20101207154519941/Marionette"
  },
@@ -2460,7 +2460,7 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1292213"
  },
@@ -2512,7 +2512,7 @@
    "sunny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1177211"
  },
@@ -2563,7 +2563,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1180946"
  },
@@ -2645,7 +2645,7 @@
    "epic"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1475180"
  },
@@ -2712,10 +2712,9 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1340165",
-  "backup": true
+  "source": "https://www.jamendo.com/track/1340165"
  },
  {
   "file": "reggae/zion-citoyens-de-la-terre.m4a",
@@ -2730,10 +2729,9 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/320363",
-  "backup": true
+  "source": "https://www.jamendo.com/track/320363"
  },
  {
   "file": "reggae/master-see-hard-work.m4a",
@@ -2835,7 +2833,7 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/320358"
  },
@@ -2868,10 +2866,9 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1672626",
-  "backup": true
+  "source": "https://www.jamendo.com/track/1672626"
  },
  {
   "file": "reggae/ackeemama-malenkaya-lyubov.m4a",
@@ -2920,10 +2917,9 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1672627",
-  "backup": true
+  "source": "https://www.jamendo.com/track/1672627"
  },
  {
   "file": "reggae/master-see-stand-my-ground.m4a",
@@ -2954,7 +2950,7 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/320375",
   "fade": 2
@@ -3026,7 +3022,8 @@
   "explicit": false,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/512688",
-  "fade": 2
+  "fade": 2,
+  "backup": true
  },
  {
   "file": "reggae/master-see-4eva-music.m4a",
@@ -3042,7 +3039,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1220754"
+  "source": "https://www.jamendo.com/track/1220754",
+  "backup": true
  },
  {
   "file": "reggae/yeahmen-alma-de-cipres.m4a",
@@ -3057,7 +3055,7 @@
    "chill"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1672623"
  },
@@ -3074,7 +3072,7 @@
    "chill"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1672624"
  },
@@ -3161,7 +3159,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1672625"
  },
@@ -3230,7 +3228,7 @@
    "funny"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1461533"
  },
@@ -3316,7 +3314,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1560899"
+  "source": "https://www.jamendo.com/track/1560899",
+  "backup": true
  },
  {
   "file": "reggae/cameleon-introduction-feat-baboune-et-cbs.m4a",
@@ -3336,22 +3335,6 @@
   "source": "https://www.jamendo.com/track/1379374"
  },
  {
-  "file": "reggae/luz-lou-bouquet-dub.m4a",
-  "raw": "jd874055.mp3",
-  "url": "https://archive.org/download/jamendo-102561/01.mp3",
-  "title": "Lou Bouquet Dub",
-  "artist": "Luz",
-  "year": 2011,
-  "mood": [
-   "chill",
-   "sunny"
-  ],
-  "vocals": true,
-  "explicit": false,
-  "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/874055"
- },
- {
   "file": "reggae/steves-j-bryan-so-long.m4a",
   "raw": "ia_jamendo_271574_01_1418065_Steves_J_Bryan_So_Long_mp3.mp3",
   "url": "https://archive.org/download/jamendo-271574/01-1418065-Steves%20J.%20Bryan-So%20Long.mp3",
@@ -3365,7 +3348,8 @@
   "vocals": true,
   "explicit": false,
   "licence": "CC BY 3.0",
-  "source": "https://www.jamendo.com/track/1418065"
+  "source": "https://www.jamendo.com/track/1418065",
+  "backup": true
  },
  {
   "file": "reggae/humdrm-have-some-more-tea.m4a",
@@ -3431,7 +3415,7 @@
    "fast"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/385954"
  },
@@ -3448,8 +3432,771 @@
    "night"
   ],
   "vocals": true,
-  "explicit": false,
+  "explicit": true,
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/320371"
+ },
+ {
+  "file": "hiphop/josh-pearl-my-homies.m4a",
+  "raw": "ia_jamendo_213856_01_1297732_Josh_Pearl_My_Homies_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-213856/01-1297732-Josh%20Pearl-My%20Homies.mp3",
+  "title": "My Homies",
+  "artist": "Josh Pearl",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1297732"
+ },
+ {
+  "file": "hiphop/risky-slide-slide-slide.m4a",
+  "raw": "jamendo_257553_01_1453009_Risky_Slide_Slide_Slide_by_Risky_Reignz_Prod_by_RonEssential_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-257553/01-1453009-Risky-Slide%20Slide%20Slide%20by%20Risky%20Reignz%20_Prod.%20by%20RonEssential_.mp3",
+  "title": "Slide Slide Slide",
+  "artist": "Risky",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1453009",
+  "backup": true
+ },
+ {
+  "file": "hiphop/hi-rez-momma-feat-kyle-b.m4a",
+  "raw": "fma98577.mp3",
+  "url": "",
+  "title": "Momma (feat. Kyle B)",
+  "artist": "Hi-Rez",
+  "album": "Lost Time",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Hi-Rez/Lost_Time/08_Hi_Rez_Momma_Ft_Kyle_B_Lost_Time_2013_FROSTWIRE_FROSTCLICK_CREATIVE_COMMONS"
+ },
+ {
+  "file": "hiphop/ayekew-jam.m4a",
+  "raw": "ia_jamendo_283058_01_1479064_AyeKew_Jam_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-283058/01-1479064-AyeKew-Jam.mp3",
+  "title": "Jam",
+  "artist": "AyeKew",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1479064"
+ },
+ {
+  "file": "hiphop/ayekew-the-ride.m4a",
+  "raw": "ia_jamendo_247821_01_1428457_AyeKew_The_Ride_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-247821/01-1428457-AyeKew-The%20Ride.mp3",
+  "title": "The Ride",
+  "artist": "AyeKew",
+  "year": 2017,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1428457"
+ },
+ {
+  "file": "hiphop/yshwa-to-be.m4a",
+  "raw": "fma141569.mp3",
+  "url": "",
+  "title": "To Be",
+  "artist": "Yshwa",
+  "album": "Thank.God.It's.Friday",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Yshwa/ThankGodItsFriday/Yshwa_-_ThankGodItsFriday_-_09_To_Be"
+ },
+ {
+  "file": "hiphop/cuzoh-footprints.m4a",
+  "raw": "fma125107.mp3",
+  "url": "",
+  "title": "Footprints",
+  "artist": "CuzOH",
+  "album": "Footprints (prod. by Cashmere)",
+  "year": 2015,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Footprints_prod_by_Cashmere/CuzOH__-__Footprints"
+ },
+ {
+  "file": "hiphop/cuzoh-landing-gear.m4a",
+  "raw": "fma125656.mp3",
+  "url": "",
+  "title": "Landing Gear",
+  "artist": "CuzOH",
+  "album": "Cuz I Can EP",
+  "year": 2015,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_08_Landing_Gear",
+  "backup": true
+ },
+ {
+  "file": "hiphop/cuzoh-night-watch.m4a",
+  "raw": "fma125650.mp3",
+  "url": "",
+  "title": "Night Watch",
+  "artist": "CuzOH",
+  "album": "Cuz I Can EP",
+  "year": 2015,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_02_Night_Watch"
+ },
+ {
+  "file": "hiphop/paris-solemn-success-story.m4a",
+  "raw": "fma154272.mp3",
+  "url": "",
+  "title": "Success Story",
+  "artist": "Paris Solemn",
+  "album": "Checklist EP",
+  "year": 2017,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Paris_Solemn/Checklist_EP/Paris_Solemn_-_01_-_Success_Story"
+ },
+ {
+  "file": "hiphop/indra-the-flow.m4a",
+  "raw": "ia_jamendo_257996_01_1486378_Indra_The_Flow_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-257996/01-1486378-Indra-The%20Flow.mp3",
+  "title": "The Flow",
+  "artist": "Indra",
+  "year": 2017,
+  "mood": [
+   "epic",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1486378"
+ },
+ {
+  "file": "hiphop/jermaine-riley-the-old-me.m4a",
+  "raw": "fma87109.mp3",
+  "url": "",
+  "title": "The Old Me",
+  "artist": "Jermaine Riley",
+  "year": 2013,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Jermaine_Riley/",
+  "backup": true
+ },
+ {
+  "file": "hiphop/keldamuzik-get-up-n-get-it.m4a",
+  "raw": "ia_jamendo_249284_01_1519911_Keldamuzik_Get_Up_N_Get_It_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-249284/01-1519911-Keldamuzik-Get%20Up%20N%20Get%20It.mp3",
+  "title": "Get Up N Get It",
+  "artist": "Keldamuzik",
+  "year": 2018,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1519911",
+  "backup": true
+ },
+ {
+  "file": "hiphop/j-mano-winners.m4a",
+  "raw": "ia_jamendo_147425_04_1229080_J_Mano_Winners_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-147425/04-1229080-J%20Mano-Winners.mp3",
+  "title": "Winners",
+  "artist": "J Mano",
+  "album": "Life, Rhymes, Showtime EP",
+  "year": 2015,
+  "mood": [
+   "heavy",
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1229080"
+ },
+ {
+  "file": "hiphop/kentuckyvillains-wreckonize-feat-vango.m4a",
+  "raw": "ia_jamendo_154090_01_1294056_kentuckyvillains_Wreckonize_Ft_VanGo_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-154090/01-1294056-kentuckyvillains-Wreckonize%20Ft.%20VanGo.mp3",
+  "title": "Wreckonize (feat. VanGo)",
+  "artist": "Kentuckyvillains",
+  "album": "The Ten Day Theory",
+  "year": 2015,
+  "mood": [
+   "night",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1294056"
+ },
+ {
+  "file": "hiphop/prafit-mc-the-best-of-me.m4a",
+  "raw": "ia_jamendo_234373_01_1345984_Prafit_Mc_The_Best_Of_Me_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-234373/01-1345984-Prafit%20Mc-The%20Best%20Of%20Me.mp3",
+  "title": "The Best Of Me",
+  "artist": "Prafit Mc",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1345984",
+  "backup": true
+ },
+ {
+  "file": "hiphop/wordsmith-gems-of-wisdom.m4a",
+  "raw": "ia_jamendo_265188_01_1445427_Wordsmith_Gems_of_Wisdom_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-265188/01-1445427-Wordsmith-Gems%20of%20Wisdom.mp3",
+  "title": "Gems of Wisdom",
+  "artist": "Wordsmith",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1445427",
+  "backup": true
+ },
+ {
+  "file": "hiphop/wordsmith-the-statement.m4a",
+  "raw": "ia_jamendo_299554_01_1468287_Wordsmith_The_Statement_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-299554/01-1468287-Wordsmith-The%20Statement.mp3",
+  "title": "The Statement",
+  "artist": "Wordsmith",
+  "year": 2017,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1468287"
+ },
+ {
+  "file": "hiphop/k-i-r-k-don-t-go.m4a",
+  "raw": "fma147684.mp3",
+  "url": "",
+  "title": "Don't Go",
+  "artist": "K.I.R.K",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Jay_Kirk/FrostClick_FrostWire_Creative_Commons_Mixtape_Vol_5_/02_KIRK_Dont_Go_Soul_Hop_FROSTCLICK_FROSTWIRE_CREATIVE_COMMONS_MIXTAPE_VOL_5"
+ },
+ {
+  "file": "hiphop/rememberwhen-ninetyseven.m4a",
+  "raw": "ia_jamendo_237513_01_1495838_rememberwhen_NinetySeven_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-237513/01-1495838-rememberwhen-NinetySeven.mp3",
+  "title": "NinetySeven",
+  "artist": "Rememberwhen",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1495838"
+ },
+ {
+  "file": "hiphop/chaos-chaotic-chaos.m4a",
+  "raw": "ia_jamendo_157507_01_1331617_Chaos_Chaotic_Chaos_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-157507/01-1331617-Chaos-Chaotic%20Chaos.mp3",
+  "title": "Chaotic Chaos",
+  "artist": "Chaos",
+  "album": "Light It Up",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331617",
+  "backup": true
+ },
+ {
+  "file": "hiphop/chaos-i-wanna-get-better.m4a",
+  "raw": "ia_jamendo_157507_04_1331619_Chaos_I_Wanna_Get_Better_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-157507/04-1331619-Chaos-I%20Wanna%20Get%20Better.mp3",
+  "title": "I Wanna Get Better",
+  "artist": "Chaos",
+  "album": "Light It Up",
+  "year": 2016,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331619",
+  "backup": true
+ },
+ {
+  "file": "hiphop/kellee-maize-peace-dream.m4a",
+  "raw": "fma75380.mp3",
+  "url": "",
+  "title": "Peace Dream",
+  "artist": "Kellee Maize",
+  "album": "Owl Time",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/10__Kellee_Maize__Peace_Dream__Owl_Time__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1380",
+  "backup": true
+ },
+ {
+  "file": "hiphop/demgoofyninjaz-pizza-man.m4a",
+  "raw": "ia_jamendo_144194_04_1198634_DemGoofyNinjaz_Pizza_Man_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-144194/04-1198634-DemGoofyNinjaz-Pizza%20Man.mp3",
+  "title": "Pizza Man",
+  "artist": "DemGoofyNinjaz",
+  "album": "Food Chronicles",
+  "year": 2015,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1198634"
+ },
+ {
+  "file": "hiphop/k-em-let-go.m4a",
+  "raw": "ia_jamendo_212509_01_1265728_K_Em_Let_Go_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-212509/01-1265728-K-Em-Let%20Go.mp3",
+  "title": "Let Go",
+  "artist": "K-Em",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1265728"
+ },
+ {
+  "file": "hiphop/polarka-angels-in-denial.m4a",
+  "raw": "ia_stroboskop_label001_Stroboskop001_Polarka_Angels_In_Denial_320kbit_mp3.mp3",
+  "url": "https://archive.org/download/stroboskop-label001/Stroboskop001_Polarka_-_Angels_In_Denial_320kbit.mp3",
+  "title": "Angels In Denial",
+  "artist": "Polarka",
+  "album": "Polarka",
+  "year": 2008,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://archive.org/details/stroboskop-label001",
+  "fade": 2,
+  "backup": true
+ },
+ {
+  "file": "hiphop/rebeelot-pappatach.m4a",
+  "raw": "ia_jamendo_155455_03_1308096_rebeelot_03_Pappatach_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-155455/03-1308096-rebeelot-03%20-%20Pappatach.mp3",
+  "title": "Pappatach",
+  "artist": "Rebéelot",
+  "album": "Katram",
+  "year": 2016,
+  "mood": [
+   "funny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1308096"
+ },
+ {
+  "file": "hiphop/ryan-little-damage.m4a",
+  "raw": "fma154999.mp3",
+  "url": "",
+  "title": "Damage",
+  "artist": "Ryan Little",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Ryan_Little/"
+ },
+ {
+  "file": "hiphop/willyboy-versus-lokness-ma-team.m4a",
+  "raw": "ia_jamendo_046081_04_351826_Willyboy_Versus_Lokness_Ma_Team_Versus_et_Willyboy_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-046081/04-351826-Willyboy%20Versus%20Lokness-Ma%20Team%20%20-%20Versus%20et%20Willyboy.mp3",
+  "title": "Ma Team",
+  "artist": "Willyboy Versus Lokness",
+  "album": "Dangerootz",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/351826"
+ },
+ {
+  "file": "hiphop/haikudjemba-hablando-con-mi-mente.m4a",
+  "raw": "ia_jamendo_110446_04_940310_Haikudjemba_Hablando_con_mi_mente_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-110446/04-940310-Haikudjemba-Hablando%20con%20mi%20mente.mp3",
+  "title": "Hablando con mi mente",
+  "artist": "Haikudjemba",
+  "album": "Zahir",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "epic",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/940310"
+ },
+ {
+  "file": "hiphop/de-leve-caipirinha-man.m4a",
+  "raw": "ia_jamendo_121621_03_1033321_De_Leve_CAIPIRINHA_MAN_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-121621/03-1033321-De%20Leve-CAIPIRINHA%20MAN.mp3",
+  "title": "Caipirinha Man",
+  "artist": "De Leve",
+  "album": "O ESTILO FODA-SE",
+  "year": 2013,
+  "mood": [
+   "funny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1033321"
+ },
+ {
+  "file": "hiphop/c-scott-determinate.m4a",
+  "raw": "fma75015.mp3",
+  "url": "",
+  "title": "Determinate",
+  "artist": "C. Scott",
+  "album": "Stage Theory (Beats vol. 3)",
+  "year": 2013,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/C_Scott/Stage_Theory_Beats_vol_3/CScott_-_Stage_Theory_Beats_vol_3_-_04_Determinate1"
+ },
+ {
+  "file": "hiphop/unwritten-stories-all-night.m4a",
+  "raw": "ia_jamendo_326913_01_1493312_Unwritten_Stories_All_night_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-326913/01-1493312-Unwritten%20Stories-All%20night.mp3",
+  "title": "All night",
+  "artist": "Unwritten Stories",
+  "year": 2017,
+  "mood": [
+   "epic",
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1493312",
+  "backup": true
+ },
+ {
+  "file": "hiphop/fleslit-lil-savage.m4a",
+  "raw": "fma148400.mp3",
+  "url": "",
+  "title": "Lil Savage",
+  "artist": "Fleslit",
+  "album": "In The Vicinity",
+  "year": 2016,
+  "mood": [
+   "night",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/09_Lil_Savage",
+  "backup": true
+ },
+ {
+  "file": "hiphop/fleslit-back-on-the-wall.m4a",
+  "raw": "fma148399.mp3",
+  "url": "",
+  "title": "Back On The Wall",
+  "artist": "Fleslit",
+  "album": "In The Vicinity",
+  "year": 2016,
+  "mood": [
+   "night",
+   "epic",
+   "heavy"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/08_Back_On_The_Wall"
+ },
+ {
+  "file": "hiphop/nangdo-the-look.m4a",
+  "raw": "fma141604.mp3",
+  "url": "",
+  "title": "The Look",
+  "artist": "Nangdo",
+  "album": "Chrome",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Nangdo/Chrome/10_The_Look",
+  "fade": 2
+ },
+ {
+  "file": "hiphop/plushka-prahuki-piessu.m4a",
+  "raw": "ia_jamendo_190905_01_1726216_Plushka_Prahu_ki_Pie_u_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-190905/01-1726216-Plushka-Prahu_ki%20Pie%C2%9A%C2%9Au.mp3",
+  "title": "Prahułki Pieššu",
+  "artist": "Plushka",
+  "album": "Zapis",
+  "year": 2020,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1726216"
+ },
+ {
+  "file": "hiphop/kobito-hip-hop-turn.m4a",
+  "raw": "ia_jamendo_161032_03_1368707_Kobito_Hip_Hop_Turn_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-161032/03-1368707-Kobito-Hip%20Hop%20Turn.mp3",
+  "title": "Hip Hop Turn",
+  "artist": "Kobito",
+  "album": "New Essence",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1368707",
+  "backup": true
+ },
+ {
+  "file": "hiphop/jose-rafael-micro-climas.m4a",
+  "raw": "ia_jamendo_277830_01_1470581_Jose_Rafael_Micro_Climas_Instrumental_Trap_01_140_000_bpm_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-277830/01-1470581-Jose%20Rafael-Micro%20Climas%20-%20Instrumental%20Trap%2001%20_%20140.000.bpm.mp3",
+  "title": "Micro Climas",
+  "artist": "José Rafael",
+  "year": 2017,
+  "mood": [
+   "chill",
+   "epic",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1470581"
+ },
+ {
+  "file": "hiphop/popoi-smoothie.m4a",
+  "raw": "ia_jamendo_453194_01_1881974_Popoi_Smoothie_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-453194/01-1881974-Popoi-Smoothie.mp3",
+  "title": "Smoothie",
+  "artist": "Popoi",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "sunny",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1881974",
+  "backup": true
+ },
+ {
+  "file": "hiphop/popoi-east-side-manhattan.m4a",
+  "raw": "ia_jamendo_458391_01_1892375_Popoi_East_Side_Manhattan_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-458391/01-1892375-Popoi-East%20Side%20Manhattan.mp3",
+  "title": "East Side Manhattan",
+  "artist": "Popoi",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1892375"
+ },
+ {
+  "file": "hiphop/cosmic-analog-ensemble-positive-space.m4a",
+  "raw": "fma94692.mp3",
+  "url": "",
+  "title": "Positive Space",
+  "artist": "Cosmic Analog Ensemble",
+  "album": "Deltas of Matacumbo",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "epic",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_07_Positive_Space",
+  "backup": true
+ },
+ {
+  "file": "hiphop/cosmic-analog-ensemble-new-hamra.m4a",
+  "raw": "fma94690.mp3",
+  "url": "",
+  "title": "New Hamra",
+  "artist": "Cosmic Analog Ensemble",
+  "album": "Deltas of Matacumbo",
+  "year": 2013,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_05_New_Hamra"
+ },
+ {
+  "file": "hiphop/lofi-theory-recycle-bin.m4a",
+  "raw": "ia_jamendo_200857_02_1847346_LoFi_Theory_recycle_bin_mp3.mp3",
+  "url": "https://archive.org/download/jamendo-200857/02-1847346-LoFi%20Theory-recycle%20bin.mp3",
+  "title": "Recycle Bin",
+  "artist": "LoFi Theory",
+  "album": "Dumpster Trash",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "night",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1847346",
+  "fade": 2
  }
 ]

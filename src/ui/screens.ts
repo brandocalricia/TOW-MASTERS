@@ -45,6 +45,8 @@ export const notKept = (a: App): Screen => {
 };
 /** This tab was left for another one. */
 export const otherTab = (_a: App): Screen => { const use = btn('Use this one', () => location.reload(), 'main'); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'Tow Masters is open in another tab'), h('p', null, 'Only one tab can keep your progress, so this one has stopped. Go on in the other tab, or bring the game over here.'), h('div', { class: 'btns' }, use))), first: use, name: 'othertab', key: (e) => e.code === 'Escape' }; };
+/** The graphics stopped for good. */
+export const lost = (_a: App): Screen => { const use = btn('Load the game again', () => location.reload(), 'main'); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, 'The graphics stopped'), h('p', null, 'Your browser lost the connection to the graphics chip. Your progress is saved, and loading the game again brings everything back.'), h('div', { class: 'btns' }, use))), first: use, name: 'lost', key: (e) => e.code === 'Escape' }; };
 export const ask = (head: string, text: string, yes: string, act: () => void) => (a: App): Screen => { const no = btn('Cancel', () => a.back()); return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, head), h('p', null, text), h('div', { class: 'btns' }, no, btn(yes, act, 'danger')))), first: no, name: 'ask', back: () => a.back() }; };
 
 export function menu(a: App): Screen {

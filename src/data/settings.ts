@@ -38,7 +38,7 @@ export const SETTINGS: Setting[] = [
   T('graphics', 'g.bloom', 'Glow', true, 'Soft glow around the sun, lamps and neon.', 'Light and sky'),
   T('graphics', 'g.aerial', 'Distance haze', true, 'Far hills fade into the colour of the sky.', 'Light and sky'),
   R('graphics', 'g.foliage', 'Plants and trees', 1, 0.2, 1.5, 0.01, 'How densely the shores are planted.', pct, 'Shore and edges'),
-  R('graphics', 'g.viewDist', 'View distance', 1, 0.5, 1.4, 0.01, 'How far away detail is drawn.', pct, 'Shore and edges'),
+  R('graphics', 'g.viewDist', 'View distance', 1, 0.5, 1.4, 0.01, 'How far away trees, ground and camps show their detail. Ramps, rails and hazards always show at full distance.', pct, 'Shore and edges'),
   T('graphics', 'g.taa', 'Edge smoothing', true, 'Removes jagged edges and shimmering.', 'Shore and edges'),
   T('graphics', 'g.motionBlur', 'Motion blur', true, 'Blurs fast scenery. Never the rider or the hazards.', 'Shore and edges'),
   R('camera', 'camDist', 'Camera distance', 1, 0.7, 1.5, 0.01, 'How far the camera stays behind you.', pct, 'Position'),
