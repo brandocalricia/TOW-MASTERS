@@ -21,6 +21,12 @@ function placeholderEnv(): THREE.DataTexture {
 // One upload per render for all of these, instead of one per object.
 const share = <T extends Record<string, any>>(o: T): T => { for (const k in o) { const n = o[k]; if (n.isUniformNode && !n.isTextureNode || n.isUniformArrayNode || n.isArrayBufferNode) n.setGroup(renderGroup); } return o; };
 
+/**
+ * For render targets of a fixed size that any material may read through G. The rider creator draws with a renderer of its own; the first time that one meets
+ * a target it marks the texture as changed for everybody, and the game's renderer then destroys and remakes it in the middle of a picture
+ * ("Destroyed texture used in a submit"). These never change size, so nobody may mark them. The other renderer sees them as black.
+ */
+export function fixedTarget<T extends THREE.RenderTarget>(t: T): T { for (const x of t.textures) Object.defineProperty(x, 'needsUpdate', { set() {} }); return t; }
 function placeholderWhite(): THREE.DataTexture { const t = new THREE.DataTexture(new Uint8Array(4 * 4 * 4).fill(255), 4, 4); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 
 export const G = share({

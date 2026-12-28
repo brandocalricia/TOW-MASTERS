@@ -69,14 +69,14 @@ export function graphicTexture(id: string, color?: string, aspect = 3.3): THREE.
   t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; prints.set(key, t); return t;
 }
 
-export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation }
+export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation; /** without boots: the rider brings fitted ones (rider/boots.ts) */ bare?: boolean }
 const WEAR: Partial<Record<RideId, number>> = { woodskis: 0.75, trolley: 0.45, shark: 0.3, bathtub: 0.12, couch: 0.2, barefoot: 0.6 };
 const TINT: Partial<Record<RideId, number>> = { couch: 0xa8402c, shark: 0x5b7f92, bathtub: 0xb01f3c, trolley: 0xe0342a, saucer: 0x9aa7b4, piano: 0x7a1424 };
 /** A fresh group each call. Geometry comes from one cached file; call userData.dispose() when done. */
 export async function loadRide(id: RideId, o: RideOptions = {}): Promise<THREE.Group> {
   const src = await loadKit(`rides/${id}`), col = o.color === undefined ? undefined : new THREE.Color(o.color);
   const mats = materialSet({ tint: col ?? new THREE.Color(TINT[id] ?? 0xff5a1f), wear: WEAR[id] ?? 0.06, graphic: ASPECT[id] ? graphicTexture(o.graphic ?? DEFAULT[id] ?? 'ember', col ? '#' + col.getHexString() : undefined, ASPECT[id]) : undefined });
-  const a = assemble(src, mats), keys = id === 'piano' ? pianoKeys(a.group) : null;
+  const a = assemble(src, mats, o.bare ? (n) => !n.startsWith('boot') : undefined), keys = id === 'piano' ? pianoKeys(a.group) : null;
   a.group.name = `ride-${id}`; Object.assign(a.group.userData, { rideId: id, /** flip-flops for the garage: hide them on the water */ displayOnly: id === 'barefoot', dispose() { keys?.(); a.dispose(); mats.dispose(); } }); return a.group;
 }
 /** 24 key objects stay free to move, but draw as one mesh: each vertex knows its key and follows that key's rotation.x. */
