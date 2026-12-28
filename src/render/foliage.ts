@@ -1,9 +1,9 @@
 // Forests, reeds, grass and boulders. Trees near the camera are real meshes, further away cheaper meshes, beyond that pictures baked at load.
 // The three versions cross-fade with complementary dither, so a tree never pops.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, screenCoordinate, smoothstep, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
-import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, type TreeShape } from './landTrees.ts'; import means from '../data/land-means.json';
-type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = smoothstep as N;
+import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
+import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import means from '../data/land-means.json';
+type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = soft;
 const LOD = { near: uniform(62), mid: uniform(210), small: uniform(125) }, BAND = 0.16;
 const url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promise<THREE.Texture> {

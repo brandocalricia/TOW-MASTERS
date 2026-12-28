@@ -1,11 +1,13 @@
 // One terrain shader for every map: per-pixel mountain normals from the tiling field, five photo layers blended by slope, height and wetness.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, mix, normalize, positionGeometry, positionPrevious, positionWorld, smoothstep, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, step as tslStep } from 'three/tsl';
+import { Fn, attribute, cameraPosition, float, mix, normalize, positionGeometry, positionPrevious, positionWorld, texture, transformNormalToView, uniform, varying, vec2, vec3, vec4, step as tslStep } from 'three/tsl';
 import { G } from './shared.ts'; import { A_MAX, TILE, TILE_ROT } from './landHeight.ts'; import type { Biome } from '../data/biomes.ts'; import means from '../data/land-means.json';
 type N = any;
 export interface LandTextures { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; macro: THREE.DataTexture; bands: THREE.DataTexture }
 export const landU = { camD: uniform(0), range: [230, 900, 1e9, 2560, 1e9] };
-const S = texture as N, at = attribute as N, sst = smoothstep as N;
+/** Smoothstep that may run either way (shader languages leave a > b undefined). */
+export const soft = (a: N, b: N, x: N): N => { const lo: N = float(a), t: N = float(x).sub(lo).div(float(b).sub(lo)).clamp(0, 1); return t.mul(t).mul(float(3).sub(t.mul(2))); };
+const S = texture as N, at = attribute as N, sst = soft;
 
 /** Coloured rock beds for canyon walls: 256 steps over 340 m of height. */
 export function bandTexture(): THREE.DataTexture {
@@ -49,7 +51,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   }
   if (land === 'islets') { const reef: N = aux.y.mul(sst(-0.3, -0.7, y)), hue: N = d2.w.add(d1.z), cc: N = cap.rgb.mul(mix(vec3(0.75, 0.6, 1.1), vec3(1.5, 0.9, 0.55), sst(0.9, 1.4, hue))).mul(mix(float(1), float(1.5), d2.z)); sh.assign(vec4(mix(sh.rgb, cc, sst(0.25, 0.5, reef.add(sh.w.mul(0.2)))), sh.w)); }
   // the forest floor is dark; far away the crowns themselves take over
-  const wood: N = aux.x.mul(sst(b.treeLine * 1.15, b.treeLine * 0.75, y.add(wob.mul(90)))).mul(b.trees.length ? 1 : 0);
+  const wood: N = !b.trees.length ? float(0) : aux.x.mul(sst(b.treeLine * 1.15, b.treeLine * 0.75, y.add(wob.mul(90))));
   col = col.mul(mix(float(1), float(0.6), wood));
   if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' || land === 'islets' ? 0.35 : 0.92));
   col = mix(col, sh.rgb, wShore);
