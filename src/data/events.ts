@@ -26,7 +26,7 @@ export const eventsFor = (map: MapId, hour: number, weather: string) => RARE_EVE
 
 /** Metres of riding per meeting, on average. Meetings come like shooting stars: the river has no memory, so one may start after 100 m or after
  *  8 km, a short run usually sees none and a very long one may see several. Over the runs people really ride it makes about one in four. */
-export const EVENT_METRES = 8000, EVENT_START = 110, EVENT_PAUSE = 450;
+export const EVENT_METRES = 6500, EVENT_START = 110, EVENT_PAUSE = 450;
 /** Open water an event needs, metres. It never begins where a showpiece would hang over it. */
 const NEEDS: Partial<Record<EventId, number>> = { breach: 620, saucer: 720, ghostship: 760, drones: 860, jellies: 420 };
 export interface PlannedEvent { event: RareEvent; /** metres into the run at which it begins */ at: number; side: 1 | -1; /** 0..1, small to large */ size: number; /** for everything else about it that varies */ seed: number }
