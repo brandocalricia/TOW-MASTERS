@@ -9,7 +9,10 @@ export class Mesher {
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
   /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = [];
+  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number> }[] = []; rim = new Map<number, [number, number]>();
   constructor(base: Base) { this.base = base; }
+  /** Drops everything after vertex n and index i (parts that depend on the exact shape are added again). */
+  cut(n: number, i: number) { this.b.length = this.w.length = this.o.length = n * 3; this.uv.length = n * 2; this.k.length = this.off.length = this.bone.length = this.own.length = this.weld.length = this.expr.length = n; this.idx.length = i; }
   get n() { return this.k.length; }
   add(a: number, b: number, c: number, wa: number, wb: number, wc: number, u: number, v: number, off = 0, ox = 0, oy = 0, oz = 0, scaled = 0, bone = -1, own = 0, weld = -1, expr = 1): number {
     const i = this.n; this.b.push(a, b, c); this.w.push(wa, wb, wc); this.o.push(ox, oy, oz); this.k.push(scaled); this.off.push(off); this.uv.push(u, v); this.bone.push(bone); this.own.push(own); this.weld.push(weld < 0 ? i : weld); this.expr.push(expr); return i;

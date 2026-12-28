@@ -11,7 +11,7 @@ export interface Base {
   v: Float32Array; nv: number; bones: BoneDef[]; boneId: Record<string, number>; skinI: Uint8Array; skinW: Uint8Array;
   rv: Uint16Array; uv: Float32Array; idxFull: Uint32Array; idx0: Uint32Array; idx1: Uint32Array; targets: Record<string, [number, number]>; ti: Uint16Array; td: Int16Array; nT: number;
   eyes: { l: number[]; r: number[] }; tights: Uint16Array;
-  /** Arm position per vertex: 0 shoulder, 1 elbow, 2 wrist, 3 finger tip. -1 off the arm. */
+  /** Arm position per vertex: 0 shoulder, 1 elbow, 2 wrist, 3 finger tip. Negative on the trunk, crossing 0 smoothly. */
   armT: Float32Array; normal: Float32Array;
 }
 let basePromise: Promise<Base> | null = null;
@@ -19,14 +19,14 @@ export const loadBase = (): Promise<Base> => (basePromise ??= loadPack('base').t
 
 function prepare(k: Pack): Base {
   const v: Float32Array = k.v, nv = v.length / 3, bones: BoneDef[] = k.bones, boneId: Record<string, number> = {}; bones.forEach((b, i) => (boneId[b.n] = i));
-  const joint = (n: string, w: 'h' | 't' = 'h') => mean(v, bones[boneId[n]][w]), armT = new Float32Array(nv).fill(-1);
+  const joint = (n: string, w: 'h' | 't' = 'h') => mean(v, bones[boneId[n]][w]), armT = new Float32Array(nv).fill(-0.3);
   for (const s of ['.L', '.R']) {
     const a = joint('upperarm01' + s), b = joint('lowerarm01' + s), c = joint('wrist' + s), d = joint('finger3-3' + s, 't'), lo = boneId['upperarm01' + s], hi = boneId['finger5-3' + s];
     const pr = (p: number[], q: number[], i: number) => { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2; return ((v[i * 3] - p[0]) * e[0] + (v[i * 3 + 1] - p[1]) * e[1] + (v[i * 3 + 2] - p[2]) * e[2]) / l; };
     for (let i = 0; i < nv; i++) {
       let w = 0; for (let q = 0; q < 4; q++) { const bi = k.skinI[i * 4 + q]; if (bi >= lo && bi <= hi) w += k.skinW[i * 4 + q]; }
-      if (w < 6 && !(i > 15327 && i < 18002 && Math.abs(v[i * 3]) > 1.75 && v[i * 3 + 1] > 1 && Math.sign(v[i * 3]) === (s === '.L' ? 1 : -1))) continue;
-      let t = pr(a, b, i); if (t > 1) t = 1 + Math.max(0, pr(b, c, i)); if (t > 2) t = 2 + Math.max(0, pr(c, d, i)); armT[i] = Math.max(0, t);
+      const helper = i > 15327 && i < 18002 && Math.abs(v[i * 3]) > 1.75 && v[i * 3 + 1] > 1 && Math.sign(v[i * 3]) === (s === '.L' ? 1 : -1); if (!w && !helper) continue; w = helper ? 1 : w / 255; if (w < 0.5) { armT[i] = Math.max(armT[i], (w - 0.5) * 0.6); continue; } // smooth border between trunk and arm
+      let t = pr(a, b, i); if (t > 1) t = 1 + Math.max(0, pr(b, c, i)); if (t > 2) t = 2 + Math.max(0, pr(c, d, i)); armT[i] = Math.max((w - 0.5) * 0.12, t);
     }
   }
   const o: Base = { v, nv, bones, boneId, skinI: k.skinI, skinW: k.skinW, rv: k.rv, uv: k.uv, idxFull: k.idxFull, idx0: k.idx0, idx1: k.idx1, targets: k.targets, ti: k.ti, td: k.td, nT: k.ti.length, eyes: k.eyes, tights: k.tights, armT, normal: new Float32Array(0) };

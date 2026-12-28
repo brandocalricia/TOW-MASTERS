@@ -28,7 +28,7 @@ export function restMaps(b: Base) {
     const m = V[0] >= BODY.y - 1 ? body : U[0] < HEAD.w ? head : null; if (!m) continue; if (m === body) for (let k = 0; k < 3; k++) V[k] -= BODY.y;
     const d = (U[1] - U[0]) * (V[2] - V[0]) - (U[2] - U[0]) * (V[1] - V[0]); if (Math.abs(d) < 1e-9) continue;
     const x0 = Math.max(0, Math.floor(Math.min(...U)) - 1), x1 = Math.min(m.w - 1, Math.ceil(Math.max(...U)) + 1), y0 = Math.max(0, Math.floor(Math.min(...V)) - 1), y1 = Math.min(m.h - 1, Math.ceil(Math.max(...V)) + 1), a = [0, 1, 2].map((k) => rv[ix[t + k]]);
-    const arms = a.map((i) => armT[i]), arm = arms.some((q) => q >= 0) ? arms.map((q) => Math.max(0, q)) : arms;
+    const arm = a.map((i) => armT[i]);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const px = x + 0.5 - U[0], py = y + 0.5 - V[0], q = (px * (V[2] - V[0]) - (U[2] - U[0]) * py) / d, r = ((U[1] - U[0]) * py - px * (V[1] - V[0])) / d, s = 1 - q - r, i = y * m.w + x, inside = q >= -1e-4 && r >= -1e-4 && s >= -1e-4;
       if (inside ? m.hit[i] === 2 : m.hit[i] || q < -0.6 || r < -0.6 || s < -0.6) continue; m.hit[i] = inside ? 2 : 1; const o = i * 4;
