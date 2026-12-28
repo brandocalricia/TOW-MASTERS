@@ -22,8 +22,8 @@ for i in range(3):  # hoodoos
 for size, (L, W, h) in RAMPS.items():
     for var in (0, 1):
         R.seed(var); m = Model(f'ramp_rockramp_{size}{var}'); sd = var * 5 + 2; col = strata(B, var + 11)
-        def top(c, col=col): g = fbm(c, 1.5, 4, sd); return ((.9, .62, .3) if chevron(c, L, W) and g > -.25 else (WHITE if c.y / L > .455 and g > -.3 else col(c + Vector((0, 0, c.y * .3 + g * .4)))[0]),)
-        nx, ny = 34, 56
+        def top(c, col=col): g = fbm(c, 1.5, 4, sd); return ((.9, .62, .3) if chevron(c, L, W) and g > -.5 else (WHITE if c.y / L > .455 and g > -.5 else col(c + Vector((0, 0, c.y * .3 + g * .4)))[0]),)
+        nx, ny = 44, 84
         m.add(surf(lambda u, v: ((u - .5) * W, (v - .5) * L, rampz((v - .5) * L, L, h) - .02 * max(0, abs(u - .5) * 2 - .9) * 10 - .006 * abs(fbm((u * W * 2, v * L * 2, 0), 1.5, 3, sd))), nx, ny), 'redrock', B[3], paint=top, jit=0)
         def flank(sx):  # broken bedding planes dropping into the water
             def f(u, v): y = (v - .5) * L; z1 = rampz(y, L, h) - .02; z = z1 * (1 - u) - 1.8 * u; b = math.floor(z * 3.4 + fbm((0, y, 0), .6, 2, sd)); k = .1 + .22 * abs(n3((b * 3.3, y * .9, sx), 1, sd)) + .1 * abs(fbm((sx, y, z), 2, 3, sd)); return (sx * (W / 2 + (k if u > .03 else 0) + .25 * u), y, z)

@@ -35,6 +35,7 @@ def plank(w, l, t, warp=.01, cuts=5, seed=None, b=.008):
 def cyl(r, h, seg=24, b=.01, r1=None, bseg=2, z0=0):
     bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r1 is None else r1, depth=h); bmesh.ops.translate(bm, vec=(0, 0, h / 2 + z0), verts=bm.verts)
     rim = [e for e in bm.edges if len(e.link_faces) == 2 and abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-5]
+    if h > .6: bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > h * .5], cuts=int(h / .4))
     if b: bmesh.ops.bevel(bm, geom=rim, offset=min(b, h * .4), segments=bseg, profile=.6, affect='EDGES', clamp_overlap=True)
     return bm
 def _strip(rows, closed_u, uvs, cap0=False, cap1=False):
@@ -55,9 +56,15 @@ def _strip(rows, closed_u, uvs, cap0=False, cap1=False):
                     d = l.vert.co - c.co; ax = sorted(range(3), key=lambda q: -abs(d[q]))
                     w = 0 if l.vert is c else 1; a = 2 * pi * (i + (0 if l.vert is g[row][i] else 1)) / n; l[uv].uv = (math.cos(a) * r * w + 7.3, math.sin(a) * r * w + 3.1)
     return bm
+def split(P, step=.4):
+    """Long straight runs get extra rings, so occlusion baked at the ends does not smear along the whole length."""
+    o = [P[0]]
+    for a, b in zip(P, P[1:]):
+        k = max(1, math.ceil((b - a).length / step)); o += [a.lerp(b, i / k) for i in range(1, k + 1)]
+    return o
 def tube(pts, r, seg=10, cap=True, bump=0, bf=3.0, seed=None, vscale=1, twist=0):
     """Round tube along points; r is a number or a function of 0..1."""
-    s = R.random() * 99 if seed is None else seed; P = [Vector(p) for p in pts]; n = len(P); rf = r if callable(r) else (lambda t: r)
+    s = R.random() * 99 if seed is None else seed; P = split([Vector(p) for p in pts]); n = len(P); rf = r if callable(r) else (lambda t: r)
     L = [0]; [L.append(L[-1] + (P[i + 1] - P[i]).length) for i in range(n - 1)]
     t0 = (P[1] - P[0]).normalized(); up = Vector((0, 0, 1)) if abs(t0.z) < .9 else Vector((0, 1, 0)); x = t0.cross(up).normalized(); rows = []
     for i in range(n):
@@ -98,6 +105,7 @@ def surf(fn, nu, nv, closed=False, uv=None, thick=0):
     rows = [[fn(i / nu, j / nv) for i in range(nu if closed else nu + 1)] for j in range(nv + 1)]
     lu = sum(math.dist(rows[nv // 2][i], rows[nv // 2][i + 1]) for i in range(len(rows[0]) - 1)); lv = sum(math.dist(rows[j][0], rows[j + 1][0]) for j in range(nv))
     bm = _strip(rows, closed, uv or (lambda i, j: (i / nu * lu, j / nv * lv)))
+    if closed: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if thick: bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.solidify(bm, geom=bm.faces[:] + bm.edges[:] + bm.verts[:], thickness=thick)
     return bm
 def prism(poly, d, b=.01, seg=2):
