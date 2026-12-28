@@ -20,13 +20,17 @@ After each merge: type check, tests, browser check, screenshots, push, live chec
 ## Next
 Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-eyes review, README, PERFORMANCE.md, PLAYTEST.md, `verify:release`, final report.
 
+## Queued: starts after the current work is finished and committed
+- Collision audit of the whole game, full request in docs/COLLISION_AUDIT.md (owner, 28 Dec). Log every issue first, then shared fixes in small commits, then a final issue list with test steps for the owner.
+
 ## Extra wishes from the owner (all must be in the finished game)
 - The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
 - Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
 - Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
 - Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
 - Eleven graphics effects by name: procedural noise, normal maps, roughness maps, ambient occlusion, soft directional shadows, subsurface scattering, planar reflection, Fresnel rim light, volumetric fog, emissive bloom, ACES filmic tone mapping. Missing or partial: planar reflection, rim light, volumetric fog, ACES; shadow softness to confirm: in progress (sky). Proof goes to docs/GRAPHICS.md.
-- Custom characters only: the player builds a rider in the creator, no ready-made templates and no secret riders. Unlocks are clothes and gear for that rider; clothes are looks only: in progress (ui, rider).
+- Presets plus a benchmark that finds the best settings for this device: logic done, screen to come (ui).
+- Custom characters only, no templates, no secret riders; unlocks are clothes for that rider, looks only: done on `integ`.
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
 - Flow mapping on the water: merged.

@@ -49,5 +49,5 @@ async function direct(renderer: any) {
   window.addEventListener('resize', () => frame.resize(game.ctx)); const setTime = (h: number) => { game.hour = h; frame.setHour?.(h); }, dbg = P.get('debug') === '1' ? debugBox({ game, frame, map: (m) => { P.set('map', m); location.search = P.toString(); }, time: setTime }) : null;
   loop(renderer, (dt) => { game.frame(dt); frame.render(game.ctx, game.view); dbg?.(dt); });
   /** Test hook: advance the game by exact time without waiting for it. */
-  (window as any).__tm = { game, frame, ready: true, hold: (v: boolean) => { hold = v; }, skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx, game.view); } };
+  (window as any).__tm = { game, frame, ready: true, bench: async () => (await import('./game/benchmark.ts')).run(game, frame), hold: (v: boolean) => { hold = v; }, skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx, game.view); } };
 }
