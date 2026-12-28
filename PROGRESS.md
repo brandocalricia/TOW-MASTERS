@@ -23,6 +23,8 @@ Feel rounds, replay, merges, 60 fps pass on every map, fresh-eyes review, `verif
 ## Extra wishes from the owner (all must be in the finished game)
 - Dynamic camera with six moves: done.
 - World dressing on all 7 maps, seen from the ride camera: land helper.
+- God rays: sky helper.
+- Flow mapping on the water: water helper (second round).
 - Sound effects at every moment that needs one, checked with the earshot listening tool: audio helper.
 
 ## Merged into main so far

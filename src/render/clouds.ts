@@ -7,7 +7,7 @@ import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 56, strips: 96 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 160 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -32,9 +32,11 @@ export class Clouds {
   noise!: THREE.Data3DTexture; private domes: Dome[] = []; private quad!: THREE.QuadMesh; private shade!: THREE.QuadMesh; private shadeRt = new THREE.RenderTarget(SM, SM, { type: THREE.HalfFloatType, depthBuffer: false }); private L = LEVEL[2]; private strip = 0; private look = [0, 1, 2]; // old, new, being drawn
   private cover = uniform(0.4); private base = uniform(1.3); private thick = uniform(1.5); private dense = uniform(1); private cirrus = uniform(0.5);
   private at = uniform(new THREE.Vector3()); private dir = uniform(new THREE.Vector3(0, 1, 0)); private seed = uniform(0); private now = new THREE.Vector3(); private drift = new THREE.Vector2();
-  private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
+  private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); shadeAt = new THREE.Vector4(); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
   light = uniform(new THREE.Color()); cirrusLight = uniform(new THREE.Color()); cirrusDir = uniform(new THREE.Vector3(0, 1, 0)); private lightDir = uniform(new THREE.Vector3(0, 1, 0));
 
+  /** Another sky for every map and run. */
+  setSeed(n: number) { this.drift.set((n * 137.31) % 900, (n * 71.77) % 900); }
   async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = this.shadeRt.texture; }
   setLevel(level: 0 | 1 | 2) {
     for (const d of this.domes) d.rt.dispose(); this.L = LEVEL[level]; this.strip = 0;
@@ -64,21 +66,21 @@ export class Clouds {
   private march(steps: number): N {
     return Fn(() => {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.mul(p.y).mul(Math.PI / 2), dir = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar();
-      const t0 = this.reach(dir.y, this.base).toVar(), t1 = this.reach(dir.y, this.base.add(this.thick)).min(t0.add(26)), dt = t1.sub(t0).div(steps).toVar();
+      const t0 = this.reach(dir.y, this.base).toVar(), t1 = this.reach(dir.y, this.base.add(this.thick)).min(t0.add(26)), dt = t1.sub(t0).div(steps * 0.75).toVar();
       const T = float(1).toVar(), sun = float(0).toVar(), amb = float(0).toVar(), far = float(0).toVar(), wsum = float(0).toVar(), t = t0.add(dt.mul(fract(interleavedGradientNoise(screenCoordinate).add(this.seed)))).toVar();
       const c = dir.dot(this.dir), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5));
       const ph0 = hg(0.82).mul(0.55).add(hg(-0.2).mul(0.45)).toVar(), ph1 = hg(0.45).mul(0.6).add(hg(-0.1).mul(0.4)).toVar(), ph2 = float(1 / (4 * Math.PI));
-      Loop(steps, () => {
+      const near = float(0).toVar(), small = dt.mul(0.28).min(0.09).max(dt.mul(0.12)).toVar(); // long strides through clear air, short ones inside a cloud
+      Loop(Math.round(steps * 1.6), () => {
         const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
-        If(m.greaterThan(0.01), () => {
-          const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar();
+        If(m.greaterThan(0.01).and(near.lessThan(0.5)), () => { t.subAssign(dt.sub(small)); near.assign(5); }).ElseIf(m.greaterThan(0.01), () => {
+          const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar(), len = small.toVar(); near.assign(5);
           Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });
           const lit = exp(od.negate()).mul(ph0).add(exp(od.mul(-0.28)).mul(ph1).mul(0.62)).add(exp(od.mul(-0.07)).mul(ph2).mul(0.42)), powder = float(1).sub(exp(m.mul(-0.09))).mul(0.65).add(0.35);
-          const st = exp(m.mul(dt).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
-          sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
-        });
-        If(T.lessThan(0.015), () => { T.assign(0); Break(); });
-        t.addAssign(dt);
+          const st = exp(m.mul(len).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
+          sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st); t.addAssign(small);
+        }).Else(() => { near.assign(near.sub(1).max(0)); t.addAssign(near.greaterThan(0.5).select(small, dt)); });
+        If(T.lessThan(0.015), () => { T.assign(0); Break(); }); If(t.greaterThan(t1), () => { Break(); });
       });
       const w = wsum.max(1e-4), km = far.div(w); // light per covered part, so soft edges keep their colour when blended
       return vec4(sun.div(w), amb.div(w), km, T.oneMinus());
@@ -122,7 +124,7 @@ export class Clouds {
     this.drift.x = (this.drift.x + dt * 0.009 * w.wind) % 5000; this.drift.y = (this.drift.y + dt * 0.0045 * w.wind) % 5000;
     this.now.set(cam.x / 1000 + this.drift.x, 0, cam.z / 1000 + this.drift.y); this.live.value.copy(this.now);
     const s = G.sunDir.value, m = this.shadeDir.value.copy(s); if (m.y < 0.16) { m.y = 0.16; m.normalize(); }
-    const step = SPAN / SM, cx = Math.round(cam.x / 1000 / step) * step, cz = Math.round(cam.z / 1000 / step) * step; this.shadeC.value.set(cx + this.drift.x, cz + this.drift.y); G.cloudShadowAt.value.set(cx * 1000, cz * 1000, 1 / (SPAN * 1000), 0.9 * (1 - w.gloom));
+    const step = SPAN / SM, cx = Math.round(cam.x / 1000 / step) * step, cz = Math.round(cam.z / 1000 / step) * step; this.shadeC.value.set(cx + this.drift.x, cz + this.drift.y); this.shadeAt.set(cx * 1000, cz * 1000, 1 / (SPAN * 1000), 0.9 * (1 - w.gloom));
   }
   private begin(d: DayNight) { this.at.value.copy(this.now); this.domes[this.look[2]].at.copy(this.now); this.dir.value.copy(d.cloudDir); if (this.dir.value.y < 0.01) { this.dir.value.y = 0.01; this.dir.value.normalize(); } this.seed.value = (this.seed.value + 0.618) % 1; }
   private draw(r: THREE.WebGPURenderer, x0: number, x1: number) {
@@ -132,12 +134,12 @@ export class Clouds {
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
   render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 6 : 1; // redraws faster while the clock is gliding
+    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 10 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }
-    r.setRenderTarget(this.shadeRt); this.shade.render(r); r.setRenderTarget(null);
   }
+  renderShade(r: THREE.WebGPURenderer) { r.setRenderTarget(this.shadeRt); this.shade.render(r); r.setRenderTarget(null); }
   dispose() { for (const d of this.domes) d.rt.dispose(); this.shadeRt.dispose(); }
 }
 void max; void mix;

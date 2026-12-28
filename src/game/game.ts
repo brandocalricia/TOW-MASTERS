@@ -95,6 +95,7 @@ export class Game {
       if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
     }
     this.fillView(this.acc / DT, v.dt); this.uploadSea();
+    if (v.rider.mode === 'fall') { if (!this.cam.body) for (const { name, m } of this.modules) if (name === 'rider') this.cam.body = (m as unknown as { where?: THREE.Vector3 }).where ?? null; } else this.cam.body = null;
     if (!this.freeCam) this.cam.update(this.ctx.camera, v, (d) => this.sim.path.centre(d), this.ctx.waterY);
     this.ctx.camera.updateMatrixWorld();
     for (const { name, m } of this.modules) { const t = performance.now(); m.update(v, this.ctx); this.cost[name] = (this.cost[name] ?? 0) * 0.95 + (performance.now() - t) * 0.05; }

@@ -1,5 +1,61 @@
 # Credits
 
+| Item | Author | Licence | Link |
+|---|---|---|---|
+| Bowlby One (headings font) | Vernon Adams | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/bowlby-one |
+| Knewave (logo and trick names font) | Tyler Finck | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/knewave |
+| Barlow Semi Condensed (text font) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Logo, map posters, paper textures, icons | Made for this game in code (src/ui/art.ts) | Part of this project | |
+| Aerial Beach 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/aerial_beach_01 |
+| Asphalt 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |
+| Bark Willow | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_willow |
+| Cliff Side | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 | https://polyhaven.com/a/cliff_side |
+| Coast Sand 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/coast_sand_01 |
+| Concrete Slab Wall | Dimitrios Savva | CC0 | https://polyhaven.com/a/concrete_slab_wall |
+| Concrete Wall 008 | Dario Barresi, Charlotte Baglioni | CC0 | https://polyhaven.com/a/concrete_wall_008 |
+| Coral Ground 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/coral_ground_02 |
+| Forest Ground 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/forrest_ground_01 |
+| Forest Ground 04 | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/forest_ground_04 |
+| Ganges River Pebbles | Amal Kumar | CC0 | https://polyhaven.com/a/ganges_river_pebbles |
+| Leafy Grass | Charlotte Baglioni | CC0 | https://polyhaven.com/a/leafy_grass |
+| Mossy Rock | Rob Tuytel | CC0 | https://polyhaven.com/a/mossy_rock |
+| Mossy Sandstone | Dimitrios Savva | CC0 | https://polyhaven.com/a/mossy_sandstone |
+| Mossy Stone Wall | Amal Kumar | CC0 | https://polyhaven.com/a/mossy_stone_wall |
+| Palm Tree Bark | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/palm_tree_bark |
+| Pine Bark | Dimitrios Savva | CC0 | https://polyhaven.com/a/pine_bark |
+| Red Sand | Rohit Seervi | CC0 | https://polyhaven.com/a/red_sand |
+| River Small Rocks | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/river_small_rocks |
+| Rock Face 03 | Dario Barresi, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_face_03 |
+| Rock Face 04 | Dimitrios Savva | CC0 | https://polyhaven.com/a/rock_face_04 |
+| Rock Face | Greg Zaal, Dario Barresi | CC0 | https://polyhaven.com/a/rock_face |
+| Sandstone Cracks | Rob Tuytel | CC0 | https://polyhaven.com/a/sandstone_cracks |
+| Snow 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/snow_02 |
+| Snow Field Aerial | Rob Tuytel | CC0 | https://polyhaven.com/a/snow_field_aerial |
+| White Sandstone Blocks 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/white_sandstone_blocks_02 |
+| MakeHuman base mesh, body and face targets, rig and weights | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 | https://github.com/makehumancommunity/makehuman |
+| MakeHuman system assets: skins, teeth, eyelashes02, male_elegantsuit01, male_worksuit01, shoes01, shoes05 | MakeHuman team (Data Collection AB) | CC0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
+| Hair, garments, hats, costumes, tattoos, secret riders, rider animation | Made for this game in code (src/render/rider) | Part of this project | |
+Rider: 0 Tripo credits used.
+
+## Prop textures (used in public/models/props/tex, recoloured and packed)
+| Item | Author | Licence | Link |
+|---|---|---|---|
+| White Plaster Rough 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/white_plaster_rough_01 |
+| Rough Wood | Rob Tuytel | CC0 | https://polyhaven.com/a/rough_wood |
+| Pine Bark | Dimitrios Savva | CC0 | https://polyhaven.com/a/pine_bark |
+| Rock Boulder Dry | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/rock_boulder_dry |
+| Mossy Rock | Rob Tuytel | CC0 | https://polyhaven.com/a/mossy_rock |
+| Rusty Metal 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/rusty_metal_02 |
+| Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/rust_coarse_01 |
+| Blue Metal Plate | Rob Tuytel | CC0 | https://polyhaven.com/a/blue_metal_plate |
+| Worn Mossy Plasterwall | Amal Kumar | CC0 | https://polyhaven.com/a/worn_mossy_plasterwall |
+| Snow 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/snow_02 |
+| Coast Sand 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/coast_sand_01 |
+| Sandstone Cracks | Rob Tuytel | CC0 | https://polyhaven.com/a/sandstone_cracks |
+| Coral Gravel | Rob Tuytel | CC0 | https://polyhaven.com/a/coral_gravel |
+| Metal Plate | Rob Tuytel | CC0 | https://polyhaven.com/a/metal_plate |
+| Rusty Metal 04 | Amal Kumar | CC0 | https://polyhaven.com/a/rusty_metal_04 |
+
 ## Music
 
 Licences were read on each track's own page or, for Kevin MacLeod, in the site's own catalogue, on 28 December 2026. Changes made: loudness matched, converted to AAC.

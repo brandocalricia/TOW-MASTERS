@@ -7,6 +7,7 @@ import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
 import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
 import { World, type Feature, type PowerId, intensity } from './world.ts';
+import { Monster } from './monster.ts';
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
@@ -32,7 +33,8 @@ export type SimEvent =
   | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
   | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
-  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string };
+  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
+  | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
 /** Soft ceiling on take-off speed: huge, never silly. */
 const softCap = (v: number) => (v > 9 ? 9 + (v - 9) * 0.32 : v);
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
@@ -66,7 +68,11 @@ export class Sim {
   latePop = 0; popBuf = 0; spunAt = 0; launchRaw = 0; popTiming = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
   distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
   private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
+  private ls: WaveSample = { y: 0, sx: 0, sd: 0 };
   private predicted = 1;
+  /** The sea monster, once summoned. */
+  monster: Monster | null = null;
+  summon() { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(this.world.seed + Math.floor(this.bd)); }
 
   constructor(o: SimOptions) {
     this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;
@@ -104,7 +110,14 @@ export class Sim {
     if (rp) return Math.max(w, this.rampTop(rp, d));
     return w;
   }
-  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t); }
+  /** Where the sea is big, ramps and rails float: they rise and tip with the swell under their centre. Slope is left in liftSlope. */
+  liftSlope = 0;
+  liftOf(f: Feature, d: number): number {
+    if (this.map.sea.swell < 0.6) { this.liftSlope = 0; return 0; }
+    sampleWaves(this.waves, this.path.centre(f.d) + f.u, f.d, this.t, this.swellAmt, 0, this.ls);
+    this.liftSlope = this.ls.sd; return this.ls.y + this.ls.sd * (d - f.d);
+  }
+  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t) + this.liftOf(f, d); }
   private rampUnder(u: number, d: number): Feature | null {
     for (const f of this.world.features) {
       if (f.d - 12 > d) break;
@@ -140,6 +153,7 @@ export class Sim {
     if (this.mode !== 'fall') { this.place(); this.collide(); }
     this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
     const f = this.world.ensure(this.bd); for (const x of f) this.fresh.push(x);
+    if (this.monster) this.monster.step(this);
   }
 
   private stepBoat(dt: number) {
@@ -286,7 +300,8 @@ export class Sim {
     if (this.vy < 2.2) for (const f of this.world.features) {
       if (f.d - 20 > this.d) break;
       if (f.kind !== 'rail' || this.d < f.d - f.len / 2 - 0.3 || this.d > f.d + f.len / 2 - 2) continue;
-      if (Math.abs(this.u - f.u) < 1.15 && this.y < f.h + 0.4 && this.y > f.h - 0.75) { this.mountRail(f); return; }
+      if (Math.abs(this.u - f.u) >= 1.15) continue;
+      const top = f.h + this.liftOf(f, this.d); if (this.y < top + 0.4 && this.y > top - 0.75) { this.mountRail(f); return; }
     }
     this.place();
     const surf = this.surfaceAt(this.u, this.r, this.d);
@@ -368,7 +383,7 @@ export class Sim {
     const ease = 1 - 0.45 * clamp((this.tun.landClean / DEG - 24) / 14, 0, 1);
     this.railBV += (this.railB * 3.6 * ease + lean * 1.3 * ease + steer * 6.5 - this.railBV * 2.2) * dt;
     this.railB += this.railBV * dt;
-    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + (this.foil ? 0.3 : 0.02), 22, dt);
+    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + this.liftOf(f, this.d) + (this.foil ? 0.3 : 0.02), 22, dt);
     this.yaw = damp(this.yaw, (inp.gLeft ? -1 : inp.gRight ? 1 : 0.9) * PI / 2, 8, dt);
     if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
     const done = this.d > f.d + f.len / 2 - 0.1;
