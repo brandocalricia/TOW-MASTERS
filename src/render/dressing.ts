@@ -1,5 +1,6 @@
 // World dressing: the camps, bars, stalls, huts and wreckage people left along the water, and the people themselves.
 // Little scenes picked from the seed, in clusters with empty stretches between. Nothing stands inside the riding lane.
+import { HEARD, ShoreSounds } from '../data/heard.ts';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, float, floor, fract, mix, mx_noise_float, normalGeometry, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3 } from 'three/tsl';
 import type { Ctx, View } from './types.ts'; import type { SimEvent } from '../sim/rider.ts'; import { G, skyIrradiance } from './shared.ts'; import { Structures, turnN, type Cell } from './landStructures.ts'; import { soft } from './landMaterial.ts'; import { loadTexture } from './foliage.ts'; import { KIT, person } from './dressingKit.ts'; import { rig, shipwreck } from './landKit.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { rnd2 } from './landNoise.ts';
@@ -32,6 +33,10 @@ export class Dressing extends Structures {
     if (this.storm) this.model('beam', new THREE.PlaneGeometry(1, 1, 8, 2).translate(0.5, 0, 0), this.beam(), 12, 7000);
     this.refresh(-ctx.camera.position.z);
   }
+  /** What can be heard here: fires, bars, crowds, moored boats. */
+  readonly sounds = new ShoreSounds();
+  protected override put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { const k = HEARD[name]; if (k) this.sounds.add(k, x, z); super.put(c, name, x, y, z, rot, sx, sy, sz, seed); }
+  override reset(ctx: Ctx) { if (ctx.seed !== this.seed) this.sounds.clear(); super.reset(ctx); }
   /** People near a well landed trick throw their arms up and jump. */
   onEvent(e: SimEvent, v: View) { if (e.t !== 'land' || e.trick.grade === 'sketchy') return; (this.cheerAt.value as THREE.Vector3).copy(v.rider.pos); this.cheerT.value = v.time; }
 
