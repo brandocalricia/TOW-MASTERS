@@ -27,9 +27,9 @@ export interface Tuning {
 
 export function tune(r: RideStats, b: BoatStats): Tuning {
   return {
-    cutMax: 7.4 + 5.2 * n(r.edge),
-    cutRate: 3.6 + 3.2 * n(r.edge),
-    popV: 2.9 + 4.3 * n(r.pop),
+    cutMax: 7.8 + 4.9 * n(r.edge),
+    cutRate: 4.7 + 2.9 * n(r.edge),
+    popV: 3.3 + 3.9 * n(r.pop),
     spinRate: (390 + 350 * n(r.spin)) * (Math.PI / 180),
     flipRate: (375 + 260 * n(r.spin)) * (Math.PI / 180),
     landClean: (24 + 14 * n(r.stability)) * (Math.PI / 180),

@@ -9,6 +9,7 @@ import type { BoatStats, RideStats } from '../data/stats.ts';
 import { G } from '../render/shared.ts';
 import type { Ctx, Quality, RenderModule, View } from '../render/types.ts';
 import { QUALITY } from '../render/types.ts';
+import { Recorder, ReplayPlayer } from './replay.ts';
 import { ChaseCam } from '../render/camera.ts';
 
 export interface RunOptions { map: MapId; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass; rideBonus: number; freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; hour?: number; safeUntil?: number }
@@ -25,6 +26,7 @@ export class Game {
   view: View; hour = 12; dayMinutes = 60; timePaused = false; timeScale = 1; paused = false; private acc = 0; private a = snap(); private b = snap();
   private ws = { y: 0, sx: 0, sd: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
   readonly renderer: THREE.WebGPURenderer; readonly set: ModuleSet;
+  readonly recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
   /** cost in ms per part of the frame, for the debug overlay */
   cost: Record<string, number> = {};
 
@@ -38,7 +40,7 @@ export class Game {
   }
 
   private newSim(o: RunOptions) {
-    this.opts = o; this.sim = new Sim({ ...o, map: MAPS[o.map] }); this.score = new Scorer(o.rideBonus); this.fallWhy = null;
+    this.opts = o; this.sim = new Sim({ ...o, map: MAPS[o.map] }); this.score = new Scorer(o.rideBonus); this.fallWhy = null; this.replay = null; this.recorder.reset();
     this.acc = 0; this.take(this.a); this.take(this.b); this.cam.snap(); this.view.weather = o.weather ?? 'clear'; if (o.hour !== undefined) this.hour = o.hour;
     this.uploadSea();
   }
@@ -54,6 +56,13 @@ export class Game {
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
   restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
   unload() { for (const { m } of this.modules) m.dispose(); this.modules.length = 0; }
+  /** Plays the best trick of the finished run. Returns false if there is none worth showing. */
+  startReplay(): boolean {
+    this.recorder.flush(this.sim); const c = this.recorder.best; if (!c || c.pts < 200) return false;
+    this.replay = new ReplayPlayer(c); this.fallWhy = null; this.sim.world.features = c.features; this.replay.apply(this.sim, 0); this.take(this.a); this.take(this.b); this.fillView(1, 0);
+    for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(c.features); return true;
+  }
+  stopReplay() { if (this.replay) { this.replay = null; this.onReplayEnd(); } }
   private pushFeatures(f: readonly any[]) { if (f.length) for (const { m } of this.modules) m.onFeatures?.(f, this.ctx); this.sim.fresh.length = 0; }
 
   waterY(x: number, z: number): number {
@@ -65,6 +74,12 @@ export class Game {
   frame(rawDt: number) {
     const dt = Math.min(rawDt, 0.1), v = this.view;
     v.dt = this.paused ? 0 : dt * this.timeScale; v.time += dt;
+    if (this.replay && !this.paused) {
+      this.replay.apply(this.sim, dt); this.take(this.a); this.take(this.b); this.fillView(1, dt); this.uploadSea();
+      this.replay.camera(this.ctx.camera, v, this.ctx.waterY); this.ctx.camera.updateMatrixWorld();
+      for (const { m } of this.modules) m.update(v, this.ctx);
+      if (this.replay.done) this.stopReplay(); return;
+    }
     if (!this.paused) {
       if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24;
       this.acc += dt * this.timeScale * (this.sim.power === 'slowmo' ? 0.62 : 1);
@@ -72,8 +87,8 @@ export class Game {
         this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
         this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.take(this.b);
         if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
-        this.score.tick(this.sim, DT);
-        for (const e of this.sim.events) { this.score.handle(e, this.sim); if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
+        this.score.tick(this.sim, DT); this.recorder.step(this.sim);
+        for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
         this.sim.events.length = 0;
       }
       if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
