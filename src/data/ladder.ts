@@ -16,7 +16,7 @@ export const LADDER: readonly Rung[] = make([
   ['High, lighter clouds', 'Depth in the clouds.', high, { foliage: 0.75, particles: 0.7, shadows: 1, ao: false, clouds: 1 }],
   ['Medium plus', 'Mirror images of nearby things in the water.', medium, { scale: 0.62 }],
   ['Medium', 'A little sharpness.', medium, {}],
-  ['Medium, clear air', 'Sun rays and a few plants.', medium, { scale: 0.57, godRays: false, foliage: 0.55, particles: 0.6 }],
+  ['Medium, clear air', 'Sun rays, drifting fog and a few plants.', medium, { scale: 0.57, godRays: false, fog: false, foliage: 0.55, particles: 0.6 }],
   ['Low plus', 'Moving clouds, shadows and fine waves.', low, { scale: 0.6 }],
   ['Low', 'A little sharpness.', low, {}],
   ['Low, softer', 'More sharpness and some plants.', low, { scale: 0.45, foliage: 0.25, particles: 0.3 }],

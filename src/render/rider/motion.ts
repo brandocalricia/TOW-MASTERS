@@ -1,5 +1,6 @@
 // The physics between "what the rider wants" and "where the body is": springs with their own speed per body part, seeded jump styles, small living drift.
 import { clamp, hash2 } from '../../core/rng.ts';
+import { wakeWall } from '../../sim/wake.ts';
 
 /** One damped spring per number. Never explodes, whatever the frame time. `w` = speed (rad/s), `z` = damping (1 = no overshoot). */
 export class Springs {
@@ -12,9 +13,16 @@ export class Springs {
     for (; n > 0; n--) { v = (v + w * w * h * (to - x)) / (1 + 2 * z * w * h + w * w * h * h); x += v * h; }
     this.v[i] = v; return (this.x[i] = x);
   }
+  /** Steps every number of `to` at once into `out`; `direct` ones are only copied. In one loop, so no number leaves a register. */
+  run(to: Float64Array, out: Float64Array, direct: Uint8Array, dt: number, stiff: number) {
+    const m = Math.max(1, Math.ceil(dt * 90)), h = dt / m; for (let i = 0; i < to.length; i++) { const T = to[i]; if (direct[i]) { out[i] = T; continue; } const w = this.w[i] * stiff, z = this.z[i], q = 1 + 2 * z * w * h + w * w * h * h; let x = this.x[i], v = this.v[i];
+      for (let n = m; n > 0; n--) { v = (v + w * w * h * (T - x)) / q; x += v * h; } this.v[i] = v; this.x[i] = x; out[i] = x; }
+  }
 }
 /** Slow, smooth, never repeating: -1.6..1.6. Each body part passes its own k, so no two move together. */
 export const drift = (k: number, t: number) => Math.sin(t * (2.6 + ((k * 0.754877) % 1) * 2.4) + k * 1.7) + 0.6 * Math.sin(t * (5.1 + ((k * 0.569841) % 1) * 2.2) + k * 4.1);
+/** The same for a whole list: adds amp * size * drift to the numbers `at` of `out`. */
+export function drifts(out: Float64Array, at: Uint8Array, amp: Float64Array, size: number, t: number) { for (let i = 0; i < at.length; i++) { const k = at[i]; out[k] += amp[i] * size * (Math.sin(t * (2.6 + ((k * 0.754877) % 1) * 2.4) + k * 1.7) + 0.6 * Math.sin(t * (5.1 + ((k * 0.569841) % 1) * 2.2) + k * 4.1)); } }
 
 /** What makes this jump different from the last one. All numbers -1..1 or 0..1 from a seed. */
 export interface Style { tuck: number; bone: number; twist: number; arm: number; free: boolean; chest: number; early: number; fold: number; poke: number; phase: number }
@@ -39,4 +47,11 @@ export class Legs {
       if (this.h < lo) { this.h = lo; if (this.v < 0) this.v = 0; } else if (this.h > hi) { this.h = hi; if (this.v > 0) this.v = 0; }
     }
   }
+}
+/** Seconds until the ride is expected to leave the water, or 9 when nothing is coming. Reads the world, changes nothing.
+ *  Wake: only while the jump is loaded. Ramp: always, since its end throws the rider anyway. back = metres behind the stern. */
+export function takeoffIn(u: number, vu: number, d: number, back: number, speed: number, loaded: boolean, features: readonly { kind: string; d: number; len: number; u: number; w: number }[]): number {
+  let t = 9; for (let i = 0; i < features.length; i++) { const f = features[i]; if (f.d - 15 > d) break; if (f.kind === 'ramp' && d > f.d - f.len / 2 && d < f.d + f.len / 2 && Math.abs(u - f.u) < f.w / 2 + 0.25) t = (f.d + f.len / 2 - d) / Math.max(4, speed); }
+  if (loaded && Math.abs(vu) > 1.5) { const wall = wakeWall(back), out = u * vu > 0, gap = out ? wall - Math.abs(u) : Math.abs(u) - wall; if (gap > -0.25) t = Math.min(t, Math.max(0, gap) / Math.abs(vu)); }
+  return t;
 }

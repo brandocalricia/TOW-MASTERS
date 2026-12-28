@@ -43,22 +43,24 @@ async function runs(): Promise<Record<string, Slim[]>> {
   writeFileSync(file, JSON.stringify({ id, runs: out })); console.log(`${jobs.length} bot runs in ${((Date.now() - t0) / 1000).toFixed(0)} s`); return out;
 }
 
-interface Career { hours: number; done: boolean; firstBuy: number; early: number[]; late: number[]; big: number[]; small: number[]; log: string[]; earned: number; runs: number; perMap: Record<string, { pay: number; min: number; n: number }>; share: Record<string, number>; mapsAt: Record<string, number>; goals: number }
+interface Career { hours: number; done: boolean; firstBuy: number; early: number[]; late: number[]; big: number[]; small: number[]; prize: number[]; log: string[]; earned: number; runs: number; perMap: Record<string, { pay: number; min: number; n: number }>; share: Record<string, number>; mapsAt: Record<string, number>; goals: number }
 /** Minutes between runs for looking at results, menus and the garage. */
 const MENU_MIN = 0.75;
 const FOCUS: Record<SkillName, number> = { weak: 0.15, average: 0.28, strong: 0.55 };
 
-/** What counts as "something new", early and late alike: a map, a ride, a boat, a driver, a rider or a full costume. Single clothes, ropes, spray colours, board graphics and boat upgrades are extras. */
+/** What counts as "something new", early and late alike: a map, a ride, a boat, a driver, a full costume or an outfit won as a prize or found. Bought single clothes, ropes, spray colours, board graphics and boat upgrades are extras. */
 const COSTUMES = new Set(OUTFITS.filter((x) => x.slot === 'full').map((x) => x.id));
-const isHeadline = (what: string, o?: Offer) => (o ? o.kind === 'ride' || o.kind === 'boat' || (o.kind === 'cosmetic' && COSTUMES.has(o.id)) : /^(map|ride|boat|driver|rider) /.test(what));
+/** Prizes that are one piece of clothing: counted as new, and shown apart so nobody has to take that on trust. */
+const COSTUME_NAMES = new Set(OUTFITS.filter((x) => x.slot === 'full').map((x) => x.name));
+const isHeadline = (what: string, o?: Offer) => (o ? o.kind === 'ride' || o.kind === 'boat' || (o.kind === 'cosmetic' && COSTUMES.has(o.id)) : /^(map|ride|boat|driver|outfit) /.test(what));
 /** Minutes per new thing over the first two hours and over the rest, dry spells included. */
 const pace = (at: number[], end: number): [number, number] => { const e = at.filter((x) => x < 120).length, l = at.length - e; return [120 / Math.max(1, e), (end - 120) / Math.max(1, l)]; };
 const avgOf = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 
 function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, maxH = 150): Career {
   const s: Save = newSave(), r = mulberry32(seed * 97 + 5), perMap: Career['perMap'] = {}, share: Record<string, number> = {}, mapsAt: Record<string, number> = {}, log: string[] = [];
-  let min = 3, runsN = 0, firstBuy = -1, lastNew = 3; const early: number[] = [], late: number[] = [], big: number[] = [], small: number[] = [];
-  const fresh = (what: string, isNew = true, o?: Offer) => { if (isNew) { const gap = min - lastNew; if (gap > 0.01) (min < 120 ? early : late).push(gap); lastNew = min; (isHeadline(what, o) ? big : small).push(min); } log.push(`${(min / 60).toFixed(1)} h  ${what}`); };
+  let min = 3, runsN = 0, firstBuy = -1, lastNew = 3; const early: number[] = [], late: number[] = [], big: number[] = [], small: number[] = [], prize: number[] = [];
+  const fresh = (what: string, isNew = true, o?: Offer) => { if (isNew) { const gap = min - lastNew; if (gap > 0.01) (min < 120 ? early : late).push(gap); lastNew = min; (isHeadline(what, o) ? big : small).push(min); if (/^outfit /.test(what) && !COSTUME_NAMES.has(what.slice(7))) prize.push(min); } log.push(`${(min / 60).toFixed(1)} h  ${what}`); };
   let done = false;
   while (min < maxH * 60) {
     // Where to ride: mostly where goals are open, and never the same place three times running.
@@ -80,14 +82,14 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     for (const u of p.unlocks) { fresh(`${u.kind} ${u.name}`); if (u.kind === 'map') mapsAt[u.id] = min; }
     // Rare events: one about every 4 runs, from a pool of 9 kinds. The monster is rarer.
     if (runsN > 12 && r() < 0.25) { const ids = ['meteors', 'breach', 'ghostship', 'tide', 'e5', 'e6', 'e7', 'saucer', 'leviathan'], id = ids[Math.floor(r() ** 2.6 * 9)]; const d = discover(s, id); if (d.first) fresh(`saw ${id}`, false); for (const u of d.unlocks) fresh(`${u.kind} ${u.name}`); }
-    claimFeats(s);
+    for (const u of claimFeats(s)) fresh(`${u.kind} ${u.name}`);
     for (let k = 0; k < 6; k++) {
       const o = choose(s, r); if (!o) break; if (buy(s, o) !== 'ok') break;
       if (firstBuy < 0) firstBuy = runsN; min += 0.2; fresh(`${o.kind} ${o.name} (${o.price})`, o.kind !== 'upgrade', o);
     }
     if (!offers(s).length && GOALS.filter((x) => s.goals.includes(x.id)).length >= GOALS.length * 0.9) { done = true; break; }
   }
-  return { hours: min / 60, done, firstBuy, early, late, log, big, small, earned: s.earned, runs: runsN, perMap, share, mapsAt, goals: s.goals.length };
+  return { hours: min / 60, done, firstBuy, early, late, log, big, small, prize, earned: s.earned, runs: runsN, perMap, share, mapsAt, goals: s.goals.length };
 }
 const avg = (o: Record<string, number>) => { const v = Object.values(o); return v.reduce((a, b) => a + b, 0) / v.length; };
 /** Shops like a person: usually the sensible upgrade, sometimes something pretty, saves up for the next big thing. */
@@ -117,6 +119,7 @@ async function main() {
   const [bigE, bigL] = pc('average', (c) => c.big), [allE, allL] = pc('average', every), within = (v: number, a: number, b: number) => Math.round(v * 10) / 10 >= a && Math.round(v * 10) / 10 <= b;
   ok.push(['A new thing every 10 to 15 min in the first 2 hours', within(bigE, 10, 15), `every ${bigE.toFixed(1)} min`]);
   ok.push(['A new thing every 30 to 45 min later', within(bigL, 30, 45), `every ${bigL.toFixed(1)} min`]);
+  const [strE, strL] = pc('average', (c) => c.big.filter((x) => { const n = c.prize.filter((y) => y === x).length; return c.big.filter((y) => y === x).length > n; })), nBig = med(A.map((c) => c.big.length)), nAll = nBig + med(A.map((c) => c.small.length)), nE = med(A.map((c) => c.big.filter((x) => x < 120).length));
   const drought = A.map((c) => { const b = [3, ...c.big]; return Math.max(...b.slice(1).map((x, k) => x - b[k])); });
   // best map
   const rate: [string, number][] = MAP_ORDER.map((m) => { let pay = 0, mn = 0; for (const t of TIERS) for (const f of all[key(m, 'average', t)]) { pay += PAY.scale * (f.stats.score / PAY.par[m]) ** PAY.power + f.stats.coins * PAY.coin + Math.min(PAY.kindMax, f.stats.kinds) * PAY.kind; mn += f.stats.time / 60 + MENU_MIN; } return [m, pay / mn]; });
@@ -129,11 +132,11 @@ async function main() {
   console.log(lines.join('\n')); for (const [n, y, d] of ok) console.log(`${y ? 'PASS' : 'FAIL'}  ${n}: ${d}`);
   console.log('score pay by gear tier', tierPay.join(' '), ' total earned', med(A.map((c) => c.earned)));
   console.log('suggested par:', MAP_ORDER.map((m) => { const x = rate.find((q) => q[0] === m)![1]; return `${m}: ${Math.round((PAY.par[m] * (x / mean) ** (1 / PAY.power)) / 500) * 500}`; }).join(', '));
-  console.log('longest wait for a new thing', med(drought).toFixed(0), 'min; new things per career', med(A.map((c) => c.big.length)), 'and other items', med(A.map((c) => c.small.length)), ' every item:', allE.toFixed(1), allL.toFixed(1));
+  console.log('longest wait for a new thing', med(drought).toFixed(0), 'min; new things per career', med(A.map((c) => c.big.length)), 'and other items', med(A.map((c) => c.small.length)), ' every item:', allE.toFixed(1), allL.toFixed(1), ' without single prize pieces:', strE.toFixed(1), strL.toFixed(1));
   if (process.argv.includes('--big')) for (const c of A.slice(0, 3)) console.log(c.big.map((x) => (x / 60).toFixed(1)).join(' '));
   if (process.argv.includes('--log')) console.log(A[0].log.join('\n'));
   const l0 = A[0];
-  writeFileSync(new URL('../../ECONOMY.md', import.meta.url), `# Economy\n\nWritten by \`npm run economy\` (tools/bots/economy.ts). It plays ${N} whole careers for each kind of player, with run results from ${Object.values(all).flat().length} real autopilot runs, then checks the targets.\n\n${lines.join('\n')}\n\n## Targets\n\n${ok.map(([n, y, d]) => `- ${y ? 'Met' : '**Missed**'}: ${n} (${d})`).join('\n')}\n\n## How a run pays\n\nScore pay is \`${PAY.scale} x (score / map average) ^ ${PAY.power}\`: a ten times better score pays about ${(10 ** PAY.power).toFixed(1)} times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: ${tierPay.join(', ')} Tow Bucks.\n\nWhere an average player's money comes from: ${Object.entries(share).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.toLowerCase()} ${((v / tot) * 100).toFixed(0)}%`).join(', ')}.\n\nRiding the same map with the same ride pays 100, 100, 90, 80, then 70%. Changing maps adds ${PAY.fresh * 100}%.\n\n## One average career\n\n${l0.log.filter((x) => !/upgrade|saw /.test(x)).map((x) => '- ' + x).join('\n')}\n\n## What this cannot know\n\nThe autopilot does not aim at goals, so the script gives each run a chance to finish one open goal (${FOCUS.average * 100}% divided by difficulty for an average player). It assumes ${MENU_MIN * 60} seconds in menus between runs. Whether the 30 hours feel fun can only be judged by playing.\n`);
+  writeFileSync(new URL('../../ECONOMY.md', import.meta.url), `# Economy\n\nWritten by \`npm run economy\` (tools/bots/economy.ts). It plays ${N} whole careers for each kind of player, with run results from ${Object.values(all).flat().length} real autopilot runs, then checks the targets.\n\n${lines.join('\n')}\n\n## Targets\n\n${ok.map(([n, y, d]) => `- ${y ? 'Met' : '**Missed**'}: ${n} (${d})`).join('\n')}\n\n## What counts as a new thing\n\nThe same rule early and late: a map, a ride, a boat, a driver, a full costume, or an outfit won as a prize or found. Bought single clothes, ropes, spray colours, board graphics and boat upgrades are extras and do not count. Every wait is included: the numbers are the time divided by the number of new things.\n\nThe sum: ${nBig} new things in ${H.toFixed(1)} hours, ${nE} of them in the first 2 hours. That leaves ${nBig - nE} for ${((H - 2) * 60).toFixed(0)} minutes, about one every ${(((H - 2) * 60) / (nBig - nE)).toFixed(0)}.\n\nWhat this rule hides:\n\n- Six prizes are one piece of clothing (shorts, hats, shades, a wetsuit). Without them the average player waits ${strE.toFixed(1)} min early and ${strL.toFixed(1)} min later${strL > 45 ? ', which misses the target of 30 to 45' : ''}.\n- Counting every shop item, it is ${allE.toFixed(1)} min early and ${allL.toFixed(1)} min later, which is **not** 10 to 15 and 30 to 45. It cannot be: ${nAll} items in 30 hours is one every ${((30 * 60) / nAll).toFixed(0)} min, and 45 min each would take ${((nAll * 45) / 60).toFixed(0)} hours.\n- These are averages. The longest single wait in a typical average career is ${med(drought).toFixed(0)} min.\n- The targets are checked for the average player only; the weak and strong rows above fall outside some of them.\n\n## How a run pays\n\nScore pay is \`${PAY.scale} x (score / map average) ^ ${PAY.power}\`: a ten times better score pays about ${(10 ** PAY.power).toFixed(1)} times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: ${tierPay.join(', ')} Tow Bucks.\n\nWhere an average player's money comes from: ${Object.entries(share).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k.toLowerCase()} ${((v / tot) * 100).toFixed(0)}%`).join(', ')}.\n\nRiding the same map with the same ride pays 100, 100, 90, 80, then 70%. Changing maps adds ${PAY.fresh * 100}%.\n\n## One average career\n\n${l0.log.filter((x) => !/upgrade|saw /.test(x)).map((x) => '- ' + x).join('\n')}\n\n## What this cannot know\n\nThe autopilot does not aim at goals, so the script gives each run a chance to finish one open goal (${FOCUS.average * 100}% divided by difficulty for an average player). It assumes ${MENU_MIN * 60} seconds in menus between runs. Whether the 30 hours feel fun can only be judged by playing.\n`);
   if (ok.some((o) => !o[1])) process.exitCode = 1;
 }
 if (!isMainThread) { parentPort!.postMessage((workerData as Job[]).map((j) => ({ j, f: play(j) }))); }

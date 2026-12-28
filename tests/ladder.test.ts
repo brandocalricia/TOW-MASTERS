@@ -7,7 +7,7 @@ const run = (cost: number[], start = RUNG_HIGH, target = 12.5) => { const s = ne
 
 test('every rung asks for no more than the one above', () => {
   const nums = ['scale', 'water', 'clouds', 'shadows', 'foliage', 'particles', 'viewDist'] as const;
-  for (let i = 1; i < LADDER.length; i++) { const a = LADDER[i - 1].q, b = LADDER[i].q; for (const k of nums) if (k !== 'scale') assert.ok(b[k] <= a[k], `${LADDER[i].name}: ${k} goes up`); for (const k of ['ssr', 'ao', 'bloom', 'motionBlur', 'godRays', 'lensDrops', 'caustics'] as const) assert.ok(!b[k] || a[k], `${LADDER[i].name}: ${k} comes back`); assert.notDeepEqual(a, b); }
+  for (let i = 1; i < LADDER.length; i++) { const a = LADDER[i - 1].q, b = LADDER[i].q; for (const k of nums) if (k !== 'scale') assert.ok(b[k] <= a[k], `${LADDER[i].name}: ${k} goes up`); for (const k of ['ssr', 'ao', 'bloom', 'motionBlur', 'godRays', 'fog', 'rim', 'lensDrops', 'caustics'] as const) assert.ok(!b[k] || a[k], `${LADDER[i].name}: ${k} comes back`); assert.notDeepEqual(a, b); }
 });
 test('the four presets are rungs', () => { for (const q of Object.values(QUALITY)) assert.ok(LADDER.some((r) => JSON.stringify(r.q) === JSON.stringify(q)), q.name); });
 test('the search finds the best rung for every possible computer', () => {

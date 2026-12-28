@@ -5,7 +5,7 @@ import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
 import { A, IRIS, TEETH, bakeAtlas, paintKey, clothUV, type Atlas, type Stamp } from './atlas.ts';
 import { rgb, shellsFor, type Shell } from './garments.ts';
-import { bodyFur, buildHair, hairTexture } from './hair.ts';
+import { bodyFur, buildHair, hairTexture, pressHair } from './hair.ts';
 import { bodyMaterial, gearMaterial, hairMaterial, makeUniforms, type RiderUniforms } from './materials.ts';
 import { Mesher } from './mesher.ts';
 import { loadPack } from './load.ts';
@@ -14,7 +14,7 @@ import { GEAR, type GearCtx } from './gear.ts';
 /** Extra bones after the 68 body bones: two for swinging hair, three for tails and other dangling costume parts. */
 export const EXTRA = ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3'] as const;
 export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; /** kept so sliders only move vertices */ cache: { m: Mesher; gm: Mesher; hm: Mesher; mr: number[]; ctx: GearCtx; n0: number; i0: number; wear: string; head: string; skin: string }; dispose(): void }
-export interface BuildOptions { /** 0 = full detail, 1 = distant or background rider */ lod?: 0 | 1; reuse?: RiderParts | null; hash?: boolean; rawHair?: string; /** only the shape changed: keep the baked textures */ keepAtlas?: boolean }
+export interface BuildOptions { /** 0 = full detail, 1 = distant or background rider */ lod?: 0 | 1; /** in a run: leaves out what a camera some metres away cannot show */ run?: boolean; reuse?: RiderParts | null; hash?: boolean; rawHair?: string; /** only the shape changed: keep the baked textures */ keepAtlas?: boolean }
 
 export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promise<RiderParts> {
   const base = await loadBase(), [teeth, lash, hairTex] = await Promise.all([loadPack('teeth'), loadPack('lashes'), hairTexture()]), t0 = performance.now(), s = shapeBody(base, look), worn = visibleOutfit(look), order: SlotId[] = ['suit', 'bottom', 'top', 'full', 'gloves', 'feet', 'vest'];
@@ -26,12 +26,12 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of items) await GEAR[w.id]?.(ctx, w.c.map((c) => rgb(c).map((x) => Math.pow(x, 2.2)) as [number, number, number]), w);
   const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
-  if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
-  await breathe(); eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
+  if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
+  await breathe(); eyes(base, s, m, id, opt.run || opt.lod ? 8 : 13); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); relax(m, pos, s); await breathe();
   const geo = m.geometry(s, pos, true);
-  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
-  if (!keepHair && ctx.fur) bodyFur(base, hm, { ...ctx.fur, head: id.head });
+  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
+  if (!keepHair && ctx.fur) bodyFur(base, hm, { ...ctx.fur, head: id.head }, opt.run);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
   const atlas = old && opt.reuse ? opt.reuse.atlas : await atlasP; // a new skin colour arrives in the same pictures a moment later
@@ -50,7 +50,7 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
 /** Lets a frame through between the heavy steps. */
 const breathe = () => new Promise<void>((f) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); f(); }; c.port2.postMessage(0); });
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */
-function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx) {
+function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: Uint8Array, lod: number, ctx: GearCtx, passes = 3) {
   void s; const { rv, uv, v, armT } = b, ix = lod ? b.idx1 : b.idx0, nv = b.nv, F = shells.map((sh) => { const f = new Float32Array(nv); for (let i = 0; i < NBODY; i++) f[i] = sh.field(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], armT[i]); return f; });
   const map = new Int32Array(rv.length).fill(-1), weld = new Map<number, number>(), vert = (i: number) => { if (map[i] >= 0) return map[i]; const q = rv[i]; const k = m.add(q, q, q, 1, 0, 0, uv[i * 2], uv[i * 2 + 1], 0, 0, 0, 0, 0, -1, 1, weld.get(q) ?? -1); if (!weld.has(q)) weld.set(q, k); return (map[i] = k); };
   for (let t = 0; t < ix.length; t += 3) {
@@ -72,7 +72,7 @@ function skinAndShells(b: Base, s: Shaped, m: Mesher, shells: Shell[], hidden: U
     const emit = (i: number) => { const q = lv[i]; if (q.out >= 0) return q.out; const key = `${Math.round(q.x * 2e4)},${Math.round(q.y * 2e4)},${Math.round(q.z * 2e4)}`, [u, w] = clothUV(q.u, q.v, sh.layer ?? 0); q.out = m.add(q.a, q.b, q.c, q.wa, q.wb, q.wc, u, w, off(q), 0, 0, 0, 0, -1, 0, welds.get(key) ?? -1); if (!welds.has(key)) welds.set(key, q.out); return q.out; };
     let T: number[] = []; for (let t = 0; t < ix.length; t += 3) if (rv[ix[t]] < NBODY) T.push(at(ix[t]), at(ix[t + 1]), at(ix[t + 2]));
     const near = (i: number, j: number) => { const p = lv[i], q = lv[j], d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); return d > 0.055 && Math.min(Math.abs(p.f), Math.abs(q.f)) < d * 0.75 && (p.f > -0.5 || q.f > -0.5); };
-    for (let pass = 0; pass < (lod ? 1 : 3); pass++) { const N: number[] = []; for (let t = 0; t < T.length; t += 3) { const [i, j, l] = [T[t], T[t + 1], T[t + 2]], a = near(i, j) ? mid(i, j) : -1, c = near(j, l) ? mid(j, l) : -1, d = near(l, i) ? mid(l, i) : -1, n = +(a >= 0) + +(c >= 0) + +(d >= 0); if (!n) N.push(i, j, l); else if (n === 3) N.push(i, a, d, a, j, c, d, c, l, a, c, d); else if (n === 1) { if (a >= 0) N.push(i, a, l, a, j, l); else if (c >= 0) N.push(j, c, i, c, l, i); else N.push(l, d, j, d, i, j); } else { if (a < 0) N.push(l, d, c, d, i, c, i, j, c); else if (c < 0) N.push(i, a, d, a, j, d, j, l, d); else N.push(j, c, a, c, l, a, l, i, a); } } T = N; }
+    for (let pass = 0; pass < (lod ? 1 : passes); pass++) { const N: number[] = []; for (let t = 0; t < T.length; t += 3) { const [i, j, l] = [T[t], T[t + 1], T[t + 2]], a = near(i, j) ? mid(i, j) : -1, c = near(j, l) ? mid(j, l) : -1, d = near(l, i) ? mid(l, i) : -1, n = +(a >= 0) + +(c >= 0) + +(d >= 0); if (!n) N.push(i, j, l); else if (n === 3) N.push(i, a, d, a, j, c, d, c, l, a, c, d); else if (n === 1) { if (a >= 0) N.push(i, a, l, a, j, l); else if (c >= 0) N.push(j, c, i, c, l, i); else N.push(l, d, j, d, i, j); } else { if (a < 0) N.push(l, d, c, d, i, c, i, j, c); else if (c < 0) N.push(i, a, d, a, j, d, j, l, d); else N.push(j, c, a, c, l, a, l, i, a); } } T = N; }
     const cuts = new Map<number, number>(), cutV = (i: number, j: number) => { const lo = Math.min(i, j), hi = Math.max(i, j), key = lo * 1e6 + hi; let q = cuts.get(key); if (q === undefined) { const [g, h] = first(lo, hi) ? [lo, hi] : [hi, lo]; q = lerpV(g, h, lv[g].f / (lv[g].f - lv[h].f), true); cuts.set(key, q); } return q; };
     for (let t = 0; t < T.length; t += 3) {
       const I = [T[t], T[t + 1], T[t + 2]], g = I.map((i) => lv[i].f), inN = g.filter((x) => x > 0).length; if (!inN) continue; if (inN === 3) { m.tri(emit(I[0]), emit(I[1]), emit(I[2])); continue; }
@@ -121,10 +121,10 @@ function round(m: Mesher, sn: Float32Array, pos: Float32Array, start: number, en
   for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i) for (let a = 0; a < 3; a++) pos[i * 3 + a] = pos[w * 3 + a]; }
 }
 /** Eyeballs with a real corneal bulge, turned by their own bones. */
-function eyes(b: Base, s: Shaped, m: Mesher, id: Record<string, number>) {
+function eyes(b: Base, s: Shaped, m: Mesher, id: Record<string, number>, rings = 13) {
   for (const k of ['l', 'r'] as const) {
     const bone = id[k === 'l' ? 'eye.L' : 'eye.R'], c = [s.heads[bone * 3], s.heads[bone * 3 + 1], s.heads[bone * 3 + 2]], ids = b.eyes[k]; let R = 0; for (const i of ids) R += Math.hypot(s.p[i * 3] - c[0], s.p[i * 3 + 1] - c[1], s.p[i * 3 + 2] - c[2]); R = (R / ids.length) * 1.0;
-    const a = ids[0], base = m.n, NR = 13, NS = 24; for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { const t = (i / NR) ** 1.25 * 2.2, ph = (j / NS) * Math.PI * 2, bulge = 1 + 0.022 * Math.max(0, 1 - (t / 0.56) ** 2), st = Math.sin(t) * R * bulge, x = Math.cos(ph) * st, y = Math.sin(ph) * st, z = -Math.cos(t) * R * bulge, d = Math.min(1, (t / Math.PI) ** 0.6); m.add(a, a, a, 1, 0, 0, (IRIS.x + (0.5 + 0.5 * d * Math.cos(ph)) * IRIS.w) / A, (IRIS.y + (0.5 + 0.5 * d * Math.sin(ph)) * IRIS.h) / A, 0, c[0] + x - s.p[a * 3], c[1] + y - s.p[a * 3 + 1], c[2] + z - s.p[a * 3 + 2], 0, bone, 0, -1, 0); }
+    const a = ids[0], base = m.n, NR = rings, NS = rings < 13 ? 16 : 24; for (let i = 0; i <= NR; i++) for (let j = 0; j <= NS; j++) { const t = (i / NR) ** 1.25 * 2.2, ph = (j / NS) * Math.PI * 2, bulge = 1 + 0.022 * Math.max(0, 1 - (t / 0.56) ** 2), st = Math.sin(t) * R * bulge, x = Math.cos(ph) * st, y = Math.sin(ph) * st, z = -Math.cos(t) * R * bulge, d = Math.min(1, (t / Math.PI) ** 0.6); m.add(a, a, a, 1, 0, 0, (IRIS.x + (0.5 + 0.5 * d * Math.cos(ph)) * IRIS.w) / A, (IRIS.y + (0.5 + 0.5 * d * Math.sin(ph)) * IRIS.h) / A, 0, c[0] + x - s.p[a * 3], c[1] + y - s.p[a * 3 + 1], c[2] + z - s.p[a * 3 + 2], 0, bone, 0, -1, 0); }
     for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const p = base + i * (NS + 1) + j, q = p + NS + 1; m.tri(p, p + 1, q); m.tri(p + 1, q + 1, q); }
   }
 }

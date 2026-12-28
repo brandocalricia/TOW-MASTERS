@@ -54,7 +54,7 @@ export class Rig {
     this.e.crossVectors(d0, n0); this.m1.makeBasis(d0, n0, this.e); this.c.crossVectors(d1, n1); this.m2.makeBasis(d1, n1, this.c); this.m2.multiply(this.m1.transpose()); out.setFromRotationMatrix(this.m2);
   }
   /** Seconds since the last pose. 0 = no memory: every pose stands alone (menus). */ dt = 0; private hands = { L: Q(), R: Q() }; private known = { L: false, R: false };
-  forget() { this.arm.L.known = this.arm.R.known = this.leg.L.known = this.leg.R.known = false; this.known.L = this.known.R = false; }
+  forget() { this.arm.L.known = this.arm.R.known = this.leg.L.known = this.leg.R.known = false; this.known.L = this.known.R = this.bent.L = this.bent.R = false; }
   /** Elbows and knees swing round to a new direction, they never jump there. Straight limbs keep the direction they had. */
   private swing(L: Limb, d: THREE.Vector3, strong: number) {
     const pa = this.p.parent[L.up1], m = L.bend, w = L.along; this.q1.copy(this.q[pa]).invert(); this.da.copy(d).applyQuaternion(this.q1); this.nn.applyQuaternion(this.q1); // all in the frame of the hip or shoulder
@@ -65,7 +65,11 @@ export class Rig {
     L.known = true; w.copy(this.da); this.nn.applyQuaternion(this.q[pa]);
   }
   /** Limits how fast a hand turns, seen from the chest. */
-  softHand(side: 'L' | 'R', q: THREE.Quaternion) { const ch = this.q[this.spine[4]], m = this.hands[side]; this.q1.copy(ch).invert().multiply(q); if (!this.known[side] || this.dt <= 0) { if (!this.known[side]) { m.copy(this.q1); this.known[side] = true; } } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min((13 * this.dt) / an, 1 - Math.exp(-this.dt * 22))); } q.copy(ch).multiply(m); }
+  softHand(side: 'L' | 'R', q: THREE.Quaternion) { const ch = this.q[this.spine[4]], m = this.hands[side]; this.q1.copy(ch).invert().multiply(q); if (!this.known[side] || this.dt <= 0) { if (!this.known[side]) { m.copy(this.q1); this.known[side] = true; } } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min((10 * this.dt) / an, 1 - Math.exp(-this.dt * 22))); } q.copy(ch).multiply(m); }
+  private wrists = { L: new THREE.Quaternion(), R: new THREE.Quaternion() };
+  /** The wrist joint itself also turns no faster than a hand can (30 rad/s), so a changed limit never makes it flick. */
+  softWrist(side: 'L' | 'R', q: THREE.Quaternion) { const fore = this.q[this.arm[side].lo1], m = this.wrists[side]; this.q1.copy(fore).invert().multiply(q); if (this.dt <= 0 || !this.bent[side]) { m.copy(this.q1); this.bent[side] = true; } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min(1, (30 * this.dt) / an)); } q.copy(fore).multiply(m); }
+  private bent = { L: false, R: false };
   private da = V(); private db = V(); private nn = V(); private mid = V(); private tt = V();
   /** Two-bone IK. pole = direction the elbow or knee should point. Returns how far the target is out of reach. */
   solve(L: Limb, target: THREE.Vector3, pole: THREE.Vector3): number {
@@ -87,6 +91,8 @@ export class Rig {
   private nn2 = V();
   /** Wrist rotation, with the forearm taking half of the twist. */
   endRot(L: Limb, q: THREE.Quaternion) { this.q[L.end].copy(q); this.q1.copy(this.q[L.lo1]).invert().multiply(q); const d = L.d2, s = this.q1.x * d.x + this.q1.y * d.y + this.q1.z * d.z, l = Math.hypot(this.q1.w, s) || 1; this.q2.set((d.x * s) / l, (d.y * s) / l, (d.z * s) / l, this.q1.w / l); this.q3.identity().slerp(this.q2, 0.5); this.q[L.lo2].copy(this.q[L.lo1]).multiply(this.q3); }
+  /** A wrist bends only so far away from the forearm. Changes q and says whether it had to. */
+  limitHand(side: 'L' | 'R', q: THREE.Quaternion, most: number): boolean { const L = this.arm[side]; this.da.copy(L.d2).applyQuaternion(this.q[L.lo1]); this.db.copy(this.hand[side].out).applyQuaternion(q); const an = this.da.angleTo(this.db); if (an <= most) return false; this.q1.setFromUnitVectors(this.db, this.da); this.q2.identity().slerp(this.q1, 1 - most / an); q.premultiply(this.q2); return true; }
   /** Rotation that points the fingers along `out` with the palm facing `palm`. */
   handRot(side: 'L' | 'R', out: THREE.Vector3, palm: THREE.Vector3, res: THREE.Quaternion) { const h = this.hand[side]; this.da.copy(out).normalize(); this.db.copy(palm).addScaledVector(this.da, -palm.dot(this.da)).normalize(); this.frame(res, h.out, h.palm, this.da, this.db); return res; }
   /** curl 0 = flat, 1 = fist */
