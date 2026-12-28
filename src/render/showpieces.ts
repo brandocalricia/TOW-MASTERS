@@ -8,7 +8,7 @@ import { Puffs, bendInto, bendable, fallGeometry, fallMaterial, hash, pack, shaf
 import { waveMaterial } from './seaforms.ts';
 
 const V = THREE.Vector3;
-interface Piece { place(d: number, ctx: Ctx): void; update(p: number, v: View, ctx: Ctx): void; dispose(): void }
+interface Piece { /** scenery that is bent into place */ s?: Set3; place(d: number, ctx: Ctx): void; update(p: number, v: View, ctx: Ctx): void; dispose(): void }
 
 /** Scenery that is bent along the river once, when the zone comes into range. */
 class Set3 {
@@ -17,7 +17,20 @@ class Set3 {
   add(p: { mesh: THREE.Mesh; src: THREE.BufferGeometry }) { this.parts.push(p); this.g.add(p.mesh); return p; }
   geo(src: THREE.BufferGeometry, mat: THREE.Material, order = 0) { const g = src.clone(), mesh = new THREE.Mesh(g, mat); mesh.renderOrder = order; return this.add({ mesh, src }); }
   mat<T extends THREE.Material>(m: T): T { this.mats.push(m); return m; }
-  place(d: number, ctx: Ctx) { for (const p of this.parts) bendInto(p.mesh, p.src, (q) => ctx.sim.path.centre(q), d); }
+  private left = 0; private from = 0; private d = 0; private ctx: Ctx | null = null;
+  /** Starts the bending; step() does it piece by piece, because a whole bridge at once cost one picture 18 ms. */
+  place(d: number, ctx: Ctx) { this.d = d; this.ctx = ctx; this.left = this.parts.length; this.from = 0; }
+  /** Bends the next points. True as soon as everything stands in its new place. */
+  step(points: number): boolean {
+    const path = this.ctx?.sim.path; if (!path) return true;
+    while (this.left > 0 && points > 0) {
+      const p = this.parts[this.left - 1], a = p.src.attributes.position.array as Float32Array, t = p.mesh.geometry.attributes.position, b = t.array as Float32Array, end = Math.min(a.length, this.from + points * 3), d = this.d;
+      for (let i = this.from; i < end; i += 3) { b[i] = path.centre(d - a[i + 2]) + a[i]; b[i + 1] = a[i + 1]; b[i + 2] = a[i + 2]; }
+      points -= (end - this.from) / 3; this.from = end; if (end < a.length) break;
+      t.needsUpdate = true; p.mesh.position.set(0, 0, -d); p.mesh.geometry.computeBoundingSphere(); p.mesh.updateMatrixWorld(); this.left--; this.from = 0;
+    }
+    return this.left === 0;
+  }
   dispose() { for (const p of this.parts) p.mesh.geometry.dispose(); for (const m of this.mats) m.dispose(); }
 }
 
@@ -126,14 +139,14 @@ export class Showpieces implements RenderModule {
   async init(ctx: Ctx) {
     const id = ctx.map.showpiece.id, m = id === 'dolphins' ? await pack('wild.bin') : id === 'rogue' ? new Map() : await pack(`show_${ctx.map.id}.bin`), g = this.group;
     this.piece = id === 'waterfall' ? new Waterfall(g, m) : id === 'dolphins' ? new Dolphins(g, m) : id === 'slot' ? new Slot(g, m) : id === 'bridge' ? new Bridge(g, m) : id === 'calving' ? new Calving(g, m) : id === 'cathedral' ? new Cathedral(g, m) : new Rogue(g);
-    this.piece.place(400, ctx); ctx.scene.add(g);
+    this.piece.place(400, ctx); this.piece.s?.step(Infinity); ctx.scene.add(g);
   }
   reset() { this.q.length = 0; this.at = null; }
   onFeatures(fs: readonly Feature[]) { for (const f of fs) if (f.kind === 'show') this.q.push(f); }
   update(v: View, ctx: Ctx) {
     if (this.at && v.rider.d > this.at.d + 230) this.at = null;
     if (!this.at && this.q.length) { this.at = this.q.shift()!; this.piece.place(this.at.d, ctx); }
-    this.group.visible = !!this.at || this.warm++ < 10; if (this.at) this.piece.update(v.rider.d - this.at.d, v, ctx);
+    const stands = this.piece.s?.step(6000) ?? true; /* 400 m ahead of the rider, so nobody sees the few pictures it takes */ this.group.visible = (!!this.at && stands) || this.warm++ < 10; if (this.at) this.piece.update(v.rider.d - this.at.d, v, ctx);
   }
   dispose() { this.group.removeFromParent(); this.piece.dispose(); }
 }
