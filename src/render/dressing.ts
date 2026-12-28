@@ -140,7 +140,7 @@ export class Dressing extends Structures {
   /** Lighthouse beam, turning. */
   private beam() {
     const m = this.keep(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), a: N = iA.w.add((G.time as N).mul(0.55)), dir: N = vec3(a.cos(), -0.03, a.sin()), to: N = normalize(cameraPosition.sub(iA.xyz)), wide: N = normalize(cross(dir, to));
-    m.positionNode = Fn(() => { const q: N = positionGeometry, p: N = iA.xyz.add(dir.mul(q.x.mul(iB.x))).add(wide.mul(q.y.mul(q.x.mul(iB.y).add(1.6)))).toVar(); (positionPrevious as N).assign(p); return p; })(); const u: N = (uv as N)(), e: N = u.y.mul(u.y.oneMinus()).mul(4); m.colorNode = vec3(1, 0.86, 0.6).mul(e.mul(e)).mul(u.x.oneMinus().pow(1.6)).mul(0.5).mul((G.night as N).mul(0.8).add(0.2)); return m;
+    m.positionNode = Fn(() => { const q: N = positionGeometry, p: N = iA.xyz.add(dir.mul(q.x.mul(iB.x))).add(wide.mul(q.y.mul(q.x.mul(iB.y).add(1.6)))).toVar(); (positionPrevious as N).assign(p); return p; })(); const u: N = (uv as N)(), e: N = u.y.mul(u.y.oneMinus()).mul(4); m.colorNode = vec3(1, 0.86, 0.6).mul(e.mul(e)).mul(u.x.oneMinus().pow(1.6)).mul(0.17).mul((G.night as N).mul(0.8).add(0.2)); return m;
   }
 }
 void THREE; void floor; void vec2;
