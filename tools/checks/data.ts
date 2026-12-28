@@ -36,5 +36,5 @@ const SPEC: Record<string, string[]> = {
   hud: ['hudAll', 'hudSize', 'hudOpacity', 'h.score', 'h.combo', 'h.flow', 'h.speed', 'h.trick'], access: ['markers', 'text', 'contrast', 'subtitles', 'calm', 'noFlash', 'speed', 'palette'], data: [],
 };
 for (const s of SECTIONS) { need(s.id in SPEC, `unknown settings page ${s.id}`); for (const id of SPEC[s.id] ?? []) need(SETTINGS.some((x) => x.id === id && x.section === s.id), `settings: ${s.id} is missing "${id}"`); }
-for (const s of SETTINGS) need(s.help.length > 10 && /[.]$/.test(s.help), `setting "${s.name}" needs a one-sentence explanation`); need(Object.keys(DEFAULT_KEYS).length === 15, 'some keys cannot be remapped'); unique('default keys', Object.values(DEFAULT_KEYS));
+for (const s of SETTINGS) need(s.help.length > 10 && /[.]$/.test(s.help), `setting "${s.name}" needs a one-sentence explanation`); need(Object.keys(DEFAULT_KEYS).length === 17, 'some keys cannot be remapped'); unique('default keys', Object.values(DEFAULT_KEYS));
 console.log(bad.map((x) => 'FAIL  ' + x).join('\n') || 'every item is reachable and priced'); console.log(`data: ${RIDES.length} rides, ${BOATS.length} boats, ${SHOP.length} shop items, ${GOALS.length} goals, ${FEATS.length} secrets, ${SETTINGS.length} settings, ${bad.length} problems`); process.exit(bad.length ? 1 : 0);

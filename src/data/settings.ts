@@ -63,7 +63,7 @@ export const SETTINGS: Setting[] = [
   R('audio', 'v.rider', 'Rider voice', 0.8, 0, 1, 0.05, 'Your own grunts and cheers.'),
   R('audio', 'v.menu', 'Menu sounds', 0.6, 0, 1, 0.05, 'Clicks and stamps in the menus.'),
   T('audio', 'driverOn', 'Driver talks', true, 'Turn the driver’s voice off completely.', 'Driver'),
-  T('audio', 'clean', 'Clean language', false, 'Swaps every line with swearing for a clean one.', 'Driver'),
+  T('audio', 'clean', 'Clean language', false, 'Swaps every line with swearing for a clean one and skips songs with swearing.', 'Driver'),
   P('audio', 'talk', 'How often', '1', [['0.5', 'Now and then'], ['1', 'Normal'], ['1.6', 'Chatty']], 'How much the driver has to say.', 'Driver'),
   T('audio', 'muteBlur', 'Mute in the background', true, 'Silence when you switch to another tab or app.', 'Driver'),
 

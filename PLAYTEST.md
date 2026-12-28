@@ -16,7 +16,7 @@ Use Chrome on the Mac, sound on, plugged in. The first load takes a little while
 | E | switch stance | pass the handle while spinning |
 | Shift | | signature trick, when the Flow meter is full |
 | R | start over at once | |
-| Esc, M, C | pause, music, camera | |
+| Esc, M, N, P, C | pause, music, next song, pause music, camera | |
 
 Every key can be changed in Settings. The Trick Book shows each trick with its exact keys.
 
