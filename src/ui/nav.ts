@@ -1,0 +1,51 @@
+// Keyboard first: arrows move to the nearest control in that direction, Enter presses it, Esc goes back. The mouse does the same things.
+export interface Screen { el: HTMLElement; back?: () => void; /** gets keys first; return true when used */ key?: (e: KeyboardEvent) => boolean; first?: HTMLElement | null; closed?: () => void; name: string }
+const FOCUS = 'button:not([disabled]),input:not([disabled]),textarea,[tabindex="0"]';
+export class Nav {
+  screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: () => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
+  /** Return true to stop a key from reaching the menu (used while remapping keys). */
+  trap: ((e: KeyboardEvent) => boolean) | null = null;
+  constructor() {
+    window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
+    window.addEventListener('click', (e) => { if (this.screen && (e.target as HTMLElement).closest?.('button')) this.onOk(); }, true);
+  }
+  list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
+  open(s: Screen) { this.screen = s; const f = s.first ?? this.list()[0]; f?.focus({ preventScroll: true }); if (f) f.scrollIntoView({ block: 'nearest' }); }
+  close() { this.screen = null; (document.activeElement as HTMLElement | null)?.blur?.(); }
+  private key(e: KeyboardEvent) {
+    if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    const s = this.screen; if (!s || e.metaKey || e.ctrlKey) return;
+    const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox'].includes((e.target as HTMLInputElement).type);
+    if (s.key?.(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.code === 'Escape' || (e.code === 'Backspace' && !typing)) { e.preventDefault(); e.stopImmediatePropagation(); if (s.back && !e.repeat) { this.onBack(); s.back(); } return; }
+    const wasd: Record<string, string> = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
+    const code = typing ? e.code : wasd[e.code] ?? e.code;
+    if (code.startsWith('Arrow')) {
+      const dir = code.slice(5).toLowerCase() as 'up' | 'down' | 'left' | 'right', cur = document.activeElement as HTMLElement;
+      if (typing && (dir === 'left' || dir === 'right')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if ((dir === 'left' || dir === 'right') && cur && this.adjust(cur, dir === 'right' ? 1 : -1, e.shiftKey)) return;
+      this.move(dir); return;
+    }
+    if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
+    if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
+    if (!typing) e.stopImmediatePropagation();
+  }
+  /** Controls with an `adjust` event listener use left and right themselves. */
+  private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 5 : 1) })); this.onMove(); return true; }
+  focus(el: HTMLElement | undefined) { if (!el) return; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior }); this.onMove(); }
+  move(dir: 'up' | 'down' | 'left' | 'right') {
+    const l = this.list(), cur = document.activeElement as HTMLElement; if (!cur || !l.includes(cur)) { this.focus(l[0]); return; }
+    const a = cur.getBoundingClientRect(), v = dir === 'up' || dir === 'down', sg = dir === 'up' || dir === 'left' ? -1 : 1; let best: HTMLElement | undefined, bd = 1e9, wrap: HTMLElement | undefined, wd = 1e9;
+    for (const x of l) {
+      if (x === cur) continue; const b = x.getBoundingClientRect();
+      const main = v ? (b.top + b.bottom - a.top - a.bottom) / 2 : (b.left + b.right - a.left - a.right) / 2;
+      const gap = v ? Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)) : Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
+      const off = v ? Math.abs(b.left - a.left) : Math.abs(b.top + b.bottom - a.top - a.bottom) / 2;
+      if (main * sg > 4) { const d = Math.abs(main) + gap * (v ? 2.5 : 6) + (!v && gap > 0 ? 600 : 0) + off * 0.15; if (d < bd) { bd = d; best = x; } }
+      else if (v && gap === 0 && main * sg < -4) { const d = -Math.abs(main) + off * 0.15; if (d < wd) { wd = d; wrap = x; } }
+    }
+    this.focus(best ?? wrap);
+  }
+}
