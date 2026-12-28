@@ -94,7 +94,7 @@ export function bestNextBuy(s: Save): Offer | null {
     let gain = 0;
     if (o.kind === 'ride') gain = 3 + Math.max(0, ridePower(RIDES.find((r) => r.id === o.id)!) - best);
     else if (o.kind === 'boat') gain = (BOATS.find((b) => b.id === o.id)!.tier - top.tier) * 6;
-    else if (o.kind === 'upgrade' && o.boat === top.id) gain = o.stat === 'ballast' || o.stat === 'tower' ? 2.2 : 1.6;
+    else if (o.kind === 'upgrade') gain = o.boat !== top.id ? 0.5 /* only its star */ : o.stat === 'ballast' || o.stat === 'tower' ? 2.2 : 1.6;
     const v = (gain / (0.25 + o.price / 1000)) * (o.price <= s.bucks ? 1.5 : 1);
     if (gain > 0 && v > val) { val = v; pick = o; }
   }

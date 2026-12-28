@@ -78,7 +78,7 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     else if (f.stats.time > 90 && r() < FOCUS[skill] * 0.25) { const a = MAPS[map].areas.find((x) => !s.areas.includes(x)); if (a) f.stats.secrets.push(a); }
     if (f.stats.time > 60 && r() < 0.25) for (const i of [0, 1, 2, 3, 4]) if (!s.items[map]?.includes(i)) { f.items.push(i); break; }
     runsN++; min += f.stats.time / 60 + MENU_MIN;
-    const p = finishRun(s, f); pays.push([min, f.stats.time / 60 + MENU_MIN, p.total, starsOf(s)]); for (const l of p.lines) share[l.label] = (share[l.label] ?? 0) + l.amount;
+    const p = finishRun(s, f); pays.push([min, f.stats.time / 60 + MENU_MIN, p.total, starsOf(s)]); for (const l of p.lines) { const k = l.label.replace(/ x[\d.]+$/, ''); share[k] = (share[k] ?? 0) + l.amount; }
     const pm = (perMap[map] ??= { pay: 0, min: 0, n: 0 }); pm.pay += p.lines.filter((l) => l.kind === 'base' || l.kind === 'cut' || l.label === 'Mixed it up').reduce((a, l) => a + l.amount, 0); pm.min += f.stats.time / 60 + MENU_MIN; pm.n++;
     for (const u of p.unlocks) { fresh(`${u.kind} ${u.name}`); if (u.kind === 'map') mapsAt[u.id] = min; }
     // Rare events: one about every 4 runs, from a pool of 9 kinds. The monster is rarer.
@@ -125,8 +125,9 @@ async function main() {
   const [strE, strL] = pc('average', (c) => c.big.filter((x) => { const n = c.prize.filter((y) => y === x).length; return c.big.filter((y) => y === x).length > n; })), nBig = med(A.map((c) => c.big.length)), nAll = nBig + med(A.map((c) => c.small.length)), nE = med(A.map((c) => c.big.filter((x) => x < 120).length));
   const drought = A.map((c) => { const b = [3, ...c.big]; return Math.max(...b.slice(1).map((x, k) => x - b[k])); });
   // income by stage of the career
-  const EDGES = [0, 0.5, 1, 2, 4, 7, 10, 14, 18, 22, 26, 30, 36], stage = (l: Career[]) => EDGES.slice(0, -1).map((a, i) => { let pay = 0, mn = 0, st = 0, n = 0; for (const c of l) for (const [t, d, p, q] of c.pays) if (t >= a * 60 && t < EDGES[i + 1] * 60) { pay += p; mn += d; st += q; n++; } return { a, b: EDGES[i + 1], perHour: (pay / mn) * 60, stars: st / n, n: n / l.length }; }).filter((x) => x.n >= 4);
-  const inc = stage(A); console.log('Tow Bucks per hour by stage, average player'); for (const x of inc) console.log(`  ${String(x.a).padStart(4)} to ${String(x.b).padEnd(3)} h ${x.perHour.toFixed(0).padStart(8)}   ${x.stars.toFixed(0)} stars`);
+  // Tenths of each career, so that quick and slow careers count the same at every stage.
+  const inc = Array.from({ length: 10 }, (_, k) => { let pay = 0, mn = 0, st = 0, n = 0, at = 0; for (const c of A) { const T = c.pays[c.pays.length - 1][0]; for (const [t, d, p, q] of c.pays) if (Math.min(9, Math.floor((t / T) * 10)) === k) { pay += p; mn += d; st += q; n++; } at += T / 60; } const H1 = at / A.length; return { a: ((H1 * k) / 10).toFixed(1), b: ((H1 * (k + 1)) / 10).toFixed(1), perHour: (pay / mn) * 60, stars: st / n }; });
+  console.log('Tow Bucks per hour by stage, average player'); for (const x of inc) console.log(`  ${String(x.a).padStart(4)} to ${String(x.b).padEnd(3)} h ${x.perHour.toFixed(0).padStart(8)}   ${x.stars.toFixed(0)} stars`);
   ok.push(['Income per hour rises at every stage', inc.every((x, i) => !i || x.perHour > inc[i - 1].perHour), inc.map((x) => `${(x.perHour / 1000).toFixed(1)}k`).join(', ')]);
   // best map
   const rate: [string, number][] = MAP_ORDER.map((m) => { let pay = 0, mn = 0; for (const t of TIERS) for (const f of all[key(m, 'average', t)]) { pay += PAY.map[m] * (PAY.scale * (f.stats.score / PAY.par[m]) ** PAY.power + f.stats.coins * PAY.coin + Math.min(PAY.kindMax, f.stats.kinds) * PAY.kind); mn += f.stats.time / 60 + MENU_MIN; } return [m, pay / mn]; });
