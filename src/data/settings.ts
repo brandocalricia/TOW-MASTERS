@@ -67,7 +67,7 @@ export const SETTINGS: Setting[] = [
   R('audio', 'v.driver', 'Driver voice', 0.95, 0, 1, 0.01, 'The person shouting at you from the boat. Off keeps them quiet.', vol, 'Volume'),
   R('audio', 'v.rider', 'Rider voice', 0.8, 0, 1, 0.01, 'Your own grunts and cheers.', vol, 'Volume'),
   R('audio', 'v.menu', 'Menu sounds', 0.8, 0, 1, 0.01, 'Clicks and stamps in the menus.', vol, 'Volume'),
-  P('audio', 'lang', 'Language', 'medium', [['clean', 'Clean'], ['medium', 'Medium'], ['wild', 'Unhinged']], 'Clean: no swearing, and songs with swearing are skipped. Medium: the driver swears now and then. Unhinged: he says things nobody should say out loud.', 'Driver'),
+  P('audio', 'lang', 'Language', 'medium', [['clean', 'Clean'], ['medium', 'Medium'], ['wild', 'Unhinged 18+']], 'Clean: no swearing, and songs with swearing are skipped. Medium: the driver swears now and then. Unhinged, for adults only: he says things nobody should say out loud.', 'Driver'),
   P('audio', 'talk', 'How often', '1', [['0.5', 'Now and then'], ['1', 'Normal'], ['1.6', 'Chatty']], 'How much the driver has to say.', 'Driver'),
   T('audio', 'muteBlur', 'Mute in the background', true, 'Silence when you switch to another tab or app.', 'Other'),
   T('hud', 'hudAll', 'Show the display', true, 'Off hides everything for a clean picture.', 'Display'),

@@ -288,5 +288,4 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 
 - Terms read on 28 December 2026: https://elevenlabs.io/terms-of-use (updated 9 October 2026) lets paid subscribers use the service commercially and keep the rights to their output. The plan in use is Creator (paid).
 - Budget: 120,000 characters. Sent: about 26,000 characters in 19 takes. Account counter before: 0, after: 18,685 of 249,126.
-- Randy and the Unhinged level: 46 more takes with the same model, 46,299 credits. Account counter after: 64,984 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.
-| Roxy | Veronica - Sassy & Energetic |
+- Randy and the Unhinged level: 49 more takes with the same model (four of them auditions), 48,039 credits. Account counter after: 66,724 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.

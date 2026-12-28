@@ -271,6 +271,9 @@ export class App {
   wipeAll() { this.wiped = true; wipeSave(this.store); location.reload(); }
   replaceSave(s: Save) { this.save = s; storeSave(this.store, s); this.wiped = true; location.reload(); }
   set(id: string, value: boolean | number | string) {
+    if (id === 'lang' && value === 'wild' && !this.save.flags.adult) { // asked once
+      this.over(S.ask('Adults only', 'Unhinged drivers swear nonstop and tell filthy jokes. Only turn this on if you are 18 or older.', 'I am 18 or older', () => { this.save.flags.adult = true; this.back(); this.set('lang', 'wild'); window.dispatchEvent(new Event('tm-lang')); })); return;
+    }
     this.v[id] = value;
     if (id === 'preset' && value !== 'custom') Object.assign(this.v, presetValues(value === 'auto' ? this.auto : (value as QualityName))); else if (id.startsWith('g.') && this.v.preset !== 'custom') { Object.assign(this.v, presetValues(this.v.preset === 'auto' ? this.auto : (this.v.preset as QualityName)), { [id]: value }); this.v.preset = 'custom'; }
     if (id === 'fullscreen') { if (value) void document.documentElement.requestFullscreen?.().catch(() => { this.v.fullscreen = false; }); else if (document.fullscreenElement) void document.exitFullscreen(); }

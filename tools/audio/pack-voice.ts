@@ -19,7 +19,7 @@ async function build(name: string, items: { id: string; text: string; file?: str
     const w = `.scratch/enc/${id}.wav`, out = `.scratch/enc/${id}.m4a`;
     await run(['-v', 'error', '-y', '-i', `.scratch/lines/${file ?? id}.wav`, '-af', 'highpass=f=85,acompressor=threshold=0.09:ratio=3:attack=6:release=120:makeup=1,equalizer=f=3200:t=q:w=1:g=2', '-ar', '44100', '-ac', '1', w]);
     const g = target - (await lufs(w));
-    await run(['-v', 'error', '-y', '-i', w, '-af', `volume=${g.toFixed(2)}dB,aresample=176400,alimiter=limit=0.74:attack=1:release=50:level=0,aresample=44100`, '-map_metadata', '-1', '-c:a', 'aac_at', '-b:a', rate, '-movflags', '+faststart', out]);
+    await run(['-v', 'error', '-y', '-i', w, '-af', `volume=${g.toFixed(2)}dB,aresample=176400,alimiter=limit=${rate === '40k' ? 0.68 : 0.74}:attack=1:release=50:level=0,aresample=44100`, '-map_metadata', '-1', '-c:a', 'aac_at', '-b:a', rate, '-movflags', '+faststart', out]);
     dur[id] = Number((await run(['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], 'ffprobe')).trim());
   });
   const parts: Buffer[] = [], idx: Record<string, [number, number, number, string]> = {}; let off = 0;
