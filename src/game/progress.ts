@@ -1,0 +1,176 @@
+// Progress rules: payout, goals, unlocks, shopping. Pure functions on the save, shared by the game, the tests and the economy script.
+import { BOATS, RIDES, type BoatDef, type BoatId, type RideDef, type RideId } from '../data/gear.ts';
+import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
+import { GOALS, COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals.ts';
+import { TRICK_BOOK } from '../data/tricks.ts';
+import type { BoatStat, BoatStats } from '../data/stats.ts';
+import { MAX_LEVEL, PAY, upgradePrice } from '../data/economy.ts';
+import { shopItem, shopItems } from '../data/cosmetics-shop.ts';
+import { newLevels, type DriverId, type Levels, type Save } from './save.ts';
+import type { RunFacts } from './facts.ts';
+
+// ---------- maps
+export const goalsDone = (s: Save, m: MapId) => goalsOf(m).filter((g) => s.goals.includes(g.id)).length;
+export function mapOpen(s: Save, m: MapId): boolean { const i = MAP_ORDER.indexOf(m); return i === 0 || (mapOpen(s, MAP_ORDER[i - 1]) && goalsDone(s, MAP_ORDER[i - 1]) >= MAPS[m].needGoals); }
+/** Why a map is closed, in words. */
+export function mapNeeds(m: MapId): string { const i = MAP_ORDER.indexOf(m); return i === 0 ? '' : `Finish ${MAPS[m].needGoals} goals in ${MAPS[MAP_ORDER[i - 1]].name}`; }
+
+// ---------- gear
+export const boatStats = (b: BoatDef, l: Levels): BoatStats => { const o = {} as BoatStats; for (const k of Object.keys(b.base) as BoatStat[]) o[k] = Math.min(10, b.base[k] + l[k] * b.perLevel); return o; };
+export const levelsOf = (s: Save, b: BoatId): Levels => s.boats[b] ?? newLevels();
+export interface Unlock { kind: 'map' | 'ride' | 'boat' | 'driver' | 'rider'; id: string; name: string; why: string }
+
+export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'rider'; id: string; name: string; hint: string; done: (s: Save) => boolean; progress: (s: Save) => [number, number] }
+const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s: Save) => number, need: number): Feat => ({ kind, id, name, hint, done: (s) => n(s) >= need, progress: (s) => [Math.min(need, n(s)), need] });
+/** Things that are earned, never bought. */
+export const FEATS: Feat[] = [
+  feat('driver', 'roxy', 'Roxy', 'She only drives for people who finish what they start.', (s) => s.goals.length, 7),
+  feat('driver', 'nigel', 'Captain Nigel', 'The Admiral is waiting for a proper track record.', (s) => s.goals.length, 24),
+  feat('ride', 'trolley', 'Runaway Trolley', 'It respects people who nearly fall and don’t.', (s) => s.totals.saves, 40),
+  feat('ride', 'bathtub', 'Royal Bathtub', 'Every corner of every map hides a place to soak.', (s) => s.areas.length, 14),
+  feat('ride', 'saucer', 'Borrowed Saucer', 'Look up at night. Something is looking down.', (s) => (s.seen.includes('ufo') ? 1 : 0), 1),
+  feat('boat', 'duckboat', 'Sir Quacksalot', 'Outlast the biggest thing in the water.', (s) => (s.seen.includes('monster') ? 1 : 0), 1),
+  feat('rider', 'yeti', 'A Tall Cold Stranger', 'Footprints on the fjord. Big ones.', (s) => goalsDone(s, 'glacier'), 7),
+  feat('rider', 'diver', 'Somebody From 1926', 'He is still looking for what was lost below the city.', (s) => (s.items.sunken?.length ?? 0) + (s.items.storm?.length ?? 0), 10),
+  feat('rider', 'skeleton', 'The Last Dancer', 'He only comes out after dark, and he stays out late.', (s) => Math.floor(s.totals.night / 60), 45),
+];
+export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.riders.includes(id); }
+function give(s: Save, kind: Feat['kind'], id: string) { if (kind === 'ride') s.rides.push(id as RideId); else if (kind === 'boat') s.boats[id as BoatId] = newLevels(); else if (kind === 'driver') s.drivers.push(id as DriverId); else s.riders.push(id); }
+export function claimFeats(s: Save): Unlock[] {
+  const out: Unlock[] = [];
+  for (const f of FEATS) if (!owns(s, f.kind, f.id) && f.done(s)) { give(s, f.kind, f.id); out.push({ kind: f.kind, id: f.id, name: f.name, why: f.hint }); }
+  return out;
+}
+
+// ---------- shop
+export interface Offer { kind: 'ride' | 'boat' | 'upgrade' | 'cosmetic'; id: string; name: string; price: number; stat?: BoatStat; boat?: BoatId }
+export type BuyResult = 'ok' | 'poor' | 'owned' | 'locked';
+function pay(s: Save, n: number): boolean { if (s.bucks < n) return false; s.bucks -= n; s.spent += n; return true; }
+export const earn = (s: Save, n: number) => { s.bucks += n; s.earned += n; };
+export function buy(s: Save, o: Pick<Offer, 'kind' | 'id' | 'stat' | 'boat'>): BuyResult {
+  if (o.kind === 'ride') { const r = RIDES.find((x) => x.id === o.id); if (!r || r.secret) return 'locked'; if (s.rides.includes(r.id)) return 'owned'; if (!pay(s, r.price)) return 'poor'; s.rides.push(r.id); return 'ok'; }
+  if (o.kind === 'boat') { const b = BOATS.find((x) => x.id === o.id); if (!b || b.secret) return 'locked'; if (s.boats[b.id]) return 'owned'; if (!pay(s, b.price)) return 'poor'; s.boats[b.id] = newLevels(); return 'ok'; }
+  if (o.kind === 'upgrade') { const b = BOATS.find((x) => x.id === o.boat), l = b && s.boats[b.id]; if (!b || !l || !o.stat) return 'locked'; if (l[o.stat] >= MAX_LEVEL) return 'owned'; if (!pay(s, upgradePrice(b.upCost, l[o.stat] + 1))) return 'poor'; l[o.stat]++; return 'ok'; }
+  const i = shopItem(o.id); if (!i) return 'locked'; if (s.cosmetics.includes(i.id)) return 'owned'; if (!pay(s, i.price)) return 'poor'; s.cosmetics.push(i.id); return 'ok';
+}
+export function offers(s: Save): Offer[] {
+  const out: Offer[] = [];
+  for (const r of RIDES) if (!r.secret && !s.rides.includes(r.id)) out.push({ kind: 'ride', id: r.id, name: r.name, price: r.price });
+  for (const b of BOATS) {
+    const l = s.boats[b.id];
+    if (!l) { if (!b.secret) out.push({ kind: 'boat', id: b.id, name: b.name, price: b.price }); continue; }
+    for (const k of Object.keys(l) as BoatStat[]) if (l[k] < MAX_LEVEL) out.push({ kind: 'upgrade', id: `${b.id}.${k}`, boat: b.id, stat: k, name: `${b.name} ${k} ${l[k] + 1}`, price: upgradePrice(b.upCost, l[k] + 1) });
+  }
+  for (const c of shopItems()) if (!s.cosmetics.includes(c.id)) out.push({ kind: 'cosmetic', id: c.id, name: c.name, price: c.price });
+  return out;
+}
+export const ridePower = (r: RideDef) => { const t = r.stats; return t.edge + t.pop * 1.5 + t.spin * 1.2 + t.stability + t.glide * 0.7 + r.bonus * 12; };
+/** The purchase that changes play the most for its price: better gear first, then the cheapest upgrade of the best boat. */
+export function bestNextBuy(s: Save): Offer | null {
+  const best = Math.max(...s.rides.map((id) => ridePower(RIDES.find((r) => r.id === id)!)));
+  const top = BOATS.filter((b) => s.boats[b.id]).reduce((a, b) => (b.tier > a.tier ? b : a));
+  let pick: Offer | null = null, val = 0;
+  for (const o of offers(s)) {
+    if (o.price > Math.max(s.bucks, 600) * 1.6) continue;
+    let gain = 0;
+    if (o.kind === 'ride') gain = 3 + Math.max(0, ridePower(RIDES.find((r) => r.id === o.id)!) - best);
+    else if (o.kind === 'boat') gain = (BOATS.find((b) => b.id === o.id)!.tier - top.tier) * 6;
+    else if (o.kind === 'upgrade' && o.boat === top.id) gain = o.stat === 'ballast' || o.stat === 'tower' ? 2.2 : 1.6;
+    const v = (gain / (0.25 + o.price / 1000)) * (o.price <= s.bucks ? 1.5 : 1);
+    if (gain > 0 && v > val) { val = v; pick = o; }
+  }
+  return pick;
+}
+
+// ---------- goals
+export function goalMet(g: Goal, s: Save, f: RunFacts): boolean {
+  if (f.free || g.map !== f.map) return false;
+  const q = g.req;
+  switch (q.k) {
+    case 'stat': return (f.stats[q.stat] as number) >= q.n;
+    case 'spot': return !!f.spots[q.spot]?.includes(q.tag);
+    case 'count': return (f.tags[q.tag] ?? 0) >= q.n;
+    case 'items': return new Set([...(s.items[g.map] ?? []), ...f.items]).size >= q.n;
+    case 'secret': return f.stats.secrets.includes(q.area) || s.areas.includes(q.area);
+  }
+}
+export function goalProgress(g: Goal, s: Save, f?: RunFacts): [number, number] | null {
+  const q = g.req, done = s.goals.includes(g.id);
+  if (q.k === 'items') return [done ? q.n : new Set([...(s.items[g.map] ?? []), ...(f?.map === g.map ? f.items : [])]).size, q.n];
+  if (q.k === 'stat' && f?.map === g.map && !done) return [Math.min(q.n, Math.floor(f.stats[q.stat] as number)), q.n];
+  if (q.k === 'stat' && q.stat === 'score') return [done ? q.n : Math.min(q.n, s.records[g.map]?.score ?? 0), q.n];
+  return null;
+}
+/** Marks finished goals and pays them on the spot, so closing the tab never loses one. */
+export function claimGoals(s: Save, f: RunFacts): Goal[] {
+  const out: Goal[] = [];
+  if (f.free) return out;
+  for (const g of GOALS) if (g.map === f.map && !s.goals.includes(g.id) && goalMet(g, s, f)) { s.goals.push(g.id); earn(s, g.pay); out.push(g); }
+  return out;
+}
+
+// ---------- payout
+export interface PayLine { label: string; note: string; amount: number; kind: 'base' | 'bonus' | 'goal' | 'cut' }
+export interface Payout { lines: PayLine[]; total: number; goals: Goal[]; unlocks: Unlock[]; firstTricks: string[]; record: { score: boolean; combo: boolean; air: boolean }; items: string }
+export const repeatsOf = (s: Save, map: MapId, ride: RideId) => { let n = 0; for (const r of s.recent) { if (r.map === map && r.ride === ride) n++; else break; } return n; };
+export const isNight = (h: number) => h < 5.5 || h > 20.5;
+
+/** Ends a run: pays it, updates records, book, collectibles and unlocks. `paidGoals` were already claimed live. */
+export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtStart: MapId[] = MAP_ORDER.filter((m) => mapOpen(s, m))): Payout {
+  const st = f.stats, lines: PayLine[] = [], first: string[] = [], trick = (id: string) => TRICK_BOOK.find((b) => b.id === id);
+  const out: Payout = { lines, total: 0, goals: paidGoals.slice(), unlocks: [], firstTricks: first, record: { score: false, combo: false, air: false }, items: '' };
+  const t = s.totals; t.time += st.time; t.distance += st.distance; t.tricks += st.tricks; t.sigs += st.sigs; t.saves += st.saves;
+  if (isNight(f.hour)) t.night += st.time;
+  for (const id in f.book) {
+    const b = f.book[id], old = s.book[id];
+    if (!f.free && !old?.paid) first.push(id);
+    s.book[id] = { n: (old?.n ?? 0) + b.n, best: Math.max(old?.best ?? 0, b.best), paid: !!old?.paid || !f.free };
+  }
+  for (const id of st.shows) if (!s.shows.includes(id)) s.shows.push(id);
+  if (f.free) { out.unlocks = claimFeats(s); return out; }
+
+  t.runs++; t.coins += st.coins; t.nears += st.nears; t.perfects += st.perfects; t.rails += st.rails; t.falls++;
+  const add = (label: string, note: string, amount: number, kind: PayLine['kind'] = 'bonus') => { amount = Math.round(amount); if (amount) lines.push({ label, note, amount, kind }); };
+  const base = PAY.scale * Math.pow(Math.max(0, st.score) / PAY.par[f.map], PAY.power);
+  add('Score', `${st.score.toLocaleString('en-US')} points`, base, 'base');
+  add('Coins', `${st.coins} picked up`, st.coins * PAY.coin, 'base');
+  add('Mixed it up', `${st.kinds} different tricks`, Math.min(PAY.kindMax, st.kinds) * PAY.kind);
+  if (first.length) add(first.length > 1 ? 'First-time tricks' : 'First-time trick', first.slice(0, 3).map((id) => trick(id)?.name ?? '').join(', ') + (first.length > 3 ? ` and ${first.length - 3} more` : ''), first.reduce((a, id) => a + PAY.firstTrick * (trick(id)?.difficulty ?? 1), 0));
+  const rec = s.records[f.map];
+  if (!rec) add('New map', MAPS[f.map].name, PAY.newMap);
+  if (s.recent.length && !s.recent.some((r) => r.ride === f.ride)) add('Different ride', RIDES.find((r) => r.id === f.ride)!.name, PAY.newRide);
+  const lastTwo = s.recent.slice(0, 2);
+  if (lastTwo.length && !lastTwo.some((r) => r.map === f.map)) add('Change of scenery', 'You switched maps', base * PAY.fresh);
+  const k = PAY.repeat[Math.min(repeatsOf(s, f.map, f.ride), PAY.repeat.length - 1)];
+  if (k < 1) add('Same run again', 'Switch map or ride for full pay', -base * (1 - k), 'cut');
+  let secret = 0;
+  for (const a of st.secrets) { const isNew = !s.areas.includes(a); secret += isNew ? PAY.secretFirst : PAY.secretAgain; if (isNew) s.areas.push(a); }
+  add('Hidden places', st.secrets.join(', '), secret);
+  if (st.shows.length) add('Sightseeing', MAPS[f.map].showpiece.name, PAY.show);
+  if (rec && st.score > rec.score) { out.record.score = true; add('New best score', `Old best ${rec.score.toLocaleString('en-US')}`, PAY.record); }
+  out.record.combo = !!rec && st.bestCombo > rec.combo; out.record.air = !!rec && st.longestAir > rec.air;
+  s.records[f.map] = { score: Math.max(rec?.score ?? 0, st.score), combo: Math.max(rec?.combo ?? 0, st.bestCombo), air: Math.max(rec?.air ?? 0, st.longestAir), runs: (rec?.runs ?? 0) + 1 };
+
+  out.goals.push(...claimGoals(s, f));
+  const had = s.items[f.map]?.length ?? 0, all = [...new Set([...(s.items[f.map] ?? []), ...f.items])]; s.items[f.map] = all;
+  if (all.length > had) out.items = `${all.length} of ${ITEMS_PER_MAP} ${COLLECT[f.map].many}`;
+  const runPay = Math.max(0, lines.reduce((a, l) => a + l.amount, 0)); earn(s, runPay);
+  for (const g of out.goals) lines.push({ label: 'Goal', note: g.name, amount: g.pay, kind: 'goal' });
+  out.total = runPay + out.goals.reduce((a, g) => a + g.pay, 0);
+  s.recent.unshift({ map: f.map, ride: f.ride }); s.recent.length = Math.min(s.recent.length, 6);
+  for (const m of MAP_ORDER) if (mapOpen(s, m) && !openAtStart.includes(m)) out.unlocks.push({ kind: 'map', id: m, name: MAPS[m].name, why: MAPS[m].tagline });
+  out.unlocks.push(...claimFeats(s));
+  return out;
+}
+/** Something rare was seen (ufo, monster, whale...). Pays once per kind and may unlock a secret. */
+export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
+  if (s.seen.includes(id)) return { first: false, pay: 0, unlocks: [] };
+  const n = id === 'monster' ? PAY.event * 5 : PAY.event;
+  s.seen.push(id); earn(s, n); return { first: true, pay: n, unlocks: claimFeats(s) };
+}
+/** Share of everything there is to own or finish. */
+export function completion(s: Save): number {
+  const total = RIDES.length + BOATS.length * 21 + shopItems().length + GOALS.length + 14 + 3;
+  let up = 0; for (const b of Object.values(s.boats)) for (const v of Object.values(b!)) up += v;
+  return Math.min(1, (s.rides.length + Object.keys(s.boats).length + s.cosmetics.length + s.goals.length + s.areas.length + s.drivers.length + up) / total);
+}

@@ -16,7 +16,7 @@ export interface Save {
   rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[]; riders: string[];
   pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
   goals: string[]; items: Partial<Record<MapId, number[]>>; areas: string[]; seen: string[]; shows: string[];
-  book: Record<string, { n: number; best: number }>; pins: string[];
+  book: Record<string, { n: number; best: number; /** first-time bonus handed out (Free Ride landings count, but do not pay) */ paid?: boolean }>; pins: string[];
   records: Partial<Record<MapId, MapRecord>>;
   totals: { runs: number; time: number; distance: number; coins: number; saves: number; tricks: number; sigs: number; nears: number; perfects: number; rails: number; falls: number; night: number };
   recent: { map: MapId; ride: RideId }[]; clock: number;
@@ -68,7 +68,7 @@ export function repair(raw: any): Save {
   }
   n.goals = strs(s.goals); n.areas = strs(s.areas); n.seen = strs(s.seen); n.shows = strs(s.shows);
   if (isObj(s.items)) for (const m of MAP_ORDER) if (Array.isArray(s.items[m])) n.items[m] = [...new Set((s.items[m] as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 5))];
-  if (isObj(s.book)) for (const t of TRICK_BOOK) { const b = s.book[t.id]; if (isObj(b)) n.book[t.id] = { n: num(b.n, 1), best: num(b.best, 0) }; }
+  if (isObj(s.book)) for (const t of TRICK_BOOK) { const b = s.book[t.id]; if (isObj(b)) n.book[t.id] = { n: num(b.n, 1), best: num(b.best, 0), paid: b.paid !== false }; }
   n.pins = strs(s.pins, (x) => TRICK_BOOK.some((t) => t.id === x)).slice(0, 3);
   if (isObj(s.records)) for (const m of MAP_ORDER) { const r = s.records[m]; if (isObj(r)) n.records[m] = { score: num(r.score, 0), combo: num(r.combo, 0), air: num(r.air, 0), runs: num(r.runs, 0) }; }
   if (isObj(s.totals)) for (const k of Object.keys(n.totals) as (keyof Save['totals'])[]) n.totals[k] = num(s.totals[k], 0);
