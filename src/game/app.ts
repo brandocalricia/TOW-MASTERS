@@ -34,6 +34,7 @@ import { paintSpray, Stage } from '../ui/stage.ts';
 import { Tutorial } from '../ui/tutorial.ts';
 import { h, num } from '../ui/dom.ts';
 import * as S from '../ui/screens.ts';
+import { warmPosters } from '../ui/posters.ts';
 import { dropPopup, songPopup } from '../ui/music.ts';
 import { cover } from '../ui/covers.ts';
 
@@ -59,7 +60,7 @@ export class App {
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
-    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('blur', () => { if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => this.masterVolume());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
@@ -70,7 +71,7 @@ export class App {
   async boot() {
     this.guide = new Guide(this.hud);
     this.applySettings(); this.equip(); const cover = document.getElementById('boot'), bar = cover?.querySelector<HTMLElement>('.bar i'); let top = 0.02;
-    await this.loadMap(this.attractOptions(), (k) => { if (bar && k > top + 0.004) { top = k; bar.style.transform = `scaleX(${k})`; } }); this.state = 'menu'; this.game.autopilot(true, 'strong');
+    await this.loadMap(this.attractOptions(), (k) => { if (bar && k > top + 0.004) { top = k; bar.style.transform = `scaleX(${k})`; } }); warmPosters(MAP_ORDER); await this.stage.warm(); this.state = 'menu'; this.game.autopilot(true, 'strong');
     this.show(S.title);
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
@@ -140,10 +141,15 @@ export class App {
     this.wipe(() => { drop(); if (u.stage) this.stage.open(); else this.stage.close(); u.s.closed?.(); const s = u.make(this); s.el.classList.add('tm-screen'); u.s.el.replaceWith(s.el); u.s = s; this.nav.open({ ...s, first: (t.name && (s.el.querySelector(`[data-go="${t.name}"]`) as HTMLElement)) || s.first }); });
   }
   private clear() { for (const x of this.stack) { x.s.closed?.(); x.s.el.remove(); } this.stack.length = 0; this.stage.close(); this.nav.close(); }
-  /** A quick strip of paint across the screen hides the change. */
-  wipe(change: () => void | Promise<void>) {
+  /** Another page: it stands there at once, and a strip of paint runs across it for show. Nothing waits for the strip. */
+  wipe(change: () => void) {
+    if (this.busy) return; change(); if (this.v.calm || this.v.still) return; audio.ui('stamp'); const w = this.wipeEl; w.className = 'wipe'; w.getAnimations().forEach((x) => x.cancel());
+    w.animate([{ transform: 'translateX(-20%) skewX(-12deg) scaleX(.3)' }, { transform: 'translateX(100%) skewX(-12deg) scaleX(.3)' }], { duration: 200, easing: 'cubic-bezier(.3,0,.6,1)' });
+  }
+  /** Into or out of a run: here the paint covers the screen while the world behind it changes, for as long as that takes. */
+  private cover(change: () => void | Promise<void>) {
     if (this.busy) return; if (this.v.calm || this.v.still) { void change(); return; } this.busy = true; const w = this.wipeEl; w.className = 'wipe'; void w.offsetWidth; w.classList.add('in'); audio.ui('stamp');
-    setTimeout(async () => { this.busy = false; try { await change(); } finally { w.className = 'wipe out'; w.style.transition = 'none'; w.style.transform = 'translateX(0) skewX(-12deg)'; void w.offsetWidth; w.style.transition = ''; w.style.transform = ''; } }, 170);
+    setTimeout(async () => { this.busy = false; try { await change(); } finally { w.className = 'wipe out'; w.style.transition = 'none'; w.style.transform = 'translateX(0) skewX(-12deg)'; void w.offsetWidth; w.style.transition = ''; w.style.transform = ''; } }, 100);
   }
   get depth() { return this.stack.length; } get top() { return this.stack[this.stack.length - 1]?.s; }
 
@@ -151,7 +157,7 @@ export class App {
   peek(r: DOMRect | null, mini = false) { const c = this.renderer.domElement.style; if (!r) { c.transform = ''; return; } c.transformOrigin = '0 0'; c.transform = mini ? `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})` : `translateX(${Math.round(r.left + r.width / 2 - innerWidth / 2)}px)`; }
 
   // ---------- runs
-  play(kind: RunKind = {}) { if (this.busy) return; this.wipe(() => this.begin(kind)); }
+  play(kind: RunKind = {}) { if (this.busy) return; this.cover(() => this.begin(kind)); }
   private options(): RunOptions {
     const s = this.save, p = s.pick, f = !!this.run.free, w = MAPS[p.map].weather, teach = !!this.run.tutorial || !!this.run.trick;
     if (p.hour !== null) { s.clock = p.hour; p.hour = null; }
@@ -185,11 +191,11 @@ export class App {
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.wipe(async () => { this.clear(); this.equip(); this.game.replay = null; if (calm && this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; if (calm && this.want !== null) { this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); this.startRun(); }); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
-    this.persist();
+    this.persist(true);
   }
   pause(make: Make = S.pause) { if (this.state !== 'run') return; this.state = 'paused'; this.game.paused = true; this.keys.clear(); audio.setPaused(true); this.hud.root.style.opacity = '.0'; this.over(make); }
   resume(counted = false) {
@@ -200,7 +206,7 @@ export class App {
   quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
   /** From the pause menu straight into practising a trick. */
   quitTo(kind: RunKind) { if (this.demo.on) { void this.demo.close().then(() => this.quitTo(kind)); return; } this.settle(); this.game.paused = false; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); this.play(kind); }
-  toMenu(to: Make = S.menu) { this.persist(); this.wipe(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'menu'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } this.game.autopilot(true, 'strong'); this.show(to); }); }
+  toMenu(to: Make = S.menu) { this.persist(); this.cover(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'menu'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } this.game.autopilot(true, 'strong'); this.show(to); }); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
   private skipKey(e: KeyboardEvent) {
@@ -253,20 +259,30 @@ export class App {
   draws = true;
   /** A page with its own 3D view hides the game completely, so nothing behind it is drawn. */
   covered = false;
+  /** When the last key, click or change of highlight came. */
+  private asked = -1e9; private shownAt = 0; private late = 0; private cost = 0; private turn = 0;
+  /** In the menus the page goes first: right after a key the 3D picture leaves out a frame or two, and on a slow computer it runs at half rate or less. */
+  private waits(now: number): boolean {
+    if (this.state !== 'menu' && this.state !== 'paused' && this.state !== 'results' || !this.draws) return false; if (now - this.shownAt > 120) return false;
+    if (now - this.asked < 40) return true; return this.cost > 7 && ++this.turn % (this.cost > 16 ? 4 : 2) !== 0;
+  }
   tick(raw: number) {
-    const g = this.game; if (this.state === 'boot' || this.state === 'loading' || this.testing) return;
-    if (this.covered) return; if (this.stage.active) { this.stage.render(raw); return; }
+    if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
+    const now = performance.now(); if (this.waits(now)) { this.late += raw; return; } raw += this.late; this.late = 0; this.shownAt = now; this.world(raw); this.cost += (performance.now() - now - this.cost) * 0.1;
+  }
+  private world(raw: number) {
+    const g = this.game; if (this.stage.active) { this.stage.render(raw); return; }
     g.frame(raw); const v = g.view;
     if (this.state === 'run') { this.govern(raw); this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); this.links.tick(g, this.frame.sky?.dn, v.dt); this.guide.tick(g.sim, v.dt); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
     if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { g.restart({ ...this.attractOptions(), hour: g.hour }); g.autopilot(true, 'strong'); } }
-    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v); if ((this.saveT -= raw) < 0 && this.dirty) this.persist(true);
+    this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v);
   }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 
   // ---------- settings and save
   private dirty = false;
-  persist(now = false) { this.dirty = true; if (!now && this.saveT > 0) return; this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; if (this.wiped) return; storeSave(this.store, this.save); this.dirty = false; this.saveT = 1; }
+  persist(now = false) { this.dirty = true; if (!now) { this.saveT ||= window.setTimeout(() => { this.saveT = 0; if (this.dirty) (window.requestIdleCallback ?? setTimeout)(() => { if (this.dirty) this.persist(true); }); }, 500); return; } clearTimeout(this.saveT); this.saveT = 0; this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; if (this.wiped) return; storeSave(this.store, this.save); this.dirty = false; }
   private wiped = false;
   wipeAll() { this.wiped = true; wipeSave(this.store); location.reload(); }
   replaceSave(s: Save) { this.save = s; storeSave(this.store, s); this.wiped = true; location.reload(); }
@@ -277,6 +293,7 @@ export class App {
     this.v[id] = value;
     if (id === 'preset' && value !== 'custom') Object.assign(this.v, presetValues(value === 'auto' ? this.auto : (value as QualityName))); else if (id.startsWith('g.') && this.v.preset !== 'custom') { Object.assign(this.v, presetValues(this.v.preset === 'auto' ? this.auto : (this.v.preset as QualityName)), { [id]: value }); this.v.preset = 'custom'; }
     if (id === 'fullscreen') { if (value) void document.documentElement.requestFullscreen?.().catch(() => { this.v.fullscreen = false; }); else if (document.fullscreenElement) void document.exitFullscreen(); }
+    if (id.startsWith('v.')) { this.volumes(); this.persist(); return; }
     this.applySettings(); if (/^(cam|fov$|motion$)/.test(id) && this.game.paused) this.game.cam.snap(); this.persist();
   }
   resetSection(sec: SectionId) { for (const s of SETTINGS) if (s.section === sec) this.v[s.id] = s.def; if (sec === 'controls') { this.binds = { ...DEFAULT_KEYS }; this.save.binds = {}; } if (sec === 'hud') this.save.hud = {}; if (sec === 'graphics') Object.assign(this.v, presetValues(this.auto)); this.applySettings(); this.persist(); }
@@ -287,13 +304,16 @@ export class App {
   reset(id: string) { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; this.bind(k, DEFAULT_KEYS[k]); } else if (id.startsWith('g.')) this.set(id, presetValues(this.auto)[id]); else this.set(id, DEFAULTS[id]); }
   changed(id: string): boolean { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; return this.binds[k] !== DEFAULT_KEYS[k]; } return id.startsWith('g.') ? this.v.preset === 'custom' && this.v[id] !== presetValues(this.auto)[id] : this.v[id] !== DEFAULTS[id]; }
   private heard = false;
+  private volumes() {
+    const v = this.v; this.masterVolume(); for (const b of ['music', 'engine', 'effects', 'reward', 'ambience', 'driver', 'rider', 'menu'] as Bus[]) audio.setVolume(b, Number(v['v.' + b])); audio.setDriver({ on: Number(v['v.driver']) > 0, lang: v.lang as 'clean' | 'medium' | 'wild', frequency: { '0.5': 0.15, '1': 0.5, '1.6': 1 }[String(v.talk)] ?? 0.5, subtitles: !!v.subtitles }); this.cleanSongs(v.lang === 'clean');
+  }
   applySettings() {
     const v = this.v, d = document.documentElement, g = this.game, on = (k: string, y: unknown) => (y ? d.setAttribute(k, '') : d.removeAttribute(k));
     if (v.preset !== 'custom') Object.assign(v, presetValues(v.preset === 'auto' ? this.auto : (v.preset as QualityName)));
     d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); on('data-still', v.still || v.calm); d.style.setProperty('--subs', String(v.subSize)); g.invertFlips = !!v.invertFlips; this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
     this.camera(); const day = Number(v.day); g.timePaused = day === 0; if (day) g.dayMinutes = day; if (this.state === 'run') g.timeScale = Number(v.speed);
     this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.binds, this.save.hud, this.save.pins); if (this.state === 'paused') this.hud.root.style.opacity = '0';
-    this.masterVolume(); for (const b of ['music', 'engine', 'effects', 'reward', 'ambience', 'driver', 'rider', 'menu'] as Bus[]) audio.setVolume(b, Number(v['v.' + b])); audio.setDriver({ on: Number(v['v.driver']) > 0, lang: v.lang as 'clean' | 'medium' | 'wild', frequency: { '0.5': 0.15, '1': 0.5, '1.6': 1 }[String(v.talk)] ?? 0.5, subtitles: !!v.subtitles }); this.cleanSongs(v.lang === 'clean');
+    this.volumes();
     if (this.frame.setBrightness) this.frame.setBrightness(Number(v.brightness)); else this.renderer.domElement.style.filter = v.brightness === 1 ? '' : `brightness(${v.brightness})`;
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }

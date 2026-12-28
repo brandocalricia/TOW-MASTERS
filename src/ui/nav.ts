@@ -14,10 +14,11 @@ export class Nav {
   constructor() {
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
-    window.addEventListener('click', (e) => { const b = this.screen && ((e.target as HTMLElement).closest?.('button') as HTMLElement | null); if (b) this.onOk(b.getAttribute('role') === 'tab' || !!b.dataset.sec); }, true);
+    window.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - this.since < 350) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* the second half of a double-click belongs to the page before */ const b = this.screen && ((e.target as HTMLElement).closest?.('button') as HTMLElement | null); if (b) this.onOk(b.getAttribute('role') === 'tab' || !!b.dataset.sec); }, true);
   }
   list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
-  open(s: Screen) { this.screen = s; const f = s.first ?? this.list()[0]; f?.focus({ preventScroll: true }); if (f) f.scrollIntoView({ block: 'nearest' }); }
+  private since = 0;
+  open(s: Screen) { this.since = performance.now(); this.screen = s; const f = s.first ?? this.list()[0]; f?.focus({ preventScroll: true }); if (f) f.scrollIntoView({ block: 'nearest' }); }
   /** Puts focus back on the page after its content was built late. */
   refocus() { if (this.screen && !this.screen.el.contains(document.activeElement)) this.list()[0]?.focus({ preventScroll: true }); }
   close() { this.screen = null; (document.activeElement as HTMLElement | null)?.blur?.(); }

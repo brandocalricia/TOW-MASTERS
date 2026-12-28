@@ -32,8 +32,8 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
   floor.receiveShadow = true; scene.add(floor); const light = studio(scene, r);
   let parts: RiderParts | null = null, rig: Rig | null = null, dirty: 'shape' | 'all' | null = 'all', working = false, yaw = 0.45, vy = 0, pitch = 0.04, zoom = 1, aim = VIEW[tab][0], dist = VIEW[tab][1], act = 0;
   const rebuild = async () => {
-    if (working || !dirty || closed) return; working = true; const mode = dirty, slow = setTimeout(() => busy.classList.add('on'), 140); dirty = null; if (mode === 'all') await new Promise((f) => setTimeout(f, 0));
-    try { const n = await buildRider(look, { reuse: parts, keepAtlas: mode === 'shape' && !!parts }); if (closed) { n.dispose(); return; } parts?.dispose(); parts = n; rig = new RigC(n); scene.add(n.group); busy.classList.remove('on'); }
+    if (working || !dirty || closed) return; working = true; const mode = dirty, slow = setTimeout(() => busy.classList.add('on'), 140); dirty = null; await new Promise((f) => requestAnimationFrame(() => setTimeout(f, 0))); /* the pressed button and the slider are on screen first */ if (closed) return;
+    try { const n = await buildRider(look, { reuse: parts, keepAtlas: mode === 'shape' && !!parts }); if (closed) { n.dispose(); return; } const was = parts; was?.group.removeFromParent(); parts = n; rig = new RigC(n); scene.add(n.group); if (was) setTimeout(() => was.dispose(), 250); /* after the new one was drawn, so what the graphics card has built is used again */ busy.classList.remove('on'); }
     catch (e) { console.error(e); busy.textContent = 'That did not load. Check the connection and try again.'; busy.classList.add('on'); }
     clearTimeout(slow); working = false; if (dirty) void rebuild();
   };

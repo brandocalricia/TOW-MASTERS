@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { RiderLook, SlotId, Worn } from '../../data/look.ts';
 import { visibleOutfit } from '../../data/outfits.ts';
 import { NBODY, loadBase, shapeBody, type Base, type Shaped } from './body.ts';
-import { A, IRIS, TEETH, bakeAtlas, paintKey, clothUV, plainUV, type Atlas, type Stamp } from './atlas.ts';
+import { A, IRIS, TEETH, bakeAtlas, breathe, paintKey, clothUV, plainUV, type Atlas, type Stamp } from './atlas.ts';
 import { shellsFor } from './cloth.ts';
 import type { Shell } from './garments.ts';
 import { bodyFur, buildHair, hairTexture, pressHair } from './hair.ts';
@@ -29,16 +29,16 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of [...items].sort((a, b) => +(b === worn.head) - +(a === worn.head))) await put(ctx, w); /* hoods first: collars and chains go around them */
   const skin = paintKey(ctx.look) + wear, same = !!opt.reuse && prev!.skin === skin, atlasP = same ? Promise.resolve(opt.reuse!.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
-  if (!old) skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
+  await breathe(); if (!old) skinAndShells(base, s, m, fitOver(shells, slots, ctx.cuff), hidden, opt.lod ?? 0, ctx, opt.run ? 2 : 3); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id, opt.run || opt.lod ? 8 : 13); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
-  const pos = m.positions(s); relax(m, pos, s); await breathe();
+  const pos = m.positions(s); await relax(m, pos, s); await breathe();
   const geo = m.geometry(s, pos, true);
-  const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
+  await breathe(); const keepHair = old && old.head === head, hm = keepHair ? old.hm : new Mesher(base); if (keepHair) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1, opt.run); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1, opt.run); if (!keepHair && ctx.band) pressHair(base, hm, ctx.band);
   if (!keepHair && ctx.fur) { // clothes on top lie on bare cloth, not on fur
     const F = ctx.fur, over = (from: SlotId[]) => shells.filter((_, i) => from.includes(slots[i])), up = over(['vest', 'gloves']), low = [...(F.top ? [] : over(['top'])), ...over(['vest', 'feet'])], cut = ctx.cuff ?? -9, on = (q: Shell[], x: number, y: number, z: number, arm: number) => q.every((sh) => sh.field(x, y, z, arm) < -0.1);
     bodyFur(base, hm, { ...F, head: id.head, on: (x, y, z, arm) => (arm >= 0 || y > 1.25 ? !!F.top && on(up, x, y, z, arm) : !!F.legs && y > cut && on(low, x, y, z, arm)) }, opt.run);
   }
-  const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
+  await breathe(); const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
   const atlas = old && opt.reuse ? opt.reuse.atlas : await atlasP; // a new skin colour arrives in the same pictures a moment later
   // skeleton: every rest rotation is the identity, so bones are just positions
@@ -53,8 +53,6 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed && gm.bone.every((b) => b === id.head), swings: { tail: !!ctx.dyn, cape: !!ctx.cape }, cache: { m, gm, hm, mr, ctx, n0, i0, wear, head, skin }, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
-/** Lets a frame through between the heavy steps. */
-const breathe = () => new Promise<void>((f) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); f(); }; c.port2.postMessage(0); });
 /** Clothes make room for each other: a garment is pressed flat where the next one closes over it, and trouser legs go inside tall footwear. */
 function fitOver(shells: Shell[], slots: SlotId[], cuff = -9): Shell[] {
   const of = (sh: Shell, x: number, y: number, z: number, arm: number, f: number) => (typeof sh.off === 'number' ? sh.off : sh.off(x, y, z, arm, f));
@@ -121,10 +119,10 @@ function crease(m: Mesher, pos: Float32Array, ids: number[], lists: number[][], 
   const near = on.map((k) => (edge[k] ? lists[k].filter((j) => EDGE.has(j)) : lists[k])); for (let n = 0; n < 160; n++) on.forEach((k, a) => { const l = near[a], i = ids[k] * 3; if (l.length < 2) return; for (let q = 0; q < 3; q++) { let t = 0; for (const j of l) t += pos[j * 3 + q]; pos[i + q] += (t / l.length - pos[i + q]) * 1.5; } });
 }
 /** Cloth does not follow every muscle: smooth each garment, then keep it outside the skin. */
-function relax(m: Mesher, pos: Float32Array, s: Shaped) {
+async function relax(m: Mesher, pos: Float32Array, s: Shaped) {
   const high = new Float32Array(m.base.nv), GAP = 0.0035, chest = new Set(m.base.chest.map(([i]) => i)), side = m.smooth.length ? sideways(m.base, s) : high; // how far the clothes below already stand off, per skin point
   for (const { start, end, it, min, span, stiff, thick, edge: EDGE } of m.smooth) {
-    if (!it) continue; const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
+    if (!it) continue; await breathe(); const nb = new Map<number, Set<number>>(), { idx, weld } = m, link = (a: number, b: number) => { let q = nb.get(a); if (!q) nb.set(a, (q = new Set())); q.add(b); };
     for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]]; link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a); }
     const ids = [...nb.keys()], need = Float32Array.from(ids, (i) => { let h = 0, w0 = 0; for (let t = 0; t < 3; t++) { const w = m.w[i * 3 + t], q = high[m.b[i * 3 + t]]; if (w && q) { h += q * w; w0 += w; } } return h ? (h / w0 + GAP) * Math.min(1, w0 * 1.5) : 0; }), lists = ids.map((i) => [...nb.get(i)!]), next = new Float32Array(ids.length * 3), flat = Uint8Array.from(ids, (i) => { const q = m.b[i * 3], v = m.base.v; return +(!!thick && chest.has(q) || !!stiff && m.base.armT[q] < 0 && v[q * 3 + 2] > 0.55 && v[q * 3 + 1] > 2.0 && v[q * 3 + 1] < 5.2 && Math.abs(v[q * 3]) < 1.65); }), edge = new Uint8Array(ids.length); ids.forEach((i, k) => { if (EDGE.has(i)) edge[k] = 1; });
     if (need.some((x) => x > 0)) { const slot = new Map<number, number>(); ids.forEach((i, k) => slot.set(i, k)); const nl = lists.map((l) => l.map((j) => slot.get(j)!)), was = need.slice(); for (let n = 0; n < 16; n++) { const old = need.slice(); for (let k = 0; k < ids.length; k++) { let t = 0; for (const q of nl[k]) t += old[q]; need[k] = Math.max(was[k], t / (nl[k].length || 1)); } } } // no step where the cloth below ends

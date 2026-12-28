@@ -71,31 +71,39 @@ export class Stage {
     const rim = new THREE.SpotLight(0x8feaff, 1100, 40, 0.5, 0.8, 2); rim.position.set(-7, 6, -6); const pink = new THREE.PointLight(0xffd2c4, 170, 30, 2); pink.position.set(-4, 3, 7);
     this.room.add(w, f); key.shadow.camera.near = 1; s.add(this.room, key, key.target, rim, rim.target, pink, this.holder, new THREE.HemisphereLight(0xdff2ff, 0x5a4636, 0.35)); this.lamps = [key, rim, pink];
   }
+  /** Room and lamps are made while the loading picture still stands. */
+  async warm() { this.init(); const was = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; try { await this.r.compileAsync(this.scene, this.cam); } catch { /* then it is built when it shows */ } this.r.toneMapping = was; }
   open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; }
   close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
   drags(on: boolean, dx = 0, dy = 0) { this.drag = on; if (on) { this.vel = 0; this.spin -= dx * 0.008; this.pitch = Math.max(-0.05, Math.min(0.9, this.pitch + dy * 0.005)); } }
   async show(w: Showing) {
-    const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
+    const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
+    // The page and its highlight come first. While someone runs down a list, only the place where they stop is built.
+    await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null;
     try {
       if (w.kind === 'trick') { this.clear(); this.sprayed = w.spray ?? null; this.roped = !!w.rope; await this.showTrick(w.id, t, loadout.look, w.rope); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels, w.skin);
-      if (t !== this.ticket) { o.done(); return; }
-      this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
+      if (t === this.ticket) { await new Promise((f) => requestAnimationFrame(f)); await this.r.compileAsync(o.g, this.cam, this.scene).catch(() => {}); } if (t !== this.ticket) { o.done(); return; }
+      this.clear(); this.dispose = o.done; this.shade(o.g); this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
       const k = Math.max(0.35, R / 5.4); this.light(k); if (w.kind === 'boat') { const c = b.getCenter(new THREE.Vector3()); o.g.position.x -= c.x; o.g.position.z -= c.z; }
       // far enough that the whole boat stays between the two panels, also side-on
       const gap = [...document.querySelectorAll<HTMLElement>('.tm-screen .gap')].at(-1)?.getBoundingClientRect().width ?? 0, room = Math.max(0.2, Math.min(0.6, (gap || innerWidth * 0.38) / innerWidth)) * 0.95, whole = (Math.hypot(size.x * 0.6, size.z) * 0.85) / (room * 2 * Math.tan((this.cam.fov * Math.PI) / 360) * (innerWidth / innerHeight)) + size.x / 2;
       this.want = w.kind === 'boat' ? Math.max(R * 2.95 + 1, whole) : R * 2.5 + 0.7; this.ty = w.kind === 'boat' ? 1 : size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
     } catch (e) { this.error = String(e); console.error('stage', e); }
   }
-  private clear() { this.dispose?.(); this.dispose = null; this.holder.clear(); this.body = null; }
+  /** The old item leaves the picture now and the graphics card a moment later, so the next one can use what is already built. */
+  private clear() { const d = this.dispose; if (d) setTimeout(d, 400); this.dispose = null; this.holder.clear(); this.body = null; }
   private body: { parts: any; rig: any; idle: (...a: any[]) => void; look: RiderLook } | null = null; private act = 0; private clockT = 0;
   /** The player's rider standing on the dock, breathing and looking about. Changing one thing reuses the rest. */
   private async rider(w: { look: RiderLook; cheer?: number }, t: number) {
     if (t !== this.ticket) return; const [c, r, i] = await Promise.all(['create', 'rig', 'idle'].map((n) => BODY[`../render/rider/${n}.ts`]())), old = this.body, parts = await c.buildRider(w.look, { reuse: old?.parts ?? null });
-    if (t !== this.ticket) { parts.dispose(); return; } if (old) { old.parts.dispose(); this.holder.clear(); this.dispose = null; } else this.clear();
+    if (t !== this.ticket) { parts.dispose(); return; } if (old) { setTimeout(() => old.parts.dispose(), 400); this.holder.clear(); this.dispose = null; } else this.clear();
     this.body = { parts, rig: new r.Rig(parts), idle: i.idlePose, look: w.look }; this.holder.add(parts.group); parts.group.traverse((o: THREE.Object3D) => { o.castShadow = true; }); this.dispose = () => { parts.dispose(); parts.atlas.dispose(); }; this.act = w.cheer ?? 0; this.light(0.36, -1);
     this.want = 4.7; this.ty = 0.93; if (!old) { this.dist = 5.6; this.target = 0.93; this.spin = Math.PI + 0.32; this.pitch = 0.05; this.vel = 0; }
   }
+  /** Shadows of a new item come in one material per frame, so its first pictures do not hold up the page. */
+  private casters: THREE.Object3D[][] = [];
+  private shade(g: THREE.Object3D) { for (const l of this.casters) for (const o of l) o.castShadow = true; const by = new Map<unknown, THREE.Object3D[]>(); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.castShadow) return; m.castShadow = false; const l = by.get(m.material); if (l) l.push(m); else by.set(m.material, [m]); }); this.casters = [...by.values()]; }
   /** Scales room and lamps to the item, so a ski and a speedboat are lit the same way. */
   private light(k: number, side = 1) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.position.z *= side; l.position.x *= side; l.intensity = this.lampI[i] * k * k; }); }
   private async ride(id: RideId, graphic: string) { const m = await mod(RIDE_FILES); if (m?.loadRide) try { const list = m.BOARD_GRAPHICS as { id: string }[] | undefined, n = Math.max(0, Number(graphic) || 0), g: THREE.Group = await m.loadRide(id, n && list ? { graphic: list[n % list.length].id } : {}); return { g, done: () => g.userData.dispose?.() }; } catch (e) { console.warn('ride model missing', id, String(e).slice(0, 120)); } return { g: greyRide(id), done() {} }; }
@@ -118,6 +126,7 @@ export class Stage {
   /** Plays silently up to the start of the clip, then lets it run in view. */
   private rewind() { const g = this.demo!, c = this.clip!; g.restart(demoOptions(c.seed)); const b = new DemoBot(this.trick); g.bot = b as any; for (let n = 0; n < c.from; n++) { g.sim.step(b.step(g.sim)); g.sim.events.length = 0; g.sim.fresh.length = 0; } g.frame(1 / 60); g.frame(1 / 60); this.step = c.from + 4; this.side = g.sim.u > 0 ? -1 : 1; this.demoCam.set(0, 0, 0); this.hold = 0; }
   render(dt: number) {
+    const l = this.casters.pop(); if (l) for (const o of l) o.castShadow = true;
     const w = innerWidth, h = innerHeight; dt = Math.min(dt, 0.05);
     const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };
     if (this.demoOn && this.demo && this.clip) {

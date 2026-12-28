@@ -20,7 +20,7 @@ export class TrickDemo {
   get on() { return !!this.back; }
   show(id: string) { this.want = id; this.line = this.line.then(() => this.open(id)).catch((e) => console.error('trick demo', e)); return this.line; }
   /** Puts everything back as it was before the first show(). */
-  close() { this.want = ''; this.line = this.line.then(() => this.shut()).catch((e) => console.error('trick demo', e)); return this.line; }
+  close() { this.want = ''; this.line = this.line.then(() => (this.back ? new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 0))) : undefined)).then(() => (this.want ? undefined : this.shut())).catch((e) => console.error('trick demo', e)); return this.line; }
   private async open(id: string) {
     if (this.want !== id) return; const g = this.host.game();
     if (!this.back) {
