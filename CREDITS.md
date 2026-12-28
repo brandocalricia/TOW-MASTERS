@@ -2,12 +2,11 @@
 
 | Item | Author | Licence | Link |
 |---|---|---|---|
-| MakeHuman base mesh, body and face targets, rig and weights | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 | https://github.com/makehumancommunity/makehuman |
-| MakeHuman system assets: skins, teeth, eyelashes02, male_elegantsuit01, male_worksuit01, shoes01, shoes05 | MakeHuman team (Data Collection AB) | CC0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
-| Hair, garments, hats, costumes, tattoos, secret riders, rider animation | Made for this game in code (src/render/rider) | Part of this project | |
 | Bowlby One (headings font) | Vernon Adams | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/bowlby-one |
 | Knewave (logo and trick names font) | Tyler Finck | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/knewave |
 | Barlow Semi Condensed (text font) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Lettering on boats and rides (outlines turned into model geometry) | Barlow Semi Condensed ExtraBold, The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Boats and rides (models, materials, board graphics) | Made for this game in code (tools/blender/hard, src/render/hard.ts, src/render/rides.ts) | Part of this project | |
 | Logo, map posters, paper textures, icons | Made for this game in code (src/ui/art.ts) | Part of this project | |
 | Aerial Beach 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/aerial_beach_01 |
 | Asphalt 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |
@@ -35,6 +34,10 @@
 | Snow 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/snow_02 |
 | Snow Field Aerial | Rob Tuytel | CC0 | https://polyhaven.com/a/snow_field_aerial |
 | White Sandstone Blocks 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/white_sandstone_blocks_02 |
+| MakeHuman base mesh, body and face targets, rig and weights | MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 | https://github.com/makehumancommunity/makehuman |
+| MakeHuman system assets: skins, teeth, eyelashes02, male_elegantsuit01, male_worksuit01, shoes01, shoes05 | MakeHuman team (Data Collection AB) | CC0 | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
+| Hair, garments, hats, costumes, tattoos, secret riders, rider animation | Made for this game in code (src/render/rider) | Part of this project | |
+Rider: 0 Tripo credits used.
 
 ## Prop textures (used in public/models/props/tex, recoloured and packed)
 | Item | Author | Licence | Link |

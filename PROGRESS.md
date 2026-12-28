@@ -1,42 +1,41 @@
 # Progress
 
-## Now (28 Dec 2026)
-Phase 1 done. Phase 2 simulation done, feel tuning rounds in progress. Phases 3-7 are being built in parallel by eight helpers, each on its own branch and worktree in `.scratch/wt/<name>`, with briefs in `.scratch/briefs/`:
+## Now (28 Dec 2026, afternoon)
+All seven maps, boats, rides, rider, menus and showpieces run together on `main`. Helpers are on their second round, each on its own branch in `.scratch/wt/<name>`.
 
-| Branch | Builds |
+| Branch | State |
 |---|---|
-| sky | atmosphere, clouds, light, shadows, post, engine |
-| water | ocean, wake, foam, spray |
-| land | terrain, foliage, backdrops for 7 maps |
-| machines | 7 boats, 18 rides |
-| props | ramps, rails, hazards, showpieces, wildlife, events, monster |
-| rider | character, creator, outfits, animation, drivers |
-| ui | app shell, menus, HUD, saves, goals, economy, tutorial, settings |
-| audio | effects, music, driver voices |
+| water | both rounds merged, with flow mapping |
+| sky | both rounds merged, with god rays; now cutting GPU cost |
+| machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
+| land | three rounds joined on `integ`: a scene every 128 m, night fires and lamps, pine from 1.69M to 0.48M triangles |
+| props | first round merged; second round in progress |
+| rider | first round merged; faces, hair and clothing in progress |
+| ui | first round merged; second round in progress |
+| audio | sounds, music, voices and the listening pass in progress, nothing merged yet |
 
 The lead owns `src/sim/`, `src/game/game.ts`, `src/render/camera.ts`, replay, merging, performance and the release check.
-Merge order: sky, water, land, machines, props, rider, audio, ui. After each merge: type check, tests, screenshots.
+After each merge: type check, tests, browser check, screenshots, push, live check.
 
 ## Next
-Feel rounds, replay, merges, 60 fps pass on every map, fresh-eyes review, `verify:release`, PLAYTEST.md, final report.
+Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-eyes review, README, PERFORMANCE.md, PLAYTEST.md, `verify:release`, final report.
 
 ## Extra wishes from the owner (all must be in the finished game)
+- The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
+- Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
+- Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
+- Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
+- Eleven graphics effects by name: procedural noise, normal maps, roughness maps, ambient occlusion, soft directional shadows, subsurface scattering, planar reflection, Fresnel rim light, volumetric fog, emissive bloom, ACES filmic tone mapping. Missing or partial: planar reflection, rim light, volumetric fog, ACES; shadow softness to confirm: in progress (sky). Proof goes to docs/GRAPHICS.md.
+- Custom characters only: the player builds a rider in the creator, no ready-made templates and no secret riders. Unlocks are clothes and gear for that rider; clothes are looks only: in progress (ui, rider).
 - Dynamic camera with six moves: done.
-- World dressing on all 7 maps, seen from the ride camera: land helper.
-- God rays: sky helper.
-- Flow mapping on the water: water helper (second round).
-- Sound effects at every moment that needs one, checked with the earshot listening tool: audio helper.
+- God rays: merged. Weak in a closed storm.
+- Flow mapping on the water: merged.
+- World dressing on all 7 maps, seen from the ride camera: done, round 3 on `integ`. Coral is still the emptiest.
+- Sound effects at every moment that needs one, checked with the earshot listening tool: in progress (audio).
 
-## Merged into main so far
-- water (with sky up to 4484afb), machines.
-
-## Known issues, to fix while putting it together
-- Night: the boat spotlight burns the board to pure white; balance the lights with the real rider.
-- Jagged fringe around moving things from the upscaler (sky helper is fixing it).
-- GPU cost not measured yet; water may be too expensive. Cheapest cuts: reflection march steps, grid size, foam map size. Measure only when no helper uses the GPU.
-- Landing splash can hide the rider's lower half for a moment; check against the 2.5 s hazard visibility rule.
-- Boat and rider cast no shadow on the water.
-- Offshore, duck, bowrider and wakeboat are slightly over 60k triangles when fully upgraded; no simpler versions for distance.
-- Ballast upgrades do not lower the stern; hull upgrades are hard to see from behind.
-- Check the licence of the font used for lettering on the boats (Blender's built-in font).
-- The chosen boat and ride reach the models through `src/game/loadout.ts` once the ui branch is merged.
+## Known issues
+- Speed: pine about 20 ms of GPU time per picture on a busy Mac, even with all land hidden, so the cost is mostly elsewhere (water, reflections, rays, post). Limit 16.7, target 12.
+- God rays cost about 1.2 ms against a budget of 0.6.
+- Glacier: average survival not timed again since its obstacle density was lowered.
+- GitHub Pages copy: the ripple fallback without shared memory is untested.
+- Boats: not yet checked for a visible jump when they switch to a simpler version; upgrades are hard to see at normal ride distance.

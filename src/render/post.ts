@@ -1,13 +1,14 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, getViewPosition, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
 import { G } from './shared.ts';
 import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
 import type { DayNight } from './daynight.ts';
-import { fsq } from './sky.ts';
+import { fsq, type Sky } from './sky.ts';
+import { GodRays } from './rays.ts';
 type N = any;
 
 const base = velocity as N, BaseVelocity = base.constructor as { new (): any };
@@ -34,7 +35,7 @@ const lensDrops = Fn(([at, aspect, wet]: N[]) => {
 });
 
 export class Post {
-  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null;
+  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
   /** 0 AgX, 1 ACES. Only for comparing. */
@@ -53,8 +54,8 @@ export class Post {
       return vec4(exp2(mix(log2(old.max(1e-3)), log2(want), this.rate)), 0, 0, 1);
     })());
   }
-  build(ctx: Ctx, q: Quality) {
-    this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
+  build(ctx: Ctx, q: Quality, sky: Sky) {
+    this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.rays?.dispose(); this.rays = null; this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
     const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: new (MotionNode as N)() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
     p.setResolutionScale(q.scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
@@ -63,7 +64,8 @@ export class Post {
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
       const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; shade = mix(float(1), a.getTextureNode().r, mask.mul(0.85));
     }
-    const lit = this.litNode = (rtt as N)(vec4(toWork(colour.rgb.mul(shade)), 1), null, null, { resolutionScale: q.scale });
+    if (q.godRays) this.rays = new GodRays(ctx, sky, depth, q.scale);
+    const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: q.scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
     this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
@@ -96,7 +98,8 @@ export class Post {
     })();
     this.pipeline.needsUpdate = true; this.snap = 12;
   }
-  render(ctx: Ctx, d: DayNight, dt: number) {
+  render(ctx: Ctx, sky: Sky, dt: number) {
+    const d = sky.dn; this.rays?.update(ctx, sky);
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
     this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 16 : 1.6)); if (this.snap > 0) this.snap--;

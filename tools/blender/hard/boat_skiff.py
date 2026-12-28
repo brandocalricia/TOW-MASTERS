@@ -1,6 +1,6 @@
 # Rusty Skiff: 4.8 m riveted steel fishing skiff with a tired outboard.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import *
+from boatparts import *
 reset(); m = Model(); R = random.Random(5)
 PAINT, IN = '#5d7f78', '#8b9388'
 keel = [(0, -3.1, -.2), (0, -1.5, -.22), (0, 0, -.22), (0, .95, -.16), (0, 1.45, .06), (0, 1.62, .3)]
@@ -14,6 +14,7 @@ N = 34; S = L[4]
 # inside skin, 3 cm in, down to a floor
 rim = ring(S); inn = ring(inset_line(S, .035, 0, -3.06, 1.72)); lh = [[V((max(0, p.x * (1 - .02 * k) - .05 - .15 * k), lerp(p.y, -3.05 + (p.y + 3.1) * .86, k) if k else p.y, lerp(p.z, .02, k))) for p in S] for k in (.25, .5, .75, 1)]; lo = [ring(q) for q in lh]
 m.add('base', rings([rim, [p + V((0, 0, .012)) for p in rim], [p + V((0, 0, .012)) for p in inn], inn] + lo, [('rust', '#d3cdb6')] * 3 + [('rust', IN)] * 5, 'in', c=(0, -.8, .9)))
+lid(m, [p + V((-.03, 0, .004)) for p in S[:-2]])
 m.add('base', floor(lh[-1], 10, mat='rust', col='#6f7a70'))
 # gunwale pipe, spray strakes, keel strip
 g = [p + V((.012, 0, .006)) for p in S]; m.add('base', tube([V((-p.x, p.y, p.z)) for p in g][:-1] + [V((0, 1.86, .776))] + list(reversed(g))[1:], .021, 8, mat='rust', col='#46524e'))
@@ -100,9 +101,5 @@ m.add('up_tower_2', ext([(q[0], q[1]) for q in [(.2 * (1 - abs(s) ** 2.6) ** .5 
 m.add('up_tower_3_top', [box(.09, .05, .07, .012, 2, 'plast', '#1a1c1f', (x, -.38, 2.05 - .12)) for x in (-.2, .2)], [box(.075, .012, .055, .004, 1, 'lens', '#fff2d0', (x, -.41, 1.93)) for x in (-.2, .2)])
 for sx in (-1, 1): m.add('up_tower_4', cyl(.1, .24, 'y', .02, 22, mat='gel', col='#1d2226', at=(sx * .5, -.5, 1.62)), cyl(.085, .012, 'y', .003, 22, mat='rubber', col='#2f3338', at=(sx * .5, -.625, 1.62)), cyl(.03, .02, 'y', .005, 14, mat='chrome', col='#dfe3e6', at=(sx * .5, -.63, 1.62)))
 m.add('up_tower_5_top', tube([(0, -.4, 2.1), (0, -.35, 2.75)], [.012, .004], 6, mat='steel'), ext([(0, 0), (.42, .06), (.36, .13), (.44, .22), (0, .26)], .006, .001, 1, 'yz', 'fabric', '#c23a2a').rot(z=180).move(0, -.36, 2.42))
-m.add('up_hull_1', mir(box(.34, .24, .012, .004, 1, 'steel', '#aeb4b8', (.56, -3.2, -.07)).rot(x=0), tube([(.56, -3.12, .16), (.56, -3.24, -.05)], .012, 8, mat='steel')))
-m.add('up_hull_2', mir([decal(ext([(-1.9, -.03), (1.55, -.03), (1.7, .03), (-1.9, .03)], .002, 0), h, (3, -1.1, .3), 'x', .005).paint('tint', '#ffffff')]))
-m.add('up_hull_3', mir(tube([p + V((.012, 0, .02)) for p in L[2][:-3]], .024, 6, mat='gel', col='#e9e4d2', flat_=.6)))
-m.add('up_hull_4', mir(tube([p + V((.03, 0, -.03)) for p in S[:-1]], .03, 8, mat='rubber', col='#17191d')))
-m.add('up_hull_5', mir([decal(ext([(-.55, -.09), (.3, -.09), (.55, .1), (-.35, .1)], .002, 0), h, (3, -2.3, .3), 'x', .007).paint('tint', '#ffffff'), box(.03, .5, .2, .008, 2, 'steel', '#c9ced2', (.36, -2.8, -.24))]))
+hullkit(m, bv, .9, .46)
 m.export('boats/skiff.glb')

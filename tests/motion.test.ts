@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { measure, spread, run, Speeds } from '../tools/rider/lab.ts';
-import { PRESETS } from '../src/data/look.ts';
+import { TEST_LOOKS as PRESETS } from '../tools/rider/testLooks.ts';
 
 const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 for (const gear of ['start', 'end']) test(`${gear} gear: every joint keeps moving in the air and the joints do not all move together`, async () => {
