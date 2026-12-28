@@ -34,11 +34,11 @@ def redrock():
     big = lambda c: col(Vector((c.x * .25, c.y * .12, c.z * .33 + .06 * c.y * .3)))
     for s in (-1, 1):
         def f(u, v, s=s):
-            y = -72 + 144 * v; e = abs(y) / 72; w0 = 15.4 + 12 * e ** 2.6; H = 40 * (1 - .35 * e ** 3); t = min(u / .72, 1); z = -5 + (H + 5) * t
+            y = -72 + 144 * v; e = abs(y) / 72; w0 = 15.4 + 10 * e ** 2.6 + 44 * smooth(.7, 1, e) ** 1.5; H = 40 * (1 - .22 * e ** 3) + 6 * smooth(.7, 1, e); t = min(u / .72, 1); z = -5 + (H + 5) * t
             wave = math.sin(y * .075 + s * 1.3 + z * .06) * 2.1 + math.sin(y * .16 + z * .13 + s) * 1.0; over = 11.2 * smooth(13, 38, z) * (1 - e ** 2) ; x = w0 + max(-.1, wave + 1.6) * (1 if z < 13 else .8) - over
             p = Vector((s * x, y, z)); b = z * .8 + fbm(p, .08, 3, 3) * 3; x += .42 * n3((math.floor(b) * 5.3, y * .05, s), 1) + .25 * ((b % 1) ** 3) + .8 * fbm(p, .11, 3, s) ; x = max(x, 15.0) if z < 14 else max(x, 3.2)
             if u > .72: q = (u - .72) / .28; x += 34 * q ** 1.2; z += 4 * math.sin(q * 3) + 1.6 * fbm((x * .2, y * .2, 0), 1, 3, 1)
-            z = (z + 6) * (1 - smooth(.75, 1, (u - .72) / .28)) * (1 - smooth(.93, 1, e)) - 6
+            z = (z + 6) * (1 - smooth(.75, 1, (u - .72) / .28)) - 6
             return (s * x, y, z)
         slab(m, f, 96, 170, 'redrock', B[1], big, flip=s < 0)
         for k in range(12): m.add(rock(k + s * 30, R.uniform(.7, 1.7), R.uniform(.7, 1.6), R.uniform(.6, 1.3), 3, 14, .72), 'redrock', B[2], paint=big, at=(s * R.uniform(16, 18.5), R.uniform(-60, 60), 0), jit=0)
@@ -63,20 +63,23 @@ def neon():
         for k in range(1, 40, 2): p = main[k]; m.add(tube([p, (p[0], y, Z)], .06, 5), 'steel', (.35, .36, .38))
         m.add(box(190, .5, 1.1, .08, 1), 'paintrust', ST, at=(0, y, Z)); m.add(box(190, .5, .7, .08, 1), 'paintrust', ST, at=(0, y, Z - 4.2)); m.add(tube([(x, y * 1.05, Z + .1) for x in range(-95, 96, 10)], .07, 6), 'plain', CY, emis=1, jit=0)
         for k in range(48): x = -94 + k * 4; m.add(tube([(x, y, Z - 4), (x + 2, y, Z - .4), (x + 4, y, Z - 4)], .17, 6), 'paintrust', ST)
+    for s in (-1, 1):  # approach piers on the quay and the anchorages the cables run into
+        for x in (50, 66, 82): [m.add(box(2.2, 2.2, 25, .2, 2), 'stone', (.3, .3, .31), at=(s * x, y, 10.2)) for y in (-5, 5)]; m.add(box(2.8, 13.4, 1.8, .2, 2), 'stone', (.3, .3, .31), at=(s * x, 0, 22)); m.add(tube([(s * x - s * 1.2, -5, 3), (s * x - s * 1.2, -5, 20)], .07, 6), 'plain', CY, emis=.7, jit=0)
+        m.add(box(15, 17, 34, .5, 3), 'stone', (.27, .27, .28), at=(s * 100, 0, 14)); m.add(box(15.6, 17.6, 1.4, .3, 2), 'stone', (.33, .33, .34), at=(s * 100, 0, 31)); m.add(box(.2, 11, .3, .05, 1), 'plain', MA, at=(s * 92.4, 0, 29), emis=.9, jit=0)
     m.add(box(190, 13, .5, .05, 1), 'plain', (.05, .05, .055), at=(0, 0, Z + .2), rough=1.0)
     for k in range(48): x = -94 + k * 4; m.add(box(.35, 12.6, .7, .04, 1), 'paintrust', ST, at=(x, 0, Z - .4)); m.add(box(.25, 12.6, .3, .03, 1), 'paintrust', ST, at=(x, 0, Z - 4.1)); (k % 2 == 0) and m.add(box(.5, 1.4, .08, .02, 1), 'plain', AM, at=(x, 0, Z - .8), emis=.55, jit=0)
     for k in range(20): x = -90 + k * 9.4; y = R.choice((-3, 3)); m.add(box(4.2, 1.8, 1.3, .3, 2), 'plain', R.choice(((.1, .1, .12), (.4, .05, .04), (.5, .5, .5))), at=(x, y, Z + 1.2), rough=.3); m.add(box(.1, 1.4, .25, .03, 1), 'plain', (1, .9, .7), at=(x + 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0); m.add(box(.1, 1.4, .2, .03, 1), 'plain', (1, .04, .02), at=(x - 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0)
     check(m); P.add(m, (.5,), ao=3); P.save()
 def glacier():
-    P = Pack('show_glacier.bin'); ICE, DEEP, SNOW = (.42, .68, .8), (.05, .3, .45), (.86, .9, .94)
-    def ice(c): g = fbm(c, .12, 4, 3) + .4 * math.sin(c.z * .9 + fbm(c, .1, 2, 1) * 4) * .4; k = min(1, max(0, .5 + g * 1.3)); w = min(1, max(0, fbm(c, .35, 4, 9) * 2.2 + .35)); q = [a * k + b * (1 - k) for a, b in zip(ICE, DEEP)]; return (tuple(a * (1 - w) + b * w for a, b in zip(q, (.74, .82, .88))),)
+    P = Pack('show_glacier.bin'); ICE, DEEP, SNOW = (.09, .45, .84), (.015, .2, .52), (.86, .9, .94)
+    def ice(c): g = fbm(c, .12, 4, 3) + .4 * math.sin(c.z * .9 + fbm(c, .1, 2, 1) * 4) * .4; k = min(1, max(0, .5 + g * 1.3)); w = min(1, max(0, fbm(c, .35, 4, 9) * 2.2 + .35)); q = [a * k + b * (1 - k) for a, b in zip(ICE, DEEP)]; return (tuple(a * (1 - w * .28) + b * w * .28 for a, b in zip(q, (.7, .84, .93))),)
     m = Model('face')
     def f(u, v):
-        y = -95 + 190 * v; H = 36 + 7 * fbm((y * .03, 0, 0), 1, 3, 2) - 9 * (abs(y) / 95) ** 3; base = 33 + 14 * (y / 95) ** 2 + 5 * fbm((y * .035, 4, 0), 1, 3, 1); t = min(u / .7, 1); z = -5 + (H + 5) * t; c = (y * .16 + .8 * n3((y * .05, 0, z * .02), 1)) % 1; crev = 4.2 * (abs(c - .5) * 2) ** 5; tooth = 4.5 * max(0, n3((math.floor(y * .16 + .8 * n3((y * .05, 0, 0), 1)) * 3.3, 1, 0), 1))
+        y = -95 + 190 * v; H = 36 + 7 * fbm((y * .03, 0, 0), 1, 3, 2) - 9 * (abs(y) / 95) ** 3; base = 33 + 14 * (y / 95) ** 2 + 46 * smooth(.76, 1, abs(y) / 95) ** 1.5 + 5 * fbm((y * .035, 4, 0), 1, 3, 1); t = min(u / .7, 1); z = -5 + (H + 5) * t; c = (y * .16 + .8 * n3((y * .05, 0, z * .02), 1)) % 1; crev = 4.2 * (abs(c - .5) * 2) ** 5; tooth = 4.5 * max(0, n3((math.floor(y * .16 + .8 * n3((y * .05, 0, 0), 1)) * 3.3, 1, 0), 1))
         x = base + 3 * t + crev + tooth * t * .6 + 1.2 * fbm((y * .2, z * .13, 1), 1, 4, 5); notch = 9 * math.exp(-((y - 12) / 13) ** 4) * (t > .08); x += notch
         if u > .7: q = (u - .7) / .3; x += 70 * q ** 1.3; z += 16 * q + (tooth * .9 - crev * .8) * (1 - q) + 2.5 * fbm((x * .08, y * .08, 2), 1, 3, 1)
         else: z += (tooth * .9 - crev * .8) * t ** 6
-        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) * (1 - smooth(.95, 1, abs(y) / 95)) - 6
+        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) - 6
         return (x, y, z)
     slab(m, f, 90, 230, 'snow', ICE, ice, rough=.5); m.bm.normal_update()
     for v in m.bm.verts:

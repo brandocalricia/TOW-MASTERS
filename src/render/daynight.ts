@@ -77,7 +77,9 @@ export class DayNight {
   }
   setHour(h: number, instant = false) { if (instant) { this.hour = this.a = h; this.fading = 0; } else { this.a = this.hour; this.fading = 1; } }
   /** Lightning flash now. */
-  strike() { this.boltT = 0; }
+  strike(near = Math.random()) { this.boltT = 0; this.struck++; this.boltNear = near; }
+  /** Counts the strikes, and how close the last one was (0 horizon, 1 overhead), for the thunder. */
+  struck = 0; boltNear = 0;
 
   update(dt: number, clock: number) {
     if (!this.ready) { this.setHour(clock, true); this.ready = true; }
@@ -104,7 +106,7 @@ export class DayNight {
     } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.19 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
     for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
     // lightning: a double flash
-    this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.boltT = 0; }
+    this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.strike(); }
     this.boltT += dt; const bt = this.boltT; G.flash.value = (G.flashAmt.value as number) * (bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0);
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;

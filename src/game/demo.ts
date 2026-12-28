@@ -59,16 +59,17 @@ export function matches(t: BookTrick, e: SimEvent): boolean {
 export interface DemoClip { seed: number; from: number; to: number }
 const found = new Map<string, DemoClip | null>();
 /** Finds a clean landing by playing ahead without drawing. A few milliseconds; remembered. */
-export function findDemo(id: string): DemoClip | null {
-  const had = found.get(id); if (had !== undefined) return had;
+export function findDemo(id: string, base: RunOptions = demoOptions(1)): DemoClip | null {
+  const key = `${id} ${base.map} ${base.seed} ${base.weather ?? ""}`;
+  const had = found.get(key); if (had !== undefined) return had;
   let out: DemoClip | null = null; const sec = (n: number) => Math.round(n / DT);
-  for (let seed = 1; seed <= 8 && !out; seed++) {
-    const o = demoOptions(seed), s = new Sim({ ...o, map: MAPS.pine }), b = new DemoBot(id); let start = 0;
+  for (const seed of [base.seed, 1, 2, 3, 4, 5, 6, 7, 8]) { if (out) break;
+    const s = new Sim({ ...base, seed, map: MAPS[base.map] }), b = new DemoBot(id); let start = 0;
     for (let n = 0; n < sec(90) && !out; n++) {
       s.step(b.step(s)); s.fresh.length = 0;
       for (const e of s.events) { if (e.t === 'pop' || e.t === 'takeoff') { if (s.mode === 'air' && !s.airRail) start = n; } if (matches(b.t, e)) { if (e.t === 'surface') start = n - sec(e.time); if (start > sec(1)) out = { seed, from: Math.max(0, start - sec(1.1)), to: n + sec(1) }; } }
       s.events.length = 0;
     }
   }
-  found.set(id, out); return out;
+  found.set(key, out); return out;
 }

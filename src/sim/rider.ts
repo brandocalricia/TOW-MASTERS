@@ -72,7 +72,7 @@ export class Sim {
   private predicted = 1;
   /** The sea monster, once summoned. */
   monster: Monster | null = null;
-  summon() { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(this.world.seed + Math.floor(this.bd)); }
+  summon(seed = this.world.seed + Math.floor(this.bd), at = 0, size = 0.5) { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(seed, at, size); }
 
   constructor(o: SimOptions) {
     this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;

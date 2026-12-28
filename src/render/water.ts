@@ -251,6 +251,7 @@ export class Water implements RenderModule {
   reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; }
   /** Glowing plankton tonight or not, for menus and photo mode. */
   setPlankton(v: number) { U.plankton.value = v; }
+  get plankton(): number { return U.plankton.value; }
 
   update(v: View, ctx: Ctx) {
     const cam = ctx.camera, c = cam.position, ox = c.x, oz = c.z; updateSea(ox, oz, v.boat.d); U.camY.value = c.y;

@@ -3,8 +3,10 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, bumpMap, dot, float, floor, fract, fwidth, length, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, sin, smoothstep, uv, varying, vec2, vec3 } from 'three/tsl';
 import type { Ctx, RenderModule, View } from './types.ts';
+import { Land } from './landHeight.ts';
+import { River, archSpan, leapAt, monsterActs, neckLane, planLeap, type Act, type Leap, type Spot3 } from './eventPaths.ts';
 import type { Feature } from '../sim/world.ts';
-import { damp, smoothstep as ss } from '../core/rng.ts';
+import { damp, smoothstep as ss, mulberry32 } from '../core/rng.ts';
 import { G, skyIrradiance } from './shared.ts';
 import { Puffs, hash, pack, still } from './fx.ts';
 type N = any;
@@ -65,14 +67,14 @@ function shadowMesh(): THREE.Mesh {
 
 export class SeaMonster implements RenderModule {
   g = new THREE.Group(); private mat!: THREE.MeshStandardNodeMaterial; private pool: Coil[] = []; private gate!: Coil; private neck!: Coil; private head = new THREE.Group(); private jaw!: THREE.Mesh; private shadow!: THREE.Mesh; private spray = new Puffs(260, { density: 0.9 });
-  private seen: unknown = null; private todo: Feature[] = []; private t = 0; private k = 0; private open = 0; private warm = 0; private leap = -1; private gateUp = 0; private hp = new THREE.Vector3(); private look = new THREE.Vector3(); private base = new THREE.Vector3(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
+  private seen: unknown = null; private todo: Feature[] = []; private t = 0; private k = 0; private open = 0; private warm = 0; private gateUp = 0; private hp = new THREE.Vector3(); private look = new THREE.Vector3(); private base = new THREE.Vector3(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
   /** 0..1, how loud and close it is. For sound, camera shake and the driver's lines. */
-  menace = 0; roaring = false;
+  menace = 0; roaring = false; private land!: Land; private river!: River; private gateD = -1; private span = 0; private acts: Act[] = []; private act: Act | null = null; private plan: Leap | null = null; private leapT = 0; private last = false; private up = 0; private rnd: () => number = Math.random; private lane = { foot: 0, head: 0 }; private pt: Spot3 = { d: 0, u: 0, y: 0 }; private wet = false; private from = 1; private sideA = 1; private footU = 0; private headU = 20; private duck = 0;
   async init(ctx: Ctx) {
-    const w = await pack('monster.bin'); this.mat = hide(); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
+    this.land = new Land(ctx.map.id, ctx.seed); this.river = new River(this.land); const w = await pack('monster.bin'); this.mat = hide(); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
     const h = new THREE.Mesh(w.get('head')!.lods[0], this.mat); this.jaw = new THREE.Mesh(w.get('jaw')!.lods[0], this.mat); h.castShadow = this.jaw.castShadow = true; this.jaw.position.set(0, -0.25, 0.7); this.head.add(h, this.jaw); this.head.scale.setScalar(1.55); this.head.visible = false; this.shadow = shadowMesh(); this.g.add(this.head, this.shadow, this.spray.mesh); ctx.scene.add(this.g);
   }
-  reset() { this.seen = null; this.todo.length = 0; for (const c of this.pool) { c.f = null; c.mesh.visible = false; } this.gate.mesh.visible = this.neck.mesh.visible = this.head.visible = this.shadow.visible = false; this.menace = 0; }
+  reset(ctx?: Ctx) { if (ctx && ctx.seed !== this.land.seed) { this.land = new Land(ctx.map.id, ctx.seed); this.river = new River(this.land); } this.act = null; this.plan = null; this.last = false; this.up = 0; this.seen = null; this.todo.length = 0; for (const c of this.pool) { c.f = null; c.mesh.visible = false; } this.gate.mesh.visible = this.neck.mesh.visible = this.head.visible = this.shadow.visible = false; this.menace = 0; }
 
   private shape(c: Coil, f: Feature, ctx: Ctx) {
     c.f = f; c.rise = 0; c.wet = false; c.d = f.d; const S_ = c.seg, X = (d: number) => ctx.sim.path.centre(d) + f.u;
@@ -90,34 +92,53 @@ export class SeaMonster implements RenderModule {
     if (this.warm < 10) { this.warm++; const on = this.warm < 10; this.pool[0].mesh.visible = this.head.visible = this.shadow.visible = on; if (on) { this.head.position.set(0, -60, -v.rider.d - 40); this.pool[0].mesh.position.set(0, -80, -v.rider.d); } }
     const M = ctx.sim.monster; if (!M || M.phase === 'waiting') { this.menace = 0; if (this.spray.live) this.spray.update(v.dt, 8, 1); return; }
     this.t += v.dt; const rd = v.rider.d;
-    if (this.seen !== M) { this.reset(); this.seen = M; this.t = 0; this.k = 0; this.leap = -1; this.gateUp = 0; for (const f of M.parts) this.todo.push(f); const c = this.gate, sp = 27; for (let j = 0; j <= c.seg; j++) { const s = (j / c.seg) * 2 - 1, y = 27 * Math.max(0, 1 - s * s) ** 0.62 - 4 - (Math.abs(s) > 0.98 ? 3 : 0); c.pts[j].set(ctx.sim.path.centre(M.gate) + s * sp, y, Math.sin(s * 2.4) * 3); c.ups[j].set(s * 1.1, 1, 0).normalize(); c.rad[j] = 2.5; } c.fin = 1.7; c.skin(); }
+    if (this.seen !== M) {
+      this.reset(); this.seen = M; this.t = 0; this.k = 0; this.gateUp = 0; for (const f of M.parts) this.todo.push(f); this.rnd = mulberry32(M.seed ^ 0x2f19); this.acts = monsterActs(M.seed, (M.to - M.from) / Math.max(8, v.speed)); this.from = this.rnd() < 0.6 ? 1 : -1;
+      this.gateD = -1; if (this.rnd() < 0.8) for (const g of M.gates) { const sp = archSpan(this.river, g); if (sp) { this.gateD = g; this.span = sp; break; } } // it arches over only where the river is wide enough
+      if (this.gateD > 0) { const c = this.gate, sp = this.span, hi = 20 + sp * 0.26; for (let j = 0; j <= c.seg; j++) { const q = (j / c.seg) * 2 - 1, y = hi * Math.max(0, 1 - q * q) ** 0.62 - 4 - (Math.abs(q) > 0.98 ? 3 : 0); c.pts[j].set(ctx.sim.path.centre(this.gateD) + q * sp, y, Math.sin(q * 2.4) * 3); c.ups[j].set(q * 1.1, 1, 0).normalize(); c.rad[j] = 2.5; } c.fin = 1.7; c.skin(); }
+    }
     if (this.todo.length) { const c = this.pool.find((q) => !q.f); if (c) this.shape(c, this.todo.shift()!, ctx); } // one per frame
-    const chase = M.phase === 'chase', done = M.phase === 'done'; if (chase) this.k += v.dt;
+    const chase = M.phase === 'chase', done = M.phase === 'done'; if (chase || (done && this.plan)) this.k += v.dt;
     // the shadow slides under the boat before anything breaks the surface
-    const st = this.t; this.shadow.visible = st < 9.5 && !done; if (this.shadow.visible) { const d = rd - 40 + st * 15, u = Math.sin(st * 0.5) * 7 - 2, x = ctx.sim.path.centre(d) + u; this.shadow.position.set(x, ctx.waterY(x, -d) + 0.24, -d); this.shadow.rotation.y = Math.PI / 2 - ctx.sim.heading(d) + Math.cos(st * 0.5) * 0.12; const f = this.shadow.geometry.attributes.fade as THREE.BufferAttribute, e = ss(0, 1.5, st) * (1 - ss(7.5, 9.5, st)); (f.array as Float32Array).fill(e); f.needsUpdate = true; if (hash(st * 71) < 0.3) this.spray.spawn(x + (hash(st) - 0.5) * 5, 0.1, -d - 24, 0, 0.8, 0, 3.5, 1.4, 0.35); }
+    const st = this.t; this.shadow.visible = st < 9.5 && !done; if (this.shadow.visible) { const d = this.from > 0 ? rd - 40 + st * 15 : rd + 110 - st * 14, w = Math.sin(st * 0.5) * 7 - 2, u = Math.max(5.5 - this.river.least(d - 28, d + 28, -1), Math.min(w, this.river.least(d - 28, d + 28, 1) - 5.5)), x = ctx.sim.path.centre(d) + u; this.shadow.position.set(x, ctx.waterY(x, -d) + 0.24, -d); this.shadow.rotation.y = Math.PI / 2 - ctx.sim.heading(d) + Math.cos(st * 0.5) * 0.12; const f = this.shadow.geometry.attributes.fade as THREE.BufferAttribute, e = ss(0, 1.5, st) * (1 - ss(7.5, 9.5, st)); (f.array as Float32Array).fill(e); f.needsUpdate = true; if (hash(st * 71) < 0.3) this.spray.spawn(x + (hash(st) - 0.5) * 5, 0.1, -d - 24, 0, 0.8, 0, 3.5, 1.4, 0.35); }
     for (const c of this.pool) {
       const f = c.f; if (!f) continue; const dd = f.d - rd; if (dd < -46) { c.f = null; c.mesh.visible = false; continue; }
       const up = done && dd > 0 ? 0 : ss(112, 66, dd), was = c.rise; c.rise = damp(c.rise, up, 3.2, v.dt); if (dd < 40 && up > 0.9) c.rise = Math.max(c.rise, 0.985); const lift = ctx.sim.liftOf(f, f.d), sl = Math.atan(ctx.sim.liftSlope), low = f.kind === 'solid' ? 9 : 7; c.mesh.position.y = lift - low * (1 - c.rise) * (c.rise > 0.984 ? 0 : 1); c.mesh.rotation.x = sl; c.mesh.visible = c.rise > 0.03;
       if (c.rise > 0.05 && c.rise < 0.9 && c.rise > was && hash(this.t * 53 + f.d) < 0.75) { const x = ctx.sim.path.centre(f.d) + f.u, a = hash(this.t * 19 + f.d); this.spray.spawn(x + (a - 0.5) * 6, 0.3, -f.d + (hash(this.t * 23) - 0.5) * (f.len || 5), (a - 0.5) * 3, 3 + a * 4, 0, 3 + 2 * a, 1.5, 0.75); }
     }
-    { const c = this.gate, dd = M.gate - rd, want = dd < 95 && dd > -30 && !done ? 1 : 0; if (want && this.gateUp < 0.02) this.splash(ctx.sim.path.centre(M.gate) + 26, 0.5, -M.gate, 14, 9, 7); this.gateUp = damp(this.gateUp, want, want ? 1.5 : 1.2, v.dt); c.mesh.visible = this.gateUp > 0.01; c.mesh.position.set(0, -34 * (1 - ss(0, 0.93, this.gateUp)) + Math.sin(this.t * 1.1) * 0.5, -M.gate); if (this.gateUp > 0.3 && dd > -12) { const a = hash(this.t * 41) * 2 - 1; if (Math.abs(a) < 0.93) this.spray.spawn(ctx.sim.path.centre(M.gate) + a * 27, (27 * (1 - a * a) ** 0.62 - 9) * ss(0, 0.93, this.gateUp), -M.gate + (hash(this.t * 13) - 0.5) * 3, 0, -1, 0, 1.8, 2, 0.4); } }
+    if (this.gateD > 0) { const c = this.gate, D = this.gateD, dd = D - rd, want = dd < 95 && dd > -30 && !done ? 1 : 0, C = ctx.sim.path.centre(D), hi = 20 + this.span * 0.26; if (want && this.gateUp < 0.02) this.splash(C + this.span - 1, 0.5, -D, 14, 9, 6); this.gateUp = damp(this.gateUp, want, want ? 1.5 : 1.2, v.dt); c.mesh.visible = this.gateUp > 0.01; c.mesh.position.set(0, -34 * (1 - ss(0, 0.93, this.gateUp)) + Math.sin(this.t * 1.1) * 0.5, -D); if (this.gateUp > 0.3 && dd > -12) { const a = hash(this.t * 41) * 2 - 1; if (Math.abs(a) < 0.93) this.spray.spawn(C + a * this.span, (hi * (1 - a * a) ** 0.62 - 9) * ss(0, 0.93, this.gateUp), -D + (hash(this.t * 13) - 0.5) * 3, 0, -1, 0, 1.8, 2, 0.4); } }
     this.hunt(v, ctx, M.to); this.spray.update(v.dt, 8, 1);
   }
-  /** The head: rears up on one side, crosses under, strikes from the other, and finally leaps the river. */
+  /** Rears up beside the river, rests, leaps along it: the acts and their order come from the encounter's seed, the last leap says farewell. */
   private hunt(v: View, ctx: Ctx, to: number) {
-    const k = this.k, rd = v.rider.d, C = (d: number) => ctx.sim.path.centre(d), nk = this.neck; const left = (to - rd) / Math.max(8, v.speed); if (this.leap < 0 && k > 6 && left < 4.2) { this.leap = 0; this.splash(C(rd + 48) + 24, 0.4, -(rd + 48), 40, 13, 8); }
-    if (this.leap >= 0) { // the farewell leap
-      this.leap += v.dt; const t = this.leap / 3.6, d = this.leap < 0.05 ? (this.base.z = -(rd + 30 + v.speed * 1.9)) : this.base.z, at = (s: number, o: THREE.Vector3) => { const x = 27 - 54 * s; o.set(C(-this.base.z) + x, 25 * (1 - (2 * s - 1) ** 2) - 3 - (s < 0 || s > 1 ? 4 : 0), this.base.z + Math.sin(s * 3) * -5); return o; }; void d;
-      const on = t < 1.75; this.neck.mesh.visible = on; this.head.visible = t < 1.05; if (!on) return; for (let j = 0; j <= nk.seg; j++) { const s = t - 0.72 + (0.72 * j) / nk.seg; at(s, nk.pts[j]); nk.pts[j].y += 1.9; nk.ups[j].set(0.0, 1, 0); if (s > 1) nk.pts[j].y = Math.min(nk.pts[j].y, -4 - (s - 1) * 30); if (s < 0) nk.pts[j].y = Math.min(nk.pts[j].y, -4 + s * 30); nk.rad[j] = 1.95 * Math.min(1, 0.25 + (j / nk.seg) * 2.2); } nk.fin = 1.6; nk.skin();
-      at(t, this.hp); at(t + 0.03, this.look); this.m.lookAt(this.hp, this.look, U.set(0, 1, 0)); this.head.quaternion.setFromRotationMatrix(this.m); this.head.position.copy(this.hp); this.open = damp(this.open, t < 0.8 ? 0.75 : 0.1, 6, v.dt); this.jaw.rotation.x = -this.open; this.roaring = t < 0.5; this.menace = 1 - ss(1, 1.7, t);
-      if (t > 0.93 && t < 1.0) this.splash(C(-this.base.z) - 26, 0.5, this.base.z, 5, 15, 9); return;
-    }
-    const a = k < 9.5 ? 1 : -1, e = k < 9.5 ? ss(0.2, 2.2, k) * (1 - ss(8, 9.4, k)) : ss(11, 13, k), roar = (k > 2.2 && k < 4.8) || (k > 13.4 && k < 15.4) || (k > 19.5 && k < 21); this.menace = Math.max(e, this.t > 1 ? 0.25 : 0); this.roaring = roar && e > 0.5; const vis = e > 0.01 && k > 0; nk.mesh.visible = this.head.visible = vis; if (!vis) return;
-    const strike = Math.max(ss(6.2, 6.7, k) * (1 - ss(7, 7.8, k)), ss(17, 17.5, k) * (1 - ss(17.8, 18.8, k))), d = rd + 20 + Math.sin(k * 0.7) * 4 + strike * 5, u = a * (21.5 + Math.sin(k * 0.9) * 1.6 - strike * 2.6), y = (9.6 + Math.sin(k * 1.3) * 0.9 - strike * 6.2) * e - 7 * (1 - e);
+    const k = this.k, left = (to - v.rider.d) / Math.max(8, v.speed), M = ctx.sim.monster!;
+    if (this.plan) { this.leaping(v, ctx); return; }
+    if (!this.last && k > 3 && left < 3) { this.last = true; this.act = null; this.jump(v, ctx, M.parts, M.size); if (this.plan) return; }
+    const now = this.last || M.phase !== 'chase' ? null : this.acts.find((a) => k >= a.at && k < a.at + a.len) ?? null;
+    if (now && now !== this.act) { this.act = now; if (now.kind === 'leap') { this.up = 0; this.jump(v, ctx, M.parts, M.size); if (this.plan) return; } }
+    this.rear(v, ctx, now && now.kind === 'rear' ? now : null);
+  }
+  private jump(v: View, ctx: Ctx, parts: readonly Feature[], size: number) {
+    this.plan = planLeap(this.river, v.boat.d, v.speed, this.rnd, parts, 0.9 + 0.2 * size); this.leapT = 0; this.wet = true; if (this.plan) this.splash(ctx.sim.path.centre(this.plan.d0) + this.plan.u0, 0.4, -this.plan.d0, 40, 13, 7);
+  }
+  private at(s: number, ctx: Ctx, o: THREE.Vector3) { const q = leapAt(this.plan!, s, this.pt); return o.set(ctx.sim.path.centre(q.d) + q.u, q.y, -q.d); }
+  private leaping(v: View, ctx: Ctx) {
+    const l = this.plan!, nk = this.neck; this.leapT += v.dt; const t = this.leapT / l.time; if (t > 1.08 + l.body) { this.plan = null; this.neck.mesh.visible = this.head.visible = false; this.menace = 0; this.roaring = false; return; }
+    nk.mesh.visible = true; this.head.visible = t < 1.05; const fat = (0.9 + 0.2 * (ctx.sim.monster?.size ?? 0.5)) * 1.95;
+    for (let j = 0; j <= nk.seg; j++) { this.at(t - l.body * (1 - j / nk.seg), ctx, nk.pts[j]); nk.pts[j].y += 1.9; nk.ups[j].set(0, 1, 0); nk.rad[j] = fat * Math.min(1, 0.03 + (j / nk.seg) * 2.4); } nk.fin = 1.6; nk.skin();
+    this.at(t, ctx, this.hp); this.at(t + 0.03, ctx, this.look); this.m.lookAt(this.hp, this.look, U.set(0, 1, 0)); this.head.quaternion.setFromRotationMatrix(this.m); this.head.position.copy(this.hp); this.open = damp(this.open, t < 0.8 ? 0.75 : 0.1, 6, v.dt); this.jaw.rotation.x = -this.open; this.roaring = t < 0.5; this.menace = 1 - ss(1, 1.7, t);
+    const e = l.d0 + l.dir * l.len, x = ctx.sim.path.centre(e) + l.u1; if (this.wet && t > 0.94) { this.wet = false; this.splash(x, 0.5, -e, 46, 15, 7); } else if (t > 0.94 && t < 1 + l.body && hash(this.t * 47) < 0.5) this.splash(x, 0.4, -e, 1, 8, 5);
+  }
+  private rear(v: View, ctx: Ctx, act: Act | null) {
+    const k = this.k, rd = v.rider.d, C = (d: number) => ctx.sim.path.centre(d), nk = this.neck; if (act) this.sideA = act.side; const a = this.sideA, q = act ? (k - act.at) / act.len : 1, st = act?.strike ?? 0, strike = st ? ss(st, st + 0.06, q) * (1 - ss(st + 0.1, st + 0.2, q)) : 0, roar = !!act && q > act.roar && q < act.roar + 0.3;
+    const d = rd + 20 + Math.sin(k * 0.7) * 4 + strike * 5; neckLane(this.river, d, a, this.lane); const under = this.river.covered(d, 10), want = act && this.lane.foot > 0 && q < 0.82 ? 1 : 0; this.up = damp(this.up, want, want ? 1.9 : 2.6, v.dt); const e = ss(0.02, 0.96, this.up);
+    this.menace = Math.max(e, this.t > 1 && !this.last ? 0.25 : 0); this.roaring = roar && e > 0.5; const vis = e > 0.01; nk.mesh.visible = this.head.visible = vis; if (!vis) { this.footU = 0; return; }
+    const tf = this.lane.foot || 16.4, s0 = this.footU ? 1 - Math.exp(-3 * v.dt) : 1; this.footU += (tf - this.footU) * s0; this.headU += (Math.max(9, this.lane.head) - this.headU) * s0; const low = this.duck = damp(this.duck, under ? 1 : 0, 3, v.dt); // it ducks under bridges
+    const u = a * (Math.min(this.headU, this.headU - 1 + Math.sin(k * 0.9)) - strike * 2.6), y = (9.6 - low * 4.5 + Math.sin(k * 1.3) * 0.9 - strike * 6.2 * (1 - low * 0.6)) * e - 7 * (1 - e);
     this.hp.set(C(d) + u, y, -d); this.look.set(v.rider.pos.x * 0.8 + C(rd) * 0.2 + a * (3 + strike * 9), 1.5 + strike * 0.5 + (roar ? 3.5 : 0), -(rd + 5 + strike * 7)); this.m.lookAt(this.hp, this.look, U.set(Math.sin(k * 1.1) * 0.12, 1, 0)); this.q.setFromRotationMatrix(this.m); this.head.quaternion.slerp(this.q, 1 - Math.exp(-7 * v.dt)); this.head.position.copy(this.hp);
     this.open = damp(this.open, strike > 0.2 ? 0.95 * (1 - ss(0.75, 1, strike)) + 0.05 : roar ? 0.72 + 0.08 * Math.sin(k * 31) : 0.12 + 0.06 * Math.sin(k * 2), 10, v.dt); this.jaw.rotation.x = -this.open;
     // neck: a smooth S from under the water to the back of the skull
-    T.set(0, 0, 1).applyQuaternion(this.head.quaternion); const h0 = p0.copy(this.hp).addScaledVector(T, 4.2), bx = C(d + 9) + a * 25 + Math.sin(k * 0.5) * 1.5, bz = -(d + 10); const c1x = bx, c1y = Math.max(1, y + 3.5), c1z = bz + 1.5, c2x = h0.x + T.x * 5, c2y = h0.y + T.y * 5 + 1.6, c2z = h0.z + T.z * 5;
+    T.set(0, 0, 1).applyQuaternion(this.head.quaternion); const h0 = p0.copy(this.hp).addScaledVector(T, 4.2), bx = C(d + 9) + a * (this.footU - 0.7 + Math.sin(k * 0.5) * 0.7), bz = -(d + 10); const c1x = bx, c1y = Math.max(1, y + 3.5), c1z = bz + 1.5, c2x = h0.x + T.x * 5, c2y = h0.y + T.y * 5 + 1.6, c2z = h0.z + T.z * 5;
     for (let j = 0; j <= nk.seg; j++) { const s = j / nk.seg, i = 1 - s, A0 = i * i * i, A1 = 3 * i * i * s, A2 = 3 * i * s * s, A3 = s * s * s, R = 1.75 + 0.55 * i, p = nk.pts[j]; p.set(bx * A0 + c1x * A1 + c2x * A2 + h0.x * A3, -7 * A0 + c1y * A1 + c2y * A2 + h0.y * A3, bz * A0 + c1z * A1 + c2z * A2 + h0.z * A3); const U2 = nk.ups[j].set(-a * 0.25, 1, -0.9).normalize(); if (s > 0.6) U2.lerp(n.set(0, 1, 0).applyQuaternion(this.head.quaternion), (s - 0.6) / 0.4).normalize(); nk.rad[j] = R; }
     for (let j = 0; j <= nk.seg; j++) { const q = Math.min(1, j / nk.seg); nk.pts[j].addScaledVector(nk.ups[j], nk.rad[j] * (0.4 + 0.6 * q)); } nk.fin = 1.25; nk.skin();
     if (hash(this.t * 37) < 0.55) { const q = hash(this.t * 11); this.spray.spawn(bx + (q - 0.5) * 6, 0.3, bz + (hash(this.t * 29) - 0.5) * 6, (q - 0.5) * 3, 2.5 + 2 * q, -2, 3 + 2 * q, 1.4, 0.65); this.spray.spawn(this.hp.x + (q - 0.5) * 3, y - 1, this.hp.z, 0, -1, 0, 1.2, 1.2, 0.3); }

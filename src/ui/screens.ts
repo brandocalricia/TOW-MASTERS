@@ -15,6 +15,8 @@ import { outfit } from '../data/outfits.ts';
 import { character, first } from './character.ts';
 import { trickBook } from './book.ts';
 import { settings } from './settings.ts';
+import { music, quickMusic } from './music.ts';
+export { music, quickMusic };
 import CREDITS from '../../CREDITS.md?raw';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -26,6 +28,7 @@ export function title(a: App): Screen {
   return { el, name: 'title', key: (e) => { if (!e.repeat && !['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight', 'Tab'].includes(e.code)) go(); return true; } };
 }
 export const notice = (kind: string) => (a: App): Screen => {
+  a.sound('error');
   const t = kind === 'newer' ? ['This save is from a newer version', 'Reload the page to get the newest game. Playing on now starts fresh and replaces that save.'] : kind === 'backup' ? ['Your save was damaged', 'The last good copy was loaded, so you may be missing the newest run.'] : ['Your save could not be read', 'The game starts fresh. If you have a save code, load it in Settings under Save data.'];
   return { el: h('div', { class: 'dialog' }, h('div', { class: 'tm-panel slap' }, h('h2', null, t[0]), h('p', null, t[1]), h('div', { class: 'btns' }, btn('Continue', () => a.back(), 'main')))), name: 'notice', back: () => a.back() };
 };
@@ -34,7 +37,7 @@ export const ask = (head: string, text: string, yes: string, act: () => void) =>
 export function menu(a: App): Screen {
   const s = a.save, items: [string, string, () => void, string?][] = [
     ['play', 'Play', () => a.go('play', play(false))], ['free', 'Free Ride', () => a.go('free', play(true))], ['garage', 'Garage', () => a.go('garage', garage, true), affordable(a)], ['character', 'Character', () => a.go('character', character())],
-    ['book', 'Trick Book', () => a.go('book', trickBook, true)], ['goals', 'Goals', () => a.go('goals', goals)], ['music', 'Music', () => a.go('music', music)], ['settings', 'Settings', () => a.go('settings', settings)], ['credits', 'Credits', () => a.go('credits', credits)],
+    ['book', 'Trick Book', () => a.go('book', trickBook)], ['goals', 'Goals', () => a.go('goals', goals)], ['music', 'Music', () => a.go('music', music)], ['settings', 'Settings', () => a.go('settings', settings)], ['credits', 'Credits', () => a.go('credits', credits)],
   ];
   const map = MAPS[s.pick.map], done = goalsDone(s, map.id), nx = goalsOf(map.id).find((g) => !s.goals.includes(g.id));
   return { name: 'menu', el: h('div', { class: 'menu scrim' }, logo(), h('nav', null, items.map(([id, n, f, tag], i) => h('button', { class: i ? '' : 'first', 'data-go': id, onclick: f }, n, tag && h('span', { class: 'new stamp' }, tag)))), purse(s.bucks),
@@ -66,26 +69,28 @@ export function pause(a: App): Screen {
   const row = (id: string, t: string, f: () => void) => h('button', { class: 'row', 'data-go': id, onclick: f }, h('b', null, t)), free = !!a.run.free, m = a.game.opts.map, f = a.tracker.f;
   const time = clockRow(() => a.game.hour, (v) => a.setTime(v)); let i = -1; const jump = stepRow('Time', () => (i < 0 ? 'Jump to' : TIMES[i][0]), (by) => { i = (i + by + TIMES.length) % TIMES.length; a.setTime(TIMES[i][1]); time.refresh(); });
   const list = goalsOf(m).filter((g) => !a.save.goals.includes(g.id)).slice(0, 4);
-  return { name: 'pause', back: () => a.resume(), el: h('div', { class: 'pause scrim' }, h('div', { class: 'card tm-panel slap' }, h('h1', { style: 'margin:0 .8rem .8rem' }, 'Paused'), row('resume', 'Keep riding', () => a.resume()), row('restart', a.run.tutorial ? 'Start again' : 'Restart', () => a.restart()), jump, time, row('settings', 'Settings', () => a.go('settings', settings)), row('book', 'Trick Book', () => a.go('book', trickBook, true)), row('quit', a.run.tutorial ? 'Skip the tutorial' : free ? 'Leave' : 'End run and get paid', () => { if (a.run.tutorial) { a.save.flags.tutorial = true; a.toMenu(); } else a.quit(a.run.trick ? menu : menu); })),
+  return { name: 'pause', back: () => a.resume(), el: h('div', { class: 'pause scrim' }, h('div', { class: 'card tm-panel slap' }, h('h1', { style: 'margin:0 .8rem .8rem' }, 'Paused'), row('resume', 'Keep riding', () => a.resume()), row('restart', a.run.tutorial ? 'Start again' : 'Restart', () => a.restart()), jump, time, row('music', 'Music', () => a.go('music', music)), row('settings', 'Settings', () => a.go('settings', settings)), row('book', 'Trick Book', () => a.go('book', trickBook)), row('quit', a.run.tutorial ? 'Skip the tutorial' : free ? 'Leave' : 'End run and get paid', () => { if (a.run.tutorial) { a.save.flags.tutorial = true; a.toMenu(); } else a.quit(a.run.trick ? menu : menu); })),
     !free && h('div', { class: 'side tm-panel ink' }, h('h2', null, `Goals in ${MAPS[m].name}`), list.map((g) => { const q = goalProgress(g, a.save, f); return h('div', { class: 'goal' }, h('div', { class: 'txt' }, h('h3', null, g.name), sub(g.text + (q ? ` ${num(q[0])} of ${num(q[1])}` : '')))); }), !list.length && h('p', null, 'All 8 done. Show-off.')), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Esc', 'Keep riding'])) };
 }
 export const replay = (name: string, pts: number) => (_a: App): Screen => ({ name: 'replay', el: h('div', { class: 'hud' }, h('div', { style: 'left:3rem;bottom:2.4rem' }, h('div', { style: 'font:400 3rem/1.1 var(--brush)', class: 'o' }, name), h('div', { class: 'o', style: 'font:400 1.5rem/1.3 var(--head)' }, `Best trick, ${num(pts)} points`)), h('div', { class: 'foot', style: 'left:auto' }, h('span', null, 'Any key skips'))) });
+/** Payslips that were already heard: coming back from the garage is quiet. */
+const heard = new WeakSet<object>();
 export function results(a: App): Screen {
   const p = a.payout!, st = a.tracker.f.stats, s = a.save, again = btn('Ride again', () => a.restart(), 'main'), o = a.v.nextBuy ? bestNextBuy(s) : null, unit = String(a.v.units);
   const fact = (l: string, v: string, best = false) => h('div', null, sub(l), h('b', null, v, best && [' ', h('span', { class: 'stamp' }, 'New best')])), tot = h('span', { class: 'bucks', style: 'font-size:2.6rem' }), T = p.total;
   const fit = p.unlocks.filter((u) => u.kind === 'outfit').at(-1), wearing = (id: string) => Object.values(a.look().outfit).some((w) => w?.id === id);
   a.stage.offset = 0.055; if (Number(a.v.text) <= 1.1) void a.stage.show({ kind: 'rider', look: fit ? a.dressed(fit.id) : a.look(), cheer: p.record.score || p.goals.length || p.unlocks.length ? 3 : 0 });
   let t0 = 0; const count = (t: number) => { t0 ||= t; const k = a.v.calm ? 1 : Math.min(1, (t - t0) / 650); tot.replaceChildren(icon('buck'), num(T * k)); if (k < 1 && tot.isConnected || !t0) requestAnimationFrame(count); }; tot.append(icon('buck'), '0'); requestAnimationFrame(count);
-  if (p.unlocks.length || p.goals.length) audio.ui('unlock');
-  const go = (id: string, t: string, f: () => void) => btn(t, f, '', { 'data-go': id }), wearNow = (id: string) => { const b: HTMLElement = btn('Wear it now', () => { a.wear(id); audio.ui('stamp'); void a.stage.show({ kind: 'rider', look: a.look(), cheer: 2.4 }); b.replaceWith(h('span', { class: 'stamp' }, 'On you')); a.nav.focus(again); }, '', { 'data-go': 'wear' }); return b; };
+  if (!heard.has(p)) { heard.add(p); const at = (ms: number, f: () => void) => setTimeout(() => { if (tot.isConnected) f(); }, ms), n = a.v.calm ? 0 : Math.min(5, p.lines.length); for (let i = 0; i < n; i++) at(60 + i * 120, () => audio.cue('tally')); at(n ? 660 : 60, () => audio.cue('payout')); if (p.record.score) setTimeout(() => tot.isConnected && audio.cue('stamp'), 750); if (p.unlocks.length) setTimeout(() => tot.isConnected && (p.unlocks.some((u) => u.kind === 'map') ? audio.cue('mapopen') : audio.ui('unlock')), 1000); }
+  const go = (id: string, t: string, f: () => void) => btn(t, f, '', { 'data-go': id }), wearNow = (id: string) => { const b: HTMLElement = btn('Wear it now', () => { a.wear(id); a.sound('equip'); void a.stage.show({ kind: 'rider', look: a.look(), cheer: 2.4 }); b.replaceWith(h('span', { class: 'stamp' }, 'On you')); a.nav.focus(again); }, '', { 'data-go': 'wear' }); return b; };
   return { name: 'results', first: again, key: (e) => { if (e.code === a.binds.restart && !e.repeat) { a.restart(); return true; } return false; }, back: () => a.toMenu(), closed: () => { void a.stage.show(null); }, el: h('div', { class: 'page results' }, h('header', null, h('h1', null, MAPS[a.game.opts.map].name)), purse(s.bucks), h('div', { class: 'body' },
     h('div', { class: 'sum tm-panel' }, h('div', { class: 'scroll', style: 'flex:1' }, h('h2', null, 'Score ', p.record.score && h('span', { class: 'stamp' }, 'New best')), h('div', { class: 'score' }, num(st.score)), [...p.unlocks].sort((x, y) => Number(y.kind === 'outfit') - Number(x.kind === 'outfit')).map((u) => h('div', { class: 'unlock tm-panel pink' }, u.kind === 'map' ? 'New map' : u.kind === 'driver' ? 'New driver' : u.kind === 'outfit' ? 'New outfit' : 'Secret found', h('b', null, u.name), u.kind === 'map' ? u.why : '', u.kind === 'outfit' && !wearing(u.id) && wearNow(u.id))), h('div', { class: 'facts' }, fact('Best combo', num(st.bestCombo), p.record.combo), fact('Longest air', `${st.longestAir.toFixed(1)} s`, p.record.air), fact('Best trick', st.bestTrick ? st.bestTrick : 'None yet'), fact('Coins', num(st.coins)), fact('Time on the water', `${Math.floor(st.time / 60)}:${String(Math.floor(st.time % 60)).padStart(2, '0')}`), fact('Top speed', speed(st.topSpeed, unit).join(' '))), p.items && h('p', { style: 'margin-top:.9rem' }, h('b', null, 'Collected: '), p.items)),
       h('div', { class: 'btns', style: 'margin-top:1rem' }, again, go('play', 'Change map or ride', () => a.go('play', play(false))), go('garage', 'Garage', () => a.go('garage', garage, true)), go('menu', 'Menu', () => a.toMenu()))),
     h('div', { class: 'gap' }), h('div', { class: 'pay tm-panel yellow' }, h('h2', null, 'Payslip'), h('div', { class: 'scroll', style: 'flex:1;margin-top:.5rem' }, p.lines.map((l) => h('div', { class: 'line ' + l.kind }, h('b', null, l.label), h('span', { class: 'note' }, l.note), h('b', null, l.amount < 0 ? `−${num(-l.amount)}` : num(l.amount))))), h('div', { class: 'total' }, h('h2', null, 'Total'), tot), o && h('p', { style: 'margin-top:.6rem' }, h('b', null, o.price <= s.bucks ? 'You can buy: ' : `${num(o.price - s.bucks)} short of: `), o.name.replace(/ (engine|ballast|tower|hull) (\d)/, (_m, k, n) => `, ${k} level ${n}`)))), foot(['Enter', 'Ride again'], ['← →', 'Move'], ['Esc', 'Menu'])) };
 }
-export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number) => void } {
+export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number, what: string) => void } {
   const tips = ['Cut far out before you cut back in. The rope does the rest.', 'Let go of the jump at the very top of the wake.', 'Arrow keys on the water keep a combo alive.', 'Change maps now and then. It pays better.', 'Finish turns late for a perfect landing.', 'A full Flow meter means a signature trick is ready.'];
-  const bar = h('i'), m = MAPS[map]; return { el: h('div', { class: 'load' }, h('div', { class: 'in' }, h('img', { src: poster(map), alt: '' }), h('h2', null, m.name), h('div', { class: 'big' }, tips[Math.floor(Math.random() * tips.length)]), h('div', { class: 'bar' }, bar))), set: (k) => { bar.style.transform = `scaleX(${k})`; } };
+  const bar = h('i'), what = h('p', { class: 'step' }), m = MAPS[map]; let top = 0; return { el: h('div', { class: 'load' }, h('div', { class: 'in' }, h('img', { src: poster(map), alt: '' }), h('h2', null, m.name), h('div', { class: 'big' }, tips[Math.floor(Math.random() * tips.length)]), h('div', { class: 'bar' }, bar), what)), set: (k, t) => { top = Math.max(top, k); bar.style.transform = `scaleX(${top})`; if (what.textContent !== t) what.textContent = t; } };
 }
 
 // ---------- goals and secrets
@@ -116,20 +121,7 @@ function secrets(a: App): Kid[] {
   return [FEATS.map((f) => card(SIL[f.id] ? f.id : f.kind, owns(s, f.kind, f.id), f.name, f.hint)), card('monster', s.seen.includes('leviathan'), 'The big one', 'Ripples. Then a shadow. Then more ripples.'), MAP_ORDER.flatMap((m) => MAPS[m].areas.map((x) => card('area', s.areas.includes(x), x, HINT[x] ?? ''))), EVENTS.map((e) => card('event', s.seen.includes(e.id), e.name, e.hint))];
 }
 
-// ---------- music, credits, character
-export function music(a: App): Screen {
-  const M = audio.music, m = a.save.music, NAMES: Record<string, string> = { house: 'House and electronic', surf: 'Surf rock', punk: 'Skate punk' }, el = h('div', { class: 'page settings scrim' }); let playing = '';
-  const push = () => { M.setEnabled(M.tracks.filter((t) => !m.off.includes(t.id)).map((t) => t.id)); a.persist(); };
-  const draw = (keep = '') => {
-    const by: Record<string, typeof M.tracks> = {}; for (const t of M.tracks) (by[t.genre] ??= []).push(t); const on = (id: string) => !m.off.includes(id), sw = (v: boolean) => h('span', { class: 'switch' + (v ? ' on' : '') });
-    const flip = (ids: string[], v: boolean) => { m.off = m.off.filter((x) => !ids.includes(x)); if (!v) m.off.push(...ids); push(); };
-    el.replaceChildren(h('header', null, h('h1', null, 'Music')), h('div', { class: 'body' }, h('div', { class: 'tm-panel vals' }, h('div', { class: 'btns', style: 'margin-bottom:.7rem' }, btn('Next song', () => M.next(), '', { 'data-k': 'next' }), btn(m.shuffle ? 'Shuffle is on' : 'Shuffle is off', () => { m.shuffle = !m.shuffle; M.setShuffle(m.shuffle); a.persist(); draw('shuffle'); }, '', { 'data-k': 'shuffle' })), h('div', { class: 'scroll', style: 'flex:1' },
-      Object.entries(by).map(([g, l]) => [h('button', { class: 'row', 'data-k': g, onclick: () => { flip(l.map((t) => t.id), !l.some((t) => on(t.id))); draw(g); } }, h('h2', { class: 'grow' }, NAMES[g] ?? cap(g)), sw(l.some((t) => on(t.id)))), l.map((t) => h('button', { class: 'row', 'data-k': t.id, 'data-adjust': 1, onadjust: null, onclick: () => { flip([t.id], !on(t.id)); draw(t.id); }, onfocus: () => { playing = t.id; } }, h('span', { class: 'grow' }, h('b', null, t.title), h('span', { style: 'margin-left:.6em' }, sub(t.artist))), sw(on(t.id))))]),
-      !M.tracks.length && h('p', { style: 'padding:1rem' }, 'No songs found. Put music files into public/music/house, surf or punk and build again.')))), foot(['Enter', 'On or off'], ['P', 'Listen'], ['Esc', 'Back'])); if (keep) (el.querySelector(`[data-k="${keep}"]`) as HTMLElement)?.focus();
-  };
-  draw(); if (!M.tracks.length) void M.load().then((t) => { if (t.length) { push(); draw('next'); } }); let live = '';
-  return { el, name: 'music', back: () => a.back(), closed: () => M.preview(null), key: (e) => { if (e.code === 'KeyP' && !e.repeat && playing) { live = live === playing ? '' : playing; M.preview(live || null); return true; } return false; } };
-}
+// ---------- credits
 export function credits(a: App): Screen {
   const rows = CREDITS.split('\n').filter((l) => l.startsWith('|') && !/^\|\s*(-|:?-|name|item|asset)/i.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, ''))), scroll = h('div', { class: 'scroll', tabindex: '0', style: 'flex:1' }, h('p', { class: 'big' }, 'Tow Masters is free. It has no ads, no accounts and nothing to buy with real money.'), h('p', { style: 'margin:.6rem 0 1rem' }, 'Built with three.js. Every boat, brand, place and person in it is invented.'), rows.map((r) => h('div', { class: 'line' }, h('b', null, r[0]), h('span', { class: 'note' }, r[1]), h('span', null, r[2]))));
   return { name: 'credits', first: scroll, back: () => a.back(), key: (e) => { const d = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0; if (d) scroll.scrollTop += d * 90; return !!d; }, el: page('settings scrim', 'Credits', null, h('div', { class: 'tm-panel vals' }, scroll), foot(['↑ ↓', 'Scroll'], ['Esc', 'Back'])) };
