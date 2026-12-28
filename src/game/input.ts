@@ -14,7 +14,7 @@ export class Keys {
   toggleGrabs = false;
   constructor(state: Input) {
     this.state = state;
-    addEventListener('keydown', (e: KeyboardEvent) => { if (!this.enabled || (e.target as HTMLElement)?.tagName === 'INPUT') return; const a = this.find(e.code); if (!a) return; e.preventDefault(); if (e.repeat) return; this.down.add(e.code); this.fresh.add(a); this.late.delete(a); this.set(a, true); this.onAction(a); });
+    addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Meta' || e.metaKey) this.clear(); /* while Cmd is down a Mac does not report when other keys come up */ if (e.metaKey || e.ctrlKey) return; /* those belong to the browser */ if (!this.enabled || (e.target as HTMLElement)?.tagName === 'INPUT') return; const a = this.find(e.code); if (!a) return; e.preventDefault(); if (e.repeat) return; this.down.add(e.code); this.fresh.add(a); this.late.delete(a); this.set(a, true); this.onAction(a); });
     addEventListener('keyup', (e: KeyboardEvent) => { this.down.delete(e.code); const a = this.find(e.code); if (!a) return; if (this.fresh.has(a)) this.late.add(a); else this.set(a, false); });
     addEventListener('blur', () => this.clear());
   }
