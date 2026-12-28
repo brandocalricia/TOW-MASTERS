@@ -130,5 +130,7 @@ export class Post {
   fresh() { this.snap = 12; this.taa?.forget(); }
   /** Size of the inner picture as a share of the screen, with everything that hangs on it. Only textures change, no shader. */
   /** How much is sharpened. */ readonly crisp: N = uniform(0.175);
-  setScale(s: number) { if (!this.passNode) return; this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * 0.5; this.rays?.setScale(s); }
+  setScale(s: number) { if (!this.passNode) return; this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * (this.coarse > 0 ? 0.35 : 0.5); this.rays?.setScale(this.coarse > 1 ? s * 0.8 : s); }
+  /** On a hot computer: 1 = coarser contact shading, 2 = coarser fog and sun rays too. Counts from the next setScale on. */
+  coarse = 0;
 }

@@ -277,7 +277,7 @@ export class Water implements RenderModule {
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); MOTION.old.value.copy(this.hasLast ? MOTION.now.value : this.vp); MOTION.now.value.copy(this.vp);
     MOTION.cam.value.copy(c); if (this.hasLast) MOTION.cam.value.sub(this.lastCam); else MOTION.cam.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
     setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz);
-    U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); if (this.bare) this.runUp(v, ctx); this.foam.update(v, ctx); this.spray.update(v, ctx);
+    U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); if (this.bare) this.runUp(v, ctx); this.foam.slow = shared.HEAT.rest; this.foam.update(v, ctx); this.spray.update(v, ctx);
   }
   /** Leaves out the part of the grid behind the camera when no corner of the picture looks there, and sets the dark floor. */
   private sight(ctx: Ctx, l: number) {

@@ -75,11 +75,11 @@ export class Governor {
 /**
  * Automatic, inside a ride: a hot computer gets slower minute by minute, so the inner picture shrinks in small steps and grows back when there is air again.
  * No step needs a new shader. Shares of the level's own sharpness: down to 0.9 nobody could tell them apart in moving picture pairs. From REST on, the mirror,
- * the sky maps and the far shadows are drawn less often. From SOFT on the picture is a little softer, which still beats stutter; it is the last resort.
+ * the sky maps, the far shadows and the foam map are drawn less often. From SOFT on the picture is a little softer, which still beats stutter; it is the last resort.
  */
-export const SIZES = [1, 0.95, 0.9, 0.9, 0.85, 0.8] as const, REST = 3, SOFT = 4;
+export const SIZES = [1, 0.95, 0.9, 0.9, 0.85, 0.8, 0.75] as const, REST = 3, SOFT = 4;
 export class Breather {
-  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0;
+  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0; private some = 0;
   /** The soft picture was needed for a good while: the next ride should start on a lighter level instead. */
   get worn() { return this.soft > 20; }
   /** A lighter level is in: the soft steps are given back. Returns the share. */
@@ -87,8 +87,8 @@ export class Breather {
   /** dt: time since the last picture in ms. Returns the new share when it changes. */
   frame(dt: number): number | null {
     if (dt > 250) return null; this.n++; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
-    const share = this.late / this.n; this.n = this.late = 0;
-    if (share > 0.08) { this.calm = 0; if (this.at >= SIZES.length - 1) return null; if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); /* growing was too early */ this.grew = false; this.since = 0; return SIZES[++this.at]; }
+    const share = this.late / this.n; this.n = this.late = 0; this.some = share > 0.02 ? this.some + 1 : 0;
+    if (share > 0.08 || this.some >= 3) { /* many late ones, or a few all the time: six in a hundred already cost the 60 */ this.calm = this.some = 0; if (this.at >= SIZES.length - 1) return null; if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); /* growing was too early */ this.grew = false; this.since = 0; return SIZES[++this.at]; }
     this.calm = share < 0.02 ? this.calm + 2 : 0; if (this.at === 0 || this.calm < this.patience) return null;
     this.calm = this.since = 0; this.grew = true; return SIZES[--this.at];
   }
@@ -109,6 +109,8 @@ export class Backlog {
     if (dt > 250) return; this.sum += dt; if (this.short && (this.left -= dt) <= 0) { this.short = false; this.most = OPEN; this.sum = this.n = 0; this.slow = 0; return; } this.n++; if (this.short) { if (this.most > SHORT && this.n % 12 === 0) this.most--; return; } if (this.n < 90) return;
     const mean = this.sum / this.n; this.sum = this.n = 0;
     if (mean < 18.5) { this.slow = 0; this.rest = 30000; return; } if (++this.slow < 3) return;
-    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(240000, this.rest * 2);
+    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(60000, this.rest * 2);
   }
+  /** The picture is still getting lighter: that comes first, and it needs the long line to show whether it is enough. */
+  open() { this.short = false; this.most = OPEN; this.sum = this.n = this.slow = 0; this.rest = 30000; }
 }

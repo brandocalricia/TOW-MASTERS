@@ -38,7 +38,7 @@ export interface Drift { o1: N; o2: N; w1: N; w2: N; j1: N; j2: N; gain: N; turb
 
 export class FlowMap {
   private rt: THREE.RenderTarget[]; private quad: THREE.QuadMesh; private mat: THREE.NodeMaterial; private flip = 0; private prev: N; readonly vel: N; readonly off: N;
-  private origin = uniform(new THREE.Vector2()) as N; private world = uniform(new THREE.Vector2()) as N; private shift = uniform(new THREE.Vector2()) as N; private dt = uniform(0) as N; private keep = uniform(0) as N;
+  readonly origin = uniform(new THREE.Vector2()) as N; private world = uniform(new THREE.Vector2()) as N; private shift = uniform(new THREE.Vector2()) as N; private dt = uniform(0) as N; private keep = uniform(0) as N;
   /** x, z from the window centre, radius, strength */ readonly rocks = uniformArray(Array.from({ length: ROCKS }, () => new THREE.Vector4()), 'vec4') as N;
   private pushes: N; private size: number;
 
