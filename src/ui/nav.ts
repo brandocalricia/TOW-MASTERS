@@ -4,7 +4,7 @@ export interface Screen { el: HTMLElement; back?: () => void; /** gets keys firs
 const typingIn = (e: Element | null) => !!e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && (e as HTMLInputElement).type !== 'range';
 const FOCUS = 'button:not([disabled]),input:not([disabled]),select,canvas[tabindex],textarea,[tabindex="0"]';
 export class Nav {
-  screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: () => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
+  screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: (tab: boolean) => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
   /** Return true to stop a key from reaching the menu (used while remapping keys). */
   trap: ((e: KeyboardEvent) => boolean) | null = null;
   /** Every key press, before anything can swallow it. Sound may only start from one. */
@@ -14,7 +14,7 @@ export class Nav {
   constructor() {
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
-    window.addEventListener('click', (e) => { if (this.screen && (e.target as HTMLElement).closest?.('button')) this.onOk(); }, true);
+    window.addEventListener('click', (e) => { const b = this.screen && ((e.target as HTMLElement).closest?.('button') as HTMLElement | null); if (b) this.onOk(b.getAttribute('role') === 'tab' || !!b.dataset.sec); }, true);
   }
   list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
   open(s: Screen) { this.screen = s; const f = s.first ?? this.list()[0]; f?.focus({ preventScroll: true }); if (f) f.scrollIntoView({ block: 'nearest' }); }
