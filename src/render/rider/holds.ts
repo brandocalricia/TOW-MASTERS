@@ -10,7 +10,7 @@ export interface Press extends Lean { grip?: Grip }
 /** A signature trick with the ride under the rider: hips go to a point, feet to two points or free, the ride may turn on its own. */
 export interface Solo { hip: P3; feet?: readonly [P3, P3]; byaw?: number; btip?: number; pp?: number; sb?: number; /** the ride sinks this far below */ drop?: number; spin?: 'yaw' | 'roll' | 'pitch'; turns?: number; /** shorter steps, where walls stand close */ stride?: number }
 export interface Hold {
-  feet: readonly [P3, P3]; /** hip joints when sitting or kneeling; standing rides use the height of the pose */ hip?: P3; /** knees: outward pull */ k: number; /** lowest crouch in the air (standing) */ low?: number; /** the feet slide along when the hips do */ scoot?: boolean; /** height of the rope handle over the hips (m), where a rim or a cushion is in the way */ bar?: number; /** middle of the ride, for turning */ mid: P3;
+  feet: readonly [P3, P3]; /** hip joints when sitting or kneeling; standing rides use the height of the pose */ hip?: P3; /** knees: outward pull */ k: number; /** lowest crouch in the air (standing) */ low?: number; /** the feet slide along when the hips do */ scoot?: boolean; /** height of the rope handle over the hips (m), where a rim or a cushion is in the way */ bar?: number; /** a wall round the rider that arms go over, never through: half width, half length, height of the clear air above it */ wall?: P3; /** middle of the ride, for turning */ mid: P3;
   /** a foot that leaves its place or comes back swings this way round the ride (right foot; the left one mirrored) */ way?: P3;
   /** the free hand holds on here through jumps and on rails */ air?: { L: Grip; R: Grip }; grab: { indy: Grip; melon: Grip; tail: Grip; nose: Grip }; press: { nosepress: Press; tailpress: Press; butterL: Press; butterR: Press }; solo: Partial<Record<string, Solo>>;
 }
@@ -41,7 +41,7 @@ export const HOLDS: Partial<Record<RideId, Hold>> = {
     solo: { starfish: { hip: [0, 1.5, -0.1], drop: 0.3, spin: 'yaw', turns: 1 }, lawnchair: { hip: [-0.02, 0.6, -0.14], byaw: 1.5708, btip: -1.0 }, superman: { hip: [0, 1.32, -0.15], drop: 0.2 }, coffin: { hip: [0.02, 0.84, -0.16], byaw: 1.5708, btip: -1.5 }, moonwalk: { hip: [0, 1.38, -0.2] }, airguitar: { hip: [0, 1.16, -0.12], feet: [[-0.26, 0.46, -0.24], [0.3, 0.46, -0.02]] }, boardflip: { hip: [0, 1.75, -0.05], drop: 0.35, spin: 'pitch', turns: 1 } },
   },
   bathtub: {
-    feet: pair(0.13, 0.29, -0.36), hip: [0, 0.43, 0.26], k: 0.16, bar: 0.4, way: [0, 0.3, 0], mid: [0, 0.4, 0],
+    feet: pair(0.13, 0.29, -0.36), hip: [0, 0.43, 0.26], k: 0.16, bar: 0.4, wall: [0.4, 0.74, 0.77], way: [0, 0.3, 0], mid: [0, 0.4, 0],
     air: { R: tubRim, L: mirror(tubRim) },
     grab: { indy: tubSide, melon: mirror(tubSide), tail: { side: 'R', at: [0.22, 0.74, 0.66], in: D, hip: [0, 0.08, 0.02], ss: 0.1, sb: -0.18, pp: -0.2, st: -0.75 }, nose: { side: 'L', at: [-0.17, 0.65, -0.7], in: D, hip: [0, 0.16, -0.3], sb: 0.6, pp: 0.38 } },
     press: { nosepress: { hip: [0, 0.03, -0.12], rp: -0.22, pp: -0.16, sb: 0.05 }, tailpress: { hip: [0, 0.06, -0.1], rp: 0.26, pp: -0.3, sb: 0.24, feet: [[-0.32, 0.65, -0.46], [0.32, 0.65, -0.46]] }, butterR: mirrorP(tubLean), butterL: tubLean },
@@ -50,7 +50,7 @@ export const HOLDS: Partial<Record<RideId, Hold>> = {
   shark: {
     feet: pair(0.45, 0.29, -0.1), hip: [0, 0.84, 0.06], k: 1.5, way: [0.3, 0.05, 0], mid: [0, 0.45, 0],
     air: { R: bars, L: mirror(bars) },
-    grab: { indy: seat, melon: mirror(seat), tail: { side: 'R', at: [0.03, 0.88, 0.62], in: [-1, 0, 0.2], hip: [-0.02, 0.02, 0.05], sb: -0.1, pp: -0.15, ss: 0.12, st: -0.85 }, nose: { ...mirror(bars), hip: [0, 0.04, -0.12], sb: 0.36, pp: 0.3 } },
+    grab: { indy: seat, melon: mirror(seat), tail: { side: 'R', at: [0.03, 0.88, 0.62], in: [-1, 0, 0.2], hip: [-0.02, 0.02, 0.05], sb: -0.1, pp: -0.15, ss: 0.12, st: -0.85 }, nose: { ...mirror(bars), hip: [0, 0.16, 0.05], sb: 0.34, pp: 0.3, rp: 0.14 } },
     press: { nosepress: { hip: [0, 0.03, -0.1], rp: -0.2, pp: -0.15, sb: 0.1 }, tailpress: { hip: [0, 0.01, 0.08], rp: 0.28, pp: 0.12, sb: 0.26 }, butterR: mirrorP(sharkLean), butterL: sharkLean },
     solo: { starfish: { hip: [0, 1.75, 0], drop: 0.3, spin: 'yaw', turns: 1 }, lawnchair: { hip: [0, 0.86, 0.02], btip: -0.72, feet: [[-0.16, 1.0, -0.42], [0.2, 1.0, -0.4]] }, superman: { hip: [0, 1.4, -0.05], drop: 0.2 }, coffin: { hip: [0, 1.22, 0.05], btip: -1.5 }, moonwalk: { hip: [0, 1.56, 0.08] }, airguitar: { hip: [0, 1.46, 0.05], feet: [[-0.1, 0.76, -0.2], [0.1, 0.76, 0.24]] }, boardflip: { hip: [0, 1.85, 0], drop: 0.45, spin: 'roll', turns: 2 } },
   },
