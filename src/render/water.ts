@@ -33,7 +33,7 @@ const nBig = texture(mixRT.textures[0]) as N, nSmall = texture(mixRT.textures[1]
 const U = {
   blend: uniform(0), offA: uniform(new THREE.Vector2()), offB: uniform(new THREE.Vector2()), offP: uniform(new THREE.Vector2()), camY: uniform(2), yaw: uniform(new THREE.Vector2(1, 0)),
   absorb: uniform(new THREE.Vector3(0.5, 0.2, 0.2)), scatter: uniform(new THREE.Vector3(0.01, 0.05, 0.05)), sss: uniform(new THREE.Vector3(0.1, 0.4, 0.3)), glow: uniform(new THREE.Vector3(0, 0.5, 1)), foamTint: uniform(new THREE.Vector3(1, 1, 1)),
-  murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1), chopLost: uniform(0),
+  murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1), chopLost: uniform(0), light: uniform(1),
   board: uniform(new THREE.Vector3()) as N,
   /** sun shadows: ground shift per metre of height, ship centre + heading (cos, sin), ship half width, half length, height; rider and board as lines */
   throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, riderAt: uniform(new THREE.Vector2()) as N, pix: uniform(0.001),
@@ -45,7 +45,7 @@ const ROT = [Math.cos(0.41), Math.sin(0.41)], rot = (p: N): N => vec2(p.x.mul(RO
 
 /** Dancing light lines from the surface at a world position. About 1 on average, up to 5 in the bright lines; multiply sunlight by it.
  *  The water already applies it to everything seen THROUGH the surface; use this for what sticks out: dock undersides, hulls, bridge arches. */
-export const caustics = (wpos: N): N => causticsAt(wpos, null);
+export const caustics = (wpos: N): N => Fn(() => { const p = vec3(wpos).toVar(), o = float(0).toVar(); If(U.light.greaterThan(0.5), () => { o.assign(causticsAt(p, null)); }); return o; })(); // 0 and no texture reads while "Light through water" is off
 const causticsAt = (wpos: N, lod: N | null): N => {
   const drop = wpos.y.negate(), at = wpos.xz.add((G.sunDir as N).xz.div((G.sunDir as N).y.max(0.25)).mul(drop)).toVar();
   const s = (uv: N, t: N) => mix(lod ? nC[0].sample(uv).level(lod.sub(t)) : nC[0].sample(uv), lod ? nC[1].sample(uv).level(lod.sub(t)) : nC[1].sample(uv), U.blend).r.mul(6);
@@ -77,7 +77,7 @@ function buildFloor(): THREE.Mesh {
   const o = new THREE.Mesh(g, m); o.name = 'deep'; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = -5; return o;
 }
 
-function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: boolean): THREE.MeshBasicNodeMaterial {
+function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: FoamMap, rapids: boolean): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.blending = THREE.NoBlending; m.forceSinglePass = true; /* two sides in one go: otherwise three draws the whole grid twice */ m.name = `water${level}`; (m as N).userData.worldStatic = true;
   // ---- vertex: x,z offset from the camera, y holds the local grid spacing
   const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld'), vSw = varyingProperty('vec4', 'wSwell'), vSx = varyingProperty('float', 'wSwellX');
@@ -151,7 +151,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const k = rz.div(waterZ).sub(1).max(0).toVar(), path = dist.mul(k).min(400).toVar(), depth = path.mul(V.y).toVar();
     const shade = cloudShadow(wpos.xz).mul(castShadow(X, U)).toVar(), sun = (G.sunColor as N).mul(shade).toVar(), L = G.sunDir as N;
     const seen = behindColor.sample(ruv).rgb.min(40).toVar();
-    if (level > 0) { const floorPos = wpos.sub(V.mul(path)); const cw = exp(depth.mul(-0.22)).mul(smoothstep(0.02, 0.35, depth)).mul(U.caustics).mul(L.y.max(0).mul(1.6).min(1)).mul(shade).mul(smoothstep(60, 25, dist)).mul(float(1).sub((G.night as N).mul(0.7))).toVar();
+    if (level > 0 && beams) { const floorPos = wpos.sub(V.mul(path)); const cw = exp(depth.mul(-0.22)).mul(smoothstep(0.02, 0.35, depth)).mul(U.caustics).mul(U.light).mul(L.y.max(0).mul(1.6).min(1)).mul(shade).mul(smoothstep(60, 25, dist)).mul(float(1).sub((G.night as N).mul(0.7))).toVar();
       If(cw.greaterThan(0.01), () => { seen.mulAssign(mix(float(1), causticsAt(floorPos, level2(dist)).mul(0.75).add(0.35), cw)); }); }
     const amb = (skyIrradiance as N)(vec3(0, 1, 0)).toVar(), light = amb.add(sun.mul(L.y.max(0).mul(0.32))).toVar();
     const airy = churn.mul(0.75).add(dens.mul(0.18)).toVar(), body = mix(U.scatter as N, (U.sss as N).mul(0.55).add(0.16), airy.mul(0.7)).mul(light).toVar(), trans = exp((U.absorb as N).mul(airy.mul(4).add(1)).mul(path.mul(0.8)).negate()).toVar();
@@ -218,7 +218,7 @@ const rainDots = (p: N, foot: N): N => {
 };
 
 export class Water implements RenderModule {
-  mesh!: THREE.Mesh; floor = buildFloor(); private corner = new THREE.Vector3(); foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0 };
+  mesh!: THREE.Mesh; floor = buildFloor(); private corner = new THREE.Vector3(); foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0, light: true }; /** pictures of the light patterns that have come in since they were switched on; the first may still be an old one */ private lit = 2;
   private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private tip = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
   private ready!: Promise<void>;
 
@@ -236,7 +236,7 @@ export class Water implements RenderModule {
       this.arrived = m.time; this.pending = false;
     };
     const send = (m: ToWorker) => this.worker.postMessage(m);
-    send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), shared: this.fallback ? null : this.slots as SharedArrayBuffer[] }); send({ t: 'step', time: 0, slot: 0 }); send({ t: 'step', time: 0.034, slot: 1 });
+    send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), shared: this.fallback ? null : this.slots as SharedArrayBuffer[] }); send({ t: 'step', time: 0, slot: 0, light: true }); send({ t: 'step', time: 0.034, slot: 1, light: true });
     await this.ready; this.fresh = true;
     this.make(ctx); this.spray = new Spray(ctx, this.foam, nP); ctx.scene.add(this.spray.mesh); await warm(ctx.renderer, () => { this.blend(ctx.renderer); this.foam.draw(ctx.renderer); }, { clean: 1 }); this.reset(ctx);
   }
@@ -246,7 +246,8 @@ export class Water implements RenderModule {
   }
   private make(ctx: Ctx) {
     const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
-    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr, this.foam, this.look.flow.rapids > 0);
+    if (this.step.light !== q.caustics) { this.step.light = q.caustics; this.lit = q.caustics && this.mesh ? 0 : 2; U.light.value = 0; } if (this.lit >= 2) U.light.value = q.caustics ? 1 : 0;
+    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr, q.caustics, this.foam, this.look.flow.rapids > 0);
     if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
     else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh, this.floor); }
   }
@@ -302,7 +303,7 @@ export class Water implements RenderModule {
     let k = this.tNew > this.tOld ? (t - 0.05 - this.tOld) / (this.tNew - this.tOld) : 1; if (this.fresh) { k = 1; this.fresh = false; }
     if (k >= 1) {
       k = 1;
-      if (this.arrived >= 0) { const o = this.latest ^ 1; T.a[o].needsUpdate = T.b[o].needsUpdate = T.c[o].needsUpdate = true; this.latest = o; this.tOld = Math.max(this.tNew, t - 0.09); this.tNew = this.arrived; this.arrived = -1; k = Math.min(1, Math.max(0, (t - 0.05 - this.tOld) / Math.max(0.001, this.tNew - this.tOld))); }
+      if (this.arrived >= 0) { const o = this.latest ^ 1; T.a[o].needsUpdate = T.b[o].needsUpdate = true; if (this.step.light) { T.c[o].needsUpdate = true; if (this.lit < 3 && ++this.lit === 3) U.light.value = 1; } this.latest = o; this.tOld = Math.max(this.tNew, t - 0.09); this.tNew = this.arrived; this.arrived = -1; k = Math.min(1, Math.max(0, (t - 0.05 - this.tOld) / Math.max(0.001, this.tNew - this.tOld))); }
       else if (!this.pending) { this.pending = true; const s = this.step; s.time = Math.max(t, this.tNew + 0.02); s.slot = this.latest ^ 1; if (this.back) { s.buf = this.back; this.back = undefined; this.worker.postMessage(s, [s.buf]); s.buf = undefined; } else this.worker.postMessage(s); }
     }
     U.blend.value = this.latest ? k : 1 - k;
