@@ -6,13 +6,14 @@ type N = any;
 
 /** Edges that are crisp where a thing touches the ground and get softer the farther away it is: first look what blocks the light and how far off it stands, then blur by that much.
  *  metres = size of one map pixel, deep = metres of the whole depth range, most = widest blur in map pixels. */
-const softening = (metres: number, deep: number, most: number): N => Fn(({ depthTexture, shadowCoord, shadow: sh }: N) => {
-  const size = sh.mapSize.x as number, at = shadowCoord.xy as N, z = shadowCoord.z as N, phi = fract(interleavedGradientNoise(screenCoordinate.xy).add(G.time.mul(37.7))).mul(6.2832).toVar(), T: N = texture(depthTexture), found = float(0).toVar(), gap = float(0).toVar();
-  for (let i = 0; i < 6; i++) { const q = at.add((vogelDiskSample as N)(i, 6, phi).mul(most / size)), d = T.load(ivec2(q.clamp(0, 0.9999).mul(size))).r.toVar(); If(d.lessThan(z), () => { found.addAssign(1); gap.addAssign(z.sub(d)); }); }
+// In the nearest map 2.5 cm of slack: the simple rider casts the shadow onto the full one, and their skins are not quite the same (DECISIONS.md 22).
+const softening = (metres: number, deep: number, most: number, look: number, taps: number): N => Fn(({ depthTexture, shadowCoord, shadow: sh }: N) => {
+  const size = sh.mapSize.x as number, at = shadowCoord.xy as N, z = (shadowCoord.z as N).sub((most > 8 ? 0.025 : 0) / deep).toVar(), phi = fract(interleavedGradientNoise(screenCoordinate.xy.add(G.time.mul(60).floor().mod(32).mul(5.588)))).mul(6.2832).toVar(), T: N = texture(depthTexture), found = float(0).toVar(), gap = float(0).toVar();
+  for (let i = 0; i < look; i++) { const q = at.add((vogelDiskSample as N)(i, look, phi).mul(most / size)), d = T.load(ivec2(q.clamp(0, 0.9999).mul(size))).r.toVar(); If(d.lessThan(z), () => { found.addAssign(1); gap.addAssign(z.sub(d)); }); }
   const out = float(1).toVar(); // nothing in the way: no more reads
   If(found.greaterThan(0), () => {
     const wide = gap.div(found).mul(deep).mul(0.045 / metres).clamp(1.3, most).div(size).toVar(), sum = float(0).toVar(); // light source as wide as 2.6 degrees: a little more than the real sun, as through thin haze
-    for (let i = 0; i < 9; i++) sum.addAssign(T.sample(at.add((vogelDiskSample as N)(i, 9, phi).mul(wide))).level(0).compare(z)); out.assign(sum.div(9));
+    for (let i = 0; i < taps; i++) sum.addAssign(T.sample(at.add((vogelDiskSample as N)(i, taps, phi).mul(wide))).level(0).compare(z)); out.assign(sum.div(taps));
   });
   return out;
 });
@@ -31,7 +32,7 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
     sizes.forEach((s, i) => {
       const l = new Caster(); l.castShadow = true; l.name = 'Shadow ring ' + i;
       const sh = light.shadow.clone(); sh.mapSize.set(px, px); const cam = sh.camera; cam.left = cam.bottom = -s.r; cam.right = cam.top = s.r; cam.near = 0; cam.far = s.back + s.r * 1.5; cam.updateProjectionMatrix(); cam.layers.enable(3); // the simple rider and driver cast the shadows, see rider/far.ts
-      const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; if (raw && level === 2 && i < 2) (sh as N).filterNode = softening(texel, cam.far, i === 0 ? 14 : 6); sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
+      const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; if (raw && level === 2 && i < 2) (sh as N).filterNode = softening(texel, cam.far, i === 0 ? 11 : 6, i === 0 ? 9 : 6, i === 0 ? 18 : 9); sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
       l.shadow = sh as any; scene.add(l, l.target);
       this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });
     });

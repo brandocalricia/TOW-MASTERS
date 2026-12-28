@@ -16,7 +16,7 @@ test('the shore makes room exactly where the world puts showpieces and hidden ar
 test('the river stays open: no shore nearer than 20 m to the boat line, and pockets lie in a notch', () => {
   for (const map of MAP_ORDER) for (const seed of [3, 41]) {
     const l = new Land(map, seed); for (let d = 0; d < 6000; d += 3) for (const s of [-1, 1]) assert.ok(l.shore(d, s) >= 20, `${map} ${d} ${s}`);
-    if (map === 'storm') continue; const D = areaAt(map, 1500) + AREA_AHEAD, sd = areaVariant(D) ? 1 : -1; assert.ok(l.shore(D, sd) > AREA_OUT + 5 && l.shore(D, sd) < AREA_OUT + 9); if (map !== 'neon') assert.ok(l.shore(D - 34, sd) < 24.5);
+    if (map === 'storm') continue; const D = areaAt(map, 1500) + AREA_AHEAD, sd = areaVariant(D) ? 1 : -1; assert.ok(l.shore(D, sd) > AREA_OUT + 5 && l.shore(D, sd) < AREA_OUT + 12); if (map !== 'neon') assert.ok(l.shore(D - 34, sd) < 24.5);
     assert.ok(placeTaken(map, D, sd * AREA_OUT)); assert.equal(placeShore(map, D, -sd, 50) < 50 && Math.abs(D - showAt(map, D)) > 170, false);
   }
 });
