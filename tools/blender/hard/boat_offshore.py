@@ -8,9 +8,9 @@ d, C = topside(m, h, S, [(.72, -1.5), (.86, -1.38), (.93, -.9), (.94, -.2), (.92
 # flame-lick graphics: white and silver spears down the side, spear on the deck
 for sd in ('x', '-x'):
     F = sd == '-x'
-    m.add('base', decal(ext([(-3.0, -.2), (-1.4, -.2), (1.2, -.12), (3.8, .1), (1.0, -.0), (-.4, -.0), (-1.6, -.06), (-3.0, -.06)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', W), decal(ext([(-3.0, -.03), (-1.6, -.03), (-.4, .03), (1.4, .03), (-.2, .07), (-1.7, .03), (-3.0, .03)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.15).paint('gel', K))
+    m.add('base', decal(ext([(-3.0, -.2), (-1.4, -.2), (1.2, -.12), (3.8, .1), (1.0, -.0), (-.4, -.0), (-1.6, -.06), (-3.0, -.06)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.3).paint('gel', W), decal(ext([(-3.0, -.03), (-1.6, -.03), (-.4, .03), (1.4, .03), (-.2, .07), (-1.7, .03), (-3.0, .03)], .002, 0), h, (3, .1, .45), sd, .005, flip=F, step=.3).paint('gel', K))
     m.add('base', decal(text('MARLOWE', .24, shear=.32, space=1.12), h, (3, 1.7, .63), sd, .006, flip=F, step=.08).paint('gel', W), decal(text('38', .42, shear=.32), h, (3, -2.55, .53), sd, .007, flip=F, step=.1).paint('gel', W), decal(text('OFFSHORE', .1, shear=.32, space=1.5), h, (3, -1.45, .32), sd, .007, flip=F, step=.05).paint('gel', K))
-bd = d; m.add('base', decal(ext([(-.32, -2.2), (0, -2.45), (.32, -2.2), (.09, .9), (0, 2.25), (-.09, .9)], .002, 0), bd, (0, 3.75, 4), 'z', .005, step=.15).paint('tint', '#ffffff'), decal(ext([(-.13, -2.1), (0, -2.2), (.13, -2.1), (.03, .7), (0, 1.5), (-.03, .7)], .002, 0), bd, (0, 3.75, 4), 'z', .008, step=.15).paint('gel', K))
+bd = d; m.add('base', decal(ext([(-.32, -2.2), (0, -2.45), (.32, -2.2), (.09, .9), (0, 2.25), (-.09, .9)], .002, 0), bd, (0, 3.75, 4), 'z', .005, step=.3).paint('tint', '#ffffff'), decal(ext([(-.13, -2.1), (0, -2.2), (.13, -2.1), (.03, .7), (0, 1.5), (-.03, .7)], .002, 0), bd, (0, 3.75, 4), 'z', .008, step=.3).paint('gel', K))
 b2 = BVHTree.FromBMesh(bd.bm)
 def on(x, y): return b2.ray_cast(V((x, y, 4)), V((0, 0, -1)))[0]
 for y in (2.2, 3.2): p = on(0, y); m.add('base', box(.46, .46, .03, .012, 3, 'gel', W if y > 3 else K, p + V((0, 0, .012))), box(.4, .4, .012, .005, 2, 'glass', '#1a1f24', p + V((0, 0, .03))), [box(.05, .03, .02, .005, 1, 'steel', SV, p + V((sx * .17, -.23, .025))) for sx in (-1, 1)])
@@ -19,7 +19,7 @@ for sx in (-1, 1): b = [(.12, 1.5), (.45, 1.45), (.78, 1.18), (.97, .6), (1.02, 
 # cockpit: full-width dash, twin clusters, four bolster seats
 m.add('base', ext(fillet([(.5, .3), (.42, .78), (.72, 1.0), (1.24, .98), (1.2, .3)], .06, 5, True), 1.6, .03, 3, 'yz', 'vinyl', '#23262b'), dash(.66, .53, .42, .885, '#1a1d21', n=6, sw=8, tilt=50), dash(.5, .53, -.42, .885, '#1a1d21', screenW=.36, sw=5, tilt=50), [p for x in (.76, .82) for p in throttle((x, .22, .62))]); m.add('wheel', wheel(.17, K, SV, 3, hubmat='steel').rot(x=64).move(.42, .24, .84), pivot=(.42, .24, .84), tilt=64); m.empty('driverSeat', (.42, -.36, .58), 0, 0, {'wheelR': .17})
 for x in (-.42, .42):
-    m.add('base', [p.move(x, -.36, 0) for p in bucket('#d9dcdc', '#23262b', '#d4202a', .54, 5, .66, z=.12, seat=.46)], [cushion(.13, .3, .2, .05, .02, col='#d9dcdc', at=(x + sx * .31, -.5, .95)) for sx in (-1, 1)])
+    m.add('base', [p.move(x, -.36, 0) for p in bucket('#d9dcdc', '#23262b', '#d4202a', .54, 4, .66, z=.12, seat=.46)], [cushion(.13, .3, .2, .05, .02, col='#d9dcdc', at=(x + sx * .31, -.5, .95)) for sx in (-1, 1)])
     m.add('base', box(.2, .02, .06, .008, 2, 'plast', '#d4202a', (x, -.725, 1.12)))
 m.add('base', cushion(1.5, .4, .16, .05, .02, 8, 'x', col='#23262b', pipe_col='#d4202a', at=(0, -1.13, .5)), box(1.5, .4, .3, .02, 2, 'gel', '#3a4047', (0, -1.13, .27)), cushion(1.5, .12, .46, .05, .02, 8, 'x', col='#23262b', pipe_col='#d4202a').rot(x=-9).move(0, -1.36, .8))
 # engine hatch with twin blowers standing through it

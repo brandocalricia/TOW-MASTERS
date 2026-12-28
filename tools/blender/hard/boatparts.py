@@ -42,7 +42,7 @@ def screen(path, h, rake, shrink=.93, glass='#54636b', frame=('chrome', SS), n=2
     q = [grid_rows([b, [x.lerp(y, .5) for x, y in zip(b, t)], t], mat='glass', col=glass, to='out', ang=80), tube(t, r, 7, mat=frame[0], col=frame[1]), tube(b, r * 1.25, 7, mat='rubber', col=BLK)]
     for i in (0, n - 1, *posts): q.append(tube([b[i], t[i]], r * .9, 7, mat=frame[0], col=frame[1]))
     return q
-def bucket(col, col2, pc, w=.5, pleats=5, h=.55, base=True, z=.12, seat=.36):
+def bucket(col, col2, pc, w=.5, pleats=4, h=.55, base=True, z=.12, seat=.36):
     """Helm chair facing forward. Origin on the floor; cushion top at z + seat."""
     q = [cushion(w, .5, .13, .045, .02, pleats, 'x', col=col2, pipe_col=pc, at=(0, 0, seat - .07)), cushion(w, .13, h, .05, .02, pleats, 'x', col=col2, pipe_col=pc).rot(x=-9).move(0, -.25, seat + h / 2 - .04)]
     q += [cushion(.09, .46, .19, .04, .012, col=col, at=(sx * (w / 2 + .01), -.03, seat + .0)) for sx in (-1, 1)] + [cushion(.09, .15, h * .82, .04, .01, col=col).rot(x=-9).move(sx * (w / 2 + .01), -.22, seat + h / 2 - .06) for sx in (-1, 1)]
