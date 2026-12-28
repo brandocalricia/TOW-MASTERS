@@ -4,32 +4,32 @@ Written by `npm run economy` (tools/bots/economy.ts). It plays 9 whole careers f
 
 | Player | Hours to own everything | Runs | First purchase after run | New thing every, first 2 h | Later | Counting every shop item, first 2 h | Later | Goals |
 |---|---|---|---|---|---|---|---|---|
-| weak | 42 | 789 | 2 | 18.5 min | 62.7 min | 3.6 min | 10.4 min | 54 of 56 |
-| average | 30 | 478 | 1 | 10.1 min | 44.0 min | 2.8 min | 7.3 min | 56 of 56 |
-| strong | 23 | 322 | 2 | 8.2 min | 37.9 min | 2.4 min | 5.8 min | 56 of 56 |
+| weak | 42 | 814 | 2 | 18.5 min | 62.0 min | 3.6 min | 10.3 min | 54 of 56 |
+| average | 29 | 478 | 1 | 10.1 min | 43.9 min | 2.8 min | 7.2 min | 56 of 56 |
+| strong | 23 | 300 | 2 | 8.2 min | 38.2 min | 2.4 min | 5.8 min | 56 of 56 |
 
 ## Targets
 
-- Met: About 30 hours for an average player (29.6 h)
+- Met: About 30 hours for an average player (29.2 h)
 - Met: First purchase within 2 runs (run 1)
 - Met: A new thing every 10 to 15 min in the first 2 hours (every 10.1 min)
-- Met: A new thing every 30 to 45 min later (every 44.0 min)
-- Met: Income per hour rises at every stage (28.3k, 50.2k, 53.5k, 64.6k, 64.9k, 66.0k, 67.2k, 78.3k, 83.8k, 99.9k)
-- Met: Every map pays clearly more than the one before (pine 133, coral 149, redrock 174, neon 210, glacier 268, sunken 314, storm 381 per minute, before the sponsor)
+- Met: A new thing every 30 to 45 min later (every 43.9 min)
+- **Missed**: Income per hour rises at every stage (28.0k, 48.7k, 55.9k, 63.9k, 63.7k, 66.2k, 70.0k, 81.7k, 86.6k, 97.8k)
+- Met: Every map pays clearly more than the one before (pine 133, coral 149, redrock 176, neon 211, glacier 265, sunken 314, storm 385 per minute, before the sponsor)
 - Met: No old map can be farmed better than switching between the newest two (also with the bonus for a change of scenery)
-- Met: Repeating the best map is worse than switching between the best two (267 against 391 per minute)
+- Met: Repeating the best map is worse than switching between the best two (269 against 393 per minute)
 
 ## What counts as a new thing
 
 The same rule early and late: a map, a ride, a boat, a driver, a full costume, or an outfit won as a prize or found. Bought single clothes, ropes, spray colours, board graphics and boat upgrades are extras and do not count. Every wait is included: the numbers are the time divided by the number of new things.
 
-The sum: 50 new things in 29.6 hours, 11 of them in the first 2 hours. That leaves 39 for 1658 minutes, about one every 43.
+The sum: 49 new things in 29.2 hours, 11 of them in the first 2 hours. That leaves 38 for 1629 minutes, about one every 43.
 
 What this rule hides:
 
 - Six prizes are one piece of clothing (shorts, hats, shades, a wetsuit). Without them the average player waits 10.2 min early and 51.7 min later, which misses the target of 30 to 45.
-- Counting every shop item, it is 2.8 min early and 7.3 min later, which is **not** 10 to 15 and 30 to 45. It cannot be: 271 items in 30 hours is one every 7 min, and 45 min each would take 203 hours.
-- These are averages. The longest single wait in a typical average career is 201 min.
+- Counting every shop item, it is 2.8 min early and 7.2 min later, which is **not** 10 to 15 and 30 to 45. It cannot be: 270 items in 30 hours is one every 7 min, and 45 min each would take 203 hours.
+- These are averages. The longest single wait in a typical average career is 203 min.
 - The targets are checked for the average player only; the weak and strong rows above fall outside some of them.
 
 ## How a run pays
@@ -46,18 +46,18 @@ Then everything on the payslip except goals and rare sights is multiplied twice.
 
 | Hours played | Tow Bucks per hour | Stars |
 |---|---|---|
-| 0.0 to 2.9 | 28300 | 48 |
-| 2.9 to 5.9 | 50200 | 116 |
-| 5.9 to 8.8 | 53500 | 154 |
-| 8.8 to 11.7 | 64600 | 174 |
-| 11.7 to 14.6 | 64900 | 183 |
-| 14.6 to 17.6 | 66000 | 188 |
-| 17.6 to 20.5 | 67200 | 191 |
-| 20.5 to 23.4 | 78300 | 205 |
-| 23.4 to 26.4 | 83800 | 210 |
-| 26.4 to 29.3 | 99900 | 228 |
+| 0.0 to 2.9 | 28000 | 48 |
+| 2.9 to 5.8 | 48700 | 115 |
+| 5.8 to 8.7 | 55900 | 153 |
+| 8.7 to 11.6 | 63900 | 174 |
+| 11.6 to 14.5 | 63700 | 182 |
+| 14.5 to 17.4 | 66200 | 188 |
+| 17.4 to 20.3 | 70000 | 193 |
+| 20.3 to 23.2 | 81700 | 205 |
+| 23.2 to 26.1 | 86600 | 212 |
+| 26.1 to 29.1 | 97800 | 229 |
 
-Prices follow it. A look worth 600 in the shop lists costs 180, one worth 1,000 500, 3,000 4750, and the dearest costume 51500. Early things become small change, and the last rides and boats take 93 minutes of late income at most.
+Prices follow it. A look worth 600 in the shop lists costs 180, one worth 1,000 500, 3,000 4750, and the dearest costume 51500. Early things become small change, and the last rides and boats take 95 minutes of late income at most.
 
 ## One average career
 
@@ -226,112 +226,111 @@ Prices follow it. A look worth 600 in the shop lists costs 180, one worth 1,000 
 - 7.8 h  cosmetic Denim Jacket (920)
 - 8.5 h  ride Borrowed Saucer
 - 8.5 h  boat Ridgeline W24 (40000)
-- 8.6 h  cosmetic Ember (970)
-- 8.6 h  cosmetic Propeller Cap (920)
+- 8.5 h  cosmetic Ember (970)
+- 8.5 h  cosmetic Propeller Cap (920)
 - 8.6 h  cosmetic Sunday Racer (990)
-- 8.6 h  cosmetic Cowboy Boots (990)
+- 8.7 h  cosmetic Shark Tail Pants (990)
 - 8.7 h  cosmetic Aunt Sheila (1050)
-- 8.8 h  cosmetic Top Hat (1050)
-- 8.9 h  cosmetic Retro Ski Suit (1100)
+- 8.8 h  cosmetic Cowboy Boots (990)
+- 8.9 h  cosmetic Top Hat (1050)
 - 8.9 h  cosmetic Patent Pending (1150)
-- 9.0 h  cosmetic Sundown (970)
 - 9.0 h  cosmetic Where Did I Park (1150)
-- 9.2 h  cosmetic Medallion (1150)
-- 9.2 h  cosmetic Shark Hood (1150)
+- 9.0 h  cosmetic Retro Ski Suit (1100)
+- 9.0 h  cosmetic Sundown (970)
+- 9.1 h  cosmetic Sombrero (1150)
 - 9.2 h  cosmetic Moon Suit Trousers (1150)
-- 9.3 h  cosmetic Dinosaur Feet (1150)
-- 9.3 h  cosmetic Sombrero (1150)
-- 9.4 h  cosmetic Champion Cape (1150)
-- 9.4 h  cosmetic Shark Tail Pants (990)
+- 9.2 h  cosmetic Dinosaur Feet (1150)
+- 9.3 h  cosmetic Champion Cape (1150)
+- 9.3 h  cosmetic Shark Hood (1150)
+- 9.4 h  cosmetic Penguin Pants (1150)
+- 9.4 h  cosmetic Medallion (1150)
+- 9.5 h  cosmetic Hero Cape (1300)
+- 9.6 h  cosmetic Campfire (1200)
 - 9.6 h  cosmetic Mohawk Helmet (1200)
-- 9.7 h  cosmetic Penguin Pants (1150)
-- 9.8 h  cosmetic Campfire (1200)
-- 9.8 h  cosmetic Hero Cape (1300)
-- 9.9 h  cosmetic Arcade 84 (1350)
-- 9.9 h  cosmetic Varsity Jacket (1400)
-- 9.9 h  cosmetic Lobster Tail (1300)
-- 10.0 h  cosmetic Reef Camo Suit (1400)
-- 10.0 h  cosmetic Cotton Candy (1500)
-- 10.1 h  cosmetic Mixtape (1500)
-- 10.2 h  cosmetic Koi Pond (1350)
-- 10.2 h  cosmetic Braided Viking (1500)
-- 10.3 h  sponsor Rubber Duck Airlines
+- 9.9 h  sponsor Rubber Duck Airlines
+- 10.0 h  cosmetic Koi Pond (1350)
+- 10.1 h  cosmetic Lobster Tail (1300)
+- 10.1 h  look Northern Lights
+- 10.2 h  cosmetic Reef Camo Suit (1400)
+- 10.2 h  cosmetic Arcade 84 (1350)
+- 10.2 h  cosmetic Cotton Candy (1500)
+- 10.2 h  cosmetic Varsity Jacket (1400)
 - 10.3 h  cosmetic Lobster Hood (1500)
-- 10.5 h  cosmetic Extra Cheese (1700)
-- 10.6 h  ride Royal Bathtub
-- 10.6 h  look Northern Lights
-- 10.7 h  cosmetic Moon Suit Top (1850)
-- 10.7 h  cosmetic Conveyor Belt (1600)
-- 10.7 h  cosmetic Dry Suit (1600)
-- 10.7 h  cosmetic Penguin Hood (1850)
-- 10.7 h  cosmetic High Score (2200)
-- 10.8 h  cosmetic Lobster Claws (2050)
-- 11.0 h  cosmetic Life Support Pack (1850)
-- 11.5 h  ride Jet Foil (44000)
-- 11.6 h  cosmetic Tuxedo Jacket (2300)
-- 11.7 h  cosmetic Penguin Top (2300)
-- 11.7 h  cosmetic Do Not Drink (2300)
-- 11.7 h  cosmetic Issue One (2400)
-- 11.9 h  cosmetic Glow Stick (2500)
-- 11.9 h  cosmetic Back Alley (2700)
-- 11.9 h  cosmetic Neon Summer (2750)
-- 11.9 h  cosmetic Halo (2500)
-- 12.0 h  cosmetic Stacked Chains (2750)
-- 12.1 h  cosmetic Night Swim (3000)
-- 12.1 h  cosmetic Prism (2900)
-- 12.1 h  cosmetic Laser Visor (3000)
-- 12.3 h  cosmetic Moon Helmet (3000)
-- 12.3 h  cosmetic Old Print Wave (3200)
-- 12.3 h  cosmetic Grandpa Varnish (3250)
-- 12.4 h  cosmetic House Cat (2300)
-- 12.4 h  cosmetic Volcano Day (3550)
-- 12.5 h  cosmetic Show-Off Gold (3450)
-- 12.5 h  cosmetic Cathedral (3450)
-- 12.8 h  cosmetic Runway Lights (3800)
-- 12.8 h  cosmetic Hot Rod (3800)
-- 13.4 h  ride Living-Room Couch (58000)
-- 13.5 h  cosmetic Pool Floor (4350)
-- 13.6 h  cosmetic Dinosaur Belly (4750)
-- 13.6 h  cosmetic Liquid Assets (4100)
-- 13.7 h  cosmetic Turtle Shell (3550)
-- 13.7 h  cosmetic Party Lights (4850)
-- 13.8 h  cosmetic Banana Peel (4750)
-- 14.0 h  cosmetic Holo Foil (5100)
-- 14.1 h  cosmetic Fairy Wings (5400)
-- 15.0 h  ride Hoverboard (78000)
-- 15.1 h  cosmetic Full Rainbow (5400)
+- 10.5 h  cosmetic Mixtape (1500)
+- 10.5 h  cosmetic Dry Suit (1600)
+- 10.7 h  cosmetic Braided Viking (1500)
+- 11.1 h  ride Jet Foil (44000)
+- 11.2 h  cosmetic Conveyor Belt (1600)
+- 11.2 h  cosmetic Extra Cheese (1700)
+- 11.9 h  ride Living-Room Couch (58000)
+- 12.0 h  cosmetic Penguin Hood (1850)
+- 12.1 h  cosmetic Lobster Claws (2050)
+- 12.2 h  cosmetic Moon Suit Top (1850)
+- 12.3 h  cosmetic Do Not Drink (2300)
+- 12.3 h  cosmetic High Score (2200)
+- 12.3 h  cosmetic Tuxedo Jacket (2300)
+- 12.3 h  cosmetic Penguin Top (2300)
+- 12.3 h  cosmetic Issue One (2400)
+- 12.3 h  cosmetic Glow Stick (2500)
+- 12.4 h  cosmetic Halo (2500)
+- 12.6 h  cosmetic Back Alley (2700)
+- 12.6 h  cosmetic House Cat (2300)
+- 12.6 h  cosmetic Neon Summer (2750)
+- 12.8 h  cosmetic Prism (2900)
+- 12.8 h  cosmetic Stacked Chains (2750)
+- 12.8 h  cosmetic Night Swim (3000)
+- 12.8 h  cosmetic Laser Visor (3000)
+- 12.9 h  cosmetic Life Support Pack (1850)
+- 12.9 h  cosmetic Grandpa Varnish (3250)
+- 13.0 h  cosmetic Moon Helmet (3000)
+- 13.0 h  cosmetic Old Print Wave (3200)
+- 13.3 h  cosmetic Cathedral (3450)
+- 13.3 h  cosmetic Volcano Day (3550)
+- 13.5 h  cosmetic Turtle Shell (3550)
+- 13.6 h  cosmetic Show-Off Gold (3450)
+- 14.3 h  ride Hoverboard (78000)
+- 14.4 h  ride Royal Bathtub
+- 14.4 h  cosmetic Runway Lights (3800)
+- 14.5 h  cosmetic Liquid Assets (4100)
+- 14.5 h  cosmetic Hot Rod (3800)
+- 14.6 h  cosmetic Pool Floor (4350)
+- 14.6 h  cosmetic Banana Peel (4750)
+- 14.7 h  cosmetic Party Lights (4850)
+- 14.8 h  cosmetic Full Rainbow (5400)
+- 14.9 h  cosmetic Holo Foil (5100)
+- 15.0 h  cosmetic Friendly Bite (5800)
+- 15.2 h  cosmetic Fairy Wings (5400)
 - 15.2 h  cosmetic Gold Chain (6100)
-- 15.3 h  cosmetic Friendly Bite (5800)
-- 15.6 h  cosmetic Dinosaur Tail (5800)
+- 15.4 h  cosmetic Dinosaur Tail (5800)
+- 15.4 h  cosmetic Dinosaur Belly (4750)
+- 15.4 h  cosmetic Banana (6100)
+- 15.5 h  cosmetic Candy Flake (6900)
 - 15.6 h  cosmetic Short Fuse (6900)
-- 15.7 h  cosmetic Banana (6100)
-- 16.0 h  cosmetic Candy Flake (6900)
-- 16.1 h  cosmetic Masked Wrestler (7700)
-- 16.1 h  cosmetic Dinosaur Head (6900)
-- 16.1 h  cosmetic Night Drive (6900)
-- 16.3 h  cosmetic Extension Lead (8100)
-- 16.4 h  cosmetic Black Tie (9500)
-- 16.5 h  cosmetic Jellyfish Hour (8100)
-- 16.7 h  cosmetic Double Rainbow (10400)
-- 16.8 h  cosmetic Tuxedo (9500)
-- 17.0 h  cosmetic Angel Wings (10900)
-- 17.2 h  cosmetic Broken Jetpack (14600)
-- 17.3 h  cosmetic Rolling Mirror (17000)
-- 17.9 h  cosmetic Shark Suit (12400)
-- 18.0 h  cosmetic Lobster (18300)
-- 18.2 h  cosmetic Star Hauler (22500)
-- 19.6 h  boat Marlowe Offshore 38 (84000)
-- 19.9 h  sponsor The Admiral’s Bank
-- 21.4 h  sponsor Hollowback Root Beer
-- 21.8 h  cosmetic Moon Suit (32000)
-- 22.3 h  cosmetic Penguin (21000)
-- 23.4 h  ride Mechanical Shark (115000)
-- 24.9 h  boat Miss Thunderclap (138000)
-- 25.3 h  outfit Skeleton Suit
-- 25.8 h  sponsor World Tow Tour
-- 27.7 h  cosmetic Inflatable Dinosaur (51500)
-- 28.6 h  ride Runaway Trolley
-- 29.2 h  ride Grand Piano (155000)
+- 15.7 h  cosmetic Night Drive (6900)
+- 15.9 h  cosmetic Dinosaur Head (6900)
+- 15.9 h  cosmetic Extension Lead (8100)
+- 16.0 h  cosmetic Masked Wrestler (7700)
+- 16.3 h  cosmetic Tuxedo (9500)
+- 16.3 h  cosmetic Double Rainbow (10400)
+- 16.8 h  cosmetic Black Tie (9500)
+- 16.8 h  cosmetic Jellyfish Hour (8100)
+- 16.9 h  cosmetic Angel Wings (10900)
+- 17.0 h  cosmetic Broken Jetpack (14600)
+- 17.2 h  cosmetic Lobster (18300)
+- 17.4 h  cosmetic Shark Suit (12400)
+- 17.7 h  cosmetic Penguin (21000)
+- 18.8 h  boat Marlowe Offshore 38 (84000)
+- 19.2 h  sponsor The Admiral’s Bank
+- 20.3 h  cosmetic Rolling Mirror (17000)
+- 20.6 h  sponsor Hollowback Root Beer
+- 21.1 h  cosmetic Moon Suit (32000)
+- 21.6 h  cosmetic Star Hauler (22500)
+- 22.6 h  ride Mechanical Shark (115000)
+- 24.2 h  boat Miss Thunderclap (138000)
+- 24.9 h  sponsor World Tow Tour
+- 26.1 h  outfit Skeleton Suit
+- 28.0 h  ride Grand Piano (155000)
+- 28.6 h  cosmetic Inflatable Dinosaur (51500)
 
 ## What this cannot know
 
