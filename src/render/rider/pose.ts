@@ -39,7 +39,7 @@ const LIVE: K[] = ['hf', 'hz', 'hx', 'pp', 'pr', 'sb', 'ss', 'st', 'lp', 'lr', '
 /** the board is turned across for these */ const isButter = (s: string) => s === 'butterL' || s === 'butterR';
 const env = (t: number, a = 0.18, b = 0.2) => smoothstep(0, a, t) * (1 - smoothstep(1 - b, 1, t));
 
-const KI = Object.fromEntries(KEYS.map((k, i) => [k, i])) as Record<K, number>, NY = KEYS.length, EDGE = NY + 1, GRAB = NY + 2;
+const BOOT = 0.9; const KI = Object.fromEntries(KEYS.map((k, i) => [k, i])) as Record<K, number>, NY = KEYS.length, EDGE = NY + 1, GRAB = NY + 2;
 export interface AnimState { /** boat speed (m/s) */ speed: number; /** seconds until the expected take-off (takeoffIn), 9 = none */ popIn: number; r: View['rider']; dt: number; time: number; boatTow: THREE.Vector3 }
 const G_ = { indy: { hl: 1, hr: 0 }, melon: { hl: 0, hr: 1 }, tail: { hl: 1, hr: 0 }, nose: { hl: 0, hr: 1 } } as Record<string, Partial<Pose>>;
 
@@ -188,6 +188,12 @@ export class Animator {
     const g = this.rig; for (let it = 0; it < 3; it++) for (const k of SIDES) { const L = k === 'L', pull = L ? this.pullL : this.pullR; if (pull < 0.5) continue; const S = g.pos[g.arm[k].up1]; this.a.copy(this.handle).addScaledVector(rail, L ? -0.085 : 0.085).sub(S); const over = (this.a.length() - arm * (0.93 + 0.05 * this.lively(L ? 43 : 47, t))) * smoothstep(0.5, 0.95, pull); if (over > 0) this.handle.addScaledVector(this.a.normalize(), -over);
       const near = arm * (0.68 + 0.05 * this.lively(L ? 53 : 59, t)) - this.a.copy(this.handle).sub(S).length(); if (near > 0) this.handle.addScaledVector(this.F, near * 0.8).addScaledVector(this.U, -near * 0.5); }
   }
+  private toes = V();
+  /** A laced boot lets the shin lean about 50 degrees over the toes. How far (m) the hips must sit further back for that. Also sets `toes`. */
+  private stiffBoot(k: 'L' | 'R', sg: number, side: boolean) {
+    const g = this.rig, L = g.leg[k]; if (side) this.toes.set(sg, 0, 0); else this.toes.set(0, 0, -1); this.toes.applyQuaternion(this.rideQ); this.e.set(0, 1, 0).applyQuaternion(this.rideQ); this.foot(k, this.f); this.f.applyQuaternion(this.rideQ).add(this.rideP).addScaledVector(this.e, g.ankleY); this.f.sub(this.hip).negate();
+    const D = this.f.length(), bend = Math.acos(clamp((L.l2 * L.l2 + D * D - L.l1 * L.l1) / (2 * L.l2 * D), -1, 1)), over = Math.atan2(this.f.dot(this.toes), this.f.dot(this.e)) + bend - BOOT; return over > 0 ? D * Math.sin(Math.min(over, 1.2)) : 0;
+  }
   /** Limits of reach give a little all the time, so a limb at its limit never freezes. -1..1 */
   private lively(k: number, t: number) { return drift(k, t + this.style.phase) * 0.62; }
   /** Which way the chest points, seen from above, + = to the right of the ride's nose. */
@@ -213,7 +219,7 @@ export class Animator {
     this.hip.addScaledVector(this.F, P.hf - (this.seated ? 0 : (side ? 0.42 : 0.12) * Math.max(0, 0.86 - P.h) * hipStand * (1 - P.fl))).addScaledVector(this.R, P.hx); if (P.ry) this.hip.y += P.ry;
     // the ride tips first, the heavy body follows a moment later
     this.lq.setFromAxisAngle(this.a.set(0, 0, 1), lag); this.hip.applyQuaternion(this.lq); this.body.premultiply(this.lq);
-    if (!this.seated && P.fl < 0.5 && P.rf < 0.3) for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.c.copy(this.hip); this.c.addScaledVector(this.R, k === 'L' ? -0.09 : 0.09); this.b.sub(this.c); const over = this.b.length() - leg * 0.972; if (over > 0) this.hip.addScaledVector(this.b.normalize(), over); else { const deep = over + leg * (0.51 - 0.07 * this.lively(k === 'L' ? 61 : 67, s.time)); if (deep < 0) this.hip.addScaledVector(this.b.normalize(), deep); } } // knees never lock straight and never fold flat
+    if (!this.seated && P.fl < 0.5 && P.rf < 0.3) { for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.c.copy(this.hip); this.c.addScaledVector(this.R, k === 'L' ? -0.09 : 0.09); this.b.sub(this.c); const over = this.b.length() - leg * 0.972; if (over > 0) this.hip.addScaledVector(this.b.normalize(), over); else { const deep = over + leg * (0.51 - 0.07 * this.lively(k === 'L' ? 61 : 67, s.time)); if (deep < 0) this.hip.addScaledVector(this.b.normalize(), deep); } } { const back = Math.max(this.stiffBoot('L', sg, side), this.stiffBoot('R', sg, side)); if (back > 0) this.hip.addScaledVector(this.toes, -back); } } // knees never lock straight and never fold flat
     // pelvis, spine and head rotations
     this.q2.copy(this.body).multiply(this.q.setFromAxisAngle(this.a.set(1, 0, 0), -(P.pp + P.btip))).multiply(this.q.setFromAxisAngle(this.a.set(0, 0, 1), -(P.pr + P.broll)));
     this.q3.setFromAxisAngle(this.a.set(0, 1, 0), P.st * (side ? sg : 1)).multiply(this.q.setFromAxisAngle(this.a.set(1, 0, 0), -P.sb)).multiply(this.q.setFromAxisAngle(this.a.set(0, 0, 1), -P.ss));
@@ -226,7 +232,7 @@ export class Animator {
     this.shift.set(0, 0, 0); const gw = this.seated ? 0 : this.grabW; let gSide: 'L' | 'R' = 'R'; const lead: 'L' | 'R' = this.goofy ? 'R' : 'L', trail: 'L' | 'R' = this.goofy ? 'L' : 'R';
     if (gw > 0.01) { gSide = this.grabId === 'indy' || this.grabId === 'tail' ? trail : lead; this.edge(this.grabId, sg, this.d); this.d.applyQuaternion(this.rideQ).add(this.rideP); g.clavicle(gSide, this.d); const S = g.pos[g.arm[gSide].up1]; this.c.copy(S).sub(this.d); const need = this.c.length() - arm * (0.89 + 0.045 * this.lively(37, s.time)); if (need > 0) this.shift.copy(this.c).normalize().multiplyScalar(need * gw); this.rideP.add(this.shift);
       { this.a.set(0, 1, 0).applyQuaternion(this.rideQ); const room = leg * (0.53 - 0.15 * smoothstep(0.2, 0.7, r.grabT)) - this.b.copy(this.hip).sub(this.rideP).dot(this.a) + deck; if (room > 0) { this.rideP.addScaledVector(this.a, -room); this.shift.addScaledVector(this.a, -room); } } // the hips stay over the board, not on it
-      for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.b.sub(g.pos[g.leg[k].up1]); const l = this.b.length(), short = leg * (0.485 + 0.075 * this.lively(k === 'L' ? 23 : 31, s.time)) - l; if (short > 0) { this.b.multiplyScalar(short / l); this.rideP.add(this.b); this.shift.add(this.b); } } this.d.add(this.shift);
+      for (const k of SIDES) { this.foot(k, this.b); this.b.applyQuaternion(this.rideQ).add(this.rideP); this.b.y += g.ankleY; this.b.sub(g.pos[g.leg[k].up1]); const l = this.b.length(), short = leg * (0.485 + 0.075 * this.lively(k === 'L' ? 23 : 31, s.time)) - l; if (short > 0) { this.b.multiplyScalar(short / l); this.rideP.add(this.b); this.shift.add(this.b); } } { const back = Math.max(this.stiffBoot('L', sg, side), this.stiffBoot('R', sg, side)) * gw; if (back > 0) { this.rideP.addScaledVector(this.toes, back); this.shift.addScaledVector(this.toes, back); } } this.d.add(this.shift);
       if (this.dt > 1e-5) this.miss = r.grab ? clamp(this.miss + (this.a.copy(S).sub(this.d).length() / arm - 0.9 - 0.03 * this.lively(37, s.time)) * this.dt * 9, 0, side && (this.grabId === 'nose' || this.grabId === 'tail') ? 0.55 : 0.42) : damp(this.miss, 0, 5, this.dt); } // still out of reach: fold and lean further until the hand really has the edge
     this.rideM.compose(this.rideP, this.rideQ, this.a.set(1, 1, 1));
     // --- legs
@@ -238,7 +244,7 @@ export class Animator {
       const toeOut = side ? 0.2 : st === 'sit' ? 0.12 : st === 'slalom' ? 0.05 : 0.09, faceYaw = side ? -PI / 2 * sg : 0; this.q.setFromAxisAngle(this.U, faceYaw - sgn * toeOut); this.q.premultiply(this.rideQ); // foot flat on the deck, toes a little out
       this.e.copy(g.rest[L.end]).sub(this.a.set(g.rest[L.end].x, 0, g.rest[L.end].z - 0.075)).applyQuaternion(this.q); this.c.copy(this.b).add(this.e); void fp;
       if (fr > 0) { const p = k === 'L' ? [P.llR, P.llU, P.llF, P.tl] : [P.rrR, P.rrU, P.rrF, P.tr]; this.f.copy(this.hip).addScaledVector(this.a.set(1, 0, 0).applyQuaternion(this.q2), p[0] * leg).addScaledVector(this.a.set(0, 1, 0).applyQuaternion(this.q2), p[1] * leg).addScaledVector(this.a.set(0, 0, -1).applyQuaternion(this.q2), p[2] * leg); this.c.lerp(this.f, fr); this.q3.copy(this.q2).multiply(this.lastQ.setFromAxisAngle(this.a.set(1, 0, 0), -p[3])); this.q.slerp(this.q3, fr); }
-      this.d.set(0, 0, -1).applyQuaternion(this.q).addScaledVector(this.a.set(sgn, 0, 0).applyQuaternion(this.q2), P.k); if (this.c.distanceTo(g.pos[L.up1]) > leg * 0.5) this.d.y += 0.15; g.solve(L, this.c, this.d.normalize()); g.endRot(L, this.q); g.q[g.id[k === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(this.q);
+      const near = gw > 0.01 && k === gSide ? (this.grabId === 'melon' ? 0.4 : 1.7) * gw : 0; /* the knee beside the grabbing hand comes in, out of the hand's way */ this.d.set(0, 0, -1).applyQuaternion(this.q).addScaledVector(this.a.set(sgn, 0, 0).applyQuaternion(this.q2), P.k * (1 - near)); if (this.c.distanceTo(g.pos[L.up1]) > leg * 0.5) this.d.y += 0.15; g.solve(L, this.c, this.d.normalize()); g.endRot(L, this.q); g.q[g.id[k === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(this.q);
     }
     // --- handle: on the line to the boat, close to the hips; the free hand swaps when the body turns past it
     this.c.copy(this.tow).sub(this.hip); this.c.y *= 0.8; this.c.normalize(); { const u = Math.min(1, Math.abs(Math.sin(r.flip / 2)) * 1.6) * 0.8; if (u > 0.01) this.c.multiplyScalar(1 - u).addScaledVector(this.F, 0.85 * u).addScaledVector(this.U, -0.15 * u).normalize(); } /* upside down the bar stays at the hips */ const passing = Math.sin(clamp(1 - r.pass, 0, 1) * PI) * (r.pass > 0.02 ? 1 : 0), fx = this.c.dot(this.F), rx = this.c.dot(this.R), phi = Math.atan2(-rx, fx); // + = boat on the rider's left
