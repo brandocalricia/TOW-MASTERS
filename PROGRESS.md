@@ -21,6 +21,8 @@ After each merge: type check, tests, browser check, screenshots, push, live chec
 Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-eyes review, README, PERFORMANCE.md, PLAYTEST.md, `verify:release`, final report.
 
 ## Extra wishes from the owner (all must be in the finished game)
+- The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
+- Custom characters only: the player builds a rider in the creator, no ready-made templates anywhere: in progress (ui, rider).
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
 - Flow mapping on the water: merged.
