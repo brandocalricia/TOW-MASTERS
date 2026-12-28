@@ -1,7 +1,7 @@
 // God rays. Light is followed through the real shadow map (trees, towers, canyon walls, arches) so shafts stand still in the world, work with the light outside the picture and never pop. A second
 // march goes from each view direction to the light across the cloud dome and the picture's outlines: rays past clouds and far ridges.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, exp, float, fract, getViewPosition, interleavedGradientNoise, luminance, mix, normalize, pow, rtt, screenCoordinate, smoothstep, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, exp, float, fract, getViewPosition, interleavedGradientNoise, luminance, mix, normalize, pow, rtt, screenCoordinate, smoothstep, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import type { Sky } from './sky.ts';
@@ -23,7 +23,7 @@ export class GodRays {
       const L = G.sunDir as N, c = dir.dot(L), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5)), phase = hg(0.7).add(hg(0.2).mul(0.35)).toVar(), j = fract(interleavedGradientNoise(screenCoordinate).add(this.roll)).toVar();
       const air = (h: N): N => G.fogDensity.mul(exp(h.max(0).div(G.fogHeight).negate())).mul(1.5).add(2.6e-5);
       // near: things that throw shadows
-      const n = 14, end = dist.min(fog ? 420 : 260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar(), lit = float(0).toVar(), tau = float(0).toVar();
+      const n = 12, end = dist.min(fog ? 420 : 260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar(), lit = float(0).toVar(), tau = float(0).toVar();
       // drifting banks: billows some 70 m across, thinner upward, pushed along by the wind
       const bank = (p: N): N => { const q = p.sub(vec3(G.wind.x, 0, G.wind.y).mul(G.time.mul(1.6))), k = (texture3D as N)(sky.clouds.noise, vec3(q.x.div(290), q.y.div(110).add(G.time.mul(0.004)), q.z.div(290)), 0).rg.toVar(); return smoothstep(0.28, 0.85, k.r.mul(0.75).add(k.g.mul(0.35))).mul(2.1).add(0.12).mul(exp(p.y.max(0).div(this.bank.y).negate())).mul(this.bank.x); };
       {
@@ -39,14 +39,14 @@ export class GodRays {
       if (fog) out.addAssign(lit.mul(phase.min(0.32).mul(0.9).add(0.035))); // sunlight caught by the banks, with the shadows of trees and walls cut into it
       if (!shafts) return vec4(out, dist.min(20000), 0, exp(tau.negate()));
       // far: walk from here to the light across the sky. Real clouds and, where they are in the picture, real outlines block it.
-      const k = 14, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();
+      const k = 10, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();
       Loop(k, ({ i }: N) => {
         const g = float(i).add(j).div(k), d = normalize(dir.add(way.mul(g.mul(0.97)))).toVar(), up = normalize(vec3(d.x, d.y.max(0.012), d.z)), gap = this.sky.clouds.dome(up).a.oneMinus().max(0).pow(0.5); // thin cloud lets some light through
         const h = this.toScreen.mul(vec4(d, 0)).toVar(), s = vec2(h.x.div(h.w).mul(0.5).add(0.5), h.y.div(h.w).mul(-0.5).add(0.5)).toVar(), inner = smoothstep(0.5, 0.42, s.x.sub(0.5).abs().max(s.y.sub(0.5).abs())).mul(h.w.greaterThan(0.01).select(1, 0));
         const block = depth.sample(s.clamp(0.001, 0.999)).level(0).r.lessThan(0.999999).select(inner, float(0)), wt = g.mul(g).mul(0.9).add(0.1); // what stands close to the light decides, that is what makes the fan
         sum2.addAssign(gap.mul(block.oneMinus()).mul(wt)); wsum.addAssign(wt);
       });
-      const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
+      const seen = sum2.div(wsum).toVar(), mean = (varying as N)(this.usual()), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
       const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
       return vec4(out, dist.min(20000), fan, exp(tau.negate()));
     })(), null, null, { resolutionScale: scale * 0.3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -55,7 +55,7 @@ export class GodRays {
   private usual(): N {
     const L = vec3(G.sunDir as N), a = normalize(vec3(0, 1, 0).cross(L)), b = L.cross(a); let s: N = float(0);
     for (let i = 0; i < 8; i++) { const r = i & 1 ? 0.12 : 0.3, t = i * 0.7854, d = normalize(L.add(a.mul(Math.cos(t) * r)).add(b.mul(Math.sin(t) * r))); s = s.add(this.sky.clouds.dome(vec3(d.x, d.y.abs().max(0.02), d.z)).a.oneMinus().max(0).pow(0.5)); }
-    return s.div(8).mul(0.92).toVar();
+    return s.div(8).mul(0.92); // the same for the whole picture, so it is worked out at the corners only
   }
   /** Puts the shafts over a picture colour. The small picture is blended by distance, so shafts keep the outlines in front of them. */
   over(col: N, p: N, dist: N): N {
