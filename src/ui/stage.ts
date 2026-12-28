@@ -77,7 +77,7 @@ export class Stage {
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
     try {
-      if (w.kind === 'trick') { this.clear(); this.sprayed = w.spray ?? null; await this.showTrick(w.id, t, loadout.look, w.rope); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
+      if (w.kind === 'trick') { this.clear(); this.sprayed = w.spray ?? null; this.roped = !!w.rope; await this.showTrick(w.id, t, loadout.look, w.rope); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels, w.skin);
       if (t !== this.ticket) { o.done(); return; }
       this.clear(); this.dispose = o.done; this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
@@ -111,7 +111,7 @@ export class Stage {
       this.demoKey = key;
     } finally { Object.assign(loadout, keep); } return g;
   }
-  private sprayed: Loadout['spray'] | null = null;
+  private sprayed: Loadout['spray'] | null = null; /** a rope is looked at: closer, and along it */ private roped = false;
   private showTrick(id: string, t: number, look: RiderLook | null = loadout.look, rope = loadout.rope): Promise<void> {
     return (this.queue = this.queue.then(async () => { if (t !== this.ticket) return; const c = findDemo(id); if (!c) return; await this.demoGame(c.seed, look, rope); if (t !== this.ticket) return; this.trick = id; this.clip = c; this.rewind(); this.demoOn = true; }).catch((e) => { this.error = String(e); console.error('stage', e); }));
   }
@@ -122,8 +122,8 @@ export class Stage {
     const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };
     if (this.demoOn && this.demo && this.clip) {
       const g = this.demo, air = g.sim.mode === 'air'; g.timeScale = air ? 0.62 : 1; const wet = (g.modules.find((m) => m.name === 'water')?.m as StudioWater | undefined)?.spray; if (wet) paintSpray(wet.tint.value as THREE.Color, this.sprayed ?? loadout.spray, performance.now() / 1000, 0); g.frame(dt); this.step += dt * g.timeScale * 120; if (this.step > this.clip.to) this.rewind();
-      const c = g.ctx.camera, r = g.view.rider, back = 6.4, x = r.pos.x + this.side * 0.7, y = Math.max(r.waterY + 1.2, r.pos.y * 0.7 + 2.1); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
-      this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + back); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
+      const c = g.ctx.camera, r = g.view.rider, back = this.roped ? 2.9 : 6.4, x = r.pos.x + this.side * 0.7, y = Math.max(r.waterY + 1.2, r.pos.y * (this.roped ? 0.95 : 0.7) + (this.roped ? 1.75 : 2.1)); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
+      this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + back); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + (this.roped ? 1.15 : 0.75), r.pos.z - (this.roped ? 3 : 0)); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
     }
     if (!this.drag && !this.body) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } if (this.body) { this.clockT += dt; this.act = Math.max(0, this.act - dt); this.body.idle(this.body.rig, this.body.parts, this.body.look, this.clockT, this.act); } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(Math.sin(this.spin) * cp * this.dist, this.target + Math.sin(this.pitch) * this.dist + 0.15, Math.cos(this.spin) * cp * this.dist); c.position.y = Math.max(0.12, c.position.y); c.lookAt(0, this.target, 0); view(c); const sd = this.sd.copy(G.sunDir.value), sc = this.sc.copy(G.sunColor.value); G.sunDir.value.set(-0.45, 0.6, -0.66); G.sunColor.value.setRGB(4.2, 3.8, 3.3); this.r.render(this.scene, c); G.sunDir.value.copy(sd); G.sunColor.value.copy(sc); // skin reads the shared sun, so lend it the lamp
