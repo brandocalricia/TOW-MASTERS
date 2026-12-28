@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { GENRES } from '../src/audio/playlist.ts';
-type Facts = { title?: string; artist?: string; album?: string; year?: number; seconds?: number; bpm?: number; mood?: string[]; vocals?: boolean; explicit?: boolean; licence?: string; source?: string };
+type Facts = { title?: string; artist?: string; album?: string; year?: number; seconds?: number; bpm?: number; mood?: string[]; vocals?: boolean; explicit?: boolean; licence?: string; source?: string; backup?: boolean };
 const root = 'public/music', path = `${root}/credits.json`;
 const facts: Record<string, Facts> = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 /** Length in seconds. Without ffmpeg installed it is 0, and the player has to ask the file itself. */
@@ -20,7 +20,7 @@ for (const genre of Object.keys(GENRES)) {
     tracks.push({
       id: file, genre, file, title: c.title ?? (t.length ? t.join(' - ') : a), artist: c.artist ?? (t.length ? a : 'Unknown'), ...(c.album ? { album: c.album } : {}),
       year: c.year ?? st.mtime.getFullYear(), seconds: c.seconds ?? length(`${root}/${file}`), ...(c.bpm ? { bpm: c.bpm } : {}), mood: c.mood ?? [], vocals: c.vocals ?? true, explicit: c.explicit ?? false,
-      licence: c.licence ?? 'added by owner', source: c.source ?? '', bytes: st.size,
+      licence: c.licence ?? 'added by owner', source: c.source ?? '', ...(c.backup ? { backup: true } : {}), bytes: st.size,
     });
   }
 }
