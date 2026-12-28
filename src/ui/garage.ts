@@ -17,7 +17,9 @@ export function statBar(name: string, what: string, v: number, from = v): HTMLEl
   for (let i = 0; i < 10; i++) { const a = Math.max(0, Math.min(1, lo - i)), b = Math.max(0, Math.min(1, hi - i)); cells.append(h('i', null, b > a && h('u', { class: v > from ? 'up' : 'down', style: `transform:scaleX(${b})` }), a > 0 && h('u', { style: `transform:scaleX(${a})` }))); }
   return h('div', { class: 'stat', 'aria-label': `${name} ${f(v)} of 10` }, h('h3', null, name), cells, h('b', { class: v > from + 0.01 ? 'up' : v < from - 0.01 ? 'down' : '' }, f(v)), h('p', { class: 'dim' }, what));
 }
-let tab: Tab = 'rides';
+let tab: Tab = 'rides', goTo = '';
+/** Opens the garage on one item of clothing. */
+export const garageAt = (id: string) => (a: App) => { tab = 'clothes'; goTo = id; return garage(a); };
 export function garage(a: App): Screen {
   const s = a.save, el = h('div', { class: 'page garage' }), list = h('div', { class: 'scroll', style: 'flex:1' }), info = h('div', { class: 'info tm-panel' }), top = h('div'); let armed = '', cur = '', rt = 0;
   a.stage.offset = -0.015;
@@ -42,7 +44,7 @@ export function garage(a: App): Screen {
     info.replaceChildren(...kids(h('h2', null, sec ? 'Secret boat' : b.name), h('p', null, sec ? FEATS.find((f) => f.id === b.id)?.hint : b.blurb), hint(b.id), !sec && (Object.keys(show) as BoatStat[]).map((k) => statBar(BOAT_STAT_INFO[k].name, BOAT_STAT_INFO[k].what, show[k], now[k])), !sec && h('p', { class: 'dim' }, own ? (stat ? 'Green shows what this level adds.' : 'Pick a part below the boat to upgrade it.') : `Compared with your ${boatDef(s.pick.boat).name}.`), msg));
   }
   function lookInfo(i: ShopItem) {
-    const own = s.cosmetics.includes(i.id); if (i.slot === 'graphic') void a.stage.show({ kind: 'ride', id: ['board', 'skate', 'foil', 'knee'].includes(rideDef(s.pick.ride).cls) ? s.pick.ride : 'proboard', graphic: String(i.index) }); else if (i.slot === 'outfit') { const l = a.dressed(i.id); clearTimeout(rt); rt = window.setTimeout(() => void a.stage.show({ kind: 'rider', look: l }), 220); } else void a.stage.show({ kind: 'trick', id: 'fs360' });
+    const own = s.cosmetics.includes(i.id); if (i.slot === 'graphic') void a.stage.show({ kind: 'ride', id: ['board', 'skate', 'foil', 'knee'].includes(rideDef(s.pick.ride).cls) ? s.pick.ride : 'proboard', graphic: String(i.index) }); else if (i.slot === 'outfit') { clearTimeout(rt); rt = window.setTimeout(() => void a.stage.show({ kind: 'rider', look: a.dressed(i.id) }), 160); } else void a.stage.show({ kind: 'trick', id: 'fs360' });
     info.replaceChildren(...kids(h('h2', null, i.name), h('p', null, i.blurb), (i.color !== undefined) && h('div', { style: `height:3.4rem;border-radius:.3rem;box-shadow:inset 0 0 0 .16rem var(--ink);background:repeating-linear-gradient(115deg,${css(i.color)} 0 2.4rem,${css(i.color2)} 2.4rem 3rem)` }), h('p', { class: 'dim' }, own ? (i.slot === 'outfit' ? 'Yours. Enter puts it on or takes it off. Change its colours under Character.' : 'Yours. Enter uses it.') : 'Looks only. It never changes your stats.'), msg));
   }
   const kids = (...k: Kid[]) => { const d = h('div'); for (const x of k.flat(3)) if (x) d.append(x as Node); return [...d.childNodes]; };
@@ -62,6 +64,6 @@ export function garage(a: App): Screen {
     list.replaceChildren(...kids(...out)); list.scrollTop = y; if (focus) { const f = list.querySelector(`[data-row="${focus}"]`) as HTMLElement | null; f?.focus({ preventScroll: true }); }
   }
   el.append(h('header', null, h('h1', null, 'Garage'), top), purse(s.bucks), h('div', { class: 'body' }, h('div', { class: 'list tm-panel' }, list), h('div', { class: 'gap' }), h('div', null, info)), foot(['↑ ↓', 'Look'], ['Enter', 'Buy or use'], ['Q E', 'Next tab'], ['Esc', 'Back'])); draw();
-  const start = tab === 'rides' ? s.pick.ride : tab === 'boats' ? s.pick.boat : ''; void btn;
+  const start = tab === 'rides' ? s.pick.ride : tab === 'boats' ? s.pick.boat : goTo; goTo = ''; void btn;
   return { el, name: 'garage', first: (start && (list.querySelector(`[data-row="${start}"]`) as HTMLElement)) || (list.querySelector('.row') as HTMLElement), back: () => a.back(), closed: () => { clearTimeout(rt); void a.stage.show(null); }, key: (e) => { if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) { const o: Tab[] = ['rides', 'boats', 'clothes', 'colours'], n = o[(o.indexOf(tab) + (e.code === 'KeyE' ? 1 : 3)) % 4]; (top.querySelector(`[data-tab="${n}"]`) as HTMLElement).click(); return true; } return false; } };
 }

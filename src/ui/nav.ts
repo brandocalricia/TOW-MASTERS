@@ -1,23 +1,27 @@
 // Keyboard first: arrows move to the nearest control in that direction, Enter presses it, Esc goes back. The mouse does the same things.
-export interface Screen { el: HTMLElement; back?: () => void; /** gets keys first; return true when used */ key?: (e: KeyboardEvent) => boolean; first?: HTMLElement | null; closed?: () => void; name: string }
-const FOCUS = 'button:not([disabled]),input:not([disabled]),textarea,[tabindex="0"]';
+export interface Screen { el: HTMLElement; back?: () => void; /** gets keys first; return true when used, 'pass' to let the page's own control have the key */ key?: (e: KeyboardEvent) => boolean | 'pass'; first?: HTMLElement | null; closed?: () => void; name: string }
+const FOCUS = 'button:not([disabled]),input:not([disabled]),select,canvas[tabindex],textarea,[tabindex="0"]';
 export class Nav {
   screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: () => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
   /** Return true to stop a key from reaching the menu (used while remapping keys). */
   trap: ((e: KeyboardEvent) => boolean) | null = null;
+  /** Every key press, before anything can swallow it. Sound may only start from one. */
+  wake: () => void = () => {};
   constructor() {
-    window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
     window.addEventListener('click', (e) => { if (this.screen && (e.target as HTMLElement).closest?.('button')) this.onOk(); }, true);
   }
   list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
   open(s: Screen) { this.screen = s; const f = s.first ?? this.list()[0]; f?.focus({ preventScroll: true }); if (f) f.scrollIntoView({ block: 'nearest' }); }
+  /** Puts focus back on the page after its content was built late. */
+  refocus() { if (this.screen && !this.screen.el.contains(document.activeElement)) this.list()[0]?.focus({ preventScroll: true }); }
   close() { this.screen = null; (document.activeElement as HTMLElement | null)?.blur?.(); }
   private key(e: KeyboardEvent) {
     if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const s = this.screen; if (!s || e.metaKey || e.ctrlKey) return;
     const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox'].includes((e.target as HTMLInputElement).type);
-    if (s.key?.(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const own = s.key?.(e); if (own === 'pass') return; if (own) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === 'Escape' || (e.code === 'Backspace' && !typing)) { e.preventDefault(); e.stopImmediatePropagation(); if (s.back && !e.repeat) { this.onBack(); s.back(); } return; }
     const wasd: Record<string, string> = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
     const code = typing ? e.code : wasd[e.code] ?? e.code;

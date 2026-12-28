@@ -32,7 +32,7 @@ function play(j: Job): Slim {
 
 
 async function runs(): Promise<Record<string, Slim[]>> {
-  const h = createHash('sha1'); for (const f of ['sim/rider', 'sim/world', 'sim/score', 'sim/bot', 'sim/wake', 'sim/waves', 'sim/path', 'data/stats', 'data/maps', 'data/tricks', 'data/gear', 'game/facts']) h.update(readFileSync(new URL(`../../src/${f}.ts`, import.meta.url)));
+  const h = createHash('sha1'); for (const f of ['sim/rider', 'sim/world', 'sim/score', 'sim/bot', 'sim/wake', 'sim/waves', 'sim/path', 'data/stats', 'data/maps', 'data/tricks', 'data/gear', 'game/facts']) h.update(readFileSync(new URL(`../../src/${f}.ts`, import.meta.url), 'utf8').replace(/(price|upCost): \d+/g, ''));
   const id = h.update(`${SEEDS},${CAP}`).digest('hex'), file = new URL('./economy-cache.json', import.meta.url);
   if (existsSync(file)) { const c = JSON.parse(readFileSync(file, 'utf8')); if (c.id === id) return c.runs; }
   const jobs: Job[] = []; for (let seed = 1; seed <= SEEDS; seed++) for (const map of MAP_ORDER) for (const skill of Object.keys(SKILLS) as SkillName[]) for (const tier of TIERS) jobs.push({ map, skill, tier, seed });
@@ -105,7 +105,7 @@ async function main() {
   ok.push(['About 30 hours for an average player', H >= 26 && H <= 34, `${H.toFixed(1)} h`]);
   ok.push(['First purchase within 2 runs', A.every((c) => c.firstBuy <= 2), `run ${Math.max(...A.map((c) => c.firstBuy))}`]);
   const meanE = A.flatMap((x) => x.early).reduce((a, b) => a + b, 0) / Math.max(1, A.flatMap((x) => x.early).length), meanL = A.flatMap((x) => x.late).reduce((a, b) => a + b, 0) / Math.max(1, A.flatMap((x) => x.late).length);
-  ok.push(['Something new at least every 15 min in the first 2 hours', meanE <= 15, `every ${meanE.toFixed(1)} min on average`]);
+  ok.push(['Something new every 6 to 15 min in the first 2 hours: often, but earned', meanE >= 6 && meanE <= 15, `every ${meanE.toFixed(1)} min on average`]);
   const majors = med(A.map((c) => (c.hours * 60) / c.log.filter((x) => /  (map|ride|boat|driver|rider) /.test(x)).length));
   ok.push(['Something new at least every 45 min later', meanL <= 45, `every ${meanL.toFixed(1)} min on average, a new ride, boat, map or character every ${majors.toFixed(0)} min`]);
   // best map
