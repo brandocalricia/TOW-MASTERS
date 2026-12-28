@@ -21,7 +21,7 @@ import { bookAt, trickBook } from './book.ts';
 import { settings } from './settings.ts';
 import { music, quickMusic } from './music.ts';
 export { music, quickMusic };
-import CREDITS from '../../CREDITS.md?raw';
+import { credits } from './credits.ts';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const sub = (...k: Kid[]) => h('span', { class: 'dim' }, ...k);
@@ -165,10 +165,5 @@ function secrets(a: App): Kid[] {
   return [FEATS.map((f) => { const q = f.progress(s), known = f.kind === 'driver' || f.kind === 'look' || /^Finish /.test(f.hint); return card(SIL[f.id] ? f.id : f.kind, owns(s, f.kind, f.id), f.name, known ? (f.kind === 'driver' ? `Drives for you after ${q[1]} goals.` : f.kind === 'look' ? `${f.hint} ${num(q[0])} of ${num(q[1])} so far.` : f.hint) : f.hint, known); }), card('monster', s.seen.includes('leviathan'), 'The big one', 'Ripples. Then a shadow. Then more ripples.'), MAP_ORDER.flatMap((m) => MAPS[m].areas.map((x) => card('area', s.areas.includes(x), x, HINT[x] ?? ''))), EVENTS.map((e) => card('event', s.seen.includes(e.id), e.name, e.hint))];
 }
 
-// ---------- credits
-export function credits(a: App): Screen {
-  const rows = CREDITS.split('\n').filter((l) => l.startsWith('|') && !/^\|\s*(-|:?-|name|item|asset)/i.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, ''))), scroll = h('div', { class: 'scroll', tabindex: '0', style: 'flex:1' }, h('p', { class: 'big' }, 'Tow Masters is free. It has no ads, no accounts and nothing to buy with real money.'), h('p', { style: 'margin:.6rem 0 1rem' }, 'Built with three.js. Every boat, brand, place and person in it is invented.'), rows.map((r) => h('div', { class: 'line' }, h('b', null, r[0]), h('span', { class: 'note' }, r[1]), h('span', null, r[2]))));
-  return { name: 'credits', first: scroll, back: () => a.back(), key: (e) => { const d = e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0; if (d) scroll.scrollTop += d * 90; return !!d; }, el: page('settings scrim', 'Credits', null, h('div', { class: 'tm-panel vals' }, scroll), foot(['↑ ↓', 'Scroll'], ['Esc', 'Back'])) };
-}
 export const phone = () => h('div', { class: 'phone' }, h('div', { html: LOGO }), h('h1', null, 'Best on a computer'), h('p', null, 'Tow Masters needs a keyboard and a proper graphics chip. Open this page on a laptop or desktop in Chrome, Edge or Safari.'), h('p', null, 'It is free, and there is nothing to install.'));
 void boatStats; void levelsOf; void COLLECT; void ICON; void keyLabel; void tabs;
