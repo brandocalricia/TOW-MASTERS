@@ -27,6 +27,7 @@ import { loadout } from './loadout.ts';
 import { DEMO_GEAR, demoGear } from './demo.ts';
 import { RARE_EVENTS } from '../data/events.ts';
 import { G } from '../render/shared.ts';
+import { Ahead, shaderSet } from '../render/ahead.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { Nav, type Screen } from '../ui/nav.ts';
 import { Hud, keysFor } from '../ui/hud.ts';
@@ -54,7 +55,7 @@ export class App {
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private saveT = 0; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
     this.renderer = renderer; this.ui = ui; this.store = store; const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
-    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
+    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.ahead = new Ahead(renderer, () => this.state === 'menu' && !this.busy && !document.hidden && performance.now() - this.asked > 300); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
@@ -76,6 +77,7 @@ export class App {
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
     window.setTimeout(() => this.land()?.prepare(this.seed), 600); // the first ride
+    window.setInterval(() => this.lookAhead(), 500);
     if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded));
   }
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: this.nextSeed(mapOpen(this.save, m) ? m : 'pine'), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
@@ -273,6 +275,12 @@ export class App {
   /** A page with its own 3D view hides the game completely, so nothing behind it is drawn. */
   covered = false;
   /** When the last key, click or change of highlight came. */
+  /** While the menu is open, the shaders of the map chosen in Play are built, then those of the other open maps, newest first. It stops for every key and for every ride. */
+  readonly ahead: Ahead; private nextUp = '';
+  private lookAhead() {
+    if (this.state !== 'menu' || this.busy || this.testing) return; const q = qualityFrom(this.v, this.auto), chosen = this.save.pick.map, key = `${shaderSet(q)} ${chosen} ${this.mapKey}`; if (key === this.nextUp) return; this.nextUp = key;
+    this.ahead.want([chosen, ...[...MAP_ORDER].reverse().filter((m) => m !== chosen && mapOpen(this.save, m))].filter((m) => m !== this.mapKey), q);
+  }
   private asked = -1e9; private shownAt = 0; private late = 0; private cost = 0; private turn = 0;
   /** In the menus the page goes first: right after a key the 3D picture leaves out a frame or two, and on a slow computer it runs at half rate or less. */
   private waits(now: number): boolean {
