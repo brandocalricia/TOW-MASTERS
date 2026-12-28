@@ -101,7 +101,7 @@ export class Frame {
    */
   ready(ctx: Ctx, view: View, first = (o: THREE.Object3D) => this.first(o, ctx.camera), more: WarmOptions = {}): Promise<void> {
     if (this.holding) { this.again = true; return this.holding; } const r = ctx.renderer as THREE.WebGPURenderer & { getCanvasTarget(): THREE.CanvasTarget; setCanvasTarget(t: THREE.CanvasTarget): void }, gpu = !!(r.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend, off = gpu ? new THREE.CanvasTarget(document.createElement('canvas')) : null, size = new THREE.Vector2();
-    const draw = () => { const seen = r.getCanvasTarget(); this.inside = true; this.stepping?.(); if (off) { r.getSize(size); const k = r.getPixelRatio(), c = off.domElement as HTMLCanvasElement; if (c.width !== Math.floor(size.x * k) || c.height !== Math.floor(size.y * k)) off.setDrawingBufferSize(size.x, size.y, k); r.setCanvasTarget(off); } try { this.render(ctx, view); } finally { r.setCanvasTarget(seen); this.inside = false; } };
+    const draw = () => { const seen = r.getCanvasTarget(); this.inside = true; this.stepping?.(); if (off) { r.getSize(size); const k = r.getPixelRatio(), c = off.domElement as HTMLCanvasElement; r.setCanvasTarget(off); if (c.width !== Math.floor(size.x * k) || c.height !== Math.floor(size.y * k)) off.setDrawingBufferSize(size.x, size.y, k); /* in this order: three only hears of a new size, and makes a new depth buffer, for the canvas in use */ } try { this.render(ctx, view); } finally { r.setCanvasTarget(seen); this.inside = false; } };
     return (this.holding = (async () => { try { do { this.again = false; await this.warmUp(ctx, draw, first, more); } while (this.again); } finally { this.holding = null; off?.dispose(); } })());
   }
   /**
