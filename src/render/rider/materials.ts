@@ -1,0 +1,61 @@
+// Skin, cloth, eyes and hair shading. One material per draw, all lit by the scene's own sun and sky.
+import * as THREE from 'three/webgpu';
+import { Fn, abs, attribute, cameraPosition, dFdx, dFdy, dot, float, max, mix, normalMap, normalWorld, normalize, positionView, positionWorld, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, cameraViewMatrix } from 'three/tsl';
+import { G } from '../shared.ts';
+import type { Atlas } from './atlas.ts';
+import { noise } from './garments.ts';
+type N = any;
+
+/** Tiling detail: rg = skin pore slope, b = woven cloth, a = droplets. Built once. */
+let detail: THREE.DataTexture | null = null;
+export function detailTexture(): THREE.DataTexture {
+  if (detail) return detail; const S = 256, h = new Float32Array(S * S), px = new Uint8Array(S * S * 4), dr = new Float32Array(S * S), wrap = (v: number) => ((v % S) + S) % S;
+  const pts: [number, number, number][] = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 900; i++) pts.push([rnd() * S, rnd() * S, 2 + rnd() * 3]);
+  for (const [x, y, r] of pts) for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const d = Math.hypot(i, j) / r, q = wrap(Math.floor(y) + j) * S + wrap(Math.floor(x) + i); h[q] -= Math.exp(-d * d * 2) * 0.8; }
+  for (let i = 0; i < 260; i++) { const x = rnd() * S, y = rnd() * S, r = 1.5 + rnd() ** 3 * 6; for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) { const d = Math.hypot(a, b) / r; if (d < 1) { const q = wrap(Math.floor(y) + b) * S + wrap(Math.floor(x) + a); dr[q] = Math.max(dr[q], Math.sqrt(1 - d * d)); } } }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = y * S + x; h[q] += noise((x / S) * 32, (y / S) * 32, 1) * 0.3; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = y * S + x, dx = h[y * S + wrap(x - 1)] - h[y * S + wrap(x + 1)], dy = h[wrap(y - 1) * S + x] - h[wrap(y + 1) * S + x], u = (x / S) * 32, v = (y / S) * 32, w = (Math.floor(u) + Math.floor(v)) & 1 ? Math.sin((u % 1) * Math.PI) : Math.sin((v % 1) * Math.PI); px[q * 4] = 128 + dx * 70; px[q * 4 + 1] = 128 + dy * 70; px[q * 4 + 2] = w * 255; px[q * 4 + 3] = dr[q] * 255; }
+  detail = new THREE.DataTexture(px, S, S, THREE.RGBAFormat); detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.generateMipmaps = true; detail.minFilter = THREE.LinearMipmapLinearFilter; detail.magFilter = THREE.LinearFilter; detail.anisotropy = 4; detail.needsUpdate = true; return detail;
+}
+export interface RiderUniforms { wet: N; sss: N; plain: N }
+export const makeUniforms = (): RiderUniforms => ({ wet: uniform(0.35), sss: uniform(1), plain: uniform(0) });
+
+export function bodyMaterial(a: Atlas, u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
+  const m = new THREE.MeshPhysicalNodeMaterial(), T: N = texture, orm: N = T(a.orm), col: N = T(a.col), det = detailTexture(), dA: N = T(det, (uv() as N).mul(46)), dB: N = T(det, (uv() as N).mul(17));
+  const skin: N = smoothstep(0.5, 0.9, orm.r), weave: N = smoothstep(0.1, 0.2, orm.r).mul(float(1).sub(skin)), eye: N = float(1).sub(smoothstep(0.06, 0.12, orm.g)), wet: N = u.wet.mul(float(1).sub(eye));
+  const nt: N = T(a.nrm).xyz.mul(2).sub(1), pore: N = dA.rg.mul(2).sub(1).mul(skin.mul(0.5)), cl: N = dA.b.sub(0.5).mul(weave.mul(0.28)), drop: N = dB.a;
+  const dropN: N = vec2(dFdx(drop), dFdy(drop)).mul(wet.mul(skin).mul(-0.0)); // slopes come from the texture itself below
+  const e = 1 / 256, dx: N = T(det, (uv() as N).mul(17).add(vec2(e, 0))).a.sub(drop), dy: N = T(det, (uv() as N).mul(17).add(vec2(0, e))).a.sub(drop), dn: N = vec2(dx, dy).mul(-0.9).mul(wet).mul(skin.mul(0.8).add(0.2)).mul(float(1).sub(u.plain));
+  const xy: N = nt.xy.add(pore.mul(float(1).sub(u.plain))).add(vec2(cl, cl)).add(dn).add(dropN);
+  m.normalNode = (normalMap as N)(normalize(vec3(xy, nt.z)).mul(0.5).add(0.5));
+  const rough: N = mix(orm.g, mix(orm.g.mul(0.62), 0.12, smoothstep(0.1, 0.5, drop).mul(skin)), wet);
+  m.roughnessNode = max(rough, 0.05); m.metalnessNode = orm.b;
+  const albedo: N = col.rgb.mul(mix(float(1), mix(float(0.62), float(0.93), skin), wet)); m.colorNode = albedo;
+  m.specularIntensityNode = mix(float(0.9), float(0.75), skin); m.clearcoatNode = eye; m.clearcoatRoughnessNode = float(0.03);
+  // Light that enters skin and comes out nearby: a wide, red-shifted terminator, plus glow through thin parts against the sun.
+  m.emissiveNode = Fn(() => {
+    const L: N = normalize(G.sunDir), n: N = normalWorld, V: N = normalize((cameraPosition as N).sub(positionWorld)), nl: N = dot(n, L);
+    const w = vec3(0.42, 0.17, 0.09), wrapd: N = saturate(vec3(nl).add(w).div(w.add(1))), hard: N = saturate(nl), sc: N = max(wrapd.mul(wrapd).mul(vec3(1.0, 0.92, 0.9)).sub(vec3(hard)), 0).mul(0.55);
+    const back: N = pow(saturate(dot(V, L.negate())), 5).mul(pow(float(1).sub(abs(dot(n, V))), 2)).mul(vec3(0.5, 0.11, 0.05));
+    return albedo.mul(sc.add(back)).mul(G.sunColor as N).mul(skin).mul(u.sss).mul(1 / Math.PI);
+  })();
+  return m;
+}
+/** Vertex-coloured hard parts: helmets, glasses, fins. attribute `mr` = metalness, roughness, clearcoat, glow. */
+export function gearMaterial(u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
+  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), c: N = attribute('color', 'vec3'), mr: N = attribute('mr', 'vec4'), n: N = texture(detailTexture(), (positionView as N).xy.mul(3)).b; void n;
+  m.colorNode = c; m.metalnessNode = mr.x; m.roughnessNode = mix(mr.y, mr.y.mul(0.6), u.wet); m.clearcoatNode = mr.z; m.clearcoatRoughnessNode = float(0.06); m.emissiveNode = c.mul(mr.w); return m;
+}
+export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), t: N = texture(tex), c: N = attribute('color', 'vec4'), base: N = c.rgb.mul(mix(float(0.5), float(1.3), t.r)).mul(mix(float(1), float(0.6), u.wet));
+  m.colorNode = base; m.opacityNode = t.a.mul(1.25).min(1); if (hash) m.alphaHash = true; else m.alphaTest = 0.42; m.roughnessNode = mix(float(0.62), float(0.4), u.wet); m.metalness = 0; (m as N).specularIntensity = 0.4;
+  m.emissiveNode = Fn(() => {
+    const p: N = positionWorld, q: N = uv(), dp1: N = dFdx(p), dp2: N = dFdy(p), d1: N = dFdx(q), d2: N = dFdy(q), Tn: N = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).add(vec3(1e-6))), L: N = normalize(G.sunDir), V: N = normalize((cameraPosition as N).sub(p)), H: N = normalize(L.add(V)), n: N = normalWorld;
+    const lobe = (shift: N, e: number) => { const T2: N = normalize(Tn.add(n.mul(shift))), th: N = dot(T2, H); return pow(max(float(1).sub(th.mul(th)), 0).sqrt(), e); };
+    const j: N = t.r.sub(0.5).mul(0.35), nl: N = saturate(dot(n, L).mul(0.75).add(0.25)), s1: N = lobe(j.sub(0.08), 160).mul(0.16), s2: N = lobe(j.add(0.12), 34).mul(0.5), trans: N = pow(saturate(dot(V, L.negate())), 4).mul(0.6);
+    return (G.sunColor as N).mul(vec3(s1).add(base.mul(s2)).mul(nl).add(base.mul(trans).mul(0.5))).mul(c.a).mul(0.5);
+  })();
+  return m;
+}
+void cameraViewMatrix;

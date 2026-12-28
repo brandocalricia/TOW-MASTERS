@@ -1,6 +1,6 @@
 // Collects bound vertices (three base vertices + weights + offset), then places them on any shaped body.
 import * as THREE from 'three/webgpu';
-import { addFace, normalizeAll, type Base, type Shaped } from './body.ts';
+import { normalizeAll, type Base, type Shaped } from './body.ts';
 
 /** Growable vertex list. Everything here moves with the body it is bound to, so any part fits any shape. */
 export class Mesher {
@@ -8,6 +8,7 @@ export class Mesher {
   /** offset in metres, rider axes, stretched by `sc` (head size) when k = 1 */ o: number[] = []; k: number[] = [];
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
+  /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = [];
   constructor(base: Base) { this.base = base; }
   get n() { return this.k.length; }
   add(a: number, b: number, c: number, wa: number, wb: number, wc: number, u: number, v: number, off = 0, ox = 0, oy = 0, oz = 0, scaled = 0, bone = -1, own = 0, weld = -1, expr = 1): number {
@@ -23,21 +24,23 @@ export class Mesher {
     }
     return out;
   }
-  geometry(s: Shaped, pos = this.positions(s), smooth?: (i: number) => boolean): THREE.BufferGeometry {
-    const n = this.n, g = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), acc = new Float32Array(n * 3), { idx, weld } = this; void smooth;
+  geometry(s: Shaped, pos = this.positions(s)): THREE.BufferGeometry {
+    const n = this.n, g = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), acc = new Float32Array(n * 3), { idx, weld } = this;
     for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; addFaceW(acc, pos, a, b, c, weld[a], weld[b], weld[c]); }
     normalizeAll(acc);
     for (let i = 0; i < n; i++) { const j = i * 3, src = weld[i] * 3; if (this.own[i]) { let x = 0, y = 0, z = 0; for (let t = 0; t < 3; t++) { const w = this.w[j + t], q = this.b[j + t] * 3; x += s.n[q] * w; y += s.n[q + 1] * w; z += s.n[q + 2] * w; } nor[j] = x; nor[j + 1] = y; nor[j + 2] = z; } else { nor[j] = acc[src]; nor[j + 1] = acc[src + 1]; nor[j + 2] = acc[src + 2]; } }
+    if (this.cn.length === n * 3) nor.set(this.cn);
     normalizeAll(nor);
     const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), B = this.base, tmp = new Map<number, number>();
     for (let i = 0; i < n; i++) {
-      if (this.bone[i] >= 0) { si[i * 4] = this.bone[i]; sw[i * 4] = 1; continue; }
+      if (this.bone[i] >= 0) { const m = this.mix2[i] ?? 0; si[i * 4] = this.bone[i]; sw[i * 4] = 1 - m; if (m) { si[i * 4 + 1] = this.bone2[i]; sw[i * 4 + 1] = m; } continue; }
       tmp.clear(); for (let t = 0; t < 3; t++) { const w = Math.max(0, this.w[i * 3 + t]), v = this.b[i * 3 + t] * 4; if (w > 0) for (let q = 0; q < 4; q++) { const x = B.skinW[v + q] * w; if (x) tmp.set(B.skinI[v + q], (tmp.get(B.skinI[v + q]) ?? 0) + x); } }
       let tot = 0; for (let q = 0; q < 4; q++) { let bi = -1, bw = 0; for (const [k, x] of tmp) if (x > bw) { bw = x; bi = k; } if (bi < 0) break; tmp.delete(bi); si[i * 4 + q] = bi; sw[i * 4 + q] = bw; tot += bw; } for (let q = 0; q < 4; q++) sw[i * 4 + q] /= tot || 1;
     }
     const morph = s.expr.map((e) => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = this.expr[i]; if (k) for (let q = 0; q < 3; q++) { let x = 0; for (let t = 0; t < 3; t++) x += e[this.b[i * 3 + t] * 3 + q] * this.w[i * 3 + t]; o[i * 3 + q] = x * k; } } return new THREE.BufferAttribute(o, 3); });
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-    g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); g.morphAttributes.position = morph; g.morphTargetsRelative = true;
+    g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); if (this.expr.some((x) => x)) { g.morphAttributes.position = morph; g.morphTargetsRelative = true; }
+    if (this.col.length) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), this.col.length / n));
     return g;
   }
 }
@@ -45,4 +48,3 @@ function addFaceW(n: Float32Array, p: Float32Array, a: number, b: number, c: num
   a *= 3; b *= 3; c *= 3; const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
   const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const t of [wa * 3, wb * 3, wc * 3]) { n[t] += x; n[t + 1] += y; n[t + 2] += z; }
 }
-void addFace;
