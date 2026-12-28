@@ -1,7 +1,7 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
-import { taau } from 'three/examples/jsm/tsl/display/TAAUNode.js';
+import { SteadyUpscaler } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
 import { G } from './shared.ts';
@@ -63,7 +63,7 @@ export class Post {
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
       const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; lit = this.litNode = (rtt as N)(vec4(colour.rgb.mul(mix(float(1), a.getTextureNode().r, mask.mul(0.85))), 1), null, null, { resolutionScale: q.scale });
     }
-    let img: N = lit; this.taa = null; if (q.taa) { this.taa = (taau as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
+    let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
     this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(img.rgb.mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
     this.pipeline.outputNode = Fn(() => {
@@ -72,9 +72,11 @@ export class Post {
       const mid = img.sample(at).rgb.toVar(), col = mid.toVar();
       // sharpen: only as much as the neighbours allow, so edges never ring
       const a = img.sample(at.add(vec2(px.x, 0))).rgb, b = img.sample(at.sub(vec2(px.x, 0))).rgb, c = img.sample(at.add(vec2(0, px.y))).rgb, d = img.sample(at.sub(vec2(0, px.y))).rgb, lo = min(min(a, b), min(min(c, d), mid)), hi = max(max(a, b), max(max(c, d), mid));
-      col.assign(mid.mul(1.9).sub(a.add(b).add(c).add(d).mul(0.225)).clamp(lo, hi));
+      col.assign(mid.mul(1.7).sub(a.add(b).add(c).add(d).mul(0.175)).clamp(lo, hi));
       if (q.motionBlur) {
-        const mv = vel.sample(at).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
+        const near = depth.sample(at).r.toVar(), v0 = vel.sample(at).xy.toVar(), lp = vec2(1).div(vec2(colour.size()));
+        for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
+        const mv = v0.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
         If(len.greaterThan(0.0012), () => {
           const sum = col.toVar(), w = float(1).toVar(), j = interleavedGradientNoise(screenCoordinate).sub(0.5), n = 7;
           Loop(n, ({ i }: N) => {
