@@ -8,7 +8,7 @@ import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { boat as boatDef, ride as rideDef } from '../data/gear.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals.ts';
-import { Guide } from '../ui/goal.ts';
+import { Guide, keyText } from '../ui/goal.ts';
 import { DEFAULTS, SETTINGS, presetValues, qualityFrom, readSettings, type SectionId, type Values } from '../data/settings.ts';
 import { shopItem } from '../data/cosmetics-shop.ts';
 import { outfit } from '../data/outfits.ts';
@@ -53,7 +53,7 @@ export class App {
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private saveT = 0; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
     this.renderer = renderer; this.ui = ui; this.store = store; const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
-    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
+    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
@@ -181,7 +181,7 @@ export class App {
     this.guide.start(this.run.free ? [] : goalsOf(p.map), this.save, this.tracker.f, this.binds); g.paused = false; g.timeScale = Number(this.v.speed); this.hud.reset(); this.hud.teach(); dropPopup(); this.hud.root.style.display = ''; this.keys.clear(); this.keys.enabled = true; this.nav.close(); this.state = 'run'; this.camera();
     audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: VOICE[loadout.look?.voice ?? 'v3'] ?? 'chill', ...{ sim: g.sim }, best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
     this.tut = null; if (this.run.tutorial) { const t = (this.tut = new Tutorial(this.hud, this.binds)); t.mult = () => g.score.mult; t.onStep = () => audio.cue('tutorialstep'); t.done = () => { audio.cue('tutorialdone'); this.save.flags.tutorial = true; this.persist(); this.tut = null; this.hud.message('You are ready', 'Now ride for real.'); this.play({}); }; t.start(); }
-    if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, t.tip)); }
+    if (this.run.trick) { const t = TRICK_BOOK.find((b) => b.id === this.run.trick)!; this.hud.teach(h('h2', null, t.name), h('div', { class: 'keys' }, keysFor(t, this.binds)), h('div', null, ...keyText(t.tip, this.binds))); }
     if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
@@ -228,6 +228,7 @@ export class App {
     if (this.state !== 'run' && this.state !== 'wipeout') return; const g = this.game; audio.event(e, g.view); this.tut?.event(e, g.sim);
     if (e.t === 'land' && !g.freeCam) g.cam.kick((e.trick.grade === 'perfect' ? 0.25 : 0.4) * g.sim.landImpact); if (e.t === 'fall') g.cam.kick(0.9);
     if (e.t === 'land' || e.t === 'surface' || e.t === 'railoff' || e.t === 'item' || e.t === 'secret' || e.t === 'near' || e.t === 'show') this.facts();
+    if (e.t === 'nosig') this.hud.noFlow();
     if (e.t === 'secret') { const isNew = !this.save.areas.includes(e.area); this.hud.message(isNew ? 'Hidden place found' : 'Hidden place', e.area, 'pink'); audio.say('secret'); }
     if (e.t === 'item') { const m = g.opts.map, n = new Set([...(this.save.items[m] ?? []), ...this.tracker.f.items]).size; this.guide.picked(e.variant); this.hud.message(`Found a ${COLLECT[m].one}`, n < ITEMS_PER_MAP ? `${n} of ${ITEMS_PER_MAP} ${COLLECT[m].many}` : 'That is all of them.'); }
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');

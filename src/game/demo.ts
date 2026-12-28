@@ -31,7 +31,7 @@ export class DemoBot {
       const sp = m.spin ? (Math.abs(m.spin) * Math.PI) / 180 : m.pass ? Math.PI * 2 : 0;
       for (const a of this.t.keys.slice(1).flat()) {
         if (a === 'sig') { i.sig = s.airT > 0.05; continue; }
-        if (m.sig) { press(a, !s.sig); continue; }
+        if (m.sig) { press(a, !s.sig || s.sigT < 0.35); continue; }
         if (a === 'alt') { if (this.passes < (m.pass ?? 0) && Math.abs(s.yaw) > 1 + this.passes * 3.2) { i.alt = !s.wasAlt; if (i.alt) this.passes++; } continue; }
         if (a === 'left' || a === 'right') { i[a] = sp - Math.abs(s.yaw) > 1.9; continue; }
         if (a === 'fwd' || a === 'back') { i[a] = Math.abs(m.flip!) * Math.PI * 2 - Math.abs(s.flip) > 3.4; continue; }

@@ -92,8 +92,11 @@ The rope itself passes through tall things by design: a rope that catches would 
 - **Rope:** still passes through tall things, by design.
 - **Hidden rule of thumb:** the autopilot riders learned that rails and ramps are walls, because they used to ride through them.
 
+## Nobody gets through a rail
+`node tools/bots/railside.ts`: 9 kinds of rail, 18 rides, slow to top speed, from both sides, on the water and in low air, on the water with the key held toward the rail. 43,740 tries, 0 through. Whoever trips ends on the side he came from, and a falling body cannot slide under. A foil's edge overlaps the drawn rail by up to 0.24 m for a moment. Pictures from the game, two rows per rail (from the left, from the right): `docs/shots/rails/sides.jpg`; in the first Glacier row the rail itself is not drawn yet, because the picture script runs ahead of the browser. The sea monster's back has numbers only, no picture.
+
 ## Autopilot rides before and after
-Median time and score of 40 runs per cell, so single cells swing by a third (160 runs each: Glacier average 160 to 176 s, Sunken average 182 to 177 s).
+Measured before the last two changes (rail sides, trick keys). Median time and score of 40 runs per cell, so single cells swing by a third (160 runs each: Glacier average 160 to 176 s, Sunken average 182 to 177 s).
 
 | Map, rider | Starter gear | Full gear |
 |---|---|---|
