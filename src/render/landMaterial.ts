@@ -17,7 +17,7 @@ export function bandTexture(): THREE.DataTexture {
 }
 /** kind picks the distance at which vertices slide onto the next coarser grid. caustics(worldPos) may return light to add on the bed. */
 export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N) => N): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, R = landU.range[kind];
+  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind];
   m.userData.worldStatic = true;
   m.positionNode = Fn(() => {
     if (R > 1e8) return positionGeometry;
@@ -30,14 +30,15 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   const base: N = normalize(n0.xyz).toVar();
   const crag: N = A.mul(sst(0.05, 0.4, macro.xy.length().mul(A))).mul(0.42);
   const geo: N = normalize(base.add(slopeOf(macro).mul(base.y.mul(A))).add(slopeOf(d1).mul(crag)).add(slopeOf(d2).mul(crag.mul(0.6)))).toVar();
-  const near: N = float(1).sub(sst(70, 420, dist)).toVar(), wob: N = d1.w.sub(0.35).add(d2.z.sub(0.8)).toVar();
+  const near: N = float(1).sub(sst(land_near, land_near * 6, dist)).toVar(), wob: N = d1.w.sub(0.35).add(d2.z.sub(0.8)).toVar();
   const layer = (i: number, uv: N): N => { const l = L[i], mean = (means as any)[l[0]] as number[], t = S(tx.col, uv).depth(i) as N, q: N = t.rgb.div(vec3(...(mean as [number, number, number]))), lum: N = q.dot(vec3(0.3, 0.55, 0.15)); return vec4(mix(vec3(lum), q, l[3]).mul(near.mul(0.85).add(0.15)).add(near.oneMinus().mul(0.85)).mul(vec3(...l[2])), t.a.mul(2).sub(1)); };
   const nor = (i: number, uv: N): N => { const t = S(tx.nrm, uv).depth(i) as N; return vec3(t.rg.mul(2).sub(1), t.b); };
   const flat = (i: number) => P.xz.div(L[i][1]);
   // rock is projected from the two sides, so it never stretches down a face
   const ru = L[3][1], w2: N = geo.xz.abs().pow(4), wx: N = w2.x.div(w2.x.add(w2.y).add(1e-4)), ux: N = vec2(P.z, P.y.negate()).div(ru), uz: N = vec2(P.x, P.y.negate()).div(ru);
-  const rockC: N = mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = nor(3, ux), rz = nor(3, uz), rockN: N = mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
-  const g0: N = layer(0, flat(0)).toVar(), g1: N = layer(1, flat(1)), sh: N = layer(2, flat(2)).toVar(), cap: N = layer(4, flat(4)).toVar(), gn: N = nor(0, flat(0)), sn: N = nor(2, flat(2));
+  let rockC: N = mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = nor(3, ux), rz = nor(3, uz), rockN: N = mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
+  const g0: N = layer(0, flat(0)).toVar(), g1: N = layer(1, flat(1)), cap: N = layer(4, flat(4)).toVar(), gn: N = nor(0, flat(0)), sn: N = nor(2, flat(2));
+  let sh: N = layer(2, flat(2)).toVar();
   const steep: N = geo.y.oneMinus().add(wob.mul(0.1)).add(rockC.w.sub(0.5).mul(0.12).mul(near));
   const y: N = P.y, wRock: N = sst(b.rock[0], b.rock[1], steep).toVar(), wShore: N = sst(b.beach[1], b.beach[0], y.add(sh.w.sub(0.5).mul(0.5)).add(wob.mul(0.6))).toVar();
   const wAlt: N = sst(0.35, 0.6, d1.z.mul(0.55).add(macro.w.mul(0.35)).add(g0.w.mul(0.25)).sub(0.2)).toVar();
@@ -47,13 +48,13 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   if (land === 'canyon') {
     const wy: N = y.add(d1.w.mul(5)).add(d2.x.mul(900)), band: N = S(tx.bands, vec2(0.5, wy.div(340))).rgb, streak: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.0021), y.mul(0.00011))).w;
     const tint: N = band.div(vec3(...L[3][2])), wall: N = rockC.rgb.mul(mix(vec3(1), tint, 0.72)).mul(mix(float(1), float(0.5), sst(0.45, 0.85, streak).mul(sst(6, 20, y))));
-    rockC.assign(vec4(wall, rockC.w)); const topc: N = cap.rgb.mul(mix(vec3(1), tint, 0.35)); col = mix(col, topc, sst(30, 60, y).mul(0.6));
+    rockC = vec4(wall, rockC.w).toVar(); const topc: N = cap.rgb.mul(mix(vec3(1), tint, 0.35)); col = mix(col, topc, sst(30, 60, y).mul(0.6));
   }
-  if (land === 'islets') { const reef: N = aux.y.mul(sst(-0.3, -0.7, y)), hue: N = d2.w.add(d1.z), cc: N = cap.rgb.mul(mix(vec3(0.75, 0.6, 1.1), vec3(1.5, 0.9, 0.55), sst(0.9, 1.4, hue))).mul(mix(float(1), float(1.5), d2.z)); sh.assign(vec4(mix(sh.rgb, cc, sst(0.25, 0.5, reef.add(sh.w.mul(0.2)))), sh.w)); }
+  if (land === 'islets') { const reef: N = aux.y.mul(sst(-0.3, -0.7, y)), hue: N = d2.w.add(d1.z), cc: N = cap.rgb.mul(mix(vec3(0.75, 0.6, 1.1), vec3(1.5, 0.9, 0.55), sst(0.9, 1.4, hue))).mul(mix(float(1), float(1.5), d2.z)); sh = vec4(mix(sh.rgb, cc, sst(0.25, 0.5, reef.add(sh.w.mul(0.2)))), sh.w).toVar(); }
   // the forest floor is dark; far away the crowns themselves take over
   const wood: N = !b.trees.length ? float(0) : aux.x.mul(sst(b.treeLine * 1.15, b.treeLine * 0.75, y.add(wob.mul(90))));
   col = col.mul(mix(float(1), float(0.6), wood));
-  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' || land === 'islets' ? 0.35 : 0.92));
+  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' ? 0.35 : 0.92));
   col = mix(col, sh.rgb, wShore);
   // washed-out gravel fans on high ground
   if (land === 'mountain') col = mix(col, vec3(...L[3][2]).mul(0.95).mul(g0.w.mul(0.5).add(0.75)), sst(0.45, 0.8, macro.w.add(wob.mul(0.3))).mul(sst(b.treeLine * 0.7, b.treeLine * 1.2, y)));

@@ -74,7 +74,7 @@ export function plants(d0: number, outer: boolean) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
         const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * Math.pow(r(), m.wet ? 1 : 1.35), a = r(), c = r(), e = r(), cl = fbm(d / 13, q / 13, land.seed + m.cell * 7, 2); if (cl < m.clump - 0.25 + a * 0.25 || (clear(d, side, q) && a > 0.3)) continue;
-        land.place(d, side, q, sp); if (isle && sp.veg < 0.1 + a * 0.5) continue; const s = sp.s, y = land.height(d, side, q); if (m.wet ? y < -1.1 || y > 0.35 : y < 0.42) continue; if (!m.wet && steep(d, side, q) > 0.9) continue;
+        land.place(d, side, q, sp); if (isle && sp.veg < 0.1 + a * 0.5) continue; const s = sp.s, y = land.height(d, side, q); if (can && y > 6 && y < 40) continue; if (m.wet ? y < -1.1 || y > 0.35 : y < 0.42) continue; if (!m.wet && steep(d, side, q) > 0.9) continue;
         small.push(land.x(d, side, s), y - 0.05, -d, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.75 + cl * 0.5), c * 6.283, e, m.cell, a);
       }
     }
@@ -82,7 +82,7 @@ export function plants(d0: number, outer: boolean) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
         const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * r(), a = r(), c = r(), e = r(); if (noise(d / 22, q / 22, land.seed + 5) < -0.15 + 0.3 * e || clear(d, side, q)) continue;
-        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
+        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || ((can || b.land === 'ice') && (y > 6 || sp.wet > 0)) || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
       }
     }
   }

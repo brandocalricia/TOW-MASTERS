@@ -65,7 +65,7 @@ export class Land {
         const band = noise(wy / 7.5, 2.2, 5) * 1.5 + noise(wy / 2.3, 8.2, 6) * 0.7, step = 7 * sstep(17, 19.5, wy) + 9 * sstep(43, 46, wy) + 6 * sstep(66, 68, wy), up = sstep(tal * 0.5, tal * 1.6, w);
         const but = 11 * noise(d / 74, H / 210, S + 5) + 5.5 * noise(d / 27, H / 110, S + 6), flute = 2.6 * Math.pow(1 - Math.abs(noise(d / 11 + noise(H / 24, d / 40, S) * 0.5, H / 90, S + 7)), 3) - 1;
         o.s = Math.max(bar + l * 0.6, bar + l + (step + H * 0.045 - band * 1.3 + but + flute * (0.6 + 0.4 * band)) * up); o.B = y0 + H; o.veg = 0; o.wet = H / 110;
-        if (h > top) { const e = h - top; o.s += e * (1 + e * 0.05); o.B += 2.6 * eroded(d / 40, X / 40, S + 8, 3) + e * 0.05 + 210 * sstep(60, 900, e) * Math.pow(sstep(0.0, 0.42, noise(d / 640, o.s / 520 * side, S + 9)), 0.6) * (0.72 + 0.28 * sstep(0.2, 0.3, noise(d / 640, o.s / 520 * side, S + 9))) + 14 * fbm(d / 90, o.s / 90, S + 11, 3) * sstep(10, 160, e); o.veg = 0.55; o.wet = Math.min(1, o.B / 330); }
+        if (h > top) { const e = h - top; o.s += e; o.B += 2.6 * eroded(d / 40, X / 40, S + 8, 3) + e * 0.05 + 210 * sstep(60, 900, e) * Math.pow(sstep(0.0, 0.42, noise(d / 640, o.s / 520 * side, S + 9)), 0.6) * (0.72 + 0.28 * sstep(0.2, 0.3, noise(d / 640, o.s / 520 * side, S + 9))) + 14 * fbm(d / 90, o.s / 90, S + 11, 3) * sstep(10, 160, e); o.veg = 0.55; o.wet = Math.min(1, o.B / 330); }
         break;
       }
       case 'ice': {
@@ -74,7 +74,7 @@ export class Land {
         const base = (1 - f) * 7, w = q - base; if (w < 0) { o.B = 0.6 * (1 - Math.exp(-q)) + q * 0.1; o.veg = 0; break; }
         const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -7 * Math.pow(1 - Math.abs(noise(d / 13, h / 70, S + 5)), 7), serac = noise(d / 8, h / 9, S + 6) * 1.1 + noise(d / 3.4, h / 5, S + 7) * 0.45;
         o.s = base + Math.max(0.2, f * (but + 13 - crack * 0.6 + serac) + h * (0.12 + (1 - f) * 2.2)); o.B = 0.5 + h; o.veg = f; // veg = how much is ice, for the shader
-        if (w > top) { const e = w - top; o.s += e * (1 + e * 0.02); const cre = Math.pow(1 - Math.abs(noise(d / 23 + e / 60, e / 15, S + 8)), 9); o.B += f * (-9 * cre * sstep(3, 12, e) * (1 - sstep(160, 420, e)) + 4 * fbm(d / 24, e / 24, S + 9, 3)) + e * 0.055 + 90 * sstep(60, 900, e); o.A = 1350 * (0.66 + 0.5 * noise(d / 1700, side * 3.3, S + 10)) * Math.pow(sstep(50, 1500, e), 1.1); o.veg = f * (1 - sstep(120, 480, e)); }
+        if (w > top) { const e = w - top; o.s += e; const cre = Math.pow(1 - Math.abs(noise(d / 23 + e / 60, e / 15, S + 8)), 9); o.B += f * (-9 * cre * sstep(3, 12, e) * (1 - sstep(160, 420, e)) + 4 * fbm(d / 24, e / 24, S + 9, 3)) + e * 0.055 + 90 * sstep(60, 900, e); o.A = 1350 * (0.66 + 0.5 * noise(d / 1700, side * 3.3, S + 10)) * Math.pow(sstep(50, 1500, e), 1.1); o.veg = f * (1 - sstep(120, 480, e)); }
         break;
       }
       case 'quay': {

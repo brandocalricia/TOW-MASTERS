@@ -10,7 +10,7 @@ export class Kit {
     for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a as THREE.BufferAttribute, i).applyMatrix4(M); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(b as THREE.BufferAttribute, i).applyMatrix3(N3).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(k.c[0], k.c[1], k.c[2]); this.m.push(k.rough ?? 0.8, k.metal ?? 0, k.glow ?? 0); }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.ix.push(g.index.getX(i) + o); else for (let i = 0; i < a.count; i++) this.ix.push(i + o); return this;
   }
-  box(k: Paint, w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, bevel = 0.03) { return this.add(bevel > 0 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(bevel, w * 0.3, h * 0.3, d * 0.3)) : new THREE.BoxGeometry(w, h, d), k, x, y, z, rx, ry, rz); }
+  box(k: Paint, w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, bevel = 0.03) { return this.add(bevel > 0.021 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(bevel, w * 0.3, h * 0.3, d * 0.3)) : new THREE.BoxGeometry(w, h, d), k, x, y, z, rx, ry, rz); }
   cyl(k: Paint, r0: number, r1: number, h: number, x = 0, y = 0, z = 0, rx = 0, rz = 0, seg = 10) { return this.add(new THREE.CylinderGeometry(r1, r0, h, seg), k, x, y, z, rx, 0, rz); }
   /** Beam between two points. */
   beam(k: Paint, a: [number, number, number], b: [number, number, number], r: number, seg = 5) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(r, r, d.length(), seg); Q.setFromUnitVectors(v.set(0, 1, 0), d.normalize()); g.applyQuaternion(Q); return this.add(g, k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); }
