@@ -123,5 +123,7 @@ export class Post {
     G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
   }
+  /** After pictures nobody was meant to see: exposure and upscaler start anew. */
+  fresh() { this.snap = 12; this.taa?.forget(); }
   setScale(s: number) { this.passNode.setResolutionScale(s); }
 }

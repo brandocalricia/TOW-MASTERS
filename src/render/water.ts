@@ -10,7 +10,7 @@ import { Spray } from './spray.ts';
 import { mirrored } from './mirror.ts';
 import { WATER, type WaterLook } from '../data/waterlooks.ts';
 import { hash2 } from '../core/rng.ts';
-import { warm } from './warm.ts';
+import { early, warm } from './warm.ts';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { CAUSTIC_N, CAUSTIC_TILE, FFT_N, FIELD_BYTES, fieldViews, PATTERN_N, TILE, type FromWorker, type ToWorker } from '../workers/fft.worker.ts';
@@ -223,6 +223,7 @@ export class Water implements RenderModule {
   private ready!: Promise<void>;
 
   async init(ctx: Ctx) {
+    early.begin?.(ctx);
     this.look = WATER[ctx.map.id]; this.applyLook(ctx);
     this.worker = new Worker(new URL('../workers/fft.worker.ts', import.meta.url), { type: 'module' });
     // Both sides look at the same two blocks of memory where the page allows it, so ripples cost no garbage; otherwise blocks are posted and copied.
