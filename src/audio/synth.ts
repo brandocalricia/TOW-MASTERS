@@ -16,7 +16,7 @@ export const ENGINES: Record<string, EngineSpec> = {
   eighties: { fire: [[0, 1], [0.125, 0.55], [0.25, 0.9], [0.36, 0.95], [0.5, 0.6], [0.625, 1], [0.75, 0.5], [0.89, 0.85]], cps: 21, res: [[68, 0.04, 1], [158, 0.018, 0.8], [410, 0.007, 0.45], [1050, 0.003, 0.2]], grit: 0.3, jitter: 0.16, drive: 1.8, lo: 0.75, hi: 1.6, gain: 0.85, cut: [1100, 3400], wash: 0.8 },
   wakeboat: { fire: even(8, [1, 0.7, 0.9, 0.75]), cps: 19, res: [[52, 0.055, 1.2], [116, 0.028, 0.9], [270, 0.01, 0.35]], grit: 0.16, jitter: 0.09, drive: 1.3, lo: 0.78, hi: 1.5, gain: 0.95, cut: [650, 1700], wash: 1.3 },
   offshore: { fire: [[0, 1], [0.12, 0.7], [0.25, 0.95], [0.38, 0.8], [0.5, 0.75], [0.62, 1], [0.75, 0.65], [0.88, 0.9]], cps: 27, res: [[78, 0.035, 1], [205, 0.014, 0.9], [620, 0.006, 0.6], [1850, 0.0025, 0.35]], grit: 0.5, jitter: 0.14, drive: 2.6, lo: 0.72, hi: 1.7, gain: 0.9, cut: [1700, 5200], twin: 1.017, wash: 1 },
-  hydroplane: { fire: even(12, [1, 0.96]), cps: 30, res: [[130, 0.02, 0.6], [820, 0.004, 0.4]], grit: 1.1, jitter: 0.2, drive: 1.5, lo: 0.7, hi: 1.55, gain: 0.8, cut: [2200, 7000], whine: [1240, 0.35], wash: 0.7 },
+  hydroplane: { fire: even(12, [1, 0.96]), cps: 30, res: [[130, 0.02, 0.6], [820, 0.004, 0.4]], grit: 1.3, jitter: 0.2, drive: 1.5, lo: 0.7, hi: 1.55, gain: 0.8, cut: [2200, 7000], whine: [1240, 0.17], wash: 0.7 },
   duckboat: { fire: even(4, [1, 0.6, 0.9, 0.5]), cps: 24, res: [[110, 0.02, 0.7], [690, 0.007, 0.9], [1120, 0.005, 0.8]], grit: 0.12, jitter: 0.12, drive: 2.2, lo: 0.75, hi: 1.45, gain: 0.7, cut: [1500, 3000], wash: 0.9 },
 };
 export function engineLoop(k: Core, e: EngineSpec, load: number): AudioBuffer {

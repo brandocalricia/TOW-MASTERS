@@ -26,7 +26,7 @@ const CHORDS = [[48, 55, 64, 67, 71], [45, 52, 60, 64, 67], [41, 53, 57, 60, 64]
 
 let core: Core | null = null, loops: Loops | null = null, starting: Promise<void> | null = null, run: RunSound | null = null, paused = false, voicePack: Record<string, Promise<Pack | null>> = {}, riderBufs: Record<string, Record<string, AudioBuffer>> = {};
 const music = new Music(), dir = new Director(); let subtitles = true;
-let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
+let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
 const warned = new Set<number>(); const pianoBufs: AudioBuffer[] = [];
@@ -51,10 +51,10 @@ function shout(kind: string, chance = 1, gain = 1, delay = 0) {
 const hush = () => { if (speech && core) { speech.g.gain.setTargetAtTime(0, now(), 0.03); try { speech.src.stop(now() + 0.15); } catch { /* over */ } speech = null; } };
 /** Ask the driver for a line on this subject. delay: seconds to wait, for timing the joke after the splash. */
 function talk(tag: LineTag, delay = 0, sure = false) {
-  if (!core || !run) return; const t = now(), p = dir.ask(tag, t, sure); if (!p) return;
+  if (!core || !map) return; const t = now(), p = dir.ask(tag, t, sure); if (!p) return;
   const c = core, mine = ++token; if (p.interrupt) hush(); dir.playing(t, delay + 3); // the real length follows
   void getPack(dir.driver).then(async (pack) => {
-    const b = pack && (await c.clip(pack, p.id)); if (mine !== token || !run) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
+    const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
     const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
@@ -70,14 +70,16 @@ export const audio = {
     core = new Core(vol); loops = new Loops(core); music.attach(core); void core.c.resume();
     return (starting = loadShots(core));
   },
+  /** Call at the start of every run, restarts included. */
   startRun(r: RunSound): void {
-    run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; dir.driver = r.driver; token++; hush(); warned.clear();
+    run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void getPack(r.driver); if (!riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     if (r.ride === 'piano' && !pianoBufs.length) PIANO_ROOTS.forEach((m, i) => setTimeout(() => { pianoBufs[i] = pianoNote(k, m); }, 30 * i));
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900);
   },
-  stopRun(): void { run = null; token++; hush(); loops?.stop(); under = 0; if (core) { if (!paused) core.muffle(0); music.mix(0, false, 0, false, paused); } },
+  /** Call when leaving a run for a menu, not at the fall itself: the splash and the driver's joke come after it. A line being spoken finishes. */
+  stopRun(): void { run = null; loops?.stop(); under = 0; if (core) { if (!paused) core.muffle(0); music.mix(0, false, 0, false, paused); } },
   update(v: View, score: { score: number; combo: number; mult: number }): void {
     if (!core || !run || core.c.state !== 'running' || paused) { if (core) music.mix(0, false, 0, now() < talkEnd, paused); return; }
     const k = core, t = now(), r = v.rider, dt = Math.min(0.1, v.dt), slowmo = r.power === 'slowmo', sim = run.sim;
@@ -151,7 +153,7 @@ export const audio = {
   /** A lightning strike you drew: near 0 (horizon) to 1 (overhead). Stops the built-in random thunder. */
   thunder(near: number, outside = true): void { if (!core) return; if (outside) thunderOutside = now(); const d = outside ? (1 - near) * 2.6 : 0; if (near > 0.55) core.shot(pick(['thunder1', 'thunder2', 'thunder3']), { bus: 'ambience', gain: 0.5 + near * 0.8, rate: 0.85 + rnd() * 0.25, delay: d, pan: rnd() - 0.5, echo: 0.6, low: 2500 + near * 14000 }); else core.shot('thunderFar', { bus: 'ambience', gain: 0.7 + near, rate: 0.8 + rnd() * 0.3, delay: d, pan: rnd() * 1.4 - 0.7, low: 1800 }); },
   /** Things the simulation does not know: 'record', 'goal', 'monster', 'monsterfight', 'rareevent', 'mapname', 'night'... Any tag from data/lines.ts works. */
-  say(tag: string): void { const k = tag === 'mapname' ? 'map:' + run?.map : tag; if (k in RULES) talk(k as LineTag); },
+  say(tag: string): void { const k = tag === 'mapname' ? 'map:' + map : tag; if (k in RULES) talk(k as LineTag); },
   ui(s: UiSound): void { if (!core) return; const o = { bus: 'menu' as const, echo: 0 }; if (s === 'buy') { core.shot('cash', { ...o, gain: 0.9 }); core.shot('ui-stamp', { ...o, gain: 0.5 }); } else if (s === 'unlock') { core.shot('ui-unlock', o); core.shot('spray', { ...o, gain: 0.7 }); } else core.shot('ui-' + s, { ...o, rate: 0.96 + rnd() * 0.08 }); },
   setVolume(b: Bus, v: number): void { vol[b] = clamp(v); core?.knob[b].set(vol[b] ** 2); },
   setPaused(p: boolean): void { paused = p; if (core) { core.hush(p); music.mix(0, false, 0, false, p); } },
