@@ -3,96 +3,230 @@
   "artist": "Of Far Different Nature",
   "title": "Funky House",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/funky-house"
+  "source": "https://opengameart.org/content/funky-house",
+  "year": 2019,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 69
  },
  "house/electric-dream.m4a": {
   "artist": "Of Far Different Nature",
   "title": "Electric Dream",
   "licence": "CC BY 4.0",
-  "source": "https://opengameart.org/content/electric-dream"
+  "source": "https://opengameart.org/content/electric-dream",
+  "year": 2019,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 234
  },
  "house/vengeance.m4a": {
   "artist": "Of Far Different Nature",
   "title": "Vengeance",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/vengeance-electro"
+  "source": "https://opengameart.org/content/vengeance-electro",
+  "year": 2019,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 259
  },
  "house/bouncer.m4a": {
   "artist": "Of Far Different Nature",
   "title": "Bouncer",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/bouncer-0"
+  "source": "https://opengameart.org/content/bouncer-0",
+  "year": 2019,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 94
  },
  "house/slampe.m4a": {
   "artist": "Fupi",
   "title": "Slampe",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/slampe-synthwave-house"
+  "source": "https://opengameart.org/content/slampe-synthwave-house",
+  "year": 2021,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 114,
+  "seconds": 154
  },
  "surf/surf-shimmy.m4a": {
   "artist": "Kevin MacLeod",
   "title": "Surf Shimmy",
   "licence": "CC BY 4.0",
-  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018"
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 170,
+  "seconds": 123
  },
  "surf/happy-bee-surf.m4a": {
   "artist": "Kevin MacLeod",
   "title": "Happy Bee - Surf",
   "licence": "CC BY 4.0",
-  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015"
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 122,
+  "seconds": 309
  },
  "surf/bummin-on-tremelo.m4a": {
   "artist": "Kevin MacLeod",
   "title": "Bummin on Tremelo",
   "licence": "CC BY 4.0",
-  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032"
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032",
+  "year": 2017,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 120,
+  "seconds": 192
  },
  "surf/surf-inspector.m4a": {
   "artist": "Kevin MacLeod",
   "title": "Surf Inspector",
   "licence": "CC BY 4.0",
-  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497"
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497",
+  "year": 2008,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 120,
+  "seconds": 200
  },
  "surf/sock-hop.m4a": {
   "artist": "Kevin MacLeod",
   "title": "Sock Hop",
   "licence": "CC BY 4.0",
-  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495"
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495",
+  "year": 2008,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "bpm": 124,
+  "seconds": 167
  },
  "punk/now-this-is-a-waterpark.m4a": {
   "artist": "3xBlast",
   "title": "Now This Is A Waterpark!",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks"
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "year": 2022,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 122
  },
  "punk/the-best-move.m4a": {
   "artist": "3xBlast",
   "title": "The Best Move Is To Keep Going",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks"
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "year": 2022,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 236
  },
  "punk/lets-go-olive-boy.m4a": {
   "artist": "3xBlast",
   "title": "Let's Go, Olive Boy!",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks"
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "year": 2022,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 93
  },
  "punk/poggers-tonight.m4a": {
   "artist": "3xBlast",
   "title": "Babe, You Look Poggers Tonight!",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks"
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "year": 2022,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 120
  },
  "punk/the-wreck.m4a": {
   "artist": "Zander Noriega",
   "title": "The Wreck",
   "licence": "CC BY 3.0",
-  "source": "https://opengameart.org/content/the-wreck"
+  "source": "https://opengameart.org/content/the-wreck",
+  "year": 2013,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 220
  },
  "punk/flesh-and-blood.m4a": {
   "artist": "Pro Sensory",
   "title": "Flesh and Blood",
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/punk-hardcore"
+  "source": "https://opengameart.org/content/punk-hardcore",
+  "year": 2018,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "seconds": 55
  }
 }
