@@ -6,6 +6,8 @@ import { PRESETS, makeLook, randomLook } from '../../src/data/look.ts';
 import { mulberry32 } from '../../src/core/rng.ts';
 import * as outfits from '../../src/data/outfits.ts';
 import { DriverBody, type DriverId, type Reaction } from '../../src/render/rider/drivers.ts';
+import { createRider } from '../../src/render/rider/index.ts';
+import { studio } from '../../src/render/rider/studio.ts';
 import { makeBoat } from '../../src/render/boat.ts';
 const q = new URLSearchParams(location.search), W = Number(q.get('w') ?? 1500), H = Number(q.get('h') ?? 1000);
 const r = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.get('gl') === '1' }); await r.init(); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.0; const out = document.createElement('canvas'); out.width = W; out.height = H; document.body.append(out); const o2 = out.getContext('2d')!;
@@ -26,6 +28,16 @@ async function sheet(shots: Shot[], cols: number) {
   }
   return log;
 }
+/** store-page close-ups in studio light: [{ look, yaw, smile, dist, aim, t }] */
+async function portraits(list: { look: any; yaw?: number; pitch?: number; smile?: number; dist?: number; aim?: number; t?: number; gaze?: boolean }[], cols: number) {
+  const rows = Math.ceil(list.length / cols), w = Math.floor(W / cols), h = Math.floor(H / rows), log: string[] = []; sun.visible = false; r.setSize(w, h); const st = studio(scene, r), bg = document.createElement('canvas'); bg.width = 8; bg.height = 256; const g2 = bg.getContext('2d')!, gr = g2.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3d5a63'); gr.addColorStop(0.55, '#6f8a88'); gr.addColorStop(1, '#2c3d45'); g2.fillStyle = gr; g2.fillRect(0, 0, 8, 256); const bt = new THREE.CanvasTexture(bg); bt.colorSpace = THREE.SRGBColorSpace; scene.background = bt;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i], t0 = performance.now(), b = await createRider(s.look), ms = performance.now() - t0, a = ((s.yaw ?? 24) * Math.PI) / 180, e = ((s.pitch ?? 3) * Math.PI) / 180, dist = s.dist ?? 1.28; scene.add(b.group); for (let k = 0; k < 3; k++) b.idle((s.t ?? 1.1) + k / 60, 0, s.gaze === false ? null : { yaw: a, pitch: e }, s.smile ?? 0); const f = [b.parts.body, b.parts.hair]; for (const o of f) if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 0;
+    const hy = b.rig.pos[b.rig.id.head].y + (s.aim ?? 0.085), hx = b.rig.pos[b.rig.id.head].x; st.aim(hy, dist * 0.45); cam.fov = 20; cam.aspect = w / h; cam.position.set(hx + Math.sin(a) * Math.cos(e) * dist, hy + Math.sin(e) * dist, -Math.cos(a) * Math.cos(e) * dist); cam.lookAt(hx, hy, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    for (let k = 0; k < 3; k++) { r.render(scene, cam); if (k < 2) await new Promise((q) => requestAnimationFrame(q)); } o2.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h); log.push(`${s.look.name} ${b.parts.tris} tris ${ms.toFixed(0)} ms`); b.dispose();
+  }
+  st.restore(); st.dispose(); scene.background = null; sun.visible = true; return log;
+}
 /** drivers at the wheel: [id, boat, reaction or null, yaw, pitch, dist] */
 async function drivers(list: [DriverId, any, Reaction | null, number, number, number][], cols: number) {
   const rows = Math.ceil(list.length / cols), w = Math.floor(W / cols), h = Math.floor(H / rows), log: string[] = []; r.setClearColor(clear, 1); r.setSize(w, h);
@@ -36,4 +48,4 @@ async function drivers(list: [DriverId, any, Reaction | null, number, number, nu
   }
   return log;
 }
-Object.assign(window as any, { sheet, drivers, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });
+Object.assign(window as any, { sheet, drivers, portraits, PRESETS, makeLook, randomLook, mulberry32, outfits, __r: r, THREE, __ready: true });
