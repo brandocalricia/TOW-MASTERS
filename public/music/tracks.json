@@ -1,1 +1,162 @@
-[]
+[
+ {
+  "id": "house/bouncer.m4a",
+  "genre": "house",
+  "file": "house/bouncer.m4a",
+  "artist": "Of Far Different Nature",
+  "title": "Bouncer",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/bouncer-0",
+  "bytes": 1330957
+ },
+ {
+  "id": "house/electric-dream.m4a",
+  "genre": "house",
+  "file": "house/electric-dream.m4a",
+  "artist": "Of Far Different Nature",
+  "title": "Electric Dream",
+  "licence": "CC BY 4.0",
+  "source": "https://opengameart.org/content/electric-dream",
+  "bytes": 3325089
+ },
+ {
+  "id": "house/funky-house.m4a",
+  "genre": "house",
+  "file": "house/funky-house.m4a",
+  "artist": "Of Far Different Nature",
+  "title": "Funky House",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/funky-house",
+  "bytes": 975744
+ },
+ {
+  "id": "house/slampe.m4a",
+  "genre": "house",
+  "file": "house/slampe.m4a",
+  "artist": "Fupi",
+  "title": "Slampe",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/slampe-synthwave-house",
+  "bytes": 2199297
+ },
+ {
+  "id": "house/vengeance.m4a",
+  "genre": "house",
+  "file": "house/vengeance.m4a",
+  "artist": "Of Far Different Nature",
+  "title": "Vengeance",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/vengeance-electro",
+  "bytes": 3668965
+ },
+ {
+  "id": "surf/bummin-on-tremelo.m4a",
+  "genre": "surf",
+  "file": "surf/bummin-on-tremelo.m4a",
+  "artist": "Kevin MacLeod",
+  "title": "Bummin on Tremelo",
+  "licence": "CC BY 4.0",
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032",
+  "bytes": 2723516
+ },
+ {
+  "id": "surf/happy-bee-surf.m4a",
+  "genre": "surf",
+  "file": "surf/happy-bee-surf.m4a",
+  "artist": "Kevin MacLeod",
+  "title": "Happy Bee - Surf",
+  "licence": "CC BY 4.0",
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015",
+  "bytes": 4383412
+ },
+ {
+  "id": "surf/sock-hop.m4a",
+  "genre": "surf",
+  "file": "surf/sock-hop.m4a",
+  "artist": "Kevin MacLeod",
+  "title": "Sock Hop",
+  "licence": "CC BY 4.0",
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495",
+  "bytes": 2361529
+ },
+ {
+  "id": "surf/surf-inspector.m4a",
+  "genre": "surf",
+  "file": "surf/surf-inspector.m4a",
+  "artist": "Kevin MacLeod",
+  "title": "Surf Inspector",
+  "licence": "CC BY 4.0",
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497",
+  "bytes": 2837378
+ },
+ {
+  "id": "surf/surf-shimmy.m4a",
+  "genre": "surf",
+  "file": "surf/surf-shimmy.m4a",
+  "artist": "Kevin MacLeod",
+  "title": "Surf Shimmy",
+  "licence": "CC BY 4.0",
+  "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018",
+  "bytes": 1743173
+ },
+ {
+  "id": "punk/flesh-and-blood.m4a",
+  "genre": "punk",
+  "file": "punk/flesh-and-blood.m4a",
+  "artist": "Pro Sensory",
+  "title": "Flesh and Blood",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/punk-hardcore",
+  "bytes": 782903
+ },
+ {
+  "id": "punk/lets-go-olive-boy.m4a",
+  "genre": "punk",
+  "file": "punk/lets-go-olive-boy.m4a",
+  "artist": "3xBlast",
+  "title": "Let's Go, Olive Boy!",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "bytes": 1320289
+ },
+ {
+  "id": "punk/now-this-is-a-waterpark.m4a",
+  "genre": "punk",
+  "file": "punk/now-this-is-a-waterpark.m4a",
+  "artist": "3xBlast",
+  "title": "Now This Is A Waterpark!",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "bytes": 1728774
+ },
+ {
+  "id": "punk/poggers-tonight.m4a",
+  "genre": "punk",
+  "file": "punk/poggers-tonight.m4a",
+  "artist": "3xBlast",
+  "title": "Babe, You Look Poggers Tonight!",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "bytes": 1708718
+ },
+ {
+  "id": "punk/the-best-move.m4a",
+  "genre": "punk",
+  "file": "punk/the-best-move.m4a",
+  "artist": "3xBlast",
+  "title": "The Best Move Is To Keep Going",
+  "licence": "CC0 1.0",
+  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
+  "bytes": 3358510
+ },
+ {
+  "id": "punk/the-wreck.m4a",
+  "genre": "punk",
+  "file": "punk/the-wreck.m4a",
+  "artist": "Zander Noriega",
+  "title": "The Wreck",
+  "licence": "CC BY 3.0",
+  "source": "https://opengameart.org/content/the-wreck",
+  "bytes": 3117083
+ }
+]
