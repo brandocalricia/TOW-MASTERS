@@ -16,6 +16,7 @@ export function bandTexture(): THREE.DataTexture {
 /** kind picks the distance at which vertices slide onto the next coarser grid. caustics(worldPos) may return light to add on the bed. */
 export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N) => N): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, R = landU.range[kind];
+  m.userData.worldStatic = true;
   m.positionNode = Fn(() => {
     if (R > 1e8) return positionGeometry;
     const k = sst(R * 0.72, R * 0.97, (positionGeometry as N).z.negate().sub(landU.camD).abs()), p = mix(positionGeometry as N, at('morph', 'vec3'), k); (positionPrevious as N).assign(p); return p;

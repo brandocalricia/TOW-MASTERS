@@ -1,18 +1,16 @@
 // Forests, reeds, grass and boulders. Trees near the camera are real meshes, further away cheaper meshes, beyond that pictures baked at load.
 // The three versions cross-fade with complementary dither, so a tree never pops.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize, positionGeometry, positionPrevious, positionWorld, screenCoordinate, smoothstep, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz } from 'three/tsl';
+import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, screenCoordinate, smoothstep, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
 import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, type TreeShape } from './landTrees.ts'; import means from '../data/land-means.json';
-type N = any; const varying = varying_ as N, vec2 = vec2_ as N, S = texture as N, at = attribute as N, sst = smoothstep as N;
+type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = smoothstep as N;
 const LOD = { near: uniform(62), mid: uniform(210), small: uniform(125) }, BAND = 0.16;
 const url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promise<THREE.Texture> {
   const im = await createImageBitmap(await (await fetch(url(file))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(im as any); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
-/** Per-pixel threshold 0..1, moving every frame so temporal anti-aliasing smooths it out. */
-const dither: N = Fn(() => fract(fract((screenCoordinate as N).xy.add(fract(G.time.mul(7.13)).mul(61)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
-const still: N = Fn(() => fract(fract((screenCoordinate as N).xy.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
-void dither;
+/** Per-pixel threshold 0..1 for the cross-fades. */
+const still: N = Fn(() => fract((fract as N)(screenAt.add(floor(fract(G.time.mul(3.7)).mul(16)).mul(5.588238)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
 const fadeOut = (d: N, r: N): N => sst(r.mul(1 + BAND), r.mul(1 - BAND), d);
 
 /** Bends a plant in the wind. h = height above its root, flex = how loose this part is. */
@@ -24,8 +22,10 @@ const place = (g: N, a: N, b: N): N => { const c: N = b.x.cos(), s: N = b.x.sin(
 const turn = (n: N, b: N): N => { const c: N = b.x.cos(), s: N = b.x.sin(); return vec3(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s))); };
 /** Light through leaves: strongest looking toward the sun. */
 const glow = (col: N, ao: N): N => { const v: N = normalize(positionWorld.sub(cameraPosition)); return col.mul(G.sunColor as N).mul(v.dot(G.sunDir).max(0).pow(3).mul(0.32).add(0.05)).mul(ao).mul((G.sunDir as N).y.mul(6).clamp(0, 1)); };
-const hueShift = (c: N, h: N): N => c.mul(mix(vec3(0.8, 0.86, 0.9), vec3(1.22, 1.12, 0.9), h));
+const hueShift = (c: N, h: N): N => c.mul(mix(vec3(0.66, 0.78, 0.8), vec3(1.16, 1.14, 0.86), h));
 
+/** Leaves scatter light instead of mirroring it: almost no highlight, so low sun does not bleach a forest. */
+class LeafMaterial extends THREE.MeshStandardNodeMaterial { override setupSpecular() { (specularColor as N).assign(vec3(0.02)); (specularColorBlended as N).assign(vec3(0.02)); (specularF90 as N).assign(0.12); } }
 interface Pool { near: THREE.InstancedBufferGeometry; mid: THREE.InstancedBufferGeometry; nA: THREE.InstancedBufferAttribute; nB: THREE.InstancedBufferAttribute; mA: THREE.InstancedBufferAttribute; mB: THREE.InstancedBufferAttribute; nn: number; mn: number; shape: TreeShape }
 interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float32Array; far: THREE.Mesh | null; tufts: THREE.Mesh | null }
 const inst = (base: THREE.BufferGeometry, cap: number) => {
@@ -46,18 +46,20 @@ export class Foliage implements RenderModule {
     if (b.rocks.length) for (let i = 0; i < 3; i++) for (const det of [5, 2]) { const { g, a, b: bb } = inst(growRock(i + 1, det), det === 5 ? 90 : 420), m = new THREE.Mesh(g, this.rockMaterial(det === 5)); m.frustumCulled = false; m.castShadow = det === 5; m.receiveShadow = true; m.name = 'boulders'; this.group.add(m); this.rock.push({ g, a, b: bb, n: 0 }); }
     this.ready = true;
   }
+  /** Instance lists are rebuilt as the camera moves, so motion vectors must treat plants as standing still. */
+  private keep(m: THREE.Material) { m.userData.worldStatic = true; this.mats.push(m); }
   private leafColour(): { c: N; a: N } { const t: N = S(this.atlas, uv()); return { c: t.rgb, a: t.a }; }
   private makePool(shape: TreeShape) {
     const mk = (geo: THREE.BufferGeometry, cap: number, near: boolean) => {
-      const { g, a, b } = inst(geo, cap), m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = varying(at('info', 'vec4')), H = shape.height;
+      const { g, a, b } = inst(geo, cap), m = new LeafMaterial({ side: THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = varying(at('info', 'vec4')), H = shape.height;
       m.positionNode = Fn(() => { const p: N = place(positionGeometry, iA, iB).toVar(), h: N = (positionGeometry as N).y.div(H); const w: N = sway(p, iA.xyz, h, at('info', 'vec4').w, at('info', 'vec4').y, 0.028 * H * 0.5).add(iA.xyz); (positionPrevious as N).assign(w); return w; })();
       const { c, a: al } = this.leafColour(), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5), d: N = varying(iA.xyz.sub(cameraPosition).length()), hue: N = varying(iB.y);
       const barkTint: N = shape.bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(shape.bark === 1 ? 0.8 : 1.15);
-      const leaf: N = hueShift(c, hue).toVar(), ao: N = info.x, fN = fadeOut(d, LOD.near), fM = fadeOut(d, LOD.mid);
+      const leaf: N = hueShift(c, hue).mul(varying((at('info', 'vec4').y.floor().mul(1.7).sin() as N)).mul(0.17).add(near ? 0.95 : 0.7)).toVar(), ao: N = info.x, fN = fadeOut(d, LOD.near), fM = fadeOut(d, LOD.mid);
       m.colorNode = isB.select(barkTint, leaf); m.roughnessNode = isB.select(float(0.92), float(0.62)); m.aoNode = ao.mul(ao).mul(0.8).add(0.2);
       const cut: N = isB.or(al.mul(d.mul(0.006).add(1)).greaterThan(0.42)); m.maskNode = near ? cut.and(still.lessThan(fN)) : cut.and(still.greaterThanEqual(fN)).and(still.lessThan(fM)); m.maskShadowNode = isB.or(al.greaterThan(0.35));
-      m.normalNode = transformNormalToView(normalize(turn(varying(normalGeometry as N), varying(iB)))) as N; m.emissiveNode = isB.select(vec3(0), glow(leaf, ao));
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = near; mesh.receiveShadow = near; mesh.name = near ? 'trees-near' : 'trees-mid'; this.group.add(mesh); this.mats.push(m); return { g, a, b };
+      m.normalNode = transformNormalToView(normalize(turn(varying(normalGeometry as N), varying(iB)))) as N; m.emissiveNode = isB.select(vec3(0), glow(leaf, ao.mul(ao)));
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = near; mesh.receiveShadow = near; mesh.name = near ? 'trees-near' : 'trees-mid'; this.group.add(mesh); this.keep(m); return { g, a, b };
     };
     const n = mk(shape.near, 260, true), m = mk(shape.mid, 1500, false); this.pools.push({ near: n.g, mid: m.g, nA: n.a, nB: n.b, mA: m.a, mB: m.b, nn: 0, mn: 0, shape });
   }
@@ -69,14 +71,14 @@ export class Foliage implements RenderModule {
     };
     for (const nrm of [false, true]) {
       const rt = new THREE.RenderTarget(VIEWS * cell, rows * cell, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: nrm ? THREE.NoColorSpace : THREE.SRGBColorSpace }); rt.texture.anisotropy = 4; this.targets.push(rt);
-      sc.clear(); this.pools.forEach((p, k) => { const m = mk(p.shape.near, p.shape.bark, nrm); this.mats.push(m); for (let e = 0; e < 2; e++) for (let v = 0; v < VIEWS; v++) { const o = new THREE.Mesh(p.shape.near, m), s = 0.94 / this.span(p.shape), g = new THREE.Group(); o.position.y = -p.shape.height / 2; const y = new THREE.Group(); y.add(o); y.rotation.y = -(v / VIEWS) * Math.PI * 2; g.add(y); g.rotation.x = ELEV[e]; g.scale.setScalar(s); g.position.set(v + 0.5, -(k * 2 + e + 0.5), 0); o.frustumCulled = false; sc.add(g); meshes.push(o); } });
+      sc.clear(); this.pools.forEach((p, k) => { const m = mk(p.shape.near, p.shape.bark, nrm); this.keep(m); for (let e = 0; e < 2; e++) for (let v = 0; v < VIEWS; v++) { const o = new THREE.Mesh(p.shape.near, m), s = 0.94 / this.span(p.shape), g = new THREE.Group(); o.position.y = -p.shape.height / 2; const y = new THREE.Group(); y.add(o); y.rotation.y = -(v / VIEWS) * Math.PI * 2; g.add(y); g.rotation.x = ELEV[e]; g.scale.setScalar(s); g.position.set(v + 0.5, -(k * 2 + e + 0.5), 0); o.frustumCulled = false; sc.add(g); meshes.push(o); } });
       const r = ctx.renderer, oc = r.getClearColor(new THREE.Color() as any).clone(), oa = r.getClearAlpha(), f = this.host.biome.forest; r.setClearColor(nrm ? new THREE.Color(0.5, 1, 0.5) : new THREE.Color(f[0] * 1.5, f[1] * 1.5, f[2] * 1.5), 0); r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(null); r.setClearColor(oc, oa);
     }
     this.farBase = new THREE.BufferGeometry(); this.farBase.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0]), 3)); this.farBase.setIndex([0, 1, 2, 1, 3, 2]); this.farMat = this.farMaterial(rows);
   }
   private span(s: TreeShape) { return Math.max(s.height, s.radius * 2) * 1.04; }
   private farMaterial(rows: number): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial(), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), dims = this.pools.map((p) => new THREE.Vector4(p.shape.height, this.span(p.shape) / 0.94, 0, 0)); while (dims.length < 6) dims.push(new THREE.Vector4(1, 1, 0, 0));
+    const m = new LeafMaterial(), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), dims = this.pools.map((p) => new THREE.Vector4(p.shape.height, this.span(p.shape) / 0.94, 0, 0)); while (dims.length < 6) dims.push(new THREE.Vector4(1, 1, 0, 0));
     const kind: N = floor(iB.z.add(0.5)); let H: N = float(dims[0].x), W: N = float(dims[0].y); for (let i = 1; i < this.pools.length; i++) { const is: N = kind.greaterThan(i - 0.5); H = is.select(float(dims[i].x), H); W = is.select(float(dims[i].y), W); }
     const mid: N = iA.xyz.add(vec3(0, H.mul(iA.w).mul(0.5), 0)), to: N = cameraPosition.sub(mid), flat: N = normalize(vec3(to.x, 0, to.z)), el: N = to.y.div(vec2(to.x, to.z).length().add(0.01)), hi: N = sst(0.24, 0.42, el), right: N = normalize(cross(vec3(0, 1, 0), flat)), e: N = hi.greaterThan(0.5).select(float(ELEV[1]), float(ELEV[0])), up: N = vec3(0, 1, 0).mul(e.cos()).sub(flat.mul(e.sin()));
     const d: N = varying(to.length()), gone: N = to.length().lessThan((LOD.mid as N).mul(1 - BAND));
@@ -84,14 +86,14 @@ export class Foliage implements RenderModule {
     const ang: N = (atan as N)(flat.x, flat.z).sub(iB.x).div(Math.PI * 2).add(2).mul(VIEWS), va: N = varying(ang), vk: N = varying(kind), vh: N = varying(hi), vb: N = varying(iB), q: N = varying((positionGeometry as N).xy);
     const fr: N = fract(va), col: N = floor(va).add(sst(0.32, 0.68, fr).greaterThan(still.mul(0.98).add(0.01)).select(float(1), float(0))).mod(VIEWS), row: N = floor(vk.add(0.5)).mul(2).add(vh.greaterThan(0.5).select(float(1), float(0)));
     const tuv: N = vec2(col.add(q.x.add(0.5).clamp(0.004, 0.996)).div(VIEWS), row.add(float(0.5).sub(q.y).clamp(0.004, 0.996)).div(rows)); const gx: N = q.x.dFdx().abs().max(q.y.dFdx().abs(), q.x.dFdy().abs(), q.y.dFdy().abs()).mul(256), lod: N = gx.max(1).log2().min(5);
-    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).toVar();
+    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).mul(0.84).toVar();
     m.colorNode = c; m.roughnessNode = float(0.8); m.maskNode = ct.a.mul(lod.mul(0.22).add(1)).greaterThan(0.4).and(still.greaterThanEqual(fadeOut(d, LOD.mid)));
-    m.normalNode = transformNormalToView(normalize(turn(nt.xyz.mul(2).sub(1), vb))) as N; m.aoNode = sst(-0.6, 0.35, q.y).mul(0.55).add(0.45); m.emissiveNode = glow(c, float(0.8)); this.mats.push(m); return m;
+    m.normalNode = transformNormalToView(normalize(turn(nt.xyz.mul(2).sub(1), vb))) as N; m.aoNode = sst(-0.6, 0.35, q.y).mul(0.55).add(0.45); m.emissiveNode = glow(c, sst(-0.45, 0.5, q.y).mul(0.42)); this.keep(m); return m;
   }
   private smallMaterial(): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = at('info', 'vec4'), u: N = uv(), cell: N = floor(iB.z.add(0.5)), d: N = iA.xyz.sub(cameraPosition).length(), grow: N = sst(LOD.small, (LOD.small as N).mul(0.72), d.add(iB.w.mul(24)));
+    const m = new LeafMaterial({ side: THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = at('info', 'vec4'), u: N = uv(), cell: N = floor(iB.z.add(0.5)), d: N = iA.xyz.sub(cameraPosition).length(), grow: N = sst(LOD.small, (LOD.small as N).mul(0.72), d.add(iB.w.mul(24)));
     m.positionNode = Fn(() => { const c: N = iB.x.cos(), s: N = iB.x.sin(), g: N = positionGeometry, q: N = g.mul(vec3(1, grow, 1)).mul(iA.w), p: N = vec3(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s))).toVar(); const w: N = grow.lessThan(0.02).select(vec3(iA.xyz), sway(p, iA.xyz, g.y, g.y, iB.w.mul(6), 0.16).add(iA.xyz)); (positionPrevious as N).assign(w); return w; })();
-    const tuv: N = varying(vec2(cell.mod(4).add(u.x), floor(cell.div(4)).add(u.y)).div(4)), t: N = S(this.atlas, tuv).toVar(), hue: N = varying(iB.y), c: N = hueShift(t.rgb, hue).mul(varying(info.x).mul(0.45).add(0.3)).toVar(), ao: N = varying(info.x); m.colorNode = c; m.roughnessNode = float(0.7); m.maskNode = t.a.greaterThan(0.3); m.aoNode = ao; m.emissiveNode = glow(c, ao); m.normalNode = transformNormalToView(vec3(0, 1, 0).add(varying(turn(normalGeometry as N, iB)).mul(0.8)).normalize()) as N; this.mats.push(m); return m;
+    const tuv: N = varying(vec2(cell.mod(4).add(u.x), floor(cell.div(4)).add(u.y)).div(4)), t: N = S(this.atlas, tuv).toVar(), hue: N = varying(iB.y), c: N = hueShift(t.rgb, hue).mul(varying(info.x).mul(0.45).add(0.3)).toVar(), ao: N = varying(info.x); m.colorNode = c; m.roughnessNode = float(0.7); m.maskNode = t.a.greaterThan(0.3); m.aoNode = ao; m.emissiveNode = glow(c, ao); m.normalNode = transformNormalToView(vec3(0, 1, 0).add(varying(turn(normalGeometry as N, iB)).mul(0.8)).normalize()) as N; this.keep(m); return m;
   }
   private rockMaterial(near: boolean): THREE.Material {
     const b = this.host.biome, l = b.layers![3], m = new THREE.MeshStandardNodeMaterial(), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), tex = this.host.tex, tn: N = normalize(varying(turn(normalGeometry as N, iB))).toVar(), P: N = positionWorld, sc = b.land === 'canyon' ? 5 : 3.2;
@@ -101,7 +103,7 @@ export class Foliage implements RenderModule {
     const bump: N = vec3(0, (up as any)(nx).y, (up as any)(nx).x).mul(wt.x).add(vec3((up as any)(ny).x, 0, (up as any)(ny).y.negate()).mul(wt.y)).add(vec3((up as any)(nzz).x, (up as any)(nzz).y, 0).mul(wt.z)), n: N = normalize(tn.add(bump.mul(0.9))).toVar();
     const moss: N = sst(0.45, 0.8, n.y.add(c.a.mul(0.35)).sub(0.2)).mul(b.moss).mul(sst(0.45, 1.1, P.y)), wet: N = sst(0.4, 0.12, P.y).max(G.wet.mul(0.75)), snow: N = b.land === 'ice' ? sst(0.35, 0.6, n.y).mul(sst(0.25, 0.6, P.y)) : float(0);
     let col: N = mix(vec3(q.dot(vec3(0.3, 0.55, 0.15))), q, l[3]).mul(vec3(...b.rockTint)).mul(varying(iB.y).mul(0.4).add(0.8)); col = mix(col, vec3(0.055, 0.07, 0.018).mul(c.a.add(0.5)), moss); col = mix(col, vec3(0.8, 0.85, 0.92), snow).mul(mix(float(1), float(b.wetDark), wet)); m.colorNode = col; m.roughnessNode = mix(float(0.86), float(0.18), wet); m.aoNode = sst(-0.75, 0.5, varying((positionGeometry as N).y)).mul(0.6).add(0.4); m.normalNode = transformNormalToView(n) as N;
-    const d: N = varying(iA.xyz.sub(cameraPosition).length()), r: N = varying(iA.w).mul(26).add(24), f: N = fadeOut(d, r); m.maskNode = near ? still.lessThan(f) : still.greaterThanEqual(f).and(still.lessThan(fadeOut(d, varying(iA.w).mul(260).add(120)))); this.mats.push(m); return m;
+    const d: N = varying(iA.xyz.sub(cameraPosition).length()), r: N = varying(iA.w).mul(26).add(24), f: N = fadeOut(d, r); m.maskNode = near ? still.lessThan(f) : still.greaterThanEqual(f).and(still.lessThan(fadeOut(d, varying(iA.w).mul(260).add(120)))); this.keep(m); return m;
   }
   private pooled(list: THREE.Mesh[], base: THREE.BufferGeometry, cap: number, mat: THREE.Material, name: string) { const o = list.pop(); if (o) return o; const { g } = inst(base, cap), m = new THREE.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; g.boundingSphere = new THREE.Sphere(); this.group.add(m); return m; }
   private fill(m: THREE.Mesh, src: Float32Array, cap: number, d0: number, outer: boolean, share: number) {
