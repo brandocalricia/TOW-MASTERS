@@ -19,10 +19,11 @@ const isPhone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-poi
 let hold = false;
 function loop(renderer: any, tick: (dt: number) => void) { let last = performance.now(); renderer.setAnimationLoop((t: number) => { if (hold) { last = t; return; } if (pacer && !pacer(t)) return; const dt = Math.max(0, (t - last) / 1000); last = t; tick(dt); }); }
 
-if (isPhone && !P.has('map')) { ui.remove(); app.replaceWith(phone()); (window as any).__tm = { ready: true, phone: true }; }
+const boot = document.getElementById('boot'); if (P.has('map')) boot?.remove();
+if (isPhone && !P.has('map')) { boot?.remove(); ui.remove(); app.replaceWith(phone()); (window as any).__tm = { ready: true, phone: true }; }
 else {
   makeTextures(); await Promise.race([Promise.all(['400 40px "Bowlby One"', '400 40px Knewave', '600 20px "Barlow Semi Condensed"', '800 20px "Barlow Semi Condensed"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 3000))]);
-  const renderer = await Engine.createRenderer(P.get('gl') === '1'); app.append(renderer.domElement); if (P.has('map')) await direct(renderer); else await menus(renderer);
+  try { const renderer = await Engine.createRenderer(P.get('gl') === '1'); app.append(renderer.domElement); if (P.has('map')) await direct(renderer); else await menus(renderer); } catch (e) { const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = 'The game could not start. Reload the page to try again.'; boot?.append(p); throw e; }
 }
 
 /** Frame rate limit from the settings, 0 = none. */
