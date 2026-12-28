@@ -111,7 +111,7 @@ export class FoamMap {
       const fu = World.offsetAt(f, sim.bd);
       if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.r, 1);
       if (f.kind === 'solid') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.r * 0.92, 0.75);
-      else if (f.kind === 'ramp') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.w * 0.5, -f.len * 0.5);
+      else if (f.kind === 'ramp' || f.skin === 'monster') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'rail' ? 1.35 : f.w * 0.5, -f.len * 0.5);
       else for (let e = -1; e <= 1 && n < RINGS; e += 2) { const d = f.d + e * f.len * 0.4; this.rings.array[n++].set(sim.path.centre(d) + fu - this.cx, -d - this.cz, 0.3, 0.6); }
     }
     for (; n < RINGS; n++) this.rings.array[n].w = 0; if (rocks) for (; m < ROCKS; m++) rocks[m].w = 0;

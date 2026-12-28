@@ -9,6 +9,7 @@ from mathutils.bvhtree import BVHTree
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
 SURF = ['gel', 'tint', 'flake', 'chrome', 'steel', 'plast', 'rubber', 'vinyl', 'wood', 'deck', 'carbon', 'glass', 'lens', 'rust', 'fabric', 'graphic', 'skin']
 pi, tau = math.pi, math.tau
+DECAL = .5  # colour alpha of paint and pads laid on another surface; the game lifts these a little more with distance
 sin, cos = math.sin, math.cos
 
 def lin(h):
@@ -80,12 +81,12 @@ class P:
         s.uv = s.bm.loops.layers.uv.verify(); s.cl = s.bm.loops.layers.float_color.get('c') or s.bm.loops.layers.float_color.new('c')
         if bm is not None: s.paint(mat, col)
     def paint(s, mat=None, col=None, where=None):
-        c = (*lin(col), 1) if col else None
+        c = lin(col) if col else None
         for f in s.bm.faces:
             if where and not where(f): continue
             if mat: f.material_index = SURF.index(mat)
             if c:
-                for l in f.loops: l[s.cl] = c
+                for l in f.loops: l[s.cl] = (*c, DECAL if abs(l[s.cl][3] - DECAL) < .1 else 1)
         return s
     def boxuv(s, along=None):
         s.bm.normal_update(); vs = [v.co for v in s.bm.verts]
@@ -323,9 +324,9 @@ def slice_(p, step, axis=0):
         co = V(); co[axis] = x; no = V(); no[axis] = 1
         bmesh.ops.bisect_plane(p.bm, geom=p.bm.verts[:] + p.bm.edges[:] + p.bm.faces[:], plane_co=co, plane_no=no); x += step
     return p
-def decal(shape, target, at, side='x', off=.003, flip=False, step=.12):
+def decal(shape, target, at, side='x', off=.003, flip=False, step=.12, skirt=False):
     """Lay a flat xy shape (text, stripe) onto a surface. side 'x': on the starboard side, shape x -> forward (or aft when flip), y -> up. side 'z': on top, x -> right, y -> forward."""
-    slice_(shape, step, 0); slice_(shape, step, 1); bvh = BVHTree.FromBMesh(target.bm); bad = []
+    slice_(shape, step, 0); slice_(shape, step, 1); bvh = BVHTree.FromBMesh(target.bm); bad = []; off = max(off, .003)
     lo = min(v.co.z for v in shape.bm.verts)
     bmesh.ops.delete(shape.bm, geom=[f for f in shape.bm.faces if f.calc_center_median().z < (lo + max(v.co.z for v in shape.bm.verts)) / 2 - 1e-7], context='FACES') if max(v.co.z for v in shape.bm.verts) - lo > 1e-6 else None
     for v in shape.bm.verts:
@@ -341,6 +342,26 @@ def decal(shape, target, at, side='x', off=.003, flip=False, step=.12):
     face = V({'x': (1, 0, 0), '-x': (-1, 0, 0), 'y': (0, -1, 0)}.get(side, (0, 0, 1))); shape.bm.normal_update()
     for f in shape.bm.faces:
         if f.normal.dot(face) < 0: f.normal_flip()
+    for _ in range(5): # cut again wherever the flat pieces dip toward a curved surface, so nothing shows through
+        cut = []
+        for e in shape.bm.edges:
+            mid = (e.verts[0].co + e.verts[1].co) / 2; h = bvh.ray_cast(mid + face * .5, -face, 3)
+            if h[0] and e.calc_length() > .012 and (mid - h[0]).dot(h[1] if h[1].dot(face) > 0 else -h[1]) < off * .6: cut.append(e)
+        if not cut: break
+        old = set(shape.bm.verts); bmesh.ops.subdivide_edges(shape.bm, edges=cut, cuts=1, use_grid_fill=True)
+        for v in shape.bm.verts:
+            if v not in old:
+                h = bvh.ray_cast(v.co + face * .5, -face, 3)
+                if h[0]: v.co = h[0] + (h[1] if h[1].dot(face) > 0 else -h[1]) * off
+        bmesh.ops.triangulate(shape.bm, faces=[f for f in shape.bm.faces if len(f.verts) > 4])
+    if skirt: # a pad with thickness: walls down into the surface below
+        shape.bm.normal_update(); nv = {v: v.normal.copy() for v in shape.bm.verts}; r = bmesh.ops.extrude_edge_only(shape.bm, edges=[e for e in shape.bm.edges if e.is_boundary]); new = [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]
+        for v in new:
+            q = min((x for e in v.link_edges for x in [e.other_vert(v)] if x in nv), key=lambda x: (x.co - v.co).length, default=None); v.co = v.co - (nv[q] if q else face) * (off + .002)
+        bmesh.ops.recalc_face_normals(shape.bm, faces=shape.bm.faces); shape.bm.normal_update()
+        if sum(f.normal.dot(face) * f.calc_area() for f in shape.bm.faces) < 0: bmesh.ops.reverse_faces(shape.bm, faces=shape.bm.faces)
+    for f in shape.bm.faces:
+        for l in f.loops: l[shape.cl] = (*l[shape.cl][:3], 1 if skirt else DECAL)
     return shape
 def bolt(r=.012, at=(0, 0, 0), d=(0, 0, 1), mat='steel', col='#aeb4b8', kind='hex'):
     if kind == 'dome': return ball(r, 7, 4, mat, col, s=(1, 1, .55)).aim(d).move(*at)
@@ -414,7 +435,7 @@ def hull(lines, spans, n=34, transom=('gel', '#eeeeee')):
             t = a / k; r = []
             for j in range(n):
                 p, q = L[i][j], L[i + 1][j]; x = p.lerp(q, t); d = q - p; b = curve1(bl, j / (n - 1)) if isinstance(bl, list) else bl
-                o = V((d.z, 0, -d.x)); o = o.normalized() if o.length > 1e-6 else V((1, 0, 0)); x = x + o * b * 4 * t * (1 - t); x.x = max(0, x.x); r.append(x)
+                o = V((d.z, 0, -d.x)); o = o.normalized() if o.length > 1e-6 else V((1, 0, 0)); x = x + o * b * 4 * t * (1 - t); x.x = 0 if p.x < 1e-5 and q.x < 1e-5 else max(0, x.x); r.append(x)  # both halves meet on the middle line, bulge or not
             rows.append(r); paints.append((s.get('mat', 'gel'), s.get('col', '#eeeeee')))
     rows.append(L[-1]); st = grid_rows(rows, False, False, paints=paints, to='out', c=(0, sum(p.y for p in L[0]) / n, .3), ang=22)
     out = st.copy().add(st.mirrored())
@@ -481,10 +502,10 @@ class Model:
             if norm: a['normalized'] = True
             J['accessors'].append(a); return len(J['accessors']) - 1
         for name, (co, nr, uv, cl, mi) in data.items():
-            for i in range(len(co)): cl[i, 3] = ao(co[i], nr[i])
+            for i in range(len(co)): cl[i, 3] = (round(ao(co[i], nr[i]) * 127) * 2 + (abs(cl[i, 3] - DECAL) < .1)) / 255  # last bit: laid on another surface
             pv = s.piv.get(name, V()); prims = []; tl = math.radians(s.tilt.get(name, 0)); RT = np.array(Matrix.Rotation(tl, 3, 'X'), 'f')
             for m in np.unique(mi):
-                idx = np.nonzero(np.repeat(mi == m, 3))[0]; c = (co[idx] - np.array(pv, 'f')) @ RT; nq = nr[idx] @ RT; r = np.concatenate([np.round(np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1), 5), np.round(np.stack([nq[:, 0], nq[:, 2], -nq[:, 1]], 1), 2), np.round(uv[idx], 4), np.round(np.clip(cl[idx], 0, 1), 3)], 1).astype('f') + 0.
+                idx = np.nonzero(np.repeat(mi == m, 3))[0]; c = (co[idx] - np.array(pv, 'f')) @ RT; nq = nr[idx] @ RT; r = np.concatenate([np.round(np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1), 5), np.round(np.stack([nq[:, 0], nq[:, 2], -nq[:, 1]], 1), 2), np.round(uv[idx], 4), np.round(np.clip(cl[idx], 0, 1), 4)], 1).astype('f') + 0.
                 u, inv = np.unique(r, axis=0, return_inverse=True); inv = inv.reshape(-1); sn = SURF[m]; tot += len(idx) // 3; report[sn] = report.get(sn, 0) + len(idx) // 3
                 if sn not in mats: mats[sn] = len(J['materials']); J['materials'].append({'name': sn})
                 nn = u[:, 3:6]; nn = nn / np.maximum(1e-6, np.linalg.norm(nn, axis=1, keepdims=True))

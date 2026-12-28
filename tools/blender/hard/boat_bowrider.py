@@ -20,7 +20,7 @@ m.add('base', cushion(1.55, .5, .16, .05, .02, 9, 'x', col=CR, pipe_col=TAN, at=
 for x in (.5, -.5): m.add('base', [p.move(x, -.95, 0) for p in bucket('#d8c4a4', CR, TAN)])
 for sx in (-1, 1):
     pts = [(.24, .72), (.84, .72), (.68, 1.35), (.42, 1.86), (.2, 1.94), (.17, 1.5)]; o = [(p.x * sx, p.y) for p in fillet(pts, .08, 4, True)]; o = o if sx > 0 else o[::-1]
-    m.add('base', fit(ext(o, .3, .02, 2, mat='gel', col='#d9dcda', at=(0, 0, .28)), m.bv), fit(ext(o, .11, .045, 4, mat='vinyl', col=CR, at=(0, 0, .49)), m.bv), cushion(.5, .11, .36, .045, .02, 4, 'x', col=CR, pipe_col=TAN).rot(x=10).move(sx * .56, .74, .72))
+    m.add('base', ext(tuck(o, m.bv, .14), .3, .02, 2, mat='gel', col='#d9dcda', at=(0, 0, .28)), ext(tuck(o, m.bv, .44), .11, .045, 4, mat='vinyl', col=CR, at=(0, 0, .49)), cushion(.5, .11, .36, .045, .02, 4, 'x', col=CR, pipe_col=TAN).rot(x=10).move(sx * .56, .74, .72))
     m.add('base', tube([V((sx * (p.x - .06), p.y, p.z + .13)) for p in C[21:34]], .013, 8, mat='chrome', col=SS), [tube([V((sx * (C[i].x - .02), C[i].y, C[i].z)), V((sx * (C[i].x - .06), C[i].y, C[i].z + .13))], .011, 8, mat='chrome', col=SS) for i in (22, 27, 32)])
 def cup(x, y, z): m.add('base', torus(.043, .007, 20, 7, mat='chrome', col=SS).move(x, y, z), cyl(.04, .004, 'z', 0, 18, mat='plast', col='#08090a', at=(x, y, z)))
 for sx in (-1, 1):
