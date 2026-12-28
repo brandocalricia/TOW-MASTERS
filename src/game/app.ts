@@ -374,8 +374,9 @@ export class App {
   private hint(s: UiSound) { const t = window.event?.timeStamp ?? performance.now(); setTimeout(() => { if (this.said < t) audio.ui(s); }, 0); }
   get night() { return isNight(this.game.hour); }
 }
-/** The creator offers six voices, the recordings have four. */
-const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'bright', v6: 'bold' };
+/** The voices of the creator and their recordings. */
+const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'squeaky', v6: 'posh' };
+addEventListener('tm-voice', (e) => audio.hearVoice(VOICE[(e as CustomEvent<string>).detail])); // picked or only highlighted in the creator
 const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((e) => [e.id, e.name]));
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
