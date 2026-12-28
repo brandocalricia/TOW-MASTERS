@@ -14,7 +14,7 @@ Use Chrome on the Mac, sound on, plugged in. The first load takes a little while
 | Space | hold to crouch, let go at the top of the wake to jump | |
 | Arrow keys | surface tricks | grabs |
 | E | switch stance | pass the handle while spinning |
-| Shift | | signature trick, when the Flow meter is full |
+| Shift | | signature trick, when the Flow meter is full (the bar says so when it is not) |
 | R | start over at once | |
 | Esc | pause | |
 | M, N, P, U | music player, next song, pause the music, sound off | |
@@ -27,10 +27,10 @@ Every key can be changed in Settings. The Trick Book shows each trick with its e
 |---|---|---|
 | 0 to 3 | Press Play as a new player and do the tutorial. Do not read anything first. | Did you land a trick within a minute? Was anything unclear? |
 | 3 to 6 | Ride Pine Hollow. Cut across the wake, let go of Space right at the top, spin, land. Fall on purpose once. | Does the jump come when you expect it? Is the fall funny? Is the restart fast enough? |
-| 6 to 8 | Buy something in the Garage, change your rider in Character, look at one trick in the Trick Book. | Can you see and feel what you bought? Do you like how the rider looks? |
-| 8 to 11 | Free Ride: change the time and the weather from the pause menu. | Light, water, sun rays, night. Does anything flicker or look cheap? |
+| 6 to 8 | Buy something in the Garage, try on a few clothes (T keeps a piece on, X saves the mix), paint the boat, look at one trick in the Trick Book and press Try it. | Do the menus answer at once? Can you see and feel what you bought? Does the trick come when you do what the book says? |
+| 8 to 11 | Free Ride: change the time and the weather from the pause menu. Steer into a rail from the side. Restart three times. | Light, water, sun rays, night. Is the scenery complete from the first moment? Does the rail stop you? |
 | 11 to 14 | Ride one more map and go for your best score. | Do you see dangers early enough? Do you want one more run? |
-| 14 to 15 | Press M, line up two songs you like, then ride once with the music slider at 0. | Is the player easy? Any moment that should make a sound but does not? |
+| 14 to 15 | Press M, line up two songs you like. In the pause menu mute the driver, then turn off the subtitles. In Settings pick his language: Clean, Medium or Unhinged 18+. | Is the player easy? Any moment that should make a sound but does not? |
 
 ## Battery test (needs you)
 1. Unplug the Mac.
@@ -43,10 +43,10 @@ Every key can be changed in Settings. The Trick Book shows each trick with its e
 2. Did you crash and think "that was not my fault"? Where?
 3. Which moment made you smile?
 4. Which moment was boring?
-5. Does the camera ever make you feel sick or hide something?
-6. Is money coming in too slowly, right, or too fast?
+5. Did you feel any lag? Where: menus, start of a run, big splashes, storms? Does the camera ever make you feel sick or hide something?
+6. Is money coming in too slowly, right, or too fast? (Better maps and sponsors pay more: see Goals, Sponsors.)
 7. Which map is the weakest?
-8. Is the driver funny or annoying?
+8. Is the driver funny or annoying? Which language level do you keep? (Earl drives from the start, Randy comes after 4 goals, Captain Nigel after 12.)
 9. What would make you play again tomorrow?
 
 Write short notes in any form. To report a bug, add the map name, what you did, and the seed shown with `?debug=1`.

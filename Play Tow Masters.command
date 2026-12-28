@@ -7,7 +7,14 @@ if ! command -v node >/dev/null 2>&1; then
   read -r -p "Press Enter to close."
   exit 1
 fi
-if [ ! -d node_modules ]; then echo "First start: getting the pieces ready..."; npm ci --ignore-scripts || exit 1; fi
-if [ ! -f dist/index.html ]; then echo "Building the game..."; npm run build || exit 1; fi
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then echo "First start: getting the pieces ready..."; npm ci --ignore-scripts || exit 1; touch node_modules; fi
+# The game is built again whenever the folder holds a newer version than the last build.
+now=$(git rev-parse HEAD 2>/dev/null || echo none)
+built=$(cat .last-build 2>/dev/null || echo never)
+if [ ! -f dist/index.html ] || [ "$now" != "$built" ]; then
+  echo "Building the game, about a minute..."
+  npm run build || exit 1
+  echo "$now" > .last-build
+fi
 echo "Tow Masters is starting. Keep this window open while you play. Close it to stop."
 npx vite preview --port 4173 --open
