@@ -1,8 +1,8 @@
-// node tests/browser/lesson.ts [port] [folder for pictures]   Lessons in the real game: light, Flow, the card's place, Esc to the book, Enter to the next trick, the tutorial's rail.
+// node tests/browser/lesson.ts [port] [folder for pictures] [width] [height]   Lessons in the real game: light, Flow, the card's place, Esc to the book, Enter to the next trick, the tutorial's rail.
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync } from 'node:fs';
-const [port = '5209', dir = '.scratch/lesson'] = process.argv.slice(2), bad: string[] = [], need = (ok: boolean, what: string) => { console.log((ok ? 'ok    ' : 'WRONG ') + what); if (!ok) bad.push(what); }; if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const [port = '5209', dir = '.scratch/lesson', vw = '1280', vh = '720'] = process.argv.slice(2), bad: string[] = [], need = (ok: boolean, what: string) => { console.log((ok ? 'ok    ' : 'WRONG ') + what); if (!ok) bad.push(what); }; if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: +vw, height: +vh } });
 p.on('pageerror', (e) => { need(false, 'page error: ' + e.message.slice(0, 200)); }); p.on('console', (m) => { if (m.type() === 'error') need(false, 'console: ' + m.text().slice(0, 200)); });
 const shot = (n: string) => p.screenshot({ path: `${dir}/${n}.jpg`, type: 'jpeg', quality: 80 }), app = <T>(f: string) => p.evaluate(`(() => { const a = window.__tm.app; return ${f}; })()`) as Promise<T>, till = (f: string, ms = 90000) => p.waitForFunction(`(() => { const a = window.__tm?.app; return a && (${f}); })()`, null, { timeout: ms });
 /** Boxes on the screen: the card against the middle third and the trick name. */

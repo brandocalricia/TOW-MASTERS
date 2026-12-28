@@ -71,7 +71,7 @@ export const SETTINGS: Setting[] = [
   P('audio', 'talk', 'How often', '1', [['0.5', 'Now and then'], ['1', 'Normal'], ['1.6', 'Chatty']], 'How much the driver has to say.', 'Driver'),
   T('audio', 'muteBlur', 'Mute in the background', true, 'Silence when you switch to another tab or app.', 'Other'),
   T('hud', 'hudAll', 'Show the display', true, 'Off hides everything for a clean picture.', 'Display'),
-  R('hud', 'hudSize', 'Size', 1, 0.7, 1.5, 0.01, 'Makes everything on screen bigger or smaller.', pct, 'Display'),
+  R('hud', 'hudSize', 'Size', 1, 0.7, 1.5, 0.01, 'Makes everything on screen bigger or smaller. It stops growing before parts would cover each other.', pct, 'Display'),
   R('hud', 'hudOpacity', 'Strength', 1, 0.3, 1, 0.01, 'Lower lets more of the water show through.', pct, 'Display'),
   T('hud', 'h.score', 'Score', true, 'Your banked points.', 'Show'),
   T('hud', 'h.combo', 'Combo', true, 'Points and multiplier you have not banked yet.', 'Show'),

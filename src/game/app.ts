@@ -36,6 +36,7 @@ import { paintSpray, Stage } from '../ui/stage.ts';
 import { Tutorial, cardView } from '../ui/tutorial.ts';
 import { Course, landedCard, lessonRun, nextTrick, steady, trickCard, trickGear, tutorialGear } from './lesson.ts';
 import { bookAt } from '../ui/book.ts';
+import type { Fall } from '../data/falls.ts';
 import { h, num } from '../ui/dom.ts';
 import * as S from '../ui/screens.ts';
 import { warmPosters } from '../ui/posters.ts';
@@ -74,8 +75,8 @@ export class App {
   // ---------- start
   async boot() {
     this.guide = new Guide(this.hud); void audio.prepare();
-    this.applySettings(); this.equip(); const cover = document.getElementById('boot'), bar = cover?.querySelector<HTMLElement>('.bar i'); let top = 0.02;
-    await this.loadMap(this.attractOptions(), (k) => { if (bar && k > top + 0.004) { top = k; bar.style.transform = `scaleX(${k})`; } }); warmPosters(MAP_ORDER); await this.stage.warm(); this.state = 'menu'; this.game.autopilot(true, 'strong');
+    this.applySettings(); this.equip(); const cover = document.getElementById('boot'), bar = cover?.querySelector<HTMLElement>('.bar i'), word = cover?.querySelector<HTMLElement>('.pc'); let top = 0.02;
+    await this.loadMap(this.attractOptions(), (k) => { if (bar && k > top + 0.004) { top = k; bar.style.transform = `scaleX(${k})`; if (word) word.textContent = `Loading ${Math.min(99, Math.round(k * 100))} %`; } }); warmPosters(MAP_ORDER); await this.stage.warm(); this.state = 'menu'; this.game.autopilot(true, 'strong');
     this.show(S.title);
     // The painted lake stays until the real one has been drawn a few times without a stall; then it fades, and the name is already in its place.
     if (cover) { let calm = 0, last = performance.now(); for (let i = 0; i < 90 && calm < 5; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const n = performance.now(); calm = n - last < 70 ? calm + 1 : 0; last = n; } cover.style.pointerEvents = 'none'; cover.classList.add('out'); setTimeout(() => cover.remove(), 950); }
@@ -221,7 +222,7 @@ export class App {
     if (any) g.restart(o);
   }
   private startRun() {
-    const g = this.game, p = this.save.pick; this.payout = null; this.paid = []; this.extras = []; this.found = []; this.ending = false; this.recordSaid = false; this.openAt = MAP_ORDER.filter((m) => mapOpen(this.save, m)); this.tracker = new FactTracker(g.score, { map: g.opts.map, ride: p.ride, boat: p.boat, hour: g.hour, free: !!this.run.free });
+    const g = this.game, p = this.save.pick; this.payout = null; this.fell = null; this.paid = []; this.extras = []; this.found = []; this.ending = false; this.recordSaid = false; this.openAt = MAP_ORDER.filter((m) => mapOpen(this.save, m)); this.tracker = new FactTracker(g.score, { map: g.opts.map, ride: p.ride, boat: p.boat, hour: g.hour, free: !!this.run.free });
     this.guide.start(this.run.free ? [] : goalsOf(p.map), this.save, this.tracker.f, this.binds); g.paused = false; g.timeScale = Number(this.v.speed); this.hud.reset(); this.hud.teach(); dropPopup(); this.hud.root.style.display = ''; this.hud.root.style.opacity = String(this.v.hudOpacity); /* pausing hides it, and a run can start from there */ this.keys.clear(); this.keys.enabled = true; this.nav.close(); this.state = 'run'; this.camera();
     audio.startRun({ map: p.map, boat: p.boat, ride: p.ride, driver: p.driver, riderVoice: VOICE[loadout.look?.voice ?? 'v3'] ?? 'chill', ...{ sim: g.sim }, best: this.save.records[p.map]?.score ?? 0 }); audio.setPaused(false);
     this.tut = null; if (this.run.tutorial) { const t = (this.tut = new Tutorial((c) => this.hud.teach(...(c ? cardView(c, this.binds) : [])))); t.mult = () => g.score.mult; t.onStep = () => audio.cue('tutorialstep'); t.done = () => { audio.cue('tutorialdone'); this.save.flags.tutorial = true; this.persist(); this.tut = null; this.hud.message('You are ready', 'Now ride for real.'); this.play({}); }; t.start(g.sim); }
@@ -271,6 +272,8 @@ export class App {
   /** A small pop-up: on the riding display during a run, in the corner of the menus otherwise. The music page shows it all itself. */
   private songNote(head: string, text: string, art = '') { if (this.state === 'run' || this.state === 'wipeout') this.hud.nowPlaying(head, text, art); else if (this.top?.name !== 'music' && this.v['h.music']) songPopup(this.ui, head, text, art); }
 
+  /** How the last ride ended, null when the player left it. */
+  fell: Fall | null = null;
   private event(e: SimEvent) {
     if (this.state !== 'run' && this.state !== 'wipeout') return; const g = this.game; audio.event(e, g.view); this.tut?.event(e, g.sim);
     if (e.t === 'land' && !g.freeCam) g.cam.kick((e.trick.grade === 'perfect' ? 0.25 : 0.4) * g.sim.landImpact); if (e.t === 'fall') g.cam.kick(0.9);
@@ -280,7 +283,7 @@ export class App {
     if (e.t === 'item') { const m = g.opts.map, n = new Set([...(this.save.items[m] ?? []), ...this.tracker.f.items]).size; this.guide.picked(e.variant); this.hud.message(`Found a ${COLLECT[m].one}`, n < ITEMS_PER_MAP ? `${n} of ${ITEMS_PER_MAP} ${COLLECT[m].many}` : 'That is all of them.'); }
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');
     if (e.t === 'fall' && g.sim.monster?.phase === 'chase') this.hud.message('It got you', this.run.free ? 'It is still out there.' : 'Outlast it next time for a big reward.', 'pink');
-    if (e.t === 'fall' && !g.sim.free) { this.state = 'wipeout'; this.fallT = 0; }
+    if (e.t === 'fall' && !g.sim.free) { this.fell = { why: e.why, skin: e.skin, yaw: g.sim.yaw, flip: g.sim.flip, hunted: g.sim.monster?.phase === 'chase' }; window.setTimeout(() => { if (this.state === 'wipeout') this.stage.prepare([{ kind: 'rider', look: this.look() }]); }, 700); /* mostly there already */ this.state = 'wipeout'; this.fallT = 0; }
   }
   private again = 0;
   private facts() {
@@ -306,6 +309,7 @@ export class App {
   /** While the menu is open, the shaders of the map chosen in Play are built, then those of the other open maps, newest first. It stops for every key and for every ride. */
   readonly ahead: Ahead; private nextUp = '';
   private lookAhead() {
+    if (this.state === 'menu' && !this.busy && !this.testing && !this.covered && !this.stage.active && performance.now() - this.asked > 900) { const p = this.save.pick; this.stage.prepare([{ kind: 'rider', look: this.look() }, { kind: 'ride', id: p.ride, graphic: String(p.graphic === 'graphic-stock' ? 0 : shopItem(p.graphic)?.index ?? 0) }, { kind: 'boat', id: p.boat, levels: levelsOf(this.save, p.boat), skin: p.boatskin.slice(9) }]); }
     if (this.state !== 'menu' || this.busy || this.testing) return; const q = qualityFrom(this.v, this.auto), chosen = this.save.pick.map, key = `${shaderSet(q)} ${chosen} ${this.mapKey}`; if (key === this.nextUp) return; this.nextUp = key;
     this.ahead.want([chosen, ...[...MAP_ORDER].reverse().filter((m) => m !== chosen && mapOpen(this.save, m))].filter((m) => m !== this.mapKey), q);
   }

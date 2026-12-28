@@ -11,6 +11,8 @@ import type { Goal } from '../data/goals.ts';
 export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['ahead', 'Goal signs', '50% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
 const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', ahead: 'h.ahead', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
 const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Score boost', 10], slowmo: ['Slow motion', 6] };
+/** How big the display may get before its parts touch: the keys at the left and the flow bar in the middle need the width, everything above each other needs the height. In text units, so larger text counts too. */
+export const hudFit = (size: number, wide: number, high: number) => Math.min(size, Math.max(0.6, Math.min((wide / 2 - 3) / 31, high / 40)));
 export const keyEl = (label: string) => h('span', { class: 'key' }, label);
 export function keysFor(t: BookTrick, b: Bindings): Kid[] { const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
 
@@ -31,13 +33,17 @@ export class Hud {
     this.name = t('span', 'name'); this.grade = t('span', 'grade'); this.sub = t('span', 'o'); this.trick = { el: part('trick', this.name.el, h('div', { class: 'sub' }, this.grade.el, this.sub.el)), left: 0, len: 1.9 };
     this.power = t('span', 'o'); this.powBar = h('i'); this.pow = part('power', this.power.el, h('div', { class: 'meter' }, this.powBar));
     part('pins'); part('hints'); part('ahead'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
-    this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
+    this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); window.addEventListener('resize', () => { if (this.bind && this.root.isConnected) this.fit(); }); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
   }
   apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {
     this.bind = bind; this.units = String(v.units); this.size = Number(v.hudSize); this.calm = !!v.calm; this.root.style.opacity = String(v.hudOpacity);
-    for (const [id, , origin] of HUD_PARTS) { const e = this.p[id], on = !!v[SHOW[id]] && (!!v.hudAll || id === 'subs'); this.on[id] = on; e.style.display = on ? '' : 'none'; e.style.scale = String(this.size); e.style.transformOrigin = origin; const q = pos[id]; e.style.translate = q ? `${q[0]}vw ${q[1]}vh` : ''; }
-    this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.pinIds = pins; this.drawPins(new Set());
+    for (const [id, , origin] of HUD_PARTS) { const e = this.p[id], on = !!v[SHOW[id]] && (!!v.hudAll || id === 'subs'); this.on[id] = on; e.style.display = on ? '' : 'none'; e.style.transformOrigin = origin; const q = pos[id]; e.style.translate = q ? `${q[0]}vw ${q[1]}vh` : ''; }
+    this.fit(); this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.pinIds = pins; this.drawPins(new Set());
   }
+  /** Sizes and places follow the window, the text size and the chosen display size. */
+  private fit() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, high = innerHeight / rem, s = hudFit(this.size, innerWidth / rem, high); for (const [id] of HUD_PARTS) this.p[id].style.scale = s.toFixed(3); this.root.style.setProperty('--hs', s.toFixed(3)); this.tight = high * 0.17 < 1.2 + 8 * s; }
+  /** Goal signs reach down to the trick names: they make room while one shows. */
+  private tight = false; private hid = false;
   private drawPins(got: Set<string>) { this.pinEls = this.pinIds.map((id) => { const t = TRICK_BOOK.find((b) => b.id === id)!; return h('div', { class: got.has(id) ? 'got' : '' }, t.name, ' ', ...t.keys.flat().map((a) => keyEl(keyLabel(this.bind[a])))); }); fill(this.p.pins, this.pinEls); }
   landed(ids: string[]) { ids.forEach((id) => { const i = this.pinIds.indexOf(id); if (i >= 0) this.pinEls[i].className = 'got'; }); }
   reset() { this.shown = this.target = this.seen = 0; this.score.set('0'); this.lastMult = 0; this.hintKey = ''; for (const q of [this.trick, this.toast, this.subs]) { q.left = 0; q.el.style.opacity = '0'; } this.queue.length = 0; this.drawPins(new Set()); this.lastFlow = -1; }
@@ -52,7 +58,7 @@ export class Hud {
     if (this.on.score) { if (this.shown !== this.target) { const gap = this.target - this.shown; this.shown = Math.abs(gap) < 4 ? this.target : this.shown + gap * Math.min(1, dt * 11); this.bumpT = 1; } this.score.set(num(this.shown)); }
     // tricks
     for (; this.seen < sc.done.length; this.seen++) { const d = sc.done[this.seen]; this.pop(d.name, d.grade, `+${num(d.pts)}`); }
-    if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; this.pop('Hold on', 'sketchy', sc.lost ? `Lost ${num(sc.lost)}` : 'Steer against the wobble'); }
+    if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; this.pop('Hold on', 'sketchy', (sc as { lastWhy?: string }).lastWhy || (sc.lost ? `Lost ${num(sc.lost)}` : 'Steer against the wobble')); }
     // combo
     const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);
     if (this.on.combo) { const x2 = sc.boost > 1; if (x2 !== this.lastX2) { this.lastX2 = x2; this.dbl.style.display = x2 ? '' : 'none'; } this.p.combo.classList.toggle('only', x2 && this.comboT <= 0); if (has) { this.pts.set(num(sc.worth)); this.mult.set('x' + sc.mult); } this.p.combo.style.opacity = x2 ? '1' : String(this.comboT); if (sc.mult !== this.lastMult) { this.lastMult = sc.mult; this.bumpT = 1; } this.bumpT = Math.max(0, this.bumpT - dt * 6); this.mult.el.style.transform = this.calm ? '' : `rotate(-4deg) scale(${(1 + this.bumpT * 0.28).toFixed(3)})`; this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sc.hold / 1.5)).toFixed(3)})`; }
@@ -61,6 +67,7 @@ export class Hud {
     if (this.on.speed) { const [n, u] = speed(sim.speed, this.units); this.spd.set(n); this.unit.set(u); }
     if (this.on.power) { const w = sim.power ? POWER[sim.power] : null; this.pow.style.opacity = w || sim.shield ? '1' : '0'; if (w) { this.power.set(sim.shield ? `${w[0]} and shield` : w[0]); this.powBar.style.transform = `scaleX(${(sim.powerT / w[1]).toFixed(3)})`; } else if (sim.shield) { this.power.set('Shield: one free hit'); this.powBar.style.transform = 'scaleX(1)'; } }
     if (this.on.hints) this.hints(live ? sim.mode + (sim.wobble > 0 ? 'w' : '') : 'none');
+    const hide = this.tight && this.trick.left > 0; if (hide !== this.hid) { this.hid = hide; this.p.ahead.classList.toggle('room', hide); }
     if (!this.toast.left && this.queue.length) { fill(this.toast.el, this.queue.shift()!); this.toast.left = this.toast.len; }
     this.fade(this.trick, dt, true); this.fade(this.toast, dt, false); this.fade(this.song, dt, false); this.fade(this.subs, dt, false);
   }
@@ -82,6 +89,6 @@ export class Hud {
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */
-  sample(units = 'kmh') { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set('62'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set('Score boost'); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
+  sample(units = 'kmh') { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set(POWER.boost[0]); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
   part(id: string) { return this.p[id]; }
 }

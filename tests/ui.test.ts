@@ -7,6 +7,9 @@ import { DemoBot, demoOptions, findDemo, matches } from '../src/game/demo.ts';
 import { Sim } from '../src/sim/rider.ts';
 import { MAPS } from '../src/data/maps.ts';
 import { clock, speed } from '../src/ui/dom.ts';
+import { hudFit } from '../src/ui/hud.ts';
+import { FALL_THINGS, fallText } from '../src/data/falls.ts';
+import { SOLID_SHAPE } from '../src/sim/world.ts';
 
 test('settings: bad stored values fall back, good ones stay, ranges are kept in limits', () => {
   const v = readSettings({ fov: 900, shake: 'lots', units: 'mph', preset: 'cinema', lang: 'filthy', junk: 1 }); assert.equal(v.fov, 85); assert.equal(v.shake, DEFAULTS.shake); assert.equal(v.units, 'mph'); assert.equal(v.preset, 'auto'); assert.equal(v.lang, 'medium'); assert.ok(!('junk' in v));
@@ -20,3 +23,9 @@ test('every Trick Book demo lands its trick inside the part that is shown', () =
   for (const t of TRICK_BOOK) { const c = findDemo(t.id); assert.ok(c, t.name); const s = new Sim({ ...demoOptions(c.seed), map: MAPS.pine }), b = new DemoBot(t.id); let ok = false; for (let n = 0; n < c.to; n++) { s.step(b.step(s)); if (n >= c.from) for (const e of s.events) if (matches(t, e)) ok = true; s.events.length = 0; } assert.ok(ok, t.name); assert.ok(c.to - c.from < 120 * 12, `${t.name} demo is too long`); }
 });
 test('clock and speed read well', () => { assert.equal(clock(0), '00:00'); assert.equal(clock(18.25), '18:15'); assert.equal(clock(24), '00:00'); assert.deepEqual(speed(10, 'kmh'), ['36', 'km/h']); assert.deepEqual(speed(10, 'mph'), ['22', 'mph']); });
+test('every way a ride can end is said in one plain line', () => {
+  const at = (why: string, skin = '', yaw = 0, flip = 0) => fallText({ why, skin, yaw, flip }), things = [...Object.keys(SOLID_SHAPE), ...Object.values(MAPS).flatMap((m) => [m.ramp, m.rail, ...m.movers])];
+  for (const t of things) { assert.ok(FALL_THINGS[t], t); assert.match(at('solid', t), /^You hit (a|an|the) .+\.$/); }
+  assert.equal(at('landing', '', 0, 1.8), 'You landed on your back.'); assert.equal(at('landing', '', 0, Math.PI), 'You landed on your head.'); assert.equal(at('landing', '', 1.5, 6.3), 'You landed sideways and caught an edge.'); assert.equal(at('landing', '', Math.PI, Math.PI * 2 + 1.4), 'You landed on your back.'); assert.equal(at('wobble'), 'You lost your balance.'); assert.equal(fallText(null), 'You ended the run.');
+});
+test('the riding display never grows until its parts touch', () => { assert.equal(hudFit(1, 90, 56.2), 1); assert.equal(hudFit(1, 69.2, 43.3), 1); for (const [w, h] of [[90, 56.2], [69.2, 43.3], [60, 45]]) { const s = hudFit(1.5, w, h); assert.ok((18 + 13) * s + 3 <= w / 2 + 0.01 && s * 40 <= h + 0.01, `${w} x ${h}: ${s}`); } });

@@ -26,7 +26,7 @@ export class Nav {
     if ((e.metaKey || e.ctrlKey) && (this.trap || e.code !== 'KeyZ')) return; // reload, new tab and the like belong to the browser
     if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const s = this.screen; if (!s) return; if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-    const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox'].includes((e.target as HTMLInputElement).type);
+    const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox', 'color'].includes((e.target as HTMLInputElement).type);
     const own = s.key?.(e); if (own === 'pass') return; if (own) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === 'Escape' || (e.code === 'Backspace' && !typing)) { e.preventDefault(); e.stopImmediatePropagation(); if (s.back && !e.repeat) { this.onBack(); s.back(); } return; }
     const wasd: Record<string, string> = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
@@ -38,18 +38,24 @@ export class Nav {
       if ((dir === 'left' || dir === 'right') && cur && this.adjust(cur, dir === 'right' ? 1 : -1, e.shiftKey)) return;
       this.move(dir); return;
     }
+    if ((code === 'KeyQ' || code === 'KeyE') && !typing && !e.repeat && this.tab(code === 'KeyE' ? 1 : -1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
     if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
     if (!typing) { if (!e.repeat) this.extra(e.code); e.stopImmediatePropagation(); }
+  }
+  /** Q and E: the tab before or after, on every page that has some. Lists that open what is highlighted only need the highlight. */
+  private tab(by: number): boolean {
+    const el = this.screen!.el, all = () => { for (const q of ['[role=tab]', '[data-sec]', 'button[data-tab]', 'button[data-f]']) { const l = [...el.querySelectorAll<HTMLElement>(q)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')); if (l.length > 1) return l; } return []; }, open = (x?: HTMLElement) => !!x && (x.getAttribute('aria-selected') === 'true' || x.classList.contains('on'));
+    const l = all(); if (!l.length) return false; const i = (Math.max(0, l.findIndex(open)) + by + l.length) % l.length; l[i].focus({ preventScroll: true }); if (!open(all()[i])) all()[i]?.click(); all()[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); this.onMove(); return true;
   }
   /** Controls with an `adjust` event listener use left and right themselves. */
   private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 10 : 1) })); this.onMove(); return true; }
   focus(el: HTMLElement | undefined) { if (!el) return; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior }); this.onMove(); }
   move(dir: 'up' | 'down' | 'left' | 'right') {
     const l = this.list().filter((x) => x.tagName !== 'CANVAS'), cur = document.activeElement as HTMLElement; /* a 3D view keeps the arrow keys for itself, so only Tab goes there */ if (!cur || !l.includes(cur)) { this.focus(l[0]); return; }
-    const a = cur.getBoundingClientRect(), v = dir === 'up' || dir === 'down', sg = dir === 'up' || dir === 'left' ? -1 : 1; let best: HTMLElement | undefined, bd = 1e9, wrap: HTMLElement | undefined, wd = 1e9;
+    const a = cur.getBoundingClientRect(), v = dir === 'up' || dir === 'down', sg = dir === 'up' || dir === 'left' ? -1 : 1; const line = v ? null : cur.closest('[data-line]'); /* a row of buttons at the edge of a page: left and right stay in it */ let best: HTMLElement | undefined, bd = 1e9, wrap: HTMLElement | undefined, wd = 1e9;
     for (const x of l) {
-      if (x === cur) continue; const b = x.getBoundingClientRect();
+      if (x === cur || (line && !line.contains(x))) continue; const b = x.getBoundingClientRect();
       const main = v ? (b.top + b.bottom - a.top - a.bottom) / 2 : (b.left + b.right - a.left - a.right) / 2;
       const gap = v ? Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)) : Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
       const off = v ? Math.abs(b.left - a.left) : Math.abs(b.top + b.bottom - a.top - a.bottom) / 2;
