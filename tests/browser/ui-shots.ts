@@ -22,7 +22,7 @@ const shoot = async (list: string[]) => {
         const t = (window as any).__tm, a = t.app, W = (ms: number) => new Promise((r) => setTimeout(r, ms)), q = (s: string) => document.querySelector(s) as HTMLElement; void a;
         const F: Record<string, unknown> = { a, W, press: async (k: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { code: k, bubbles: true })); await W(450); }, focus: (s: string) => q(s).focus(), click: (s: string) => q(s).click(), go: async (id: string) => { q(`[data-go=${id}]`).click(); await W(450); }, menu: async () => { (F.press as any)('Enter'); await W(500); }, skip: (s: number) => t.skip(s), bot: (s: number) => { a.game.autopilot(true, 'strong'); t.skip(s, 'run'); }, fall: () => { if (a.state === 'run') a.game.sim.fall('landing', ''); a.tick(1 / 60); } };
         const fn = new Function(...Object.keys(F), `return (async()=>{${code.replace(/(^|; )(W|press|go|menu|skip|bot)\(/g, '$1await $2(')}})()`); await fn(...Object.values(F));
-      }, J[n]); await p.waitForTimeout(['garage', 'boats', 'book', 'clothes', 'colours'].includes(n) ? 1800 : 500); await p.screenshot({ path: `${dir}/${n}.jpg`, type: 'jpeg', quality: 88 });
+      }, J[n]); await p.waitForTimeout(['garage', 'boats', 'book', 'clothes', 'colours'].includes(n) ? 3200 : 900); await p.screenshot({ path: `${dir}/${n}.jpg`, type: 'jpeg', quality: 88 });
     } catch (e) { errs.add(`${n}: ${(e as Error).message.slice(0, 300)}`); }
   } await c.close();
 };
