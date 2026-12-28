@@ -1,12 +1,9 @@
 // The clock's effect on the world: where sun and moon stand, how bright and how warm, weather and each map's own look.
 import * as THREE from 'three/webgpu';
 import type { MapDef, MapId } from '../data/maps.ts';
-import { smoothstep as rampUp } from '../core/rng.ts';
+import { smoothstep } from '../core/rng.ts';
 import { G } from './shared.ts';
 import { sunThrough } from './atmos.ts';
-
-/** Smooth 0..1 between a and b, also when a is the larger one. */
-const smoothstep = (a: number, b: number, x: number) => (a < b ? rampUp(a, b, x) : 1 - rampUp(b, a, x));
 
 /** lat, decl: degrees. noon: clock time of the highest sun. face: where the sun stands at the map's signature hour, degrees right of straight ahead. */
 export interface SkyDef {
