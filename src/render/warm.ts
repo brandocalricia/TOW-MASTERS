@@ -18,7 +18,7 @@ export class Aside {
   constructor(renderer: THREE.WebGPURenderer) { this.r = renderer; this.make = Object.getPrototypeOf(this.r.backend).createRenderPipeline; this.one = Object.getPrototypeOf(this.r)._renderObjectDirect; let k = Aside.drawn.get(renderer); if (!k) Aside.drawn.set(renderer, (k = new Set())); this.known = k; }
   private readonly done = () => { this.open--; this.moved = performance.now(); };
   private readonly build = (o: N, jobs: Promise<void>[] | null) => {
-    if (jobs || (this.quads && o.object.isQuadMesh)) { this.make.call(this.r.backend, o, jobs); return; }
+    if (jobs || (o.object.isQuadMesh && (this.quads || !this.r.backend.isWebGPUBackend))) { this.make.call(this.r.backend, o, jobs); return; }
     const l: Promise<void>[] = []; this.make.call(this.r.backend, o, l); this.built++; this.missing = true; this.moved = performance.now(); for (const p of l) { this.open++; void p.then(this.done, this.done); }
   };
   /** Materials this renderer has drawn before in each pass: those are there and are never held back. Shared by loading screen, game and mirror. */
@@ -32,7 +32,7 @@ export class Aside {
   /** Behind a loading screen or into a hidden target: at most `slice` ms of building and `wide` shaders under way; everything after that is left out of this picture. Things that are not `first` are left out altogether. */
   budget(draw: () => void, slice: number, wide: number, first: ((o: THREE.Object3D) => boolean) | null = null) { this.slice = slice; this.wide = wide; this.first = first; this.quads = false; this.run(draw); }
   /** In the running game: a new thing shows up as soon as its shader is there. Full-screen passes are still built on the spot, the picture would be black without them. */
-  live(draw: () => void) { this.slice = 5; this.wide = 6; this.first = null; this.quads = true; this.run(draw); }
+  live(draw: () => void, wide = 2) { this.slice = 5; this.wide = wide; this.first = null; this.quads = true; this.run(draw); }
   private run(draw: () => void) {
     const r = this.r, b = r.backend, own = Object.prototype.hasOwnProperty.call(b, 'createRenderPipeline'), m = b.createRenderPipeline, o = r._renderObjectDirect; this.missing = this.held = false; this.spent = this.inner = 0; // the mirror runs inside the picture of the game, so put back what was there
     b.createRenderPipeline = this.build; r._renderObjectDirect = this.careful; try { draw(); } finally { if (own) { b.createRenderPipeline = m; r._renderObjectDirect = o; } else { delete b.createRenderPipeline; delete r._renderObjectDirect; } } if (this.open > 0) this.missing = true;
@@ -42,7 +42,7 @@ export class Aside {
 export interface WarmOptions { /** Pictures without a missing part before it is done. */ clean?: number; /** Milliseconds of building per picture. */ slice?: number; /** Shaders under way at once. */ wide?: number; /** Milliseconds without any progress after which the rest is built on the spot. */ patience?: number; /** What the first picture cannot do without; all else is left out. */ first?: (o: THREE.Object3D) => boolean }
 /** Draws whole pictures until nothing is missing any more. */
 export async function warm(renderer: THREE.WebGPURenderer, draw: () => void, { clean = CLEAN, slice = 24, wide = 400, patience = 20000, first }: WarmOptions = {}): Promise<number> {
-  const w = new Aside(renderer), r = renderer as N, from = performance.now(), frames = (r._nodes ?? r._nodeManager).nodeFrame; let pics = 0; w.moved = from;
+  const w = new Aside(renderer), r = renderer as N, from = performance.now(), frames = (r._nodes ?? r._nodeManager).nodeFrame; let pics = 0; w.moved = from; if (!r.backend.isWebGPUBackend) patience = Math.min(patience, 4000); // WebGL never answers for a shader that was replaced while it was built; passes are, so they are built on the spot there
   for (let good = 0; good < clean && performance.now() - w.moved < patience;) {
     // Hand over everything there is, then leave the computer to the browser's compiler: pictures drawn while waiting doubled the time.
     if (w.open > 0 && !w.held) { await new Promise<void>((ok) => setTimeout(ok, 12)); continue; }
