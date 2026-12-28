@@ -45,7 +45,7 @@ const BOOTS = new Set<RideId>(['slalom', 'trickskis', 'beginnerboard', 'proboard
 class Tuck {
   private s = new THREE.Vector3(); private p = new THREE.Vector3(); private legs: { foot: number; feet: number[]; shin: number; slim: THREE.Matrix4 }[];
   constructor(rig: Rig, look: RiderLook) {
-    const o = look.outfit, k = o.full ? (/disco|dino|yeti/.test(o.full.id) ? 0.55 : 0.68) : o.suit || o.feet || o.bottom?.id === 'leggings' ? 0.84 : 1;
+    const o = look.outfit, k = o.full ? (o.full.id === 'discosuit' ? 0.36 : /dino|yeti/.test(o.full.id) ? 0.55 : 0.68) : o.suit || o.feet || o.bottom?.id === 'leggings' ? 0.84 : 1;
     this.legs = (['.L', '.R'] as const).map((S) => { const foot = rig.id['foot' + S], shin = rig.id['lowerleg02' + S], feet: number[] = []; for (let i = 0; i < rig.p.parent.length; i++) for (let q = i, n = 0; n < 6; q = rig.p.parent[q], n++) { if (q === foot) { feet.push(i); break; } if (q === rig.p.parent[q]) break; } const d = rig.rest[foot].clone().sub(rig.rest[shin]).normalize(), e = [d.x, d.y, d.z], m = (a: number, b: number) => (a === b ? k : 0) + (1 - k) * e[a] * e[b]; return { foot, feet, shin, slim: new THREE.Matrix4().set(m(0, 0), m(0, 1), m(0, 2), 0, m(1, 0), m(1, 1), m(1, 2), 0, m(2, 0), m(2, 1), m(2, 2), 0, 0, 0, 0, 1) }; });
   }
   apply(rig: Rig) { const B = rig.p.bones; this.s.setScalar(0.5); for (const l of this.legs) { const A = rig.pos[l.foot]; for (const i of l.feet) B[i].matrixWorld.compose(this.p.copy(rig.pos[i]).sub(A).multiplyScalar(0.5).add(A), rig.q[i], this.s); B[l.shin].matrixWorld.multiply(l.slim); } }
