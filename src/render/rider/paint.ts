@@ -177,10 +177,12 @@ function normals(o: Buffers, R: Rect, mm: number, k = 1) {
   const { hgt: h, nrm: n } = o, s = k / (2 * mm);
   for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const i = y * A + x, x0 = x > R.x ? i - 1 : i, x1 = x < R.x + R.w - 1 ? i + 1 : i, y0 = y > R.y ? i - A : i, y1 = y < R.y + R.h - 1 ? i + A : i; let dx = (h[x0] - h[x1]) * s, dy = (h[y0] - h[y1]) * s; const l = 1 / Math.hypot(dx, dy, 1); dx *= l; dy *= l; const q = i * 4; n[q] = dx * 127 + 128; n[q + 1] = dy * 127 + 128; n[q + 2] = l * 127 + 128; n[q + 3] = 255; }
 }
+/** Everything the skin picture depends on. */
+export const paintKey = (l: RiderLook) => JSON.stringify([l.skin, l.eyes, l.freckles, l.wrinkles, l.blush, l.scar, l.body.gender, l.body.age, l.hair.id, l.hair.color, l.beard, l.brows, l.paint, l.tattoos]);
 let lastSkin = '';
 /** Skin, eyes and painted clothes. The slow part; the result stays in the shared buffers. */
 export async function paint(b: Base, l: RiderLook, shells: Shell[]): Promise<Buffers> {
-  const o = buffers(), sk = JSON.stringify([l.skin, l.eyes, l.freckles, l.wrinkles, l.blush, l.scar, l.body.gender, l.body.age, l.hair.id, l.hair.color, l.beard, l.brows, l.paint, l.tattoos]), same = sk === lastSkin; lastSkin = ''; for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
+  const o = buffers(), sk = paintKey(l), same = sk === lastSkin; lastSkin = ''; for (let i = 3; i < o.col.length; i += 4) o.col[i] = o.orm[i] = 255;
   if (!same) { await bakeSkin(b, l, o); fill(o, { x: 1400, y: 0, w: 648, h: 264 }, [112, 42, 40], 0.35, 1); } fill(o, CLOTH, [40, 40, 44], 0.7, 0); fill(o, LAYER2, [40, 40, 44], 0.7, 0); if (!same) { bakeEyes(o, l); await stamp(o, 'teeth', TEETH, 0.22, (_px, _i, c) => { for (let k = 0; k < 3; k++) c[k] = c[k] * 0.45 + [236, 229, 216][k] * 0.55; }); }
   for (const s of shells) bakeShell(b, s, o); if (shells.some((s) => !s.layer)) soften(b, o, 0); if (shells.some((s) => s.layer)) soften(b, o, 1);
   if (!same) { normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3); } normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); lastSkin = sk; return o;

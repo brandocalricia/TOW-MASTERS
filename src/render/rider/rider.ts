@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, float, length, max, mix, normalize, positionLocal, sin, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { ride as rideDef, type RideDef, type RideId } from '../../data/gear.ts';
-import { PRESETS, type RiderLook } from '../../data/look.ts';
+import { NEUTRAL_LOOK, PRESETS, type RiderLook } from '../../data/look.ts';
 import type { SimEvent } from '../../sim/rider.ts';
 import { damp } from '../../core/rng.ts';
 import type { Ctx, RenderModule, View } from '../types.ts';
@@ -58,7 +58,7 @@ export class Rider implements RenderModule {
   parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
   private st!: AnimState; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private s = new THREE.Vector3(1, 1, 1); private hq = new THREE.Quaternion(); private look: RiderLook; private seed = 1; private shift = 0; private extra: ((v: View, r: Rider) => void) | null = null;
   /** World position of the body, also during a wipeout. The camera and the driver can follow it. */ readonly where = new THREE.Vector3();
-  constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('secret')) o.secret ??= URLP.get('secret')!; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? (URLP.has('preset') ? PRESETS[Number(URLP.get('preset'))] : null) ?? LOADOUT?.look ?? PRESETS[0]; if (o.secret && SECRET_LOOKS[o.secret]) this.look = SECRET_LOOKS[o.secret]; }
+  constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('secret')) o.secret ??= URLP.get('secret')!; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? (URLP.has('preset') ? PRESETS[Number(URLP.get('preset'))] : null) ?? LOADOUT?.look ?? NEUTRAL_LOOK; if (o.secret && SECRET_LOOKS[o.secret]) this.look = SECRET_LOOKS[o.secret]; }
   async init(ctx: Ctx) {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
     const [parts, ride] = await Promise.all([this.opts.secret ? buildSecret(this.opts.secret, { hash: ctx.quality.taa }) : buildRider(this.look, { hash: ctx.quality.taa }), loadRide(id, { graphic: this.opts.graphic ?? BOARD_GRAPHICS[LOADOUT?.graphic ?? -1]?.id })]);

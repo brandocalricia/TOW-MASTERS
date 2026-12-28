@@ -116,8 +116,8 @@ export function visibleOutfit(l: RiderLook): Partial<Record<SlotId, Worn>> {
 }
 export function randomOutfit(r: Rng, owned?: (id: string) => boolean): RiderLook['outfit'] {
   const get = (s: SlotId, chance: number): Worn | undefined => { if (r() > chance) return undefined; const a = inSlot(s).filter((x) => !owned || owned(x.id)); if (!a.length) return undefined; const x = a[Math.floor(r() * a.length) % a.length]; return wear(x.id); };
-  const out: RiderLook['outfit'] = {}, put = (s: SlotId, c: number) => { const w = get(s, c); if (w) out[s] = w; };
-  put('full', 0.12); if (!out.full) { put('suit', 0.45); if (!out.suit) { put('top', 0.8); put('bottom', 1); } put('vest', out.suit ? 0.25 : 0.1); }
-  put('gloves', 0.25); put('feet', 0.3); put('head', 0.35); put('eyes', 0.3); put('neck', 0.15);
+  const wild = r() < 0.05, out: RiderLook['outfit'] = {}, put = (s: SlotId, c: number) => { const w = get(s, c); if (w) out[s] = w; };
+  put('full', wild ? 1 : 0); if (!out.full) { put('suit', 0.45); if (!out.suit) { put('top', 0.8); put('bottom', 1); } put('vest', out.suit ? 0.25 : 0.1); }
+  put('gloves', 0.2); put('feet', 0.2); put('head', wild ? 1 : 0.16); put('eyes', 0.14); put('neck', 0.08);
   return out;
 }
