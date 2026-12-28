@@ -32,8 +32,8 @@ export class Spray {
   mesh: THREE.Mesh; tint = uniform(new THREE.Color(1, 1, 1)); private geo: THREE.InstancedBufferGeometry; private mat: THREE.MeshBasicNodeMaterial; private foam: FoamMap; private tex = sheet();
   private n = 0; private head = 0; private cap = MAX; private amount = 1; private rnd = mulberry32(5);
   // state per particle, reused forever
-  private p = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private life = new Float32Array(MAX); private age = new Float32Array(MAX).fill(1); private s0 = new Float32Array(MAX); private s1 = new Float32Array(MAX); private al = new Float32Array(MAX); private kind = new Uint8Array(MAX); private drag = new Float32Array(MAX); private wy = new Float32Array(MAX); private seed = new Float32Array(MAX);
-  private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(8); private skip = 0; private cr = { t: 0, k: 0, y: 0, f: 0 };
+  private p = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private life = new Float32Array(MAX); private age = new Float32Array(MAX).fill(1); private s0 = new Float32Array(MAX); private s1 = new Float32Array(MAX); private al = new Float32Array(MAX); private kind = new Uint8Array(MAX); private drag = new Float32Array(MAX); private wy = new Float32Array(MAX); private seed = new Float32Array(MAX); private crowned = new Uint8Array(MAX);
+  private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(10); private skip = 0; private pouring = false; private cr = { t: 0, k: 0, y: 0, f: 0 };
 
   constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
@@ -65,7 +65,7 @@ export class Spray {
 
   private put(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, alpha: number, drag: number, wy: number) {
     const i = this.head; this.head = (i + 1) % this.cap; const j = i * 3; this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.vel[j] = vx; this.vel[j + 1] = vy; this.vel[j + 2] = vz;
-    this.kind[i] = kind; this.life[i] = life; this.age[i] = 0; this.s0[i] = s0; this.s1[i] = s1; this.al[i] = alpha; this.drag[i] = drag; this.wy[i] = wy; this.seed[i] = this.rnd() * 6.28;
+    this.kind[i] = kind; this.life[i] = life; this.age[i] = 0; this.s0[i] = s0; this.s1[i] = s1; this.al[i] = alpha; this.drag[i] = drag; this.wy[i] = wy; this.seed[i] = this.rnd() * 6.28; this.crowned[i] = this.pouring ? 1 : 0;
   }
   /** Whole number to emit this frame for a rate per second. */
   private rate(slot: number, perSec: number, dt: number) { const c = this.carry[slot] + perSec * this.amount * dt, n = Math.floor(c); this.carry[slot] = c - n; return Math.min(n, 110); }
@@ -104,7 +104,7 @@ export class Spray {
       }
       if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
       if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }
-      if (this.cr.t > 0) this.pour(r.pos.x, r.pos.z, dt);
+      if (this.cr.t > 0) { this.pouring = true; this.pour(r.pos.x, r.pos.z, dt); this.pouring = false; }
       // Water runs off the edges of wet ramps
       const fs = sim.world.features; for (let i = 0; i < fs.length; i++) { const f = fs[i]; if (f.kind !== 'ramp' || f.d < r.d - 4 || f.d > r.d + 38 || R() > 28 * dt * this.amount) continue; const s = R() < 0.5 ? -1 : 1, t = R(), d = f.d + (t - 0.5) * f.len, x = sim.path.centre(d) + f.u + s * f.w * 0.5, top = sim.rampTop(f, d), y = ctx.waterY(x, -d); this.put(BEADS, x, Math.max(y + 0.05, top - 0.05), -d, s * 0.25, -0.2, 0, 0.7, 0.05, 0.1, 0.7, 0.2, y); }
       // Propeller boil and a low rooster tail, kept under the rope so the way ahead stays clear
@@ -113,17 +113,21 @@ export class Spray {
       const h = this.rate(4, 150 * run, dt); for (let i = 0; i < h; i++) { const s = R() < 0.5 ? -1 : 1, d = 0.6 + R() * 2.6, c = Math.cos(v.boat.yaw), sn = Math.sin(v.boat.yaw), lx = s * (1.05 + R() * 0.1), lz = -d; this.put(R() < 0.6 ? SHEET : DROPS, bx + lx * c + lz * sn, by + 0.02, bz - lx * sn + lz * c, s * (1.6 + R() * 2.2) * (0.5 + 0.5 * run), 0.7 + R() * 1.5, -sp * (0.45 + 0.3 * R()), 0.3 + R() * 0.35, 0.07, 0.36, 0.42, 1.2, by - 0.05); }
       // Breaking wake shoulders near the boat
       const w = this.rate(5, 70 * run * size, dt); for (let i = 0; i < w; i++) { const s = R() < 0.5 ? -1 : 1, rr = 2 + R() * 6, u = s * (1.15 + 0.118 * rr), d = v.boat.d - 3.2 - rr, x = sim.path.centre(d) + u, y = ctx.waterY(x, -d); this.put(DROPS, x, y, -d, s * (0.6 + R()), 0.5 + R() * 1.1, -sp * 0.12, 0.35 + R() * 0.25, 0.06, 0.28, 0.4, 1.2, y - 0.05); }
+      // Raindrops kick up tiny crowns close to the camera
+      const wet = G.rain.value as number; if (wet > 0.01) { const c = this.rate(8, 420 * wet, dt), cp = ctx.camera.position, k = Math.max(0, r.d + cp.z) > 60 ? 0 : 1; for (let i = 0; i < c * k; i++) { const f = 2.5 + R() * R() * 15, x = cp.x + (R() - 0.5) * f * 1.7, z = cp.z - f, y = ctx.waterY(x, z); this.put(R() < 0.7 ? BEADS : DROPS, x, y + 0.02, z, (R() - 0.5) * 0.5, 0.9 + R() * 0.9, (R() - 0.5) * 0.5, 0.2 + R() * 0.12, 0.03, 0.085, 0.75, 0.3, y); } }
       // Wind tears the tops off big seas
       if (ctx.map.sea.swell > 1) { const c = this.rate(6, 70 * G.swellAmt.value, dt); for (let i = 0; i < c; i++) { const x = r.pos.x + (R() - 0.5) * 70, z = r.pos.z - 45 + R() * 50, y = ctx.waterY(x, z); if (y < ctx.map.sea.swell * 0.55 || Math.abs(x - r.pos.x) < 6) continue; const wx = (G.wind.value as THREE.Vector2).x, wz = (G.wind.value as THREE.Vector2).y; for (let q = 0; q < 5; q++) this.put(q < 3 ? MIST : DROPS, x + (R() - 0.5) * 2.5, y + 0.1, z + (R() - 0.5) * 2.5, wx * 9 + (R() - 0.5) * 2, 0.6 + R() * 1.4, wz * 9 + (R() - 0.5) * 2, 0.8 + R() * 0.8, 0.35, 1.7, q < 3 ? 0.16 : 0.4, 0.5, y - 0.4); } }
     }
-    // move and pack
+    // move and pack. A splash may hide the rider and the way ahead for a blink only: what stands in that part of the picture thins out fast.
+    const cam = ctx.camera.position, gx = r.pos.x - cam.x, gz = r.pos.z - cam.z, gl = Math.hypot(gx, gz) || 1, dx = gx / gl, dz = gz / gl, low = -(cam.y - r.waterY) / 13;
     const cx = ctx.camera.position.x, cy = ctx.camera.position.y, cz = ctx.camera.position.z, a = this.A.array as Float32Array, b = this.B.array as Float32Array, c = this.C.array as Float32Array; let n = 0;
     for (let i = 0; i < this.cap; i++) {
       const L = this.life[i]; if (this.age[i] >= L) continue; const j = i * 3, k = Math.exp(-this.drag[i] * dt), kd = this.kind[i];
       this.age[i] += dt; this.vel[j] *= k; this.vel[j + 2] *= k; this.vel[j + 1] = this.vel[j + 1] * k - (kd === MIST ? 0.7 : GRAV) * dt;
       this.p[j] += this.vel[j] * dt; this.p[j + 1] += this.vel[j + 1] * dt; this.p[j + 2] += this.vel[j + 2] * dt;
       const t = this.age[i] / L, above = this.p[j + 1] - this.wy[i]; if (t >= 1 || above < -0.5) { this.age[i] = L; continue; }
-      const q = n * 4, fade = Math.min(1, t * 12) * (1 - t) ** (kd === MIST ? 1.2 : 0.8);
+      const q = n * 4; let fade = Math.min(1, t * 12) * (1 - t) ** (kd === MIST ? 1.2 : 0.8);
+      if (this.crowned[i] && this.age[i] > 0.1) { const px = this.p[j] - cam.x, pz = this.p[j + 2] - cam.z, f = px * dx + pz * dz, w = Math.abs(px * -dz + pz * dx) / Math.max(f, 0.5), up = (this.p[j + 1] - cam.y) / Math.max(f, 0.5), size = this.s1[i] / Math.max(f, 0.5); if (f < gl + 1.5 && (up + size > low || w - size < 1.1 / gl)) fade *= Math.exp((0.1 - this.age[i]) / 0.045); }
       a[q] = this.p[j] - cx; a[q + 1] = this.p[j + 1] - cy; a[q + 2] = this.p[j + 2] - cz; a[q + 3] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
       b[q] = this.vel[j]; b[q + 1] = this.vel[j + 1]; b[q + 2] = this.vel[j + 2]; b[q + 3] = this.al[i] * fade; c[q] = kd; c[q + 1] = this.seed[i]; c[q + 2] = above; c[q + 3] = kd === MIST ? 0 : kd === SHEET ? 0.7 : 0.15; n++;
     }

@@ -7,8 +7,17 @@ export const FFT_N = 128, CAUSTIC_N = 256, PATTERN_N = 512;
 /** Tile sizes in metres and the wavelength band each one carries. */
 export const TILE = [{ size: 10.7, lo: 0.34, hi: 3.4 }, { size: 2.63, lo: 0.055, hi: 0.4 }] as const;
 export const CAUSTIC_TILE = 5.35;
-export type FromWorker = { t: 'pattern'; mips: Uint8Array<ArrayBuffer>[] } | { t: 'field'; time: number; a: Uint16Array<ArrayBuffer>[]; b: Uint16Array<ArrayBuffer>[]; c: Uint8Array<ArrayBuffer>[] };
-export type ToWorker = { t: 'init'; seed: number; wind: number; levels: number } | { t: 'step'; time: number; back?: { a: Uint16Array<ArrayBuffer>[]; b: Uint16Array<ArrayBuffer>[]; c: Uint8Array<ArrayBuffer>[] } };
+export type FromWorker = { t: 'pattern'; mips: Uint8Array<ArrayBuffer>[] } | { t: 'field'; time: number; slot: number; buf?: ArrayBuffer };
+export type ToWorker = { t: 'init'; seed: number; wind: number; shared: SharedArrayBuffer[] | null } | { t: 'step'; time: number; slot: number; buf?: ArrayBuffer };
+/** One finished field in a single block: both slope tiles as half floats, then the caustics, every mip level in a row. */
+export interface FieldViews { a: Uint16Array[]; b: Uint16Array[]; c: Uint8Array[] }
+const texels = (n: number) => { let s = 0; for (; n >= 1; n >>= 1) s += n * n; return s; };
+export const FIELD_BYTES = texels(FFT_N) * 16 + texels(CAUSTIC_N);
+export function fieldViews(buf: ArrayBufferLike): FieldViews {
+  const v: FieldViews = { a: [], b: [], c: [] }; let o = 0;
+  for (const l of [v.a, v.b]) for (let n = FFT_N; n >= 1; n >>= 1) { l.push(new Uint16Array(buf, o, n * n * 4)); o += n * n * 8; }
+  for (let n = CAUSTIC_N; n >= 1; n >>= 1) { v.c.push(new Uint8Array(buf, o, n * n)); o += n * n; } return v;
+}
 
 const N = FFT_N, LOG = Math.log2(N);
 // ---- half floats
@@ -125,16 +134,13 @@ function bakePattern(seed: number): Uint8Array<ArrayBuffer>[] {
   return mips;
 }
 
-export const newHalf = () => { const o: Uint16Array<ArrayBuffer>[] = []; for (let n = N; n >= 1; n >>= 1) o.push(new Uint16Array(n * n * 4)); return o; };
-export const newCaustic = () => { const o: Uint8Array<ArrayBuffer>[] = []; for (let n = CN; n >= 1; n >>= 1) o.push(new Uint8Array(n * n)); return o; };
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  let A: Field, B: Field; const post = (m: FromWorker, tr: Transferable[]) => (self as any).postMessage(m, tr);
+  let A: Field, B: Field, slots: FieldViews[] | null = null; const post = (m: FromWorker, tr: Transferable[]) => (self as any).postMessage(m, tr);
   self.onmessage = (e: MessageEvent<ToWorker>) => {
     const m = e.data;
-    if (m.t === 'init') { A = makeField(TILE[0], m.wind, m.seed ^ 0x11); B = makeField(TILE[1], m.wind + 0.5, m.seed ^ 0x22); const mips = bakePattern(1234); post({ t: 'pattern', mips }, mips.map((q) => q.buffer)); return; }
-    const a = m.back?.a ?? newHalf(), b = m.back?.b ?? newHalf(), c = m.back?.c ?? newCaustic();
-    evolve(A, m.time); halfMips(A, a); evolve(B, m.time); halfMips(B, b); causticMips(A, c);
-    post({ t: 'field', time: m.time, a, b, c }, [...a, ...b, ...c].map((q) => q.buffer));
+    if (m.t === 'init') { slots = m.shared?.map(fieldViews) ?? null; A = makeField(TILE[0], m.wind, m.seed ^ 0x11); B = makeField(TILE[1], m.wind + 0.5, m.seed ^ 0x22); const mips = bakePattern(1234); post({ t: 'pattern', mips }, mips.map((q) => q.buffer)); return; }
+    const buf = slots ? undefined : m.buf ?? new ArrayBuffer(FIELD_BYTES), v = slots ? slots[m.slot] : fieldViews(buf!);
+    evolve(A, m.time); halfMips(A, v.a); evolve(B, m.time); halfMips(B, v.b); causticMips(A, v.c); post({ t: 'field', time: m.time, slot: m.slot, buf }, buf ? [buf] : []);
   };
 }
