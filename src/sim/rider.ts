@@ -140,9 +140,15 @@ export class Sim {
     this.liftSlope = this.ls.sd; return this.ls.y + this.ls.sd * (d - f.d);
   }
   rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t) + this.liftOf(f, d); }
+  /** Ramps, rails and solids around the rider, picked out once a step. */
+  private hard: Feature[] = []; private hardN = 0;
+  private gather() {
+    this.hardN = 0; const d = this.d;
+    for (const f of this.world.features) { if (f.d > d + 32) break; if (f.d > d - 20 && (f.kind === 'ramp' || f.kind === 'rail' || f.kind === 'solid')) this.hard[this.hardN++] = f; }
+  }
   private rampUnder(u: number, d: number): Feature | null {
-    for (const f of this.world.features) {
-      if (f.d - 12 > d) break;
+    for (let i = 0; i < this.hardN; i++) {
+      const f = this.hard[i];
       if (f.kind === 'ramp' && Math.abs(u - f.u) < f.w / 2 + (SKIRT[f.skin] ?? 0.2) && d > f.d - f.len / 2 && d < f.d + f.len / 2) return f;
     }
     return null;
@@ -168,6 +174,7 @@ export class Sim {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.power) { this.powerT -= dt; if (this.powerT <= 0) this.power = null; }
     this.lastAirSince += dt;
+    this.gather();
     if (this.mode === 'water') this.stepWater(inp, dt);
     else if (this.mode === 'air') this.stepAir(inp, dt);
     else if (this.mode === 'rail') this.stepRail(inp, dt);
@@ -235,7 +242,7 @@ export class Sim {
     if (this.foil) {
       this.foilH = clamp(this.foilH + ((inp.fwd ? -1 : 0) + (inp.back ? 1 : 0)) * dt * 1.4 + (0.45 - this.foilH) * dt * (inp.fwd || inp.back ? 0 : 0.8), 0.05, 1);
       let lift = this.cls === 'hover' ? 0.35 + this.foilH * 0.4 : 0.25 + this.foilH * 0.75;
-      if (this.cls === 'hover') for (const f of this.world.features) { if (f.d - 12 > this.d) break; if (f.kind !== 'solid' || !lowThing(f)) continue; const dd = this.d - f.d, half = f.len / 2; if (dd > -half - this.speed * 0.4 && dd < half + 0.3 && Math.abs(this.u + this.vu * 0.2 - World.offsetAt(f, this.bd)) < f.r + 0.6) lift = Math.max(lift, f.h + 0.15); }
+      if (this.cls === 'hover') for (let i = 0; i < this.hardN; i++) { const f = this.hard[i]; if (f.kind !== 'solid' || !lowThing(f)) continue; const dd = this.d - f.d, half = f.len / 2; if (dd > -half - this.speed * 0.4 && dd < half + 0.3 && Math.abs(this.u + this.vu * 0.2 - World.offsetAt(f, this.bd)) < f.r + 0.6) lift = Math.max(lift, f.h + 0.15); }
       const on = this.over && surf > this.waterY + 0.02;
       // the mast stands on a ramp: rise to its length just before the foot, then follow the deck exactly
       const foot = !on && this.rampUnder(this.u, this.d + this.speed * 0.35); if ((on || foot) && this.cls === 'foil') lift = Math.max(lift, 0.75);
@@ -284,8 +291,8 @@ export class Sim {
   }
   /** The rail just ahead, below or beside, or null. */
   private railAt(ahead: number, wide: number): Feature | null {
-    for (const f of this.world.features) {
-      if (f.d - 18 - ahead > this.d) break;
+    for (let i = 0; i < this.hardN; i++) {
+      const f = this.hard[i];
       if (f.kind === 'rail' && f !== this.railSkip && Math.abs(this.u - f.u) < wide && this.d > f.d - f.len / 2 - ahead && this.d < f.d + f.len / 2) return f;
     }
     return null;
