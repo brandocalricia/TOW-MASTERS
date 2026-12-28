@@ -75,11 +75,11 @@ def glacier():
     def ice(c): g = fbm(c, .12, 4, 3) + .4 * math.sin(c.z * .9 + fbm(c, .1, 2, 1) * 4) * .4; k = min(1, max(0, .5 + g * 1.3)); w = min(1, max(0, fbm(c, .35, 4, 9) * 2.2 + .35)); q = [a * k + b * (1 - k) for a, b in zip(ICE, DEEP)]; return (tuple(a * (1 - w * .28) + b * w * .28 for a, b in zip(q, (.7, .84, .93))),)
     m = Model('face')
     def f(u, v):
-        y = -95 + 190 * v; H = 36 + 7 * fbm((y * .03, 0, 0), 1, 3, 2) - 9 * (abs(y) / 95) ** 3; base = 33 + 14 * (y / 95) ** 2 + 5 * fbm((y * .035, 4, 0), 1, 3, 1); t = min(u / .7, 1); z = -5 + (H + 5) * t; c = (y * .16 + .8 * n3((y * .05, 0, z * .02), 1)) % 1; crev = 4.2 * (abs(c - .5) * 2) ** 5; tooth = 4.5 * max(0, n3((math.floor(y * .16 + .8 * n3((y * .05, 0, 0), 1)) * 3.3, 1, 0), 1))
+        y = -95 + 190 * v; H = 36 + 7 * fbm((y * .03, 0, 0), 1, 3, 2) - 9 * (abs(y) / 95) ** 3; base = 33 + 14 * (y / 95) ** 2 + 46 * smooth(.76, 1, abs(y) / 95) ** 1.5 + 5 * fbm((y * .035, 4, 0), 1, 3, 1); t = min(u / .7, 1); z = -5 + (H + 5) * t; c = (y * .16 + .8 * n3((y * .05, 0, z * .02), 1)) % 1; crev = 4.2 * (abs(c - .5) * 2) ** 5; tooth = 4.5 * max(0, n3((math.floor(y * .16 + .8 * n3((y * .05, 0, 0), 1)) * 3.3, 1, 0), 1))
         x = base + 3 * t + crev + tooth * t * .6 + 1.2 * fbm((y * .2, z * .13, 1), 1, 4, 5); notch = 9 * math.exp(-((y - 12) / 13) ** 4) * (t > .08); x += notch
         if u > .7: q = (u - .7) / .3; x += 70 * q ** 1.3; z += 16 * q + (tooth * .9 - crev * .8) * (1 - q) + 2.5 * fbm((x * .08, y * .08, 2), 1, 3, 1)
         else: z += (tooth * .9 - crev * .8) * t ** 6
-        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) * (1 - smooth(.95, 1, abs(y) / 95)) - 6
+        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) - 6
         return (x, y, z)
     slab(m, f, 90, 230, 'snow', ICE, ice, rough=.5); m.bm.normal_update()
     for v in m.bm.verts:
