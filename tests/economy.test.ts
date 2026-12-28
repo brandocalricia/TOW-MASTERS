@@ -46,3 +46,8 @@ test('shopping: too poor, buying, owning, secrets stay locked, upgrades stop at 
   assert.ok(upgradePrice(100, 5) > upgradePrice(100, 1)); assert.ok(bestNextBuy(s)); for (let i = 0; i < 500; i++) { const o = offers(s)[0]; if (!o) break; s.bucks = 1e6; buy(s, o); } assert.equal(offers(s).length, 0);
 });
 test('discoveries unlock the secret ride and boat once', () => { const s = newSave(); assert.deepEqual(discover(s, 'saucer').unlocks.map((u) => u.id), ['saucer']); assert.equal(discover(s, 'saucer').first, false); assert.deepEqual(discover(s, 'leviathan').unlocks.map((u) => u.id), ['duckboat']); });
+test('surviving the monster pays 1000 the first time, 200 after that, and stands on the payslip', () => {
+  const s = newSave(), a = discover(s, 'leviathan'), b = discover(s, 'leviathan'); assert.deepEqual([a.first, a.pay, b.first, b.pay, s.bucks], [true, PAY.monster, false, PAY.monsterAgain, PAY.monster + PAY.monsterAgain]);
+  assert.equal(discover(s, 'meteors').pay, PAY.event); assert.equal(discover(s, 'meteors').pay, 0);
+  const before = s.bucks, p = finishRun(s, facts('pine', []), [], undefined, [{ note: 'Old Hollowback', amount: 1000 }]), line = p.lines.find((l) => l.label === 'Rare sight'); assert.equal(line?.amount, 1000); assert.equal(p.total - 1000, s.bucks - before);
+});

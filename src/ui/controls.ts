@@ -17,7 +17,7 @@ export function stepRow(label: Kid, get: () => Kid, change: (by: number) => void
   b.addEventListener('adjust', (e) => go(Math.sign((e as CustomEvent).detail))); b.addEventListener('click', (e) => { const d = (e.target as HTMLElement).closest('[data-d]') as HTMLElement | null; go(d ? Number(d.dataset.d) : 1); }); b.refresh = draw; draw(); return b;
 }
 export function slider(get: () => number, set: (v: number) => void, min: number, max: number, step: number): { el: HTMLElement; draw(): void; by(n: number): void } {
-  const u = h('u'), s = h('s'), el = h('span', { class: 'tm-slider' }, u, s), snap = (v: number) => Math.min(max, Math.max(min, Math.round((v - min) / step) * step + min));
+  const u = h('u'), s = h('s'), el = h('span', { class: 'slide' }, u, s), snap = (v: number) => Math.min(max, Math.max(min, Math.round((v - min) / step) * step + min));
   const draw = () => { const k = (get() - min) / (max - min); u.style.transform = `scaleX(${k})`; s.style.left = `${k * 100}%`; }, put = (v: number) => { set(Number(snap(v).toFixed(4))); draw(); };
   const at = (e: PointerEvent) => { const r = el.getBoundingClientRect(); put(min + ((e.clientX - r.left) / r.width) * (max - min)); };
   el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); at(e); el.onpointermove = at; }); el.addEventListener('pointerup', () => { el.onpointermove = null; }); draw(); return { el, draw, by: (n) => put(get() + n * step) };
