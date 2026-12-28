@@ -1,6 +1,7 @@
 // Title, menu, choosing a run, pausing, results, goals and the small pages.
 import { PAY, SPONSORS } from '../data/economy.ts';
-import { h, num, clock, TIMES, speed, type Kid } from './dom.ts';
+import { h, num, clock, speed, type Kid } from './dom.ts';
+import { timesOf } from '../data/daylight.ts';
 import { ICON, LOGO } from './art.ts';
 import { poster } from './posters.ts';
 import { btn, buck, clockRow, foot, FOOT, icon, page, purse, stepRow, tabs } from './controls.ts';
@@ -68,9 +69,10 @@ export const play = (free: boolean) => (a: App): Screen => {
   const feet = foot(['Enter', 'Start'], ['← →', 'Change'], ['↑ ↓', 'Move'], ['Esc', 'Back']);
   const draw = () => { const m = MAPS[map], ok = mapOpen(s, map), r = s.records[map]; card.classList.toggle('shut', !ok); card.replaceChildren(poster(map, 900, 560), h('h2', null, m.name, ' ', !free && h('span', { class: 'stamp pays' }, `Pays ${times(PAY.map[map])}`)), h('div', { class: 'big' }, ok ? m.tagline : mapNeeds(map)), h('div', null, sub(ok ? `${goalsDone(s, map)} of 8 goals` + (r ? `, best score ${num(r.score)}` : '') : lockLine(a, map))), h('div', { class: 'dots' }, MAP_ORDER.map((q) => h('i', { class: q === map ? 'on' : mapOpen(s, q) ? '' : 'shut' }))), ok ? '' : h('div', { class: 'locknote stamp big' }, icon('lock'), ' ', mapNeeds(map))); start.textContent = ok ? (free ? 'Free Ride' : 'Ride') : 'See the goals that open it'; start.classList.toggle('locked', !ok); feet.firstElementChild!.lastChild!.textContent = ok ? 'Start' : 'See the goals'; };
   let kept = p.hour === null; const now = () => p.hour ?? s.clock, clockR = clockRow(now, (v) => { p.hour = v; kept = false; timeR.refresh(); });
-  const slots: [string, number | null][] = [['Carry on', null], ...TIMES]; let ti = 0;
+  const slotsOf = (m: MapId): [string, number | null][] => [['Carry on', null], ...timesOf(m)]; let slots = slotsOf(map), ti = 0; // "Dusk" is another clock time on every map
+  const sameWord = () => { const i = slots.findIndex((x) => x[1] !== null && x[1] === p.hour); slots = slotsOf(map); if (i > 0) p.hour = slots[i][1]; timeR.refresh(); clockR.refresh(); };
   const timeR = stepRow('Time', () => (kept ? `Carry on, ${clock(s.clock)}` : (slots.find((x) => x[1] === p.hour)?.[0] ?? clock(now()))), (by) => { ti = (ti + by + slots.length) % slots.length; const v = slots[ti][1]; p.hour = v; kept = v === null; clockR.refresh(); }, { 'data-id': 'time' });
-  const mapR = stepRow('Map', () => MAPS[map].name, (by) => { map = cyc(MAP_ORDER, map, by); if (mapOpen(s, map)) p.map = map; draw(); weather?.refresh(); }, { 'data-id': 'map' });
+  const mapR = stepRow('Map', () => MAPS[map].name, (by) => { map = cyc(MAP_ORDER, map, by); if (mapOpen(s, map)) p.map = map; draw(); weather?.refresh(); sameWord(); }, { 'data-id': 'map' });
   const wx = () => { const w = MAPS[map].weather; return w.includes(p.freeWeather) ? p.freeWeather : w[0]; }, WX: Record<string, string> = { drylightning: 'Dry lightning', sunshower: 'Sun shower' };
   const weather = free ? stepRow('Weather', () => WX[wx()] ?? cap(wx()), (by) => { p.freeWeather = cyc(MAPS[map].weather, wx(), by); }) : null;
   draw();
@@ -89,7 +91,7 @@ export const play = (free: boolean) => (a: App): Screen => {
 export function pause(a: App): Screen {
   const mute = stepRow('Driver voice', () => (Number(a.v['v.driver']) > 0 ? 'On' : 'Muted'), () => { const v = Number(a.v['v.driver']); if (v > 0) a.save.voice = v; a.set('v.driver', v > 0 ? 0 : a.save.voice); }, { 'data-id': 'mute-driver' }), subs = stepRow('Subtitles', () => (a.v.subtitles ? 'On' : 'Off'), () => a.set('subtitles', !a.v.subtitles), { 'data-id': 'subs' });
   const row = (id: string, t: string, f: () => void) => h('button', { class: 'row', 'data-go': id, onclick: f }, h('b', null, t)), free = !!a.run.free, m = a.game.opts.map, f = a.tracker.f;
-  const time = clockRow(() => a.game.hour, (v) => a.setTime(v)); let i = -1; const jump = stepRow('Time', () => (i < 0 ? 'Jump to' : TIMES[i][0]), (by) => { i = (i + by + TIMES.length) % TIMES.length; a.setTime(TIMES[i][1]); time.refresh(); });
+  const time = clockRow(() => a.game.hour, (v) => a.setTime(v)); const words = timesOf(m); let i = -1; const jump = stepRow('Time', () => (i < 0 ? 'Jump to' : words[i][0]), (by) => { i = (i + by + words.length) % words.length; a.setTime(words[i][1]); time.refresh(); });
   const list = goalsOf(m).filter((g) => !a.save.goals.includes(g.id) && !g.hidden).sort((x, y) => x.diff - y.diff).slice(0, 4);
   return { name: 'pause', back: () => a.resume(), el: h('div', { class: 'pause scrim' }, h('div', { class: 'card tm-panel slap' }, h('h1', { style: 'margin:0 .8rem .8rem' }, 'Paused'), row('resume', 'Keep riding', () => a.resume()), row('restart', a.run.tutorial ? 'Start again' : 'Restart', () => a.restart()), jump, time, row('music', 'Music', () => a.go('music', music)), mute, subs, row('settings', 'Settings', () => a.go('settings', settings)), row('book', 'Trick Book', () => a.go('book', trickBook)), row('quit', a.run.tutorial ? 'Skip the tutorial' : free ? 'Leave' : 'End run and get paid', () => { if (a.run.tutorial) { a.save.flags.tutorial = true; a.toMenu(); } else a.quit(a.run.trick ? menu : menu); })),
     !free && h('div', { class: 'side tm-panel ink' }, h('h2', null, `Goals in ${MAPS[m].name}`), list.map((g) => { const q = goalProgress(g, a.save, f); return h('div', { class: 'goal' }, h('div', { class: 'txt' }, h('h3', null, g.name), sub(wording(a, g), q && h('b', null, ' ' + countText(g, q))))); }), !list.length && h('p', null, 'All 8 done. Show-off.')), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Esc', 'Keep riding'])) };

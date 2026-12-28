@@ -15,6 +15,7 @@ import { Wildlife } from '../render/wildlife.ts';
 import { EventDirector } from '../render/events.ts';
 import { SeaMonster } from '../render/monster.ts';
 import { Areas } from '../render/areas.ts';
+import { Precipitation } from '../render/precip.ts';
 
 export const greyModules: ModuleSet = [
   { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new GreyProps() },
@@ -26,7 +27,7 @@ let water: Water | null = null;
 export const modules: ModuleSet = [
   { name: 'land', make: () => new LandModule() }, { name: 'water', make: () => (water = new Water()) },
   { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() }, { name: 'areas', make: () => new Areas() },
-  { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector({ get: () => water?.plankton ?? 0, set: (v) => water?.setPlankton(v) }) }, { name: 'monster', make: () => new SeaMonster() },
+  { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector({ get: () => water?.plankton ?? 0, set: (v) => water?.setPlankton(v) }) }, { name: 'monster', make: () => new SeaMonster() }, { name: 'precip', make: () => new Precipitation() },
   { name: 'boat', make: () => new Boat({ id: loadout.boat, levels: loadout.levels, skin: loadout.skin }) },
   { name: 'rider', make: () => new Rider({ look: loadout.look ?? undefined, ride: loadout.ride, graphic: loadout.graphic ? BOARD_GRAPHICS[loadout.graphic % BOARD_GRAPHICS.length].id : undefined, rope: loadout.rope }) },
   { name: 'driver', make: () => new Driver({ id: loadout.driver }) },

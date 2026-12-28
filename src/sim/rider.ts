@@ -53,7 +53,7 @@ const STEP = 0.25;
 const WAVE_SIDE = 2.4, SKIRT: Record<string, number> = { rockramp: 0.75, ice: 0.35, stairs: 0.5, wave: WAVE_SIDE };
 /** Half the width of a rail as drawn, every 0.2 m below its top down to 1.4 m: a barge's deck, a roof's slope, floats, legs (measured from the models, tests/collision.test.ts). */
 export const RAIL_SIDE: Record<string, readonly number[]> = {
-  lograil: [0.28, 0.41, 0.44, 0.45, 0.45, 0.4, 0.28, 0.34], pontoon: [0.28, 0.28, 0.28, 0.28, 0.28, 0.32, 0.32, 0.32], archrail: [0.28, 0.33, 0.37, 0.42, 0.47, 0.49, 0.51, 0.52], barge: [0.28, 0.28, 0.28, 0.6, 1.03, 1.03, 1.03, 1.03],
+  lograil: [0.28, 0.41, 0.44, 0.45, 0.52, 0.52, 0.5, 0.45], pontoon: [0.28, 0.28, 0.28, 0.28, 0.28, 0.32, 0.32, 0.32], archrail: [0.28, 0.33, 0.37, 0.42, 0.47, 0.49, 0.51, 0.52], barge: [0.28, 0.28, 0.28, 0.6, 1.03, 1.03, 1.03, 1.03],
   cable: [0.28, 0.35, 0.4, 0.4, 0.3, 0.28, 0.28, 0.28], icerail: [0.28, 0.37, 0.43, 0.5, 0.54, 0.58, 0.59, 0.6], roof: [0.28, 0.45, 0.8, 1.1, 1.4, 1.66, 1.72, 1.72], mast: [0.28, 0.3, 0.36, 0.42, 0.44, 0.54, 0.68, 0.84], monster: [0.28, 0.8, 1.2, 1.38, 1.48, 1.52, 1.52, 1.52],
 };
 /** Half the width of a rail this far below its top. */
