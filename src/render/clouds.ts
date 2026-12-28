@@ -2,7 +2,7 @@
 // the cost is small and even, and nothing pops. A dome stores light amounts, not colours, so dusk colours stay live.
 import * as THREE from 'three/webgpu';
 import { Break, Fn, If, Loop, atan, cos, exp, float, fract, interleavedGradientNoise, max, mix, normalize, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { G } from './shared.ts';
+import { G, fixedTarget } from './shared.ts';
 import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
@@ -37,7 +37,7 @@ export class Clouds {
 
   /** Another sky for every map and run. */
   setSeed(n: number) { this.drift.set((n * 137.31) % 900, (n * 71.77) % 900); }
-  async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = this.shadeRt.texture; }
+  async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = fixedTarget(this.shadeRt).texture; }
   setLevel(level: 0 | 1 | 2) {
     for (const d of this.domes) d.rt.dispose(); this.L = LEVEL[level]; this.strip = 0;
     this.domes = [0, 1, 2].map(() => ({ rt: new THREE.RenderTarget(this.L.w, this.L.h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping }), at: new THREE.Vector3() }));

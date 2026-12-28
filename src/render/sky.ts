@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, cameraPosition, cos, exp, float, int, max, mix, modelViewProjection, normalize, output, positionGeometry, positionWorld, pow, sin, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx, Quality, View } from './types.ts';
-import { G, aerial, cloudShadow, skyIrradiance, skyRadiance } from './shared.ts';
+import { G, aerial, cloudShadow, fixedTarget, skyIrradiance, skyRadiance } from './shared.ts';
 import { Atmosphere } from './atmos.ts';
 import { DayNight } from './daynight.ts';
 import { RingShadowNode } from './shadows.ts';
@@ -30,7 +30,7 @@ export class Sky {
   private ground: N = uniform(new THREE.Color()); private night: N = uniform(new THREE.Color()); private city: N = uniform(0); private gloom: N = uniform(0); private discSun: N = uniform(new THREE.Color());
 
   constructor() {
-    G.envTex.value = this.env.texture; G.envMips.value = 7; G.irrTex.value = this.irr[0].texture;
+    for (const t of [this.env, ...this.irr]) fixedTarget(t); G.envTex.value = this.env.texture; G.envMips.value = 7; G.irrTex.value = this.irr[0].texture;
     this.envIn = texture(this.env.texture);
   }
   private build() {
