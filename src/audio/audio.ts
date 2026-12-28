@@ -14,7 +14,7 @@ export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick
 export type DriverId = 'earl' | 'roxy' | 'nigel';
 export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
 export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
-export interface Track { id: string; genre: string; file: string; artist: string; title: string; licence: string; source: string; on?: boolean }
+export type { Track } from './playlist.ts';
 /** sim is optional; with it the driver can warn about hazards ahead and the engine knows the boat's real top speed. */
 export interface RunSound { map: string; boat: string; ride: string; driver: DriverId; riderVoice: string; best: number; sim?: Sim }
 
@@ -162,9 +162,6 @@ export const audio = {
   onSubtitle: (_text: string, _who: string, _seconds: number): void => {},
   /** For checks: a tap on the final mix. */
   tap(): { ctx: AudioContext; node: AudioNode } | null { return core ? { ctx: core.c, node: core.bus.master } : null; },
-  music: {
-    get tracks(): Track[] { return music.tracks; }, get current(): Track | null { return music.current; },
-    load: (): Promise<Track[]> => music.load(), setEnabled: (ids: string[]): void => music.setEnabled(ids), next: (): void => music.next(), preview: (id: string | null): void => music.preview(id), setShuffle: (v: boolean): void => music.setShuffle(v), play: (): void => music.play(), stop: (): void => music.stop(),
-    set onTrack(f: (t: Track) => void) { music.onTrack = f; }, get onTrack() { return music.onTrack; },
-  },
+  /** The music player: see music.ts for what the menus may call. */
+  music,
 };
