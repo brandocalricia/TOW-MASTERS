@@ -89,6 +89,12 @@ export const rimLight = Fn(([n, wpos]: N[]) => {
   return beam.add(sky).mul(edge).mul(RIM);
 });
 
+/** Light that shines through thin cloth, sails, leaves or skin when the sun stands behind them. thin 0..1. Multiply by the surface colour and add it to emissiveNode. */
+export const throughLight = Fn(([n, wpos, thin]: N[]) => {
+  const V = normalize(cameraPosition.sub(wpos)), behind = V.dot(G.sunDir).negate().clamp(0, 1).pow(2.5), facing = (n as N).dot(G.sunDir).negate().mul(0.5).add(0.5);
+  return vec3(G.sunColor as N).mul(behind.mul(0.34).add(0.03)).mul(facing).mul(thin);
+});
+
 /** Aerial perspective. Every lit surface goes through this once (scene.fogNode does it for standard materials). */
 export const aerial = Fn(([col, wpos]: N[]) => {
   const v = (wpos as N).sub(cameraPosition), dist = length(v), dir = normalize(v);
