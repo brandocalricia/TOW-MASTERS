@@ -11,7 +11,6 @@ import type { Ctx, Quality, RenderModule, View } from '../render/types.ts';
 import { QUALITY } from '../render/types.ts';
 import { Recorder, ReplayPlayer } from './replay.ts';
 import { ChaseCam } from '../render/camera.ts';
-import WARM from '../data/warm.json' with { type: 'json' };
 
 export interface RunOptions { map: MapId; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass; rideBonus: number; freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; hour?: number; safeUntil?: number }
 export type ModuleSet = { name: string; make: () => RenderModule }[];
@@ -21,12 +20,6 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), X = new THREE.Ve
 interface Snap { x: number; y: number; d: number; u: number; bd: number; by: number; yaw: number; flip: number; edge: number }
 const snap = (): Snap => ({ x: 0, y: 0, d: 0, u: 0, bd: 0, by: 0, yaw: 0, flip: 0, edge: 0 });
 
-/** Asks for all large files of a map at once. The parts are still built in their order, but none has to wait for the line. A miss costs nothing: the part fetches its file itself. */
-const warmed = new Set<string>();
-function warm(map: MapId) {
-  if (new URLSearchParams(location.search).has('nowarm')) return;
-  for (const f of [...WARM.all, ...((WARM as Record<string, string[]>)[map] ?? [])]) if (!warmed.has(f)) { warmed.add(f); fetch(import.meta.env.BASE_URL + f).then((r) => r.arrayBuffer()).catch(() => warmed.delete(f)); }
-}
 export class Game {
   sim!: Sim; score!: Scorer; ctx!: Ctx; bot: Bot | null = null; input: Input = noInput();
   modules: { name: string; m: RenderModule }[] = []; cam = new ChaseCam();
@@ -53,7 +46,7 @@ export class Game {
   }
   /** Loads a map: builds the scene and every module. */
   async load(o: RunOptions, quality: Quality = QUALITY.high) {
-    warm(o.map); this.unload(); this.newSim(o);
+    this.unload(); this.newSim(o);
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9000);
     this.ctx = { renderer: this.renderer, scene, camera, map: MAPS[o.map], seed: o.seed, quality, sim: this.sim, waterY: (x, z) => this.waterY(x, z) };
     this.fillView(1, 0);
