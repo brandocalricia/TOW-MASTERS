@@ -88,7 +88,7 @@ export class NightSky {
   });
   update(d: DayNight, dt: number, cam: THREE.Vector3) {
     const w = d.w, clear = 1 - w.gloom; this.on.value = d.starsOn * clear * (1 - 0.65 * d.def.city); this.turn.value.setFromMatrix4(this.m4.makeRotationFromQuaternion(d.stars)); this.mesh.visible = this.on.value > 0.003; this.mesh.position.copy(cam); this.mesh.quaternion.copy(d.stars); this.mesh.updateMatrixWorld();
-    this.aurOn.value = d.def.aurora * d.starsOn * clear * 0.16; this.bow.value = w.bow * Math.max(0, Math.min(1, d.sun.y * 12)) * 0.11; this.moonGain.value = (0.35 + 0.9 * d.night) * (1 - 0.9 * w.gloom); void dt;
+    this.aurOn.value = d.def.aurora * d.starsOn * clear * 0.16; this.bow.value = w.bow * Math.max(0, Math.min(1, d.sun.y * 12)) * 0.3; this.moonGain.value = (0.35 + 0.9 * d.night) * (1 - 0.9 * w.gloom); void dt;
   }
   render(r: THREE.WebGPURenderer) { if (this.aurOn.value > 0.003) { r.setRenderTarget(this.aur); this.aurQuad.render(r); r.setRenderTarget(null); } }
   dispose() { this.mesh?.removeFromParent(); }
