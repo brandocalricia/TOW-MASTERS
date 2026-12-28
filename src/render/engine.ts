@@ -32,6 +32,8 @@ export class Frame {
     (this.timer.end() as Promise<any>).then((v) => { this.busy = false; const ms = v?.delta ?? 0; if (ms > 0) { const k = name + 'Best'; this.times[k] = Math.min(this.times[k] || 1e9, ms); } if (ms > 0) this.times[name] = this.times[name] ? this.times[name] * 0.9 + ms * 0.1 : ms; }, () => { this.busy = false; this.timing = false; });
   }
   sky!: Sky; post!: Post;
+  /** Draw calls and triangles of the last frame, shadow maps and every pass included. three clears its own counter on each screen tick, so it reads 0 from outside. */
+  readonly counts = { draws: 0, triangles: 0 };
   async setup(ctx: Ctx, view: View) {
     this.sky?.dispose(); this.sky ??= new Sky(); this.post ??= new Post(ctx.renderer);
     await this.sky.setup(ctx, view.weather, view.hour); this.post.build(ctx, ctx.quality, this.sky); this.resize(ctx);
@@ -42,7 +44,8 @@ export class Frame {
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    const r = ctx.renderer; this.sky.update(view, ctx); this.slot ^= 1;
+    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; this.sky.update(view, ctx); this.slot ^= 1;
     if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
+    this.counts.draws = n.drawCalls - d0; this.counts.triangles = n.triangles - t0;
   }
 }
