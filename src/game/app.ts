@@ -26,6 +26,8 @@ import { Tutorial } from '../ui/tutorial.ts';
 import { h, num } from '../ui/dom.ts';
 import * as S from '../ui/screens.ts';
 
+/** Every rider wears at least shorts. */
+export function decent(l: RiderLook): RiderLook { const o = l.outfit; if (!o.full && !o.suit && !o.bottom) o.bottom = { id: 'boardshorts', c: [...outfit('boardshorts')!.colors] }; return l; }
 export type State = 'boot' | 'menu' | 'run' | 'wipeout' | 'replay' | 'results' | 'paused' | 'loading';
 export interface RunKind { free?: boolean; trick?: string; tutorial?: boolean }
 type Make = (a: App) => Screen;
@@ -190,8 +192,13 @@ export class App {
     const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
     if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look(); l.secret = p.rider || null;
   }
-  look(): RiderLook { return this.save.look ? cleanLook(this.save.look) : cleanLook(PRESETS[0]); }
-  wear(id: string) { const l = this.look(), o = outfit(id); if (!o) return; if (l.outfit[o.slot]?.id === id) delete l.outfit[o.slot]; else { l.outfit[o.slot] = { id, c: [...o.colors] }; for (const c of o.covers ?? []) void c; } this.save.look = l; this.equip(); this.persist(); }
+  look(): RiderLook { return decent(cleanLook(this.save.look ?? PRESETS[0])); }
+  /** The look with one item put on; anything that cannot be worn with it comes off. */
+  dressed(id: string): RiderLook { const l = this.look(), o = outfit(id); if (!o) return l; if (o.slot !== 'full') delete l.outfit.full; if (o.slot === 'top' || o.slot === 'bottom') delete l.outfit.suit; l.outfit[o.slot] = { id, c: [...o.colors] }; return decent(l); }
+  wear(id: string) { const l = this.look(), o = outfit(id); if (!o) return; if (l.outfit[o.slot]?.id === id) { delete l.outfit[o.slot]; this.save.look = decent(l); } else this.save.look = this.dressed(id); this.equip(); this.persist(); }
+  /** The clothes a new rider arrives in are theirs to keep; only the last first-day pick counts. */
+  private kit: string[] = [];
+  starterKit(l: RiderLook) { const c = this.save.cosmetics, w = Object.values(l.outfit).map((x) => x!.id); this.save.cosmetics = [...new Set([...c.filter((x) => !this.kit.includes(x)), ...w])]; this.kit = w.filter((x) => !c.includes(x) || this.kit.includes(x)); }
   sound(s: UiSound) { audio.ui(s); }
   get night() { return isNight(this.game.hour); }
 }
