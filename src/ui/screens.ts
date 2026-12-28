@@ -9,6 +9,7 @@ import { BOATS, RIDES } from '../data/gear.ts';
 import { COLLECT, GOALS, goalsOf } from '../data/goals.ts';
 import { FEATS, bestNextBuy, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns } from '../game/progress.ts';
 import { PRESETS, type RiderLook } from '../data/look.ts';
+import { SECRET_RIDERS } from '../data/outfits.ts';
 import { shopItem } from '../data/cosmetics-shop.ts';
 import { audio } from '../audio/audio.ts';
 import { keyLabel } from '../game/input.ts';
@@ -57,7 +58,7 @@ export const play = (free: boolean) => (a: App): Screen => {
   draw();
   const row = <T extends { id: string; name: string }>(label: string, l: T[], get: () => string, set: (id: string) => void) => stepRow(label, () => l.find((x) => x.id === get())!.name, (by) => set(cyc(l.map((x) => x.id), get(), by)), { 'data-id': label.toLowerCase() });
   const drivers = [{ id: 'earl', name: 'Earl' }, { id: 'roxy', name: 'Roxy' }, { id: 'nigel', name: 'Captain Nigel' }].filter((d) => s.drivers.includes(d.id as 'earl'));
-  return { name: free ? 'free' : 'play', first: start, back: () => a.back(), closed: () => { a.equip(); a.persist(); }, el: h('div', { class: 'page play scrim' }, h('header', null, h('h1', null, free ? 'Free Ride' : 'Pick your run')), purse(s.bucks), h('div', { class: 'body' }, card, h('div', { class: 'opts tm-panel' }, start, h('div', { class: 'scroll' }, mapR, row('Ride', rides, () => p.ride, (id) => { p.ride = id as typeof p.ride; }), row('Boat', boats, () => p.boat, (id) => { p.boat = id as typeof p.boat; }), row('Driver', drivers, () => p.driver, (id) => { p.driver = id as typeof p.driver; }), timeR, clockR, weather,
+  return { name: free ? 'free' : 'play', first: start, back: () => a.back(), closed: () => { a.equip(); a.persist(); }, el: h('div', { class: 'page play scrim' }, h('header', null, h('h1', null, free ? 'Free Ride' : 'Pick your run')), purse(s.bucks), h('div', { class: 'body' }, card, h('div', { class: 'opts tm-panel' }, start, h('div', { class: 'scroll' }, mapR, s.riders.length > 0 && row('Rider', [{ id: '', name: a.look().name }, ...SECRET_RIDERS.filter((r) => s.riders.includes(r.id))], () => p.rider, (id) => { p.rider = id; }), row('Ride', rides, () => p.ride, (id) => { p.ride = id as typeof p.ride; }), row('Boat', boats, () => p.boat, (id) => { p.boat = id as typeof p.boat; }), row('Driver', drivers, () => p.driver, (id) => { p.driver = id as typeof p.driver; }), timeR, clockR, weather,
     free && stepRow('Hazards', () => (p.freeHazards ? 'On' : 'Off'), () => { p.freeHazards = !p.freeHazards; }), free && h('button', { class: 'row', onclick: () => a.play({ tutorial: true }) }, h('span', { class: 'lab' }, 'Learn'), h('b', null, 'Play the tutorial'))), h('p', { style: 'margin-top:auto', class: 'dim' }, free ? 'You pop back up after a fall. No payout, no pressure.' : 'One fall ends the run. Time of day never changes your score.'))), foot(['Enter', 'Start'], ['← →', 'Change'], ['↑ ↓', 'Move'], ['Esc', 'Back'])) };
 };
 
