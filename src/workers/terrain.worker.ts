@@ -7,7 +7,7 @@ export function blockSpec(land: Land['biome']['land'], k: BlockKind): BlockSpec 
   const c = columns(land), every = (a: number[], n: number) => a.filter((_, i) => i % n === 0), all = [...c.bed.map((b) => -b), ...c.near], rows = land === 'canyon' || land === 'ice' ? 112 : 96;
   if (k < 3) return { len: 128, rows: rows >> k, cols: every(all, 1 << k), bed: c.bed };
   if (k === 3) return { len: 512, rows: 64, cols: c.outer, bed: c.bed };
-  const n4 = every(all, 4); return { len: 512, rows: 32, cols: [...every(n4.slice(0, -1), land === 'canyon' ? 1 : 2), ...every(c.outer, 2)], bed: c.bed };
+  const n4 = every(all, 4); return { len: 512, rows: 24, cols: [...every(n4.slice(0, -1), land === 'canyon' ? 1 : 2), ...every(c.outer, 2)], bed: c.bed };
 }
 /** Vertices per block: both sides, plus a skirt on every edge. */
 export const blockVerts = (s: BlockSpec) => 2 * (s.rows + 3) * (s.cols.length + 2);
@@ -25,9 +25,12 @@ export function setLand(l: Land) { land = l; specs = [0, 1, 2, 3, 4].map((k) => 
 
 /** Metres inland for the shader. Both sides agree at mid-river even where one shore is much nearer. */
 const midBlend = (x: number, shore: number) => { const t = x - shore, k = Math.min(1, x / 20); return t < 0 ? t * k - 40 * (1 - k) : t; };
-export function buildBlock(kind: BlockKind, d0: number) {
-  const s = specs[kind], R = s.rows, C = s.cols.length, n = blockVerts(s), pos = new Float32Array(n * 3), mor = new Float32Array(n * 3), nrm = new Int16Array(n * 4), aux = new Uint8Array(n * 4);
-  const gR = R + 3, gC = C + 2, row = s.len / R, X = new Float64Array(gR * gC), Y = new Float64Array(gR * gC), B = new Float64Array(gR * gC), A = new Float64Array(gR * gC), T = new Float64Array(gR * gC), D = new Float64Array(gR), V = new Float32Array(gR * gC), Q = new Float32Array(gR * gC); let lo = 1e9, hi = -1e9;
+/** The four vertex lists of a block. Used lists come back from the page and are filled again, so riding makes no garbage. */
+export interface BlockLists { pos: Float32Array; mor: Float32Array; nrm: Int16Array; aux: Uint8Array }
+let scratch: Float64Array[] = [];
+export function buildBlock(kind: BlockKind, d0: number, old?: BlockLists) {
+  const s = specs[kind], R = s.rows, C = s.cols.length, n = blockVerts(s), { pos, mor, nrm, aux } = old && old.pos.length === n * 3 ? old : { pos: new Float32Array(n * 3), mor: new Float32Array(n * 3), nrm: new Int16Array(n * 4), aux: new Uint8Array(n * 4) };
+  const gR = R + 3, gC = C + 2, row = s.len / R, m = gR * gC; if (!scratch.length || scratch[0].length < m) scratch = Array.from({ length: 8 }, () => new Float64Array(m)); const [X, Y, B, A, T, D, V, Q] = scratch; let lo = 1e9, hi = -1e9;
   for (let sd = 0; sd < 2; sd++) {
     const side = sd ? 1 : -1, off = sd * gR * gC;
     // one ring outside the block, for normals that match the neighbour
@@ -60,7 +63,7 @@ export function plants(d0: number, outer: boolean) {
   const b = land.biome, r = mulberry32(hash2(land.seed * 3 + (outer ? 9 : 1), Math.round(d0 / 128))), trees: number[] = [], small: number[] = [], rocks: number[] = [], len = outer ? 512 : 128, isle = b.land === 'islets', can = b.land === 'canyon';
   let total = 0; for (const t of b.trees) total += t.share;
   const steep = (d: number, side: number, q: number) => { const e = outer ? 6 : 1.5, h = land.height(d, side, q); return Math.hypot(land.height(d + e, side, q) - h, land.height(d, side, q + e) - h) / e; };
-  const home = [-1, 1].map((k) => (outer ? null : land.site(Math.round(d0 / 128), k))), clear = (d: number, side: number, q: number) => { if (placeTaken(land.map, d, side * (land.shore(d, side) + q))) return true; const h = home[side < 0 ? 0 : 1]; return h !== null && ((Math.abs(d - h.d) < 7.5 && q < h.s + 7.5) || (d - h.d) ** 2 + (q - h.s) ** 2 < 90); };
+  const home = [-1, 1].map((k) => (outer ? null : land.site(Math.round(d0 / 128), k))), told = [-1, 1].map((k) => (outer ? null : land.scene(Math.round(d0 / 128), k))), clear = (d: number, side: number, q: number) => { if (placeTaken(land.map, d, side * (land.shore(d, side) + q))) return true; const t = told[side < 0 ? 0 : 1]; if (t && t.s < 900 && Math.abs(d - t.d) < 9.5 && q > t.s - 2 && q < t.s + 13) return true; const h = home[side < 0 ? 0 : 1]; return h !== null && ((Math.abs(d - h.d) < 7.5 && q < h.s + 7.5) || (d - h.d) ** 2 + (q - h.s) ** 2 < 90); };
   if (total) {
     const step = outer ? b.farTreeStep : b.treeStep, q0 = outer ? 206 : isle ? 0 : 3, q1 = outer ? 1500 : 206;
     for (let side = -1; side < 2; side += 2) for (let d = d0; d < d0 + len; d += step) for (let q = q0; q < q1; q += step * (outer ? 1 + q / 1500 : 1 + q / 400)) {
@@ -110,7 +113,7 @@ if (W) W.onmessage = async (e: MessageEvent) => {
     if (m.tile) { l.tile = parseTile(new Uint8Array(await new Response((await fetch(m.tile)).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); if (m.wantTile) tex = tileTexture(l.tile.h, l.tile.wash); }
     setLand(l); W.postMessage({ t: 'ready', tex }, tex ? [tex.buffer] : []);
   } else if (m.t === 'seed') { const l = new Land(land.map, m.seed); l.tile = land.tile; setLand(l); }
-  else if (m.t === 'block') { const b = buildBlock(m.kind, m.d0); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
+  else if (m.t === 'block') { const b = buildBlock(m.kind, m.d0, m.old); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
   else if (m.t === 'plants') { const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer]); }
   else if (m.t === 'image') { const px = await unpack(m.url); W.postMessage({ t: 'image', id: m.id, px }, [px.buffer]); }
 };

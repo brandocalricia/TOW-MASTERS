@@ -4,7 +4,7 @@ import { Fn, attribute, cameraPosition, float, mix, normalize, positionGeometry,
 import { G } from './shared.ts'; import { A_MAX, TILE, TILE_ROT } from './landHeight.ts'; import type { Biome } from '../data/biomes.ts'; import means from '../data/land-means.json';
 type N = any;
 export interface LandTextures { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; macro: THREE.DataTexture; bands: THREE.DataTexture }
-export const landU = { camD: uniform(0), range: [230, 900, 1e9, 2560, 1e9] };
+export const landU = { camD: uniform(0), range: [170, 700, 1e9, 1536, 1e9] };
 /** Smoothstep that may run either way (shader languages leave a > b undefined). */
 export const soft = (a: N, b: N, x: N): N => { const lo: N = float(a), t: N = float(x).sub(lo).div(float(b).sub(lo)).clamp(0, 1); return t.mul(t).mul(float(3).sub(t.mul(2))); };
 const S = texture as N, at = attribute as N, sst = soft;
@@ -17,7 +17,7 @@ export function bandTexture(): THREE.DataTexture {
 }
 /** kind picks the distance at which vertices slide onto the next coarser grid. caustics(worldPos) may return light to add on the bed. */
 export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N) => N): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind];
+  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, cheap = kind >= 2, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind];
   m.userData.worldStatic = true;
   m.positionNode = Fn(() => {
     if (R > 1e8) return positionGeometry;
@@ -31,12 +31,13 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   const crag: N = A.mul(sst(0.05, 0.4, macro.xy.length().mul(A))).mul(0.42);
   const geo: N = normalize(base.add(slopeOf(macro).mul(base.y.mul(A))).add(slopeOf(d1).mul(crag)).add(slopeOf(d2).mul(crag.mul(0.6)))).toVar();
   const near: N = float(1).sub(sst(land_near, land_near * 6, dist)).toVar(), wob: N = d1.w.sub(0.35).add(d2.z.sub(0.8)).toVar();
-  const layer = (i: number, uv: N): N => { const l = L[i], mean = (means as any)[l[0]] as number[], t = S(tx.col, uv).depth(i) as N, q: N = t.rgb.div(vec3(...(mean as [number, number, number]))), lum: N = q.dot(vec3(0.3, 0.55, 0.15)); return vec4(mix(vec3(lum), q, l[3]).mul(near.mul(0.85).add(0.15)).add(near.oneMinus().mul(0.85)).mul(vec3(...l[2])), t.a.mul(2).sub(1)); };
-  const nor = (i: number, uv: N): N => { const t = S(tx.nrm, uv).depth(i) as N; return vec3(t.rg.mul(2).sub(1), t.b); };
+  // blocks from the third level on are 200 m away or more: photo detail is smaller than a pixel there, so they skip it
+  const layer = (i: number, uv: N): N => { if (cheap) return vec4(vec3(...L[i][2]).mul(d2.z.mul(0.5).add(0.56)), 0.5); const l = L[i], mean = (means as any)[l[0]] as number[], t = S(tx.col, uv).depth(i) as N, q: N = t.rgb.div(vec3(...(mean as [number, number, number]))), lum: N = q.dot(vec3(0.3, 0.55, 0.15)); return vec4(mix(vec3(lum), q, l[3]).mul(near.mul(0.85).add(0.15)).add(near.oneMinus().mul(0.85)).mul(vec3(...l[2])), t.a.mul(2).sub(1)); };
+  const nor = (i: number, uv: N): N => { if (cheap) return vec3(0, 0, 0.85); const t = S(tx.nrm, uv).depth(i) as N; return vec3(t.rg.mul(2).sub(1), t.b); };
   const flat = (i: number) => P.xz.div(L[i][1]);
   // rock is projected from the two sides, so it never stretches down a face
   const ru = L[3][1], w2: N = geo.xz.abs().pow(4), wx: N = w2.x.div(w2.x.add(w2.y).add(1e-4)), ux: N = vec2(P.z, P.y.negate()).div(ru), uz: N = vec2(P.x, P.y.negate()).div(ru);
-  let rockC: N = mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = nor(3, ux), rz = nor(3, uz), rockN: N = mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
+  let rockC: N = mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = nor(3, ux), rz = nor(3, uz), rockN: N = cheap ? vec3(0) : mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
   const g0: N = layer(0, flat(0)).toVar(), g1: N = layer(1, flat(1)), cap: N = layer(4, flat(4)).toVar(), gn: N = nor(0, flat(0)), sn: N = nor(2, flat(2));
   let sh: N = layer(2, flat(2)).toVar();
   const steep: N = geo.y.oneMinus().add(wob.mul(0.1)).add(rockC.w.sub(0.5).mul(0.12).mul(near));

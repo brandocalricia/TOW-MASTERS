@@ -3,7 +3,7 @@ import { MAPS, MAP_ORDER } from '../../src/data/maps.ts';
 import { BOATS, RIDES } from '../../src/data/gear.ts';
 import { GOALS, goalsOf } from '../../src/data/goals.ts';
 import { GRAPHICS, ROPES, SHOP, SPRAYS } from '../../src/data/cosmetics-shop.ts';
-import { OUTFITS, SECRET_RIDERS } from '../../src/data/outfits.ts';
+import { OUTFITS, isBasic } from '../../src/data/outfits.ts';
 import { SECTIONS, SETTINGS } from '../../src/data/settings.ts';
 import { TRICK_BOOK } from '../../src/data/tricks.ts';
 import { SPOTS, World } from '../../src/sim/world.ts';
@@ -15,8 +15,10 @@ const bad: string[] = [], need = (ok: boolean, t: string) => { if (!ok) bad.push
 const unique = (what: string, ids: string[]) => { const s = new Set<string>(); for (const i of ids) { need(!s.has(i), `${what}: "${i}" is listed twice`); s.add(i); } };
 unique('rides', RIDES.map((r) => r.id)); unique('boats', BOATS.map((b) => b.id)); unique('shop', SHOP.map((i) => i.id)); unique('goals', GOALS.map((g) => g.id)); unique('goal names', GOALS.map((g) => g.name)); unique('tricks', TRICK_BOOK.map((t) => t.id)); unique('settings', SETTINGS.map((s) => s.id)); unique('outfits', OUTFITS.map((o) => o.id));
 for (const [kind, l] of [['ride', RIDES], ['boat', BOATS]] as const) { need(l[0].price === 0 && !l[0].secret, `the first ${kind} must be free`); for (const x of l.slice(1)) { if (x.secret) need(FEATS.some((f) => f.kind === kind && f.id === x.id), `${x.name} is secret but nothing unlocks it`); else need(x.price > 0, `${x.name} has no price`); } }
-for (const r of SECRET_RIDERS) need(FEATS.some((f) => f.kind === 'rider' && f.id === r.id), `${r.name} can never be unlocked`);
-for (const f of FEATS) if (f.kind === 'rider') need(SECRET_RIDERS.some((r) => r.id === f.id), `feat ${f.id} gives a rider that does not exist`); else if (f.kind === 'ride') need(RIDES.some((r) => r.id === f.id), `feat ${f.id} gives a missing ride`);
+const STATS = /stat|bonus|edge|pop|spin|stability|glide|engine|ballast|tower|hull|speed|score|pay/i;
+for (const o of OUTFITS) { need(!Object.keys(o).some((k) => STATS.test(k)), `${o.name} has a stat, clothes are looks only`); if (o.secret || o.earn) { need(o.price === 0, `${o.name} is a reward and has a price`); need(FEATS.some((f) => f.kind === 'outfit' && f.id === o.id), `${o.name} can never be unlocked`); } }
+need(OUTFITS.filter(isBasic).length >= 12, 'too few free basics to make different looks'); need(OUTFITS.filter((o) => o.secret).length === 3, 'three hidden suits expected');
+for (const f of FEATS) if (f.kind === 'outfit') need(OUTFITS.some((o) => o.id === f.id && (o.secret || o.earn)), `feat ${f.id} gives an outfit that does not exist or is for sale`); else if (f.kind === 'ride') need(RIDES.some((r) => r.id === f.id), `feat ${f.id} gives a missing ride`);
 need(OUTFITS.length >= 60 && OUTFITS.filter((o) => o.silly).length >= 10, `clothes: ${OUTFITS.length}, silly: ${OUTFITS.filter((o) => o.silly).length}`); for (const i of SHOP) need(Number.isInteger(i.price) && i.price >= 0, `${i.name} has a strange price`);
 for (const l of [ROPES, SPRAYS, GRAPHICS]) need(l[0].price === 0 && l.length >= 8, `${l[0].slot}: needs a free first item and at least 8 in total`);
 for (const m of MAP_ORDER) {

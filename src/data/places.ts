@@ -59,6 +59,14 @@ export function placeTaken(map: MapId, d: number, u: number, r = 0): boolean {
   if (map === 'sunken' && a < 50 + r && x < 27 + r) return true;
   if (map === 'neon' && a < 9 + r && x < 100 + r) return true;
   if (map === 'glacier' && u > 0 && a < 96 && x < 90) return true;
+  if (map === 'redrock' && a < 76 + r && x < 45 + r) return true;
   const D = areaAt(map, d + 0), dd = d - D - AREA_AHEAD, du = u - (areaVariant(D) ? AREA_OUT : -AREA_OUT);
   return dd * dd + du * du < (12 + r) ** 2;
+}
+/** Half length of a showpiece's bank on one side, 0 where it stands free. */
+const bank = (map: MapId, side: number) => (map === 'pine' ? 47 : map === 'redrock' ? 74 : map === 'glacier' && side > 0 ? 97 : map === 'sunken' ? 50 : 0);
+/** Nearest distance to `want` between lo and hi where a shore scene (r metres to each side) leaves showpieces, hidden areas and their markers alone; -1 if there is none. */
+export function placeFree(map: MapId, side: number, want: number, lo: number, hi: number, r = 15): number {
+  const ok = (d: number) => { const b = bank(map, side); if (b && Math.abs(d - showAt(map, d)) < b + r) return false; const D = areaAt(map, d), y = d - D - AREA_AHEAD; return !(side === (areaVariant(D) ? 1 : -1) && y > -82 - r * 0.4 && y < 19 + r); };
+  for (let e = 0; e <= hi - lo; e += 4) { if (want + e <= hi && ok(want + e)) return want + e; if (want - e >= lo && ok(want - e)) return want - e; } return -1;
 }

@@ -5,7 +5,7 @@ import type { RiderParts } from './create.ts';
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const ONE = new THREE.Vector3(1, 1, 1);
-export interface Limb { up1: number; up2: number; lo1: number; lo2: number; end: number; l1: number; l2: number; d1: THREE.Vector3; d2: THREE.Vector3; /** rest bend normal */ n: THREE.Vector3; n2: THREE.Vector3 }
+export interface Limb { up1: number; up2: number; lo1: number; lo2: number; end: number; l1: number; l2: number; d1: THREE.Vector3; d2: THREE.Vector3; /** rest bend normal */ n: THREE.Vector3; n2: THREE.Vector3; /** where the elbow or knee pointed last frame, and the limb's own direction then */ bend: THREE.Vector3; along: THREE.Vector3; known: boolean }
 export interface Hand { fingers: number[][]; /** index to little finger */ knuckle: THREE.Vector3; out: THREE.Vector3; palm: THREE.Vector3; thumbAxis: THREE.Vector3; grip: THREE.Vector3 }
 
 export const SIDES = ['L', 'R'] as const; // shared, so loops in update() make no garbage
@@ -18,7 +18,7 @@ export class Rig {
   constructor(p: RiderParts) {
     this.p = p; this.id = p.boneId; const N = (this.n = p.bones.length), r = p.rest; this.rest = Array.from({ length: N }, (_, i) => new THREE.Vector3(r[i * 3], r[i * 3 + 1], r[i * 3 + 2])); this.pos = this.rest.map((x) => x.clone()); this.q = this.rest.map(Q);
     this.off = this.rest.map((x, i) => (p.parent[i] < 0 ? x.clone() : x.clone().sub(this.rest[p.parent[i]])));
-    const id = this.id, limb = (a: string[], fwd: THREE.Vector3 | null): Limb => { const [u1, u2, l1, l2, e] = a.map((k) => id[k]), d1 = this.rest[l1].clone().sub(this.rest[u1]), d2 = this.rest[e].clone().sub(this.rest[l1]), L1 = d1.length(), L2 = d2.length(); d1.normalize(); d2.normalize(); const n = fwd ? V().crossVectors(d1, fwd).normalize() : V().crossVectors(d1, d2).normalize(), n2 = fwd ? V().crossVectors(d2, fwd).normalize() : n.clone(); return { up1: u1, up2: u2, lo1: l1, lo2: l2, end: e, l1: L1, l2: L2, d1, d2, n, n2 }; };
+    const id = this.id, limb = (a: string[], fwd: THREE.Vector3 | null): Limb => { const [u1, u2, l1, l2, e] = a.map((k) => id[k]), d1 = this.rest[l1].clone().sub(this.rest[u1]), d2 = this.rest[e].clone().sub(this.rest[l1]), L1 = d1.length(), L2 = d2.length(); d1.normalize(); d2.normalize(); const n = fwd ? V().crossVectors(d1, fwd).normalize() : V().crossVectors(d1, d2).normalize(), n2 = fwd ? V().crossVectors(d2, fwd).normalize() : n.clone(); return { up1: u1, up2: u2, lo1: l1, lo2: l2, end: e, l1: L1, l2: L2, d1, d2, n, n2, bend: V(), along: V(), known: false }; };
     const arm = (s: string) => limb(['upperarm01' + s, 'upperarm02' + s, 'lowerarm01' + s, 'lowerarm02' + s, 'wrist' + s], null), leg = (s: string) => limb(['upperleg01' + s, 'upperleg02' + s, 'lowerleg01' + s, 'lowerleg02' + s, 'foot' + s], new THREE.Vector3(0, 0, -1));
     this.arm = { L: arm('.L'), R: arm('.R') }; this.leg = { L: leg('.L'), R: leg('.R') };
     const hand = (s: string): Hand => {
@@ -53,11 +53,24 @@ export class Rig {
   private frame(out: THREE.Quaternion, d0: THREE.Vector3, n0: THREE.Vector3, d1: THREE.Vector3, n1: THREE.Vector3) {
     this.e.crossVectors(d0, n0); this.m1.makeBasis(d0, n0, this.e); this.c.crossVectors(d1, n1); this.m2.makeBasis(d1, n1, this.c); this.m2.multiply(this.m1.transpose()); out.setFromRotationMatrix(this.m2);
   }
+  /** Seconds since the last pose. 0 = no memory: every pose stands alone (menus). */ dt = 0; private hands = { L: Q(), R: Q() }; private known = { L: false, R: false };
+  forget() { this.arm.L.known = this.arm.R.known = this.leg.L.known = this.leg.R.known = false; this.known.L = this.known.R = false; }
+  /** Elbows and knees swing round to a new direction, they never jump there. Straight limbs keep the direction they had. */
+  private swing(L: Limb, d: THREE.Vector3, strong: number) {
+    const pa = this.p.parent[L.up1], m = L.bend, w = L.along; this.q1.copy(this.q[pa]).invert(); this.da.copy(d).applyQuaternion(this.q1); this.nn.applyQuaternion(this.q1); // all in the frame of the hip or shoulder
+    if (L.known && this.dt > 0) {
+      this.q2.setFromUnitVectors(w, this.da); m.applyQuaternion(this.q2); m.addScaledVector(this.da, -m.dot(this.da)).normalize(); // carried along with the limb
+      const an = Math.atan2(this.db.crossVectors(m, this.nn).dot(this.da), m.dot(this.nn)), most = 11 * this.dt * Math.min(1, strong * 2.5); m.applyAxisAngle(this.da, Math.max(-most, Math.min(most, an * (1 - Math.exp(-this.dt * 24))))); this.nn.copy(m);
+    } else m.copy(this.nn);
+    L.known = true; w.copy(this.da); this.nn.applyQuaternion(this.q[pa]);
+  }
+  /** Limits how fast a hand turns, seen from the chest. */
+  softHand(side: 'L' | 'R', q: THREE.Quaternion) { const ch = this.q[this.spine[4]], m = this.hands[side]; this.q1.copy(ch).invert().multiply(q); if (!this.known[side] || this.dt <= 0) { if (!this.known[side]) { m.copy(this.q1); this.known[side] = true; } } else { const an = m.angleTo(this.q1); if (an > 1e-4) m.slerp(this.q1, Math.min((13 * this.dt) / an, 1 - Math.exp(-this.dt * 22))); } q.copy(ch).multiply(m); }
   private da = V(); private db = V(); private nn = V(); private mid = V(); private tt = V();
   /** Two-bone IK. pole = direction the elbow or knee should point. Returns how far the target is out of reach. */
   solve(L: Limb, target: THREE.Vector3, pole: THREE.Vector3): number {
     const S = this.pos[L.up1], d = this.tt.copy(target).sub(S); let len = d.length(); const max = (L.l1 + L.l2) * 0.998, min = Math.abs(L.l1 - L.l2) * 1.05 + 0.02, over = len - max; len = Math.min(max, Math.max(min, len)); d.normalize();
-    const ca = (L.l1 * L.l1 + len * len - L.l2 * L.l2) / (2 * L.l1 * len), h = L.l1 * Math.sqrt(Math.max(0, 1 - ca * ca)); this.nn.copy(pole).addScaledVector(d, -pole.dot(d)); if (this.nn.lengthSq() < 1e-6) this.nn.set(d.y, -d.x, 0.01); this.nn.normalize();
+    const ca = (L.l1 * L.l1 + len * len - L.l2 * L.l2) / (2 * L.l1 * len), h = L.l1 * Math.sqrt(Math.max(0, 1 - ca * ca)); this.nn.copy(pole).addScaledVector(d, -pole.dot(d)); const strong = this.nn.length(); if (strong < 1e-3) this.nn.set(d.y, -d.x, 0.01); this.nn.normalize(); this.swing(L, d, strong);
     this.mid.copy(S).addScaledVector(d, L.l1 * ca).addScaledVector(this.nn, h); this.e.copy(S).addScaledVector(d, len); this.points(L, this.mid, this.e, this.nn); return Math.max(0, over);
   }
   /** Limb through given joint positions. bend = direction of the elbow or knee. */
@@ -65,7 +78,7 @@ export class Rig {
     const S = this.pos[L.up1]; this.da.copy(elbow).sub(S).normalize(); this.db.copy(end).sub(elbow).normalize(); const leg = L === this.leg.L || L === this.leg.R, n = this.b; // bend normal: for arms cross(upper, lower), for legs cross(upper, knee direction)
     if (leg) n.crossVectors(this.da, bend); else n.crossVectors(bend, this.da); if (n.lengthSq() < 1e-8) n.set(1, 0, 0); n.normalize(); this.a.copy(n);
     this.frame(this.q[L.up2], L.d1, L.n, this.da, this.a);
-    if (leg) this.b.crossVectors(this.db, bend).normalize(); else this.b.copy(this.a); if (leg && this.b.lengthSq() < 0.5) this.b.copy(this.a);
+    this.b.copy(this.a); // both halves share the hinge axis, so a deep bend never flips the lower half
     this.b.addScaledVector(this.db, -this.b.dot(this.db)).normalize(); this.nn2.copy(this.b); this.frame(this.q[L.lo1], L.d2, L.n2, this.db, this.nn2);
     // first half of the upper limb takes half the twist
     const pa = this.p.parent[L.up1]; this.a.copy(L.d1).applyQuaternion(this.q[pa]); this.q1.setFromUnitVectors(this.a, this.da).multiply(this.q[pa]); this.q[L.up1].copy(this.q1).slerp(this.q[L.up2], leg ? 0.6 : 0.5);
