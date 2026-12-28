@@ -35,6 +35,8 @@ export class Clouds {
   private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
   light = uniform(new THREE.Color()); cirrusLight = uniform(new THREE.Color()); cirrusDir = uniform(new THREE.Vector3(0, 1, 0)); private lightDir = uniform(new THREE.Vector3(0, 1, 0));
 
+  /** Another sky for every map and run. */
+  setSeed(n: number) { this.drift.set((n * 137.31) % 900, (n * 71.77) % 900); }
   async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = this.shadeRt.texture; }
   setLevel(level: 0 | 1 | 2) {
     for (const d of this.domes) d.rt.dispose(); this.L = LEVEL[level]; this.strip = 0;
@@ -64,21 +66,21 @@ export class Clouds {
   private march(steps: number): N {
     return Fn(() => {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.mul(p.y).mul(Math.PI / 2), dir = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar();
-      const t0 = this.reach(dir.y, this.base).toVar(), t1 = this.reach(dir.y, this.base.add(this.thick)).min(t0.add(26)), dt = t1.sub(t0).div(steps).toVar();
+      const t0 = this.reach(dir.y, this.base).toVar(), t1 = this.reach(dir.y, this.base.add(this.thick)).min(t0.add(26)), dt = t1.sub(t0).div(steps * 0.75).toVar();
       const T = float(1).toVar(), sun = float(0).toVar(), amb = float(0).toVar(), far = float(0).toVar(), wsum = float(0).toVar(), t = t0.add(dt.mul(fract(interleavedGradientNoise(screenCoordinate).add(this.seed)))).toVar();
       const c = dir.dot(this.dir), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5));
       const ph0 = hg(0.82).mul(0.55).add(hg(-0.2).mul(0.45)).toVar(), ph1 = hg(0.45).mul(0.6).add(hg(-0.1).mul(0.4)).toVar(), ph2 = float(1 / (4 * Math.PI));
-      Loop(steps, () => {
+      const near = float(0).toVar(), small = dt.mul(0.28).min(0.09).max(dt.mul(0.12)).toVar(); // long strides through clear air, short ones inside a cloud
+      Loop(Math.round(steps * 1.6), () => {
         const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
-        If(m.greaterThan(0.01), () => {
-          const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar();
+        If(m.greaterThan(0.01).and(near.lessThan(0.5)), () => { t.subAssign(dt.sub(small)); near.assign(5); }).ElseIf(m.greaterThan(0.01), () => {
+          const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar(), len = small.toVar(); near.assign(5);
           Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });
           const lit = exp(od.negate()).mul(ph0).add(exp(od.mul(-0.28)).mul(ph1).mul(0.62)).add(exp(od.mul(-0.07)).mul(ph2).mul(0.42)), powder = float(1).sub(exp(m.mul(-0.09))).mul(0.65).add(0.35);
-          const st = exp(m.mul(dt).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
-          sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st);
-        });
-        If(T.lessThan(0.015), () => { T.assign(0); Break(); });
-        t.addAssign(dt);
+          const st = exp(m.mul(len).negate()), got = T.mul(st.oneMinus()).toVar(), rel = h.sub(this.base).div(this.thick).clamp(0, 1);
+          sun.addAssign(got.mul(lit).mul(powder).mul(3.5)); amb.addAssign(got.mul(rel.mul(0.9).add(0.1))); far.addAssign(got.mul(t)); wsum.addAssign(got); T.mulAssign(st); t.addAssign(small);
+        }).Else(() => { near.assign(near.sub(1).max(0)); t.addAssign(near.greaterThan(0.5).select(small, dt)); });
+        If(T.lessThan(0.015), () => { T.assign(0); Break(); }); If(t.greaterThan(t1), () => { Break(); });
       });
       const w = wsum.max(1e-4), km = far.div(w); // light per covered part, so soft edges keep their colour when blended
       return vec4(sun.div(w), amb.div(w), km, T.oneMinus());

@@ -60,9 +60,9 @@ export class Sky {
     const up = normalize(vec3(dir.x, dir.y.abs().max(0.004), dir.z)).toVar(), clear = (this.open as N)(up).add((this.nights.glow as N)(up, crisp)).toVar();
     If(crisp.greaterThan(0.5).and(dir.y.greaterThan(-0.01)), () => { const m = (this.nights.moon as N)(up).toVar(); clear.addAssign(m.rgb); });
     const flat = normalize(vec3(dir.x, 0.05, dir.z)), haze = (this.open as N)(flat), amb = (this.open as N)(vec3(0.42, 0.85, 0.3)).mul(1.15);
-    const o = (this.clouds.over as N)(clear, up, haze, amb, crisp).toVar(), sky = o.rgb.add((this.nights.rainbow as N)(up).mul(float(1).sub(o.a.mul(0.55))));
+    const o = (this.clouds.over as N)(clear, up, haze, amb, crisp).toVar(), veil = float(1).sub(exp(G.fogDensity.mul(G.fogHeight).mul(-1.1).div(up.y.add(0.03)))).toVar(), sky = mix(o.rgb, haze.mul(G.fogTint), veil).add((this.nights.rainbow as N)(up));
     const graze = pow(float(1).sub(dir.y.abs()), 6).mul(0.9).add(0.03), below = mix(vec3(this.ground), mix(clear, amb, 0.5), graze);
-    return vec4(mix(below, sky, smoothstep(-0.012, 0.002, dir.y)), o.a);
+    return vec4(mix(below, sky, smoothstep(-0.012, 0.002, dir.y)), float(1).sub(o.a.oneMinus().mul(veil.oneMinus())));
   });
   private view = Fn(() => {
     const dir = normalize(positionWorld.sub(cameraPosition)).toVar(), all = (this.whole as N)(dir, float(1)).toVar(), col = all.rgb.toVar(), gap = all.a.oneMinus();
@@ -72,7 +72,7 @@ export class Sky {
   });
 
   async setup(ctx: Ctx, weather: string, hour: number) {
-    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
+    const s = ctx.scene; if (!this.made) { await this.clouds.init(ctx.quality.clouds); this.nights.init(ctx.renderer, this.clouds.noise, (dir) => (this.clouds.dome as N)(dir).a.pow(0.6)); this.build(); this.made = true; } s.background = null; this.clouds.setSeed(ctx.seed + ctx.map.id.length * 7 + ctx.map.id.charCodeAt(0)); this.dn.setMap(ctx.map); this.dn.setWeather(weather, true); this.dn.setHour(hour, true);
     const l = this.light; l.castShadow = true; (l as N).colorNode = vec3(G.sunColor as N).mul((cloudShadow as N)(positionWorld.xz)); s.add(l, l.target);
     this.setShadows(ctx.quality, s);
     (s as N).environmentNode = new LiveEnvNode(); (s as N).fogNode = vec4((aerial as N)(output.rgb, positionWorld), output.a);
