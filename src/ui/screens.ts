@@ -127,7 +127,7 @@ export function music(a: App): Screen {
       Object.entries(by).map(([g, l]) => [h('button', { class: 'row', 'data-k': g, onclick: () => { flip(l.map((t) => t.id), !l.some((t) => on(t.id))); draw(g); } }, h('h2', { class: 'grow' }, NAMES[g] ?? cap(g)), sw(l.some((t) => on(t.id)))), l.map((t) => h('button', { class: 'row', 'data-k': t.id, 'data-adjust': 1, onadjust: null, onclick: () => { flip([t.id], !on(t.id)); draw(t.id); }, onfocus: () => { playing = t.id; } }, h('span', { class: 'grow' }, h('b', null, t.title), ' ', sub(t.artist)), sw(on(t.id))))]),
       !M.tracks.length && h('p', { style: 'padding:1rem' }, 'No songs found. Put music files into public/music/house, surf or punk and build again.')))), foot(['Enter', 'On or off'], ['P', 'Listen'], ['Esc', 'Back'])); if (keep) (el.querySelector(`[data-k="${keep}"]`) as HTMLElement)?.focus();
   };
-  draw(); if (!M.tracks.length) void M.load().then((t) => { if (t.length) { M.tracks = t; push(); draw('next'); } }); let live = '';
+  draw(); if (!M.tracks.length) void M.load().then((t) => { if (t.length) { push(); draw('next'); } }); let live = '';
   return { el, name: 'music', back: () => a.back(), closed: () => M.preview(null), key: (e) => { if (e.code === 'KeyP' && !e.repeat && playing) { live = live === playing ? '' : playing; M.preview(live || null); return true; } return false; } };
 }
 export function credits(a: App): Screen {

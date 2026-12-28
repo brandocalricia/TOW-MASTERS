@@ -35,6 +35,8 @@ export type SimEvent =
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
   | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
   | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
+/** Soft ceiling on take-off speed: huge, never silly. */
+const softCap = (v: number) => (v > 9 ? 9 + (v - 9) * 0.32 : v);
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
 
 export interface SimOptions {
