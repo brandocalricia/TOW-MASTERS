@@ -5,12 +5,13 @@ import { Props } from '../render/props.ts';
 import { Showpieces } from '../render/showpieces.ts';
 import { Wildlife } from '../render/wildlife.ts';
 import { EventDirector } from '../render/events.ts';
+import { SeaMonster } from '../render/monster.ts';
 
 export const greyModules: ModuleSet = [
   { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new GreyProps() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];
 export const modules: ModuleSet = [
-  { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() }, { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector() },
+  { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() }, { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector() }, { name: 'monster', make: () => new SeaMonster() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];
