@@ -285,6 +285,7 @@ export class App {
   /** In the menus the page goes first: right after a key the 3D picture leaves out a frame or two, and on a slow computer it runs at half rate or less. */
   private waits(now: number): boolean {
     if (this.state !== 'menu' && this.state !== 'paused' && this.state !== 'results' || !this.draws) return false; if (now - this.shownAt > 120) return false;
+    if (this.state === 'paused' && now - this.asked > 700) return now - this.shownAt < 95; // nothing moves: ten pictures a second, so the computer cools down for the ride
     if (now - this.asked < 40) return true; return this.cost > 7 && ++this.turn % (this.cost > 16 ? 4 : 2) !== 0;
   }
   tick(raw: number) {
