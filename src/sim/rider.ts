@@ -283,8 +283,8 @@ export class Sim {
   /** The board hangs this far over the deck (foils), or still has this far to rise after a low edge. */
   rampLift = 0; private edgeUp = 0;
   /** Against the side of a ramp or rail: pushed off with a stumble, or down when the hit is hard. True when it ended the ride. */
-  private hitSide(f: Feature, half: number): boolean {
-    const side = Math.sign(this.u - f.u) || 1, vn = -this.vu * side, out = f.u + side * (half + 0.01);
+  private hitSide(f: Feature, half: number, side = Math.sign(this.u - f.u) || 1): boolean {
+    const vn = -this.vu * side, out = f.u + side * (half + 0.01);
     if (f.kind === 'ramp' && vn > 6 + (KNOCK[this.cls] ?? 3.2) && this.invuln <= 0) { // a rail is low and gives: it trips, a ramp is a building
       if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); }
       else { this.hitU = side; this.hitD = 0; this.fall('solid', f.skin); return true; }
@@ -301,19 +301,23 @@ export class Sim {
     }
     return null;
   }
+  /** The side of a rail the rider was last clear of it on. Whatever happens at the rail, he ends on that side. */
+  private railFrom = 0; private railFromId = 0;
+  private fromSide(f: Feature, du: number, half: number): number { if (Math.abs(du) >= half || this.railFromId !== f.id) { this.railFromId = f.id; this.railFrom = Math.sign(du || this.vu) || 1; } return this.railFrom; }
   /** The rail he just fell off; it does not catch him again on the way down. */
   private railSkip: Feature | null = null;
   /** On the water a rail is a wall: its side turns the rider away, its front end trips him or, met squarely at speed, stops him. True when it ended the ride. */
   private railOnWater(): boolean {
     const f = this.railAt(this.speed * 0.3, 2.6); if (!f) return false;
-    const half = railHalf(f.skin, f.h - this.under()) + BODY[this.cls] * 0.6; if (f.d - f.len / 2 - this.d > this.speed * 0.12 * Math.min(2.5, half / 0.46)) return false;
+    const half = railHalf(f.skin, f.h - this.under()) + BODY[this.cls] * 0.6, from = this.fromSide(f, this.u - f.u, half); if (f.d - f.len / 2 - this.d > this.speed * 0.12 * Math.min(2.5, half / 0.46)) return false;
     if (f.h + this.liftOf(f, this.d) < this.y - this.under() + STEP) return false; // a big swell lifts him over
     const du = this.u - f.u, ahead = f.d - f.len / 2 - this.d;
-    if (ahead <= 0) return Math.abs(du) >= half ? false : this.endOn === f.id && this.invuln <= 0 && !this.shield ? ((this.hitU = 0), (this.hitD = -1), this.fall('solid', f.skin), true) : this.hitSide(f, half);
+    if (ahead <= 0) return du * from >= half ? false : this.endOn === f.id && this.invuln <= 0 && !this.shield ? ((this.hitU = from * 0.4), (this.hitD = -0.92), (this.vu *= Math.sign(this.vu) === from ? 1 : -0.3), this.fall('solid', f.skin), true) : this.hitSide(f, half, from);
     const t = Math.max(ahead / this.speed, DT * 2), at = du + this.vu * t; if (Math.abs(at) >= half) return false; // crosses in front of it
     if (this.speed > 17 && Math.abs(at) < 0.15 && this.invuln <= 0) { this.endOn = f.id; return false; }
-    const to = Math.sign(at || du) || 1; this.endOn = -1; this.knock(f.skin, 1 + this.speed * 0.2 * (1 - Math.abs(at) / half), to);
-    this.vu += to * Math.min(6, (half - Math.abs(at)) / t + 0.3); return false;
+    // always back to the side he came from
+    this.endOn = -1; this.knock(f.skin, 1 + this.speed * 0.2 * (1 - Math.abs(at) / half), from);
+    this.vu += from * Math.min(9, (half - at * from) / t + 0.3); return false;
   }
   private endOn = -1;
   /** In the air: a hop that is nearly high enough gets there, the way down is steered onto the middle, contact from above locks on, contact from the side does not. */
@@ -328,7 +332,7 @@ export class Sim {
       if (feet <= top + 0.06 && ahead < 0.3 && this.d < back - 0.15 && Math.abs(this.u - f.u) < 0.5) { this.mountRail(f); return true; }
       return false;
     }
-    const half = railHalf(f.skin, top - feet) + BODY[this.cls] * 0.6; return ahead <= 0 && Math.abs(du) < half && this.hitSide(f, half);
+    const half = railHalf(f.skin, top - feet) + BODY[this.cls] * 0.6, from = this.fromSide(f, du, half); return ahead <= 0 && Math.abs(du) < half && this.hitSide(f, half, from);
   }
   /** A glancing touch: balance suffers with the strength of it. */
   private knock(skin: string, v: number, side: number) {
