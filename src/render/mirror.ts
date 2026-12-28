@@ -20,7 +20,7 @@ export const mirrored = Fn(([from, dir]: N[]) => {
 });
 
 export class Mirror {
-  private rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); private cam = new THREE.PerspectiveCamera(); private plain = new Map<THREE.Material, THREE.Material>(); private list: THREE.Mesh[] = []; private kept: THREE.Material[] = []; private n = 0;
+  private rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); private cam = new THREE.PerspectiveCamera(); private plain = new Map<THREE.Material, THREE.Material>(); private list: THREE.Mesh[] = []; private kept: THREE.Material[] = []; private n = 0;
   private fwd = new THREE.Vector3(); private up = new THREE.Vector3(); private size = new THREE.Vector2(); private clear = new THREE.Color(); private black = new THREE.Color(0, 0, 0); private pick = (o: THREE.Object3D) => {
     const m = o as THREE.Mesh; if (!m.isMesh || SKIP.test(m.name)) return; const a = m.material as THREE.Material; if (Array.isArray(a) || (a.transparent && !a.alphaHash) || a.blending === THREE.AdditiveBlending) return; m.layers.enable(LAYER); this.list.push(m);
   };

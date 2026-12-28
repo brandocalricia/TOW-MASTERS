@@ -72,7 +72,7 @@ export class Post {
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
       const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; shade = mix(float(1), a.getTextureNode().r, mask.mul(0.85));
     }
-    if (q.godRays) this.rays = new GodRays(ctx, sky, depth, q.scale);
+    if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, q.scale, q.godRays, q.fog);
     const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: q.scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;

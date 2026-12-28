@@ -39,6 +39,8 @@ export const SETTINGS: Setting[] = [
   T('graphics', 'g.aerial', 'Distance haze', true, 'Far hills fade into the colour of the sky.', 'Effects'),
   T('graphics', 'g.lensDrops', 'Drops on the lens', true, 'Water splashes onto the camera and runs off.', 'Effects'),
   T('graphics', 'g.godRays', 'God rays', true, 'Shafts of sun and moonlight between clouds, trees and walls.', 'Effects'),
+  T('graphics', 'g.fog', 'Drifting fog', true, 'Mist, dust and spray with real depth, lit by sun, moon and lamps.', 'Effects'),
+  T('graphics', 'g.rim', 'Light edges', true, 'Sun and moonlight catch the edges of rider, boat and hazards.', 'Effects'),
 
   R('gameplay', 'camDist', 'Camera distance', 1, 0.7, 1.5, 0.05, 'How far the camera stays behind you.'),
   R('gameplay', 'camHeight', 'Camera height', 1, 0.7, 1.6, 0.05, 'Higher shows more of the water ahead.'),
@@ -103,7 +105,7 @@ export function readSettings(raw: Record<string, unknown>): Values {
   }
   return out;
 }
-const Q_KEYS = ['scale', 'water', 'ssr', 'caustics', 'clouds', 'shadows', 'ao', 'foliage', 'particles', 'viewDist', 'bloom', 'motionBlur', 'taa', 'aerial', 'lensDrops', 'godRays'] as const;
+const Q_KEYS = ['scale', 'water', 'ssr', 'caustics', 'clouds', 'shadows', 'ao', 'foliage', 'particles', 'viewDist', 'bloom', 'motionBlur', 'taa', 'aerial', 'lensDrops', 'godRays', 'fog', 'rim'] as const;
 /** Writes a preset into the single graphics values. */
 export function presetValues(name: QualityName): Values { const q = QUALITY[name] as unknown as Record<string, number | boolean>, o: Values = {}; for (const k of Q_KEYS) o['g.' + k] = setting('g.' + k).type === 'pick' ? String(q[k]) : q[k]; return o; }
 export function qualityFrom(v: Values, auto: QualityName): Quality {

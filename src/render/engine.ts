@@ -4,6 +4,7 @@ import type { Ctx, Quality, View } from './types.ts';
 import { Sky } from './sky.ts';
 import { Post } from './post.ts';
 import { Mirror } from './mirror.ts';
+import { RIM } from './shared.ts';
 
 export async function createRenderer(forceWebGL = false): Promise<THREE.WebGPURenderer> {
   // more textures per shader than the bare minimum, where the machine has them (water needs many)
@@ -45,7 +46,7 @@ export class Frame {
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; this.sky.update(view, ctx); this.mirror.render(ctx, ctx.quality.ssr); this.slot ^= 1;
+    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; this.sky.update(view, ctx); this.mirror.render(ctx, ctx.quality.ssr); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
     if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
     this.counts.draws = n.drawCalls - d0; this.counts.triangles = n.triangles - t0;
   }
