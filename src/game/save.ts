@@ -5,6 +5,7 @@ import { BOATS, RIDES } from '../data/gear.ts';
 import { MAP_ORDER } from '../data/maps.ts';
 import type { BoatStat } from '../data/stats.ts';
 import { FREE_ITEMS, shopItem } from '../data/cosmetics-shop.ts';
+import { comesWith } from '../data/outfits.ts';
 import { LADDER } from '../data/ladder.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
@@ -81,7 +82,7 @@ export function repair(raw: any): Save {
   n.bucks = Math.floor(num(s.bucks, 0)); n.earned = Math.floor(num(s.earned, n.bucks)); n.spent = Math.floor(num(s.spent, 0));
   n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
   if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
-  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x))])];
+  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x)).flatMap((x) => [x, ...comesWith(x)])])];
   n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'randy', 'nigel'].includes(x))])] as DriverId[];
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;

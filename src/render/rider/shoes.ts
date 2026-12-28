@@ -4,14 +4,14 @@ import type { Tex } from './garments.ts';
 import { A, CLOTH, type Stamp } from './paint.ts';
 import type { GearCtx } from './gear.ts';
 type RGB = [number, number, number];
-export type ShoeKind = 'wake' | 'neo' | 'skate' | 'sock' | 'plain' | 'moon' | 'knight' | 'lobster' | 'disco' | 'ring' | 'web' | 'paw' | 'bone';
+export type ShoeKind = 'wake' | 'neo' | 'skate' | 'sock' | 'plain' | 'moon' | 'knight' | 'lobster' | 'disco' | 'ring' | 'web' | 'paw' | 'bone' | 'dress';
 const RECT = { x: CLOTH.x + 865, y: CLOTH.y + 298, w: 158, h: 348 }, ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** [height, front, back, half width, middle] in base-mesh decimetres, from under the sole up. */
 type Row = [number, number, number, number, number];
 const SOLE: Row[] = [[-8.2, 1.6, -0.3, 0.2, 2.2], [-8.23, 2.02, -0.58, 0.48, 2.2], [-8.2, 2.1, -0.66, 0.55, 2.2], [-8.0, 2.12, -0.68, 0.57, 2.2], [-7.98, 2.07, -0.65, 0.545, 2.2]];
 const UPPER: Row[] = [[-7.97, 2.05, -0.62, 0.53, 2.2], [-7.86, 2.0, -0.63, 0.53, 2.2], [-7.73, 1.82, -0.63, 0.51, 2.2], [-7.62, 1.55, -0.62, 0.49, 2.21], [-7.5, 1.27, -0.6, 0.47, 2.22], [-7.36, 1.03, -0.57, 0.445, 2.22]], ANKLE: Row[] = [[-7.2, 0.82, -0.54, 0.42, 2.21], [-7.0, 0.66, -0.52, 0.4, 2.19], [-6.75, 0.56, -0.52, 0.385, 2.17]], SHAFT: Row[] = [[-6.4, 0.5, -0.55, 0.4, 2.13], [-6.1, 0.5, -0.62, 0.43, 2.1], [-5.9, 0.52, -0.66, 0.45, 2.08]];
 const rows = (k: ShoeKind): Row[] => {
-  const top = k === 'skate' || k === 'ring' ? [] : k === 'wake' || k === 'sock' ? [...ANKLE, ...SHAFT] : k === 'neo' ? [...ANKLE, SHAFT[0]] : ANKLE; let r = [...SOLE, ...UPPER, ...top];
+  const top = k === 'skate' || k === 'ring' || k === 'dress' ? [] : k === 'wake' || k === 'sock' ? [...ANKLE, ...SHAFT] : k === 'neo' ? [...ANKLE, SHAFT[0]] : ANKLE; let r = [...SOLE, ...UPPER, ...top];
   if (k === 'sock' || k === 'bone') r = r.map(([y, f, b, w, c], i) => { const k = ss(-6.9, -7.4, y) * 1.4 - 0.4; /* thin on the foot, just outside the calf */ return [i < 5 ? Math.max(y, -8.19) : y, f - 0.1 * k, b + 0.1 * k, w - 0.09 * k, c]; }); if (k === 'paw') r = r.map(([y, f, b, w, c]) => [y, f + 0.1, b - 0.08, w + 0.1, c]); if (k === 'moon' || k === 'disco') r = r.map(([y, f, b, w, c], i) => [i < 3 ? y - (k === 'disco' ? 0.12 : 0.04) : i < 5 ? y + 0.06 : y, f + 0.05, b - 0.05, w + (i > 4 && k === 'moon' ? 0.05 : 0.03), c]);
   const e = r[r.length - 1]; return [...r, [e[0] + 0.05, e[1] - 0.02, e[2] + 0.02, e[3] - 0.015, e[4]], [e[0] + 0.03, e[1] - 0.09, e[2] + 0.08, e[3] - 0.08, e[4]], [e[0] - 0.22, e[1] - 0.12, e[2] + 0.1, e[3] - 0.1, e[4]]]; // rolled edge, then down inside
 };
@@ -38,7 +38,7 @@ function painter(kind: ShoeKind, c: RGB[], R: Row[]): (u: number, v: number, o: 
     if (kind === 'wake') { mix(o, [c[0][0] * 1.5 + 0.03, c[0][1] * 1.5 + 0.03, c[0][2] * 1.5 + 0.035], ss(-0.01, 0.01, cap)); seam(cap + 0.05, x); const heel = z + 0.18 + (y + 7.4) * 0.12; if (heel < 0 && y < -6.55) { set(o, c[0], 0.6); o.h += 1; } if (y < -6.5) seam(heel, y); if (y > top - 0.26) { set(o, cc); o.h += 1.2 + 0.3 * Math.sin(a * 50); } if (z < 0 && Math.abs(x - 2.12) < 0.09 && y > -6.7) mix(o, cc, 0.9); const strap = y + 6.85 + 0.12 * Math.cos(a); if (Math.abs(strap) < 0.1) { set(o, DARK); o.h += 1.6; } }
     if (kind === 'neo') { const w = y + 7.45 - 0.22 * Math.sin(Math.min(1.6, Math.max(-0.6, z)) * 1.9); mix(o, cc, line(w, 0.055)); seam(w - 0.2, z); if (z > 1.2 && y < -7.6) { o.h += 0.8; set(o, c[0], 1.5); } if (y > top - 0.12) { set(o, cc); o.h += 0.8; } if (z < -0.2) o.h += 0.6 * line(x - 2.2, 0.05); }
     if (kind === 'moon') { if (cap > -0.1) { set(o, [0.5, 0.51, 0.54]); o.h = 0.8; } if (Math.abs(y + 7.32) < 0.08) { set(o, cc); o.h = 1.4; } if (Math.abs(z - 0.75 - (y + 7.5) * 0.4) < 0.1 && y < -7.3) { set(o, [0.3, 0.31, 0.34]); o.h = 1.4; } if (y > top - 0.12) { set(o, cc); o.h = 1; } }
-    if (kind === 'disco' || kind === 'ring') { o.ro = kind === 'disco' ? 0.18 : 0.35; seam(cap + 0.02, x); if (kind === 'ring') mix(o, cc, line(cap + 0.12, 0.05)); }
+    if (kind === 'disco' || kind === 'ring' || kind === 'dress') { o.ro = kind === 'ring' ? 0.35 : 0.18; seam(cap + 0.02, x); if (kind === 'ring') mix(o, cc, line(cap + 0.12, 0.05)); }
     if (kind === 'plain') { o.h += 0.5 * line(cap, 0.03); if (y > top - 0.1) o.h += 1; }
   };
 }
@@ -46,6 +46,7 @@ function painter(kind: ShoeKind, c: RGB[], R: Row[]): (u: number, v: number, o: 
 export function shoes(c: GearCtx, col: string[], kind: ShoeKind) {
   const hex = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }, V = c.base.v, T = c.base.armT, m = c.body, R = rows(kind), NU = 36, NV = (R.length - 1) * 2, top = R[R.length - 4][0], near: number[] = [];
   for (let i = 0; i < 13380; i++) if (T[i] < 0) { if (V[i * 3 + 1] < top - 0.06) c.hidden[i] = 1; if (V[i * 3] > 0.5 && V[i * 3 + 1] < top + 0.5) near.push(i); }
+  c.cuff = Math.max(c.cuff ?? -9, top);
   const twin = new Map<number, number>(), left: number[] = []; for (let i = 0; i < 13380; i++) if (T[i] < 0 && V[i * 3] < -0.5 && V[i * 3 + 1] < top + 0.5) left.push(i);
   const other = (i: number) => { let q = twin.get(i); if (q === undefined) { let bd = 9; q = i; for (const j of left) { const d = Math.abs(V[j * 3] + V[i * 3]) + Math.abs(V[j * 3 + 1] - V[i * 3 + 1]) + Math.abs(V[j * 3 + 2] - V[i * 3 + 2]); if (d < bd) { bd = d; q = j; } } twin.set(i, q); } return q; };
   // how each point hangs on the foot: a soft average of near skin points, so toes of different length do not dent the shape
