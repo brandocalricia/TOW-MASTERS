@@ -39,7 +39,7 @@ export class Chain {
     } this.fresh = false;
   }
 }
-export const looseHair = (id: string) => (/pony|plait|braids|locs/.test(id) ? -1 : 0.84);
+export const looseHair = (id: string) => (/pony|plait|braids|locs/.test(id) ? -1 : 0.93);
 /** Tow handle: foam grips on a bar, a float, and the V of rope that ends 0.36 m ahead. Bar along x, rope toward -z. */
 export function handleMesh(color: number, color2: number): THREE.Mesh {
   const P: number[] = [], C: number[] = [], I: number[] = [], c1 = new THREE.Color(color), c2 = new THREE.Color(color2), tube = (a: number[], b: number[], ra: number, rb: number, c: THREE.Color, n = 10, caps = true) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(0, 1, 0).cross(d); if (u.lengthSq() < 1e-4) u.set(1, 0, 0); u.normalize(); const w = new THREE.Vector3().crossVectors(d, u), base = P.length / 3; for (const [q, r] of [[a, ra], [b, rb]] as [number[], number][]) for (let i = 0; i < n; i++) { const t = (i / n) * 6.2832, x = Math.cos(t) * r, y = Math.sin(t) * r; P.push(q[0] + u.x * x + w.x * y, q[1] + u.y * x + w.y * y, q[2] + u.z * x + w.z * y); C.push(c.r, c.g, c.b); } for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(base + i, base + j, base + n + i, base + j, base + n + j, base + n + i); } if (caps) for (const o of [0, n]) for (let i = 1; i < n - 1; i++) I.push(...(o ? [base + o, base + o + i, base + o + i + 1] : [base, base + i + 1, base + i])); };

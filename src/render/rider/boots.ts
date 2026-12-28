@@ -46,7 +46,7 @@ export class Boots {
         for (let i = 0; i < P0.count; i++) {
           p.fromBufferAttribute(P0, i).applyMatrix4(M); nm.fromBufferAttribute(N0, i).transformDirection(M); const dx = p.x - mx, dy = mz - p.z, fo = dx * ca + dy * sa, sd = dx * sa - dy * ca, h = p.y - pl.sole, H = h > 0 ? h * kh : h, body = p.y - h + H - L.at.y;
           let F = L.mid + (fo - 0.005) * kl, D = L.midS * 0.7 + sd * kw; const w = ss(0.066, 0.118, h);
-          if (w > 0) { const c = row(SHAPE, h, 1), a0 = row(SHAPE, h, 2), b0 = row(SHAPE, h, 3), R = Math.hypot((fo - c) / a0, sd / b0), out = (r: number, m: number) => (R > 0.72 ? r + 0.018 + (R - 1) * m : (R / 0.72) * (r + 0.018 - 0.28 * m)) /* the wall keeps its thickness, whatever leg is inside */, u = Math.max(R, 1e-4), F2 = row(L.T, body, 1) + ((fo - c) / a0 / u) * out(row(L.T, body, 2), a0), D2 = row(L.T, body, 3) + (sd / b0 / u) * out(row(L.T, body, 4), b0); F += (F2 - F) * w; D += (D2 - D) * w; }
+          if (w > 0) { const c = row(SHAPE, h, 1), a0 = row(SHAPE, h, 2), b0 = row(SHAPE, h, 3), R = Math.hypot((fo - c) / a0, sd / b0), out = (r: number, m: number) => (R > 0.72 ? r + 0.019 + (R - 1) * m : (R / 0.72) * (r + 0.019 - 0.28 * m)) /* the wall keeps its thickness, whatever leg is inside */, u = Math.max(R, 1e-4), F2 = row(L.T, body, 1) + ((fo - c) / a0 / u) * out(row(L.T, body, 2), a0), D2 = row(L.T, body, 3) + (sd / b0 / u) * out(row(L.T, body, 4), b0); F += (F2 - F) * w; D += (D2 - D) * w; }
           p.set(D, H + pl.sole, -F).applyAxisAngle(Y, L.yaw); pos.push(p.x + L.at.x, p.y, p.z + L.at.z);
           const nf = nm.x * ca - nm.z * sa, nd = nm.x * sa + nm.z * ca; nm.set(nd, nm.y, -nf).applyAxisAngle(Y, L.yaw); nor.push(nm.x, nm.y, nm.z); uvs.push(U0.getX(i), U0.getY(i)); col.push(C0.getX(i), C0.getY(i), C0.getZ(i), C0.getW(i)); mr.push(...look); bend.push(ss(rig.ankleY - 0.012, rig.ankleY + 0.062, body), n);
         }
@@ -57,7 +57,7 @@ export class Boots {
     this.mesh = new THREE.Mesh(g, this.material()); this.mesh.name = 'boots'; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     // --- the leg inside
     this.feet = this.legs.map((L) => { const foot = rig.id['foot.' + L.side], out: number[] = []; for (let i = 0; i < rig.p.parent.length; i++) for (let q = i; q >= 0; q = rig.p.parent[q]) if (q === foot) { out.push(i); break; } return out; });
-    for (const m of [P.body, P.hair, P.gear]) if (m) { const t = this.press(m, rig); if (t) this.full.push({ m, whole: m.geometry, in: t }); }
+    for (const m of [P.body, P.hair, P.gear]) if (m) { const t = this.press(m, rig, P); if (t) this.full.push({ m, whole: m.geometry, in: t }); }
     this.wear(true);
   }
   private material(): THREE.Material {
@@ -69,12 +69,14 @@ export class Boots {
     m.normalNode = normalMap(mix((texture(T.vinyl, U.mul(9)) as N).rgb, (texture(T.cloth, U.mul(22)) as N).rgb, cl) as N, vec2(k.z.mul(0.7).add(0.06), k.z.mul(0.7).add(0.06)) as N) as N; m.side = THREE.DoubleSide; return m;
   }
   /** The same mesh with the leg fitting its boot: no foot, and cloth, fur and costume gathered into the opening. */
-  private press(m: THREE.SkinnedMesh, rig: Rig): THREE.BufferGeometry | null {
-    const g = m.geometry, P = g.attributes.position.array as Float32Array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = P.length / 3, pos = P.slice(), SI = si.slice() as Uint16Array, low = new Uint8Array(n), LEG = this.legs.map((L) => new Set(['lowerleg01.', 'lowerleg02.'].map((k) => rig.id[k + L.side]))), FOOT = this.feet.map((f) => new Set(f)); let any = 0;
+  private press(m: THREE.SkinnedMesh, rig: Rig, P0: RiderParts): THREE.BufferGeometry | null {
+    const g = m.geometry, P = g.attributes.position.array as Float32Array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = P.length / 3, pos = P.slice(), SI = si.slice() as Uint16Array, low = new Uint8Array(n), LEG = this.legs.map((L) => new Set(['lowerleg01.', 'lowerleg02.'].map((k) => rig.id[k + L.side]))), FOOT = this.feet.map((f) => new Set(f)), A = P0.atlas.col.image.width as number, orm = P0.atlas.orm.image.data as Uint8Array, uvA = m === P0.body ? (g.attributes.uv.array as Float32Array) : null; let any = 0;
+    const skin = (i: number) => !!uvA && orm[(Math.min(A - 1, Math.floor(uvA[i * 2 + 1] * A)) * A + Math.min(A - 1, Math.floor(uvA[i * 2] * A))) * 4] > 180, clad = this.legs.map(() => 0), sideOf = (i: number) => this.legs.findIndex((_, j) => { let on = 0; for (let a = 0; a < 4; a++) if (LEG[j].has(si[i * 4 + a]) || FOOT[j].has(si[i * 4 + a])) on += sw[i * 4 + a]; return on >= 0.5; });
+    for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (uvA && y < 0.35 && !skin(i)) { const j = sideOf(i); if (j >= 0 && y > this.legs[j].edge - 0.04 && y < this.legs[j].edge + 0.01) clad[j]++; } }
     for (let i = 0; i < n; i++) for (const [j, L] of this.legs.entries()) {
       let on = 0; for (let a = 0; a < 4; a++) if (LEG[j].has(si[i * 4 + a]) || FOOT[j].has(si[i * 4 + a])) on += sw[i * 4 + a]; if (on < 0.5) continue;
       const y = P[i * 3 + 1], edge = L.edge; if (y < edge - 0.04) { low[i] = 1; any++; } for (let a = 0; a < 4; a++) if (FOOT[j].has(si[i * 4 + a])) SI[i * 4 + a] = L.shin; /* all that shows above the boot is shin */ if (y > edge + 0.075) break;
-      const cf = row(L.T, y, 1), cs = row(L.T, y, 3), rf = row(L.T, y, 2), rs = row(L.T, y, 4), f = L.z - P[i * 3 + 2] - cf, s = P[i * 3] - L.x - cs, r = Math.hypot(f / rf, s / rs), tight = 0.95 + 0.05 * ss(edge, edge + 0.02, y); if (r > tight) { const e = r - tight, u = (tight + e / (1 + 9 * e * (1 - ss(edge + 0.002, edge + 0.07, y)))) / r; /* layers keep their order */ pos[i * 3 + 2] = L.z - (cf + f * u); pos[i * 3] = L.x + cs + s * u; any++; } break;
+      const cf = row(L.T, y, 1), cs = row(L.T, y, 3), rf = row(L.T, y, 2), rs = row(L.T, y, 4), f = L.z - P[i * 3 + 2] - cf, s = P[i * 3] - L.x - cs, r = Math.hypot(f / rf, s / rs), tight = 0.95 + 0.05 * ss(edge, edge + 0.02, y); if (clad[j] > 6 && skin(i)) { const u = 1 - 0.13 * ss(edge + 0.08, edge + 0.03, y); pos[i * 3 + 2] = L.z - (cf + f * u); pos[i * 3] = L.x + cs + s * u; /* skin under cloth stays under it */ } else if (r > tight) { const e = r - tight, u = (tight + e / (1 + 6 * e * (1 - ss(edge + 0.002, edge + 0.07, y)))) / r; /* layers keep their order */ pos[i * 3 + 2] = L.z - (cf + f * u); pos[i * 3] = L.x + cs + s * u; any++; } break;
     }
     if (!any) return null; const t = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) t.setAttribute(k, g.attributes[k]); t.setAttribute('position', new THREE.BufferAttribute(pos, 3)); t.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); t.morphAttributes = g.morphAttributes; t.morphTargetsRelative = g.morphTargetsRelative;
     const ix = g.index!.array, keep: number[] = []; for (let i = 0; i < ix.length; i += 3) if (!(low[ix[i]] && low[ix[i + 1]] && low[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]); t.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1)); return t;
