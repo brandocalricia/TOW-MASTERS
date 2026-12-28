@@ -23,6 +23,7 @@ export class Nav {
   refocus() { if (this.screen && !this.screen.el.contains(document.activeElement)) this.list()[0]?.focus({ preventScroll: true }); }
   close() { this.screen = null; (document.activeElement as HTMLElement | null)?.blur?.(); }
   private key(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && (this.trap || e.code !== 'KeyZ')) return; // reload, new tab and the like belong to the browser
     if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const s = this.screen; if (!s) return; if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox'].includes((e.target as HTMLInputElement).type);
