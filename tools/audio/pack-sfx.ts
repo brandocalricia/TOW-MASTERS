@@ -7,15 +7,18 @@ import { lufs, run } from './pack-voice.ts';
 import { NEEDED } from '../../src/audio/soundmap.ts';
 const SRC = `${homedir()}/.cache/towmasters-vet/sfx/`, R = 44100;
 /** Where a sample comes from: fs:<Freesound id> or foley:<name from foley.ts>. Samples not listed are foley of the same name. */
-export const SHOTS: Record<string, { src: string; at?: number; max?: number; lufs?: number; f?: string }> = {
-  splashBig1: { src: 'fs:442773', lufs: -15 }, splashBig2: { src: 'fs:212143', lufs: -15 }, splashBig3: { src: 'fs:316744', lufs: -15 }, splashMid1: { src: 'fs:398032' }, splashMid2: { src: 'fs:398039' }, splashMid3: { src: 'fs:390005', max: 2 }, splashSmall1: { src: 'fs:321490', lufs: -20 }, splashSmall2: { src: 'fs:319418', lufs: -20 },
+export const SHOTS: Record<string, { src: string; at?: number; max?: number; lufs?: number; f?: string; /** trim the start so that the loudest moment comes this many seconds in */ pre?: number }> = {
+  splashBig1: { src: 'fs:442773', lufs: -15, pre: 0.1 }, splashBig2: { src: 'fs:212143', lufs: -15, pre: 0.1 }, splashBig3: { src: 'fs:316744', lufs: -15, pre: 0.1 }, splashMid1: { src: 'fs:398032', pre: 0.08 }, splashMid2: { src: 'fs:398039', pre: 0.08 }, splashMid3: { src: 'fs:390005', max: 2, pre: 0.12 }, splashSmall1: { src: 'fs:321490', lufs: -20 }, splashSmall2: { src: 'fs:319418', lufs: -20 },
   wood1: { src: 'fs:449955', lufs: -16 }, metal2: { src: 'fs:270588' }, whoosh1: { src: 'fs:389590' }, whoosh2: { src: 'fs:719636' }, whoosh3: { src: 'fs:855844' }, eagle: { src: 'fs:39338', max: 4.5, f: 'highpass=f=700' }, horn2: { src: 'fs:437687' },
   thunder1: { src: 'fs:244053', max: 11, lufs: -15 }, thunder2: { src: 'fs:399656', max: 11, lufs: -15 }, thunder3: { src: 'fs:193170', lufs: -15 }, thunderFar: { src: 'fs:712914' }, ice: { src: 'fs:452645', max: 5 }, spray: { src: 'fs:240899' }, shake: { src: 'fs:707374' },
   rock1: { src: 'fs:522099', lufs: -16 }, rock2: { src: 'fs:385938', lufs: -16 }, creak1: { src: 'fs:664929', at: 0, max: 1.3, lufs: -20 }, creak2: { src: 'fs:664929', at: 2, max: 1.3, lufs: -20 }, creak3: { src: 'fs:676987', max: 1.4, lufs: -20 }, creak4: { src: 'fs:664929', at: 3.6, max: 1.5, lufs: -20 }, shipCreak: { src: 'fs:456814', max: 2.4 },
-  cart: { src: 'fs:71511', at: 1, max: 1.4 }, dolphin1: { src: 'fs:456151', max: 1.4 }, dolphin2: { src: 'fs:456151', at: 1.2, max: 1.6 }, drones: { src: 'fs:854466', at: 3, max: 6 }, gullCall1: { src: 'fs:479595', max: 2.6 }, gullCall2: { src: 'fs:861350' }, growl: { src: 'fs:481642', max: 5 }, roar: { src: 'fs:398908', lufs: -15 }, roar2: { src: 'fs:85568', lufs: -15 },
-  seal1: { src: 'fs:680733' }, seal2: { src: 'fs:680735', max: 2.2 }, whale: { src: 'fs:684188', max: 7 }, ufo: { src: 'fs:261858', at: 2, max: 6 },
+  cart: { src: 'fs:71511', at: 1, max: 1.4 }, dolphin1: { src: 'fs:391317', at: 4.5, max: 2 }, dolphin2: { src: 'fs:391317', at: 12.2, max: 2 }, drones: { src: 'fs:854382', max: 6 }, gullCall1: { src: 'fs:479595', max: 2.6 }, gullCall2: { src: 'fs:861350' }, growl: { src: 'fs:481642', max: 5 }, roar: { src: 'fs:398908', lufs: -15 }, roar2: { src: 'fs:85568', lufs: -15 },
+  seal1: { src: 'fs:503658' }, seal2: { src: 'fs:680735', max: 2.2 }, whale: { src: 'fs:684188', max: 7 }, ufo: { src: 'fs:261858', at: 2, max: 6 },
   rampWood: { src: 'fs:845524', at: 4.6, max: 0.9 }, rampMetal: { src: 'fs:348326', at: 7.1, max: 0.9 }, rampStone: { src: 'fs:578488', at: 1, max: 0.9 }, rampIce: { src: 'foley:skateGlide', at: 1.8, max: 0.9 }, rampRubber: { src: 'fs:330248', max: 0.9 }, stickHit: { src: 'foley:sticks', max: 0.22 },
-  boomA: { src: 'foley:boomA', lufs: -16 }, bigdrum1: { src: 'foley:bigdrum1', lufs: -16 }, bigdrum2: { src: 'foley:bigdrum2', lufs: -16 }, explode1: { src: 'foley:explode1', lufs: -14 }, tickKey: { src: 'foley:tickKey', lufs: -22 }, tickWood: { src: 'foley:tickWood', lufs: -22 },
+  whLow1: { src: 'foley:whLow1', pre: 0.16 }, whLow2: { src: 'foley:whLow2', pre: 0.16 }, flyby1: { src: 'foley:flyby1', pre: 0.22, max: 1.6 }, flyby2: { src: 'foley:flyby2', pre: 0.22, max: 1.6 }, whSpin: { src: 'foley:whSpin', pre: 0.35 }, cheer1: { src: 'foley:cheer1', pre: 0.9 }, fireWhoosh: { src: 'foley:fireWhoosh', pre: 0.2 },
+  slapA: { src: 'fs:335758', at: 0.08, max: 0.7 }, slapB: { src: 'fs:495118' }, slapC: { src: 'fs:679390', at: 0.68, max: 0.33 }, slapD: { src: 'fs:679390', at: 1.08, max: 0.25 }, slapE: { src: 'fs:679390', at: 1.38, max: 0.35 },
+  churchBell: { src: 'fs:569356', max: 6 },
+  boomA: { src: 'foley:boomA', lufs: -16 }, bigdrum1: { src: 'foley:bigdrum1', lufs: -16 }, bigdrum2: { src: 'foley:bigdrum2', lufs: -16 }, explode1: { src: 'foley:explode1', lufs: -14 }, tickKey: { src: 'foley:tickKey', lufs: -22 }, tickWood: { src: 'fs:321083', lufs: -22 }, penCap: { src: 'fs:431492' }, stampA: { src: 'fs:362622' }, stampB: { src: 'fs:362623' }, stampC: { src: 'fs:362624' },
 };
 /** The piano ride: notes of a real grand (VCSL, CC0), named by MIDI number. */
 for (const [m, n] of [[36, 'C1'], [43, 'G1'], [48, 'C2'], [53, 'F2'], [57, 'A2'], [60, 'C3'], [64, 'E3'], [67, 'G3'], [71, 'B3'], [74, 'D4'], [77, 'F4'], [81, 'A4'], [84, 'C5'], [91, 'G5']]) SHOTS['piano' + m] = { src: 'vcsl:piano-' + n, max: 2.6 };
@@ -40,12 +43,13 @@ const names = [...new Set([...NEEDED, 'creak3', 'creak4', 'thunderFar', ...Objec
 const parts: Buffer[] = [], shots: Record<string, [number, number, number]> = {}, loops: Record<string, number> = {}; let off = 0;
 const cache: Record<string, [string, number]> = existsSync('.scratch/sfx/cache.json') ? JSON.parse(readFileSync('.scratch/sfx/cache.json', 'utf8')) : {};
 for (const name of names) {
-  const { src, at = 0, max = 6, lufs: target = -18, f = 'anull' } = SHOTS[name] ?? { src: 'foley:' + name }; if (!existsSync(path(src))) { missing.push(`${name} (${src})`); continue; }
-  const out = `.scratch/sfx/${name}.m4a`, spec = JSON.stringify([src, at, max, target, f]); if (cache[name]?.[0] === spec && existsSync(out)) { const buf = readFileSync(out); shots[name] = [off, buf.length, cache[name][1]]; parts.push(buf); off += buf.length; continue; }
+  const { src, at = 0, pre = 0, max = 6, lufs: target = -18, f = 'anull' } = SHOTS[name] ?? { src: 'foley:' + name }; if (!existsSync(path(src))) { missing.push(`${name} (${src})`); continue; }
+  const out = `.scratch/sfx/${name}.m4a`, spec = JSON.stringify([src, at, max, target, f, ...(pre ? [pre] : [])]); if (cache[name]?.[0] === spec && existsSync(out)) { const buf = readFileSync(out); shots[name] = [off, buf.length, cache[name][1]]; parts.push(buf); off += buf.length; continue; }
   let x = pcm(path(src), 1, f); let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
   let a = Math.floor(at * R); while (a < x.length && Math.abs(x[a]) < peak * 0.03) a++; a = Math.max(0, a - 90);
+  let head = at ? 400 : 60; if (pre) { let top = 0, i0 = a; for (let i = a; i < x.length; i += 441) { let e = 0; for (let k = i; k < i + 882 && k < x.length; k++) e += x[k] ** 2; if (e > top) { top = e; i0 = i; } } const b0 = i0 - Math.floor(pre * R); if (b0 > a) { a = b0; head = Math.floor(pre * R * 0.7); } }
   let b = Math.min(x.length, a + Math.floor(max * R)); while (b > a + 2000 && Math.abs(x[b - 1]) < peak * 0.006) b--;
-  x = x.slice(a, b); const fi = at ? 400 : 60, fo = Math.min(x.length * 0.3, R * 0.25); for (let i = 0; i < fi && i < x.length; i++) x[i] *= i / fi; for (let i = 0; i < fo; i++) x[x.length - 1 - i] *= (i / fo) ** 1.5;
+  x = x.slice(a, b); const fi = head, fo = Math.min(x.length * 0.3, R * 0.25); for (let i = 0; i < fi && i < x.length; i++) x[i] *= i / fi; for (let i = 0; i < fo; i++) x[x.length - 1 - i] *= (i / fo) ** 1.5;
   const tmp = `.scratch/sfx/${name}.wav`; ff(x, 1, [tmp]);
   const g = target - (await lufs(tmp)); 
   await run(['-nostdin', '-v', 'error', '-y', '-i', tmp, '-af', `volume=${g.toFixed(2)}dB,alimiter=limit=0.7:attack=0.5:release=60:level=0`, '-c:a', 'aac_at', '-b:a', '72k', '-movflags', '+faststart', out]);

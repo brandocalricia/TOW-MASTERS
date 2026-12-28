@@ -34,7 +34,7 @@ const music = new Music(), dir = new Director(); let subtitles = true;
 let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
-let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
+let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, kickT = -9, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
 const warned = new Set<number>();
 const now = () => core?.c.currentTime ?? 0, rnd = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -78,6 +78,9 @@ function layers(list: readonly Layer[], k = 0.5, pan = 0, rate = 1, bus: Bus1 = 
     core.shot(l.s[i], { bus, gain: gain * (l.g + (l.k ?? 0) * k), rate: rate * (l.r ?? 1) * (1 - (l.rk ?? 0) * k) * (1 + (l.j ?? 0) * (rnd() * 2 - 1)), pan, delay: delay + (l.d ?? 0), low: l.low, echo: l.echo ?? (bus === 'menu' ? 0 : 0.3), dur: l.dur });
   }
 }
+
+/** The push of air under a big jump, once per jump. */
+function kick(p: number) { if (now() - kickT < 0.5) return; kickT = now(); play(GAME.kick, p); }
 
 export const audio = {
   /** Call from the first key press or click. */
@@ -149,8 +152,8 @@ export const audio = {
   event(e: SimEvent, v: View): void {
     if (!core || !run) return; const r = v.rider, piano = run.ride === 'piano', foil = FOILS.has(run.ride), t = now(), pan = clamp(r.u * 0.02, -0.3, 0.3), M = EVENTS[e.t], sim = run.sim;
     switch (e.t) {
-      case 'pop': { const p = clamp((e.v - 2) / 9); play(M, p, pan, 1, 'effects', foil ? 0.55 : 1); if (e.v > 7) play(GAME.kick, p); shout('pop', 0.25 + p * 0.3, 0.8); if (piano) { chord = (chord + 1) % 4; note = Math.floor(rnd() * 3); strum(0.35 + p * 0.25); } break; }
-      case 'takeoff': { const p = clamp(e.v / 9); play(M, p); if (e.v > 8) play(GAME.kick, p); break; }
+      case 'pop': { const p = clamp((e.v - 2) / 9); play(M, p, pan, 1, 'effects', foil ? 0.55 : 1); if (e.v > 7) kick(p); shout('pop', 0.25 + p * 0.3, 0.8); if (piano) { chord = (chord + 1) % 4; note = Math.floor(rnd() * 3); strum(0.35 + p * 0.25); } break; }
+      case 'takeoff': { const p = clamp(e.v / 9); play(M, p); if (e.v > 8) kick(p); break; }
       case 'land': { const a = e.trick, h = clamp(a.height / 6), bad = a.grade === 'sketchy', named = !!(a.spin || a.flip || a.grabs.length || a.sig), big = !!a.sig || a.air > 2 || a.height > 5; if (!foil) play(M, h, pan); play(RIDES[cls()], h, pan); play(RIDE_EXTRA[run.ride], h, pan, 1, 'effects', 0.5 + h * 0.5); if (a.sig && !bad) play(GAME.siglanded);
         if (a.grade !== 'perfect' || named) play(GRADES[a.grade]); if (bad) lostNow = true; if (piano) { if (bad) { key(48, 0.6); key(49, 0.6); key(54, 0.6); key(55, 0.5); } else { strum(0.55, 0.035); key(CHORDS[chord][2] + 24, 0.45, 0.2); } }
         if (named) lastTrick = t; if (big && !bad && crowd && t - crowd.at < 2 && t - cheerAt > 6) { cheerAt = t; play(GAME.cheer, h, crowd.pan, 1, 'ambience', 1.1 - crowd.m / 90, 0.25); }
@@ -194,8 +197,8 @@ export const audio = {
   /** frequency 0 (big moments only) to 1 (chatterbox); 0.5 is normal. */
   setDriver(o: { on: boolean; clean: boolean; frequency: number; subtitles: boolean }): void { dir.on = o.on; dir.clean = o.clean; dir.frequency = clamp(o.frequency); subtitles = o.subtitles; if (!o.on) { token++; hush(); } },
   onSubtitle: (_text: string, _who: string, _seconds: number): void => {},
-  /** For checks: a tap on the final mix. */
-  tap(): { ctx: AudioContext; node: AudioNode } | null { return core ? { ctx: core.c, node: core.bus.master } : null; },
+  /** For checks: a tap on the final mix. watch: called for every one-shot. */
+  tap(watch: Core['watch'] = null): { ctx: AudioContext; node: AudioNode } | null { if (core) core.watch = watch; return core ? { ctx: core.c, node: core.bus.master } : null; },
   music: {
     get tracks(): Track[] { return music.tracks; }, get current(): Track | null { return music.current; },
     load: (): Promise<Track[]> => music.load(), setEnabled: (ids: string[]): void => music.setEnabled(ids), next: (): void => music.next(), preview: (id: string | null): void => music.preview(id), setShuffle: (v: boolean): void => music.setShuffle(v), play: (): void => music.play(), stop: (): void => music.stop(),

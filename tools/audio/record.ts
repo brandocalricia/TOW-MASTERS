@@ -8,19 +8,19 @@ const p = await b.newPage({ viewport: { width: 640, height: 400 } }), errs: stri
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 300)); }); p.on('pageerror', (e) => errs.push('PAGE ' + e.message + (e.stack ?? '').slice(0, 300)));
 await p.goto(`http://localhost:${port}/?grey=1&q=low&bot=strong&${query}`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 60000 }); await p.mouse.click(50, 50);
 const r = await p.evaluate(async ({ sec, o, js }) => {
-  const { audio } = await import('/src/audio/audio.ts' as string), g = (window as any).__tm.game, P = new URLSearchParams(location.search), log: string[] = [], subs: string[] = [], tracks: string[] = [];
-  let t0 = performance.now(); const T = () => ((performance.now() - t0) / 1000).toFixed(1);
+  const { audio } = await import('/src/audio/audio.ts' as string), g = (window as any).__tm.game, P = new URLSearchParams(location.search), log: string[] = [], shots: string[] = [], subs: string[] = [], tracks: string[] = [];
+  let t0 = performance.now(); const T = () => ((performance.now() - t0) / 1000).toFixed(2);
   await audio.unlock(); audio.onSubtitle = (x: string, w: string, s: number) => subs.push(`${T()} ${w}: ${x} (${s.toFixed(1)}s)`); audio.music.onTrack = (t: any) => tracks.push(t.title);
   audio.setDriver({ on: true, clean: !!o.clean, frequency: o.frequency ?? 0.6, subtitles: true }); await audio.music.load(); if (o.genre) audio.music.setEnabled(audio.music.tracks.filter((t: any) => t.genre === o.genre).map((t: any) => t.id)); for (const k in o.vol ?? {}) audio.setVolume(k, o.vol[k]);
   const start = () => audio.startRun({ map: P.get('map') ?? 'pine', boat: o.boat ?? 'skiff', ride: o.ride ?? 'woodskis', driver: o.driver ?? 'earl', riderVoice: o.voice ?? 'chill', best: o.best ?? 0, sim: g.sim });
   start(); if (o.music) audio.music.play(); await new Promise((r) => setTimeout(r, 400));
-  const tap = audio.tap(), dst = tap.ctx.createMediaStreamDestination(), an = tap.ctx.createAnalyser(); tap.node.connect(dst); tap.node.connect(an);
+  let c0 = 0; const tap = audio.tap((n: string, at: number, g: number) => { if (c0) shots.push(`${(at - c0).toFixed(2)} ${n} ${g.toFixed(2)}`); }), dst = tap.ctx.createMediaStreamDestination(), an = tap.ctx.createAnalyser(); tap.node.connect(dst); tap.node.connect(an);
   const cost: number[] = []; let falls = 0, evs: Record<string, number> = {}; const fr = g.frame.bind(g);
   g.onEvent = (e: any) => { evs[e.t] = (evs[e.t] ?? 0) + 1; log.push(`${T()} ${e.t}${e.why ? ':' + e.why : ''}${e.trick ? ` air ${e.trick.air.toFixed(2)} h ${e.trick.height.toFixed(1)} ${e.trick.grade}` : ''}`); audio.event(e, g.view); if (e.t === 'fall') { falls++; setTimeout(() => { g.opts.seed++; g.restart(g.opts); start(); }, 2600); } };
   g.frame = (dt: number) => { fr(dt); const a = performance.now(); audio.update(g.view, { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult }); cost.push(performance.now() - a); };
-  if (js) (0, eval)(js); t0 = performance.now(); const rec = new MediaRecorder(dst.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 }), ch: Blob[] = []; rec.ondataavailable = (e) => ch.push(e.data); rec.start(500); await new Promise((r) => setTimeout(r, sec * 1000)); await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  if (js) (0, eval)(js); t0 = performance.now(); c0 = tap.ctx.currentTime; const rec = new MediaRecorder(dst.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 }), ch: Blob[] = []; rec.ondataavailable = (e) => ch.push(e.data); rec.start(500); await new Promise((r) => setTimeout(r, sec * 1000)); await new Promise((r) => { rec.onstop = r; rec.stop(); });
   const u = new Uint8Array(await new Blob(ch).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); cost.sort((a, b) => a - b);
-  return { b64: btoa(s), subs, tracks, evs, falls, log, state: tap.ctx.state, frames: cost.length, avg: cost.reduce((a, b) => a + b, 0) / cost.length, p99: cost[Math.floor(cost.length * 0.99)], max: cost.at(-1) };
+  return { b64: btoa(s), subs, tracks, evs, falls, log, shots, state: tap.ctx.state, frames: cost.length, avg: cost.reduce((a, b) => a + b, 0) / cost.length, p99: cost[Math.floor(cost.length * 0.99)], max: cost.at(-1) };
 }, { sec: Number(sec), o: JSON.parse(opt), js });
-await b.close(); writeFileSync(out, Buffer.from(r.b64, 'base64')); writeFileSync(out + '.log', r.log.join('\n'));
-console.log(JSON.stringify({ ...r, b64: undefined, log: undefined }, null, 1)); console.log([...new Set(errs)].slice(0, 8).join('\n') || 'no console errors');
+await b.close(); writeFileSync(out, Buffer.from(r.b64, 'base64')); writeFileSync(out + '.log', r.log.join('\n')); writeFileSync(out + '.shots', r.shots.join('\n'));
+console.log(JSON.stringify({ ...r, b64: undefined, log: undefined, shots: undefined }, null, 1)); console.log([...new Set(errs)].slice(0, 8).join('\n') || 'no console errors');

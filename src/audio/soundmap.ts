@@ -18,18 +18,18 @@ const M = (when: string, sound: string, ...play: Layer[]): Moment => ({ when, so
 const loop = (when: string, sound: string, ...play: Layer[]): Moment => ({ when, sound, play, by: 'loop' });
 const none = (when: string, why: string, by?: Moment['by']): Moment => ({ when, sound: 'nothing', play: null, why, by });
 
-const BIG = 'splashBig1 splashBig2 splashBig3', MID = 'splashMid1 splashMid2 splashMid3', SMALL = 'splashSmall1 splashSmall2 plop1 plop2 plop3', WH = 'whoosh1 whoosh2 whoosh3 wh1 wh2 wh3 wh4', THUD = 'drop1 drop2 drop3', SLAP = 'slapA slapB slapC';
+const BIG = 'splashBig1 splashBig2 splashBig3', MID = 'splashMid1 splashMid2 splashMid3', SMALL = 'splashSmall1 splashSmall2 plop1 plop2 plop3', WH = 'whoosh1 whoosh2 whoosh3 wh1 wh2 wh3 wh4', THUD = 'drop1 drop2 drop3', SLAP = 'slapA slapB slapC slapD slapE';
 
 /** Everything the simulation reports. */
 export const EVENTS: Record<SimEvent['t'], Moment> = {
-  pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.42, { k: 0.5, r: 0.8, j: 0.1, rk: 0.12 }), L(THUD, 0.3, { k: 0.6, r: 1.1, j: 0.1 }), L(SMALL, 0.35, { k: 0.4, j: 0.12, d: 0.03 }), L('whLow1 whLow2', 0.3, { k: 1, j: 0.08, min: 0.45, d: 0.02 })),
+  pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.45, { k: 0.5, r: 0.85, j: 0.1, rk: 0.12 }), L(THUD, 0.15, { k: 0.35, r: 1.1, j: 0.1 }), L(SMALL, 0.4, { k: 0.3, j: 0.12, d: 0.02 }), L(MID, 0, { k: 0.65, j: 0.12, r: 1.15, min: 0.3 })),
   takeoff: M('Rider leaves the water without a jump, or off a ramp', 'soft air', L('whAir1 whAir2', 0.3, { k: 0.6, j: 0.1 })),
-  land: M('Rider comes down', 'depends on the ride, see "Rides"; the grade adds its own layer', L(SLAP, 0.3, { k: 0.75, r: 0.95, rk: 0.25, j: 0.08 })),
+  land: M('Rider comes down', 'depends on the ride, see "Rides"; the grade adds its own layer', L(SLAP, 0.35, { k: 0.65, r: 0.95, rk: 0.2, j: 0.08 }), L(BIG, 0, { k: 0.85, j: 0.1, min: 0.5 })),
   surface: M('A press or butter ends', 'small splash', L(SMALL, 0.35, { j: 0.15 })),
   railon: M('Rider gets onto a rail', 'depends on the material, see "Rails"', ...[]),
   railoff: M('Rider leaves a rail', 'a lighter knock of the same material', ...[]),
   grab: M('A hand grabs the board', 'glove on board', L('grab1 grab2 grab3', 0.6, { r: 1.1, j: 0.12, echo: 0.1 })),
-  pass: M('The handle goes behind the back', 'rope swish and a grip', L('whoosh1 whSpin', 0.4, { r: 1.3, j: 0.1 }), L('grab1 grab2 grab3', 0.7, { d: 0.1, r: 1.25, j: 0.1 })),
+  pass: M('The handle goes behind the back', 'rope swish and a grip', L('whoosh1 whoosh2 wh2', 0.35, { r: 1.3, j: 0.1 }), L('grab1 grab2 grab3', 0.7, { d: 0.1, r: 1.25, j: 0.1 })),
   sig: M('A signature trick starts', 'a rush of air building', L('riseAir', 0.8, { echo: 0.2 }), L('whSpin', 0.4, { d: 0.05, r: 0.8 })),
   coin: M('A coin is picked up', 'a coin; each one in a row is a note higher', L('coinBright', 0.42, { echo: 0.08 })),
   power: M('A power-up is picked up', 'depends on the power-up, see "Power-ups"', ...[]),
@@ -41,7 +41,7 @@ export const EVENTS: Record<SimEvent['t'], Moment> = {
   fall: M('The rider falls', 'depends on what was hit; then flight, a big splash and water over the ears', ...[]),
   respawn: M('Free ride: the rider is back up', 'water running off', L('plunge1 plunge2', 0.5, { r: 1.1 }), L(SMALL, 0.4, { d: 0.18 })),
   switch: M('The rider turns the board around on the water', 'short scrub of the board', L('grab2 cloth1', 0.35, { r: 0.8, j: 0.1 }), L('splashSmall1 plop2', 0.25, { d: 0.05 })),
-  saved: M('A wobble is saved', 'the rope snaps tight; rider and driver react', L('bow', 0.45, { r: 0.8 }), L(SMALL, 0.3, { d: 0.05 })),
+  saved: M('A wobble is saved', 'the rope snaps tight; rider and driver react', L('creak3 creak1', 0.6, { r: 1.35, dur: 0.5 }), L('grab1 grab3', 0.4, { d: 0.04 }), L(SMALL, 0.3, { d: 0.05 })),
   smash: M('The mechanical shark eats an obstacle', 'jaws, splinters, splash', L('clip', 0.9, { r: 0.7 }), L('crate', 0.9, { r: 0.9, j: 0.1, d: 0.04 }), L(MID, 0.6, { d: 0.08 })),
   monster: M('The sea monster appears, attacks, leaves', 'depends on the phase, see "Rare events"', ...[]),
 };
@@ -58,7 +58,7 @@ export const FALLS: Record<FallWhy, Moment> = {
 /** How the ride meets the water: played on every landing with the height of the jump as strength. */
 export const RIDES: Record<RideClass, Moment> = {
   ski: M('Skis land', 'two hard slaps, one after the other', L(SLAP, 0.4, { k: 0.4, r: 1.2, j: 0.08, d: 0.05 }), L(MID, 0.22, { k: 0.7, j: 0.1 })),
-  board: M('Wakeboard lands', 'flat slap and a sheet of spray', L(MID, 0.25, { k: 0.75, j: 0.1 }), L(THUD, 0.2, { k: 0.5, r: 0.9 })),
+  board: M('Wakeboard lands', 'flat slap and a sheet of spray', L(MID, 0.4, { k: 0.7, j: 0.1 }), L(THUD, 0.15, { k: 0.4, r: 0.9 })),
   knee: M('Kneeboard lands', 'low, padded thump', L(THUD, 0.4, { k: 0.5, r: 0.8, j: 0.06 }), L(MID, 0.25, { k: 0.7, r: 0.9, j: 0.1 })),
   skate: M('Wakeskate lands', 'shoes on a wooden deck', L('landWood1 landWood2', 0.45, { k: 0.4, j: 0.08 }), L(MID, 0.2, { k: 0.7, j: 0.1 })),
   foot: M('Bare feet land', 'wet slaps', L(SLAP, 0.55, { k: 0.3, r: 1.35, j: 0.1 }), L(SLAP, 0.4, { k: 0.3, r: 1.25, j: 0.1, d: 0.06 }), L('splashSmall1 splashSmall2', 0.3, { k: 0.5 })),
@@ -108,19 +108,19 @@ export const GAME = {
   flowfull: M('* Flow meter is full', 'a cymbal swells and the music opens up', L('riseCymbal', 0.45, { r: 1.15 }), L('marimba', 0.4, { r: 2, d: 0.55, echo: 0.4 })),
   wobble: M('* The rider starts to wobble', 'the board chatters', L('landWood1 hollow2', 0.3, { r: 1.4, j: 0.1 }), L('splashSmall2 plop1', 0.4, { j: 0.1 })),
   wake: M('* The board crosses the wake', 'a small slap and spray', L(SMALL, 0.28, { r: 0.9, j: 0.15 }), L('slapC', 0.14, { r: 1.2, j: 0.1 })),
-  turn: M('* Half a turn in the air', 'one swish per half turn, faster turns are higher', L(WH, 0.3, { k: 0.5, j: 0.06, r: 0.85 })),
-  kick: M('* Wide-angle kick on a big pop', 'a deep push of air under the pop', L('whLow1 whLow2', 0.7, { r: 0.75, j: 0.05 })),
+  turn: M('* Half a turn in the air', 'one swish per half turn, faster turns are higher', L(WH, 0.2, { k: 0.3, j: 0.06, r: 0.85 })),
+  kick: M('* Wide-angle kick on a big pop', 'a deep push of air under the pop', L('whLow2', 0.6, { r: 0.85, j: 0.05, dur: 0.9 })),
   slowin: M('* Live slow motion begins at the top of a big trick', 'the world is sucked in and goes dull', L('suck', 0.6, { r: 0.8 })),
   slowout: M('* Slow motion snaps back', 'a hard whoosh back to full speed', L('whoosh3 wh2', 0.6, { r: 0.8 }), L('whLow1', 0.4)),
   siglanded: M('* A signature trick is landed', 'orchestra drum, crowd if one is near', L('bigdrum1 bigdrum2', 0.75, { echo: 0.4 }), L('gong', 0.25, { d: 0.02, dur: 2.5 })),
   splash: M('* The rider hits the water after a fall', 'the biggest splash in the game, then water over the ears', L(BIG, 1, { r: 0.9, j: 0.06 }), L('heavy1 heavy2', 0.5), L('slapA', 0.6, { r: 0.75 }), L(MID, 0.45, { d: 0.35, r: 0.8 }), L(SMALL, 0.35, { d: 0.9 })),
   replayin: M('Replay starts', 'a tape deck: button, whirr', L('deckButton', 0.8), L('tapeRoll', 0.5, { d: 0.08, dur: 0.9, r: 1.2 })), replayout: M('Replay ends', 'tape stops', L('tapeStop', 0.7), L('deckButton', 0.6, { d: 0.25 })),
   countdown: M('Countdown: 3, 2, 1', 'drum sticks', L('stickHit', 0.8)), go: M('Countdown: go', 'both sticks and a crash of air', L('stickHit', 0.9, { r: 1.26 }), L('riseCymbal', 0.3, { r: 1.6 })),
-  runstart: M('A run begins', 'the rope comes tight, then the driver', L('bow', 0.5, { r: 0.6 }), L('creak1 creak2', 0.6, { d: 0.12 }), L('plunge1', 0.5, { d: 0.1 })),
+  runstart: M('A run begins', 'the rope comes tight, then the driver', L('creak1 creak2 creak3', 0.7), L('grab1 grab2', 0.4, { d: 0.1 }), L('plunge1', 0.5, { d: 0.1 })),
   record: M('Personal best passed during a run', 'big drum and a cheer, then the driver', L('bigdrum1', 0.6), L('cheer2', 0.45, { d: 0.1 })),
   goal: M('A goal is finished', 'sticker slap, spray, two notes', L('stampA', 0.8), L('spray', 0.5, { d: 0.12 }), L('marimba', 0.45, { r: 1.498, d: 0.1 }), L('marimba', 0.45, { r: 2.245, d: 0.2 })),
-  tutorialstep: M('A tutorial step works', 'marker tick and two notes', L('tickWood', 0.6), L('marimba', 0.45, { r: 1.26, d: 0.03 }), L('marimba', 0.45, { r: 1.888, d: 0.13 })), tutorialdone: M('The tutorial is finished', 'crowd, popper', L('popper', 0.8), L('cheer1', 0.5, { d: 0.05 })),
-  tally: M('Results: numbers count up', 'one mechanical counter tick per line, not per digit', L('tickKey', 0.6)), stamp: M('Results: the stamp', 'rubber stamp on paper', L('stampA stampB', 1), L('drop2', 0.5)), payout: M('Results: Tow Bucks paid out', 'cash register', L('register', 0.7)),
+  tutorialstep: M('A tutorial step works', 'marker tick and two notes', L('tickWood', 0.6), L('marimba', 0.45, { r: 1.26, d: 0.03 }), L('marimba', 0.45, { r: 1.888, d: 0.13 })), tutorialdone: M('The tutorial is finished', 'crowd, popper', L('balloon', 0.6, { r: 1.2 }), L('mouthPop', 0.6, { d: 0.04 }), L('cheer1', 0.5, { d: 0.05 })),
+  tally: M('Results: numbers count up', 'one mechanical counter tick per line, not per digit', L('tickKey', 0.6)), stamp: M('Results: the stamp', 'rubber stamp on paper', L('stampA stampB stampC', 1), L('drop2', 0.5)), payout: M('Results: Tow Bucks paid out', 'cash register', L('register', 0.7)),
   mapopen: M('A new map opens', 'big paper rip, cheer', L('paperRip', 0.8), L('cheer3', 0.45, { d: 0.15 })), cheer: M('People on shore see a big trick', 'cheer and clapping, by distance', L('cheer1 cheer2 cheer3', 0.8, { echo: 0.4 }), L('applause1 applause2', 0.5, { d: 0.5, echo: 0.3 })), ooh: M('People on shore see a wipeout', 'a gasp, then a laugh', L('gasp', 0.7, { echo: 0.3 }), L('crowdLaugh', 0.4, { d: 0.9, echo: 0.3 })),
   photo: M('Photo or thumbnail taken', 'camera shutter', L('shutter', 0.8)),
 } satisfies Record<string, Moment>;
@@ -129,13 +129,13 @@ export const SHOWS: Record<string, Moment> = {
   waterfall: loop('Pine Hollow: The Ledge', 'the roar of the falls grows and passes', L('splashBig2', 0.4, { d: 1, low: 3000 })), dolphins: M('Coral Cay: Dolphin Escort', 'clicks and whistles, bodies leaving and entering the water', L('dolphin1', 0.7), L(MID, 0.6, { d: 0.9 }), L('dolphin2', 0.6, { d: 1.7 }), L(MID, 0.6, { d: 2.4 }), L('dolphin1', 0.5, { d: 3.4, r: 1.1 }), L(MID, 0.5, { d: 4 })),
   slot: loop('Redrock Run: The Slot', 'wind squeezed between the walls; every sound echoes harder', L('whLow2', 0.7, { r: 0.6, echo: 1 })), bridge: M('Neon Harbor: Bridge Cable', 'the cable sings, traffic overhead', L('gate', 0.4, { r: 0.4, echo: 0.9 }), L('horn2', 0.3, { d: 1.4, low: 1800, echo: 0.8 })),
   calving: M('Glacier Fjord: The Calving', 'cracks, a long roar, the wave', L('iceA', 1, { r: 0.6, echo: 0.9 }), L('ice', 0.8, { d: 0.5, r: 0.8, echo: 0.9 }), L('explodeFar', 0.9, { d: 1.1, r: 0.8, echo: 0.8 }), L('splashBig3', 1, { d: 1.9, r: 0.6, echo: 0.7 }), L('thunderFar', 0.6, { d: 1.2 })),
-  cathedral: M('Sunken City: Drowned Cathedral', 'one old bell under the vault', L('bellG', 0.5, { r: 0.63, echo: 1 }), L('bellG', 0.35, { r: 0.5, d: 2.6, echo: 1 })), rogue: M('Storm Front: Rogue Wave', 'a wall of water, thunder behind it', L('whLow1', 1, { r: 0.45 }), L('splashBig1', 1, { d: 1.3, r: 0.55 }), L('splashBig3', 0.9, { d: 1.9, r: 0.65 }), L('thunder3', 0.6, { d: 0.4 })),
+  cathedral: M('Sunken City: Drowned Cathedral', 'one old bell under the vault', L('churchBell', 0.6, { r: 0.8, echo: 1 }), L('churchBell', 0.4, { r: 0.8, d: 3.2, echo: 1 })), rogue: M('Storm Front: Rogue Wave', 'a wall of water, thunder behind it', L('whLow1', 1, { r: 0.45 }), L('splashBig1', 1, { d: 1.3, r: 0.55 }), L('splashBig3', 0.9, { d: 1.9, r: 0.65 }), L('thunder3', 0.6, { d: 0.4 })),
 };
 /** src/data/events.ts, plus the phases of the sea monster. Start with audio.cue('event:meteors'). */
 export const RARE: Record<string, Moment> = {
   meteors: M('Falling Stars', 'far, soft whooshes overhead', L('flyby1', 0.4, { r: 0.5, low: 2500, echo: 0.8 }), L('flyby2', 0.35, { r: 0.45, d: 2.2, low: 2200, echo: 0.8 }), L('explodeFar', 0.25, { d: 4, low: 700, echo: 0.8 }), L('flyby1', 0.35, { r: 0.4, d: 6.5, low: 2200, echo: 0.8 })),
   breach: M('The Big Splash', 'whale song, then tons of water', L('whale', 0.7, { echo: 0.7 }), L('splashBig3', 1.1, { d: 3.2, r: 0.5, echo: 0.6 }), L('bigdrum2', 0.5, { d: 3.2, r: 0.7 }), L('splashBig1', 0.8, { d: 3.8, r: 0.6, echo: 0.6 }), L('whale', 0.5, { d: 7, r: 0.9, echo: 0.8 })),
-  saucer: M('Unregistered Vehicle', 'an engine from somewhere else', L('ufo', 0.6, { echo: 0.7 }), L('ufo', 0.4, { d: 6, r: 0.8, echo: 0.8 })), ghostship: M('The Pale Lady', 'timbers, a bell nobody rings', L('shipCreak', 0.7, { r: 0.7, echo: 0.8 }), L('bellG', 0.3, { d: 1.8, r: 0.5, echo: 1 }), L('swingCreak1', 0.5, { d: 4, r: 0.6, echo: 0.8 }), L('wolf', 0.15, { d: 6, r: 0.6, low: 900, echo: 1 }), L('bellG', 0.22, { d: 9, r: 0.5, echo: 1 })),
+  saucer: M('Unregistered Vehicle', 'an engine from somewhere else', L('ufo', 0.6, { echo: 0.7 }), L('ufo', 0.4, { d: 6, r: 0.8, echo: 0.8 })), ghostship: M('The Pale Lady', 'timbers, a bell nobody rings', L('shipCreak', 0.7, { r: 0.7, echo: 0.8 }), L('churchBell', 0.3, { d: 1.8, r: 0.6, echo: 1 }), L('swingCreak1', 0.5, { d: 4, r: 0.6, echo: 0.8 }), L('wolf', 0.15, { d: 6, r: 0.6, low: 900, echo: 1 }), L('churchBell', 0.22, { d: 9, r: 0.6, echo: 1 })),
   glowtide: M('Living Light', 'high soft harp notes in the spray', L('harpC', 0.3, { r: 2, echo: 0.9 }), L('harpC', 0.25, { r: 2.52, d: 0.5, echo: 0.9 }), L('harpC', 0.25, { r: 3, d: 1.1, echo: 0.9 }), L('harpC', 0.2, { r: 4, d: 1.8, echo: 0.9 })), lanterns: M('Festival of Wishes', 'a crowd far off, small fires lifting', L('fireWhoosh', 0.25, { r: 0.9, echo: 0.5 }), L('cheer1', 0.3, { d: 0.6, low: 1600, echo: 0.8 }), L('applause1', 0.25, { d: 3.5, low: 1800, echo: 0.8 })),
   drones: M('Swarm Theatre', 'hundreds of small rotors', L('drones', 0.6, { echo: 0.4 }), L('drones', 0.5, { d: 7, r: 1.12, echo: 0.4 })), jellies: M('The Rising', 'slow bubbles, low harp', L('plop1', 0.4, { r: 0.5, echo: 0.9 }), L('harpC', 0.35, { r: 0.5, d: 0.3, echo: 1 }), L('plop3', 0.35, { r: 0.45, d: 1.6, echo: 0.9 }), L('harpC', 0.3, { r: 0.749, d: 2.2, echo: 1 })),
   leviathan: M('Old Hollowback is near', 'something breathes under the boat', L('growl', 0.6, { r: 0.6, low: 700, echo: 0.8 }), L('bigdrum1', 0.6, { r: 0.6, d: 0.4 })), 'monster:tease': M('Sea monster: shadow and ripples', 'a growl under water, the birds stop', L('growl', 0.6, { r: 0.6, low: 700, echo: 0.8 }), L('shipCreak', 0.3, { r: 0.4, d: 1.5, low: 900 })),
@@ -155,7 +155,7 @@ export const WEATHER: Record<string, Moment> = {
 };
 export const UI: Record<UiSound, Moment> = {
   move: M('Focus moves to another button', 'the edge of a sticker', L('tickWood', 0.28, { r: 1.2, echo: 0 })), ok: M('A button is pressed', 'a cap clicks on', L('penCap', 0.6, { dur: 0.3 }), L('drop3', 0.25, { r: 1.3 })), back: M('One level back', 'paper flicked away', L('paperFlick', 0.55)), buy: M('Something is bought', 'cash register and a sticker slapped on', L('register', 0.8), L('stampA', 0.5, { d: 0.05 })), deny: M('Not possible: too expensive, locked', 'two dull knocks', L('knock', 0.6, { r: 0.8 })),
-  unlock: M('Something new is unlocked', 'spray and three rising notes', L('spray', 0.7), L('marimba', 0.5, { d: 0.05 }), L('marimba', 0.5, { r: 1.26, d: 0.15 }), L('marimba', 0.55, { r: 1.498, d: 0.25 }), L('marimba', 0.5, { r: 2, d: 0.35, echo: 0.2 })), tick: M('A slider or a number moves', 'counter tick', L('tickKey', 0.4)), stamp: M('Screen wipe, a stamp lands', 'rubber stamp', L('stampA stampB', 0.75, { j: 0.04 })),
+  unlock: M('Something new is unlocked', 'spray and three rising notes', L('spray', 0.7), L('marimba', 0.5, { d: 0.05 }), L('marimba', 0.5, { r: 1.26, d: 0.15 }), L('marimba', 0.55, { r: 1.498, d: 0.25 }), L('marimba', 0.5, { r: 2, d: 0.35, echo: 0.2 })), tick: M('A slider or a number moves', 'counter tick', L('tickKey', 0.4)), stamp: M('Screen wipe, a stamp lands', 'rubber stamp', L('stampA stampB stampC', 0.75, { j: 0.04 })),
   toggle: M('A switch is flipped', 'light switch', L('switchSmall switchWall', 0.6, { dur: 0.4 })), slider: M('A slider is dragged', 'one dial click per step', L('dial', 0.4)), tab: M('Another tab', 'a page turns', L('page', 0.5, { r: 1.2 })), open: M('A panel opens', 'paper pulled out', L('paperRip', 0.35, { r: 1.3, dur: 0.5 })), close: M('A panel closes', 'paper crumpled', L('paperBall', 0.35, { r: 1.3, dur: 0.5 })), equip: M('Gear is put on', 'a clip snaps shut', L('clip', 0.7), L('zip', 0.35, { d: 0.05, r: 1.3, dur: 0.6 })),
   type: M('A key is remapped or a code typed', 'one key', L('tickKey', 0.5, { r: 0.9 })), paint: M('A colour or sticker is chosen', 'a short spray', L('spray', 0.5, { r: 1.15, dur: 0.35 })), pin: M('A trick is pinned to the screen', 'a sticker pressed on', L('stampB', 0.5, { r: 1.2 })), error: M('A save could not be read', 'a buzzer', L('buzz', 0.4, { dur: 0.4 })),
 };

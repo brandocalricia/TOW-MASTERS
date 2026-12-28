@@ -32,7 +32,7 @@ export class Core {
     const w = G(); this.bus.effects.connect(w); this.bus.ambience.connect(w); this.bus.rider.connect(w); w.connect(this.worldF).connect(this.world).connect(this.bus.master);
     this.bus.driver.connect(this.bus.master); this.bus.music.connect(this.bus.master); this.bus.menu.connect(this.bus.master); this.bus.master.connect(lim).connect(c.destination);
     this.echo = c.createConvolver(); const eg = G(0.5); this.echo.connect(eg).connect(this.bus.effects); this.echoG = new Knob(c, eg.gain, 0.2);
-    for (let i = 0; i < 26; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
+    for (let i = 0; i < 40; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
   }
   /** Echo of the place: size seconds, how wet, and one hard slap back from a wall (seconds). */
   place(size: number, wet: number, slap: number) {
@@ -46,6 +46,8 @@ export class Core {
   loop(buf: AudioBuffer, out: AudioNode, at = 0, len = 0): AudioBufferSourceNode {
     const s = this.c.createBufferSource(); s.buffer = buf; s.loop = true; if (len) { s.loopStart = 0.2; s.loopEnd = 0.2 + len; } s.connect(out); s.start(0, at || this.rnd() * buf.duration * 0.8); return s;
   }
+  /** For checks: told about every one-shot, with its start on the audio clock. */
+  watch: ((name: string, at: number, gain: number) => void) | null = null;
   shot(name: string | AudioBuffer, o: ShotOpts = {}): number {
     const buf = typeof name === 'string' ? this.shots[name] : name; if (!buf || this.c.state !== 'running') return 0;
     const t = this.c.currentTime + (o.delay ?? 0), rate = o.rate ?? 1; let s = this.strips[0];
@@ -54,7 +56,7 @@ export class Core {
     const bus = this.bus[o.bus ?? 'effects']; if (s.bus !== bus) { if (s.bus) s.p.disconnect(s.bus); s.p.connect(bus); s.bus = bus; }
     s.g.gain.cancelScheduledValues(0); s.g.gain.setValueAtTime(o.gain ?? 1, this.c.currentTime); s.p.pan.setValueAtTime(Math.max(-1, Math.min(1, o.pan ?? 0)), this.c.currentTime);
     s.f.frequency.setValueAtTime(o.low ?? 20000, this.c.currentTime); s.e.gain.setValueAtTime(o.echo ?? 0.3, this.c.currentTime);
-    const n = (s.src = this.c.createBufferSource()); n.buffer = buf; n.playbackRate.value = rate; n.connect(s.f); const d = Math.min(o.dur ?? 99, buf.duration - (o.offset ?? 0)) / rate; n.start(t, o.offset ?? 0, (o.dur ?? buf.duration)); s.end = t + d + 0.02;
+    const n = (s.src = this.c.createBufferSource()); n.buffer = buf; n.playbackRate.value = rate; n.connect(s.f); const d = Math.min(o.dur ?? 99, buf.duration - (o.offset ?? 0)) / rate; n.start(t, o.offset ?? 0, (o.dur ?? buf.duration)); s.end = t + d + 0.02; if (this.watch) this.watch(typeof name === 'string' ? name : 'voice', t, o.gain ?? 1);
     return d;
   }
   async pack(path: string): Promise<Pack> {
