@@ -28,6 +28,7 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
   - [ ] Rails are solid from the side (motion; the live version did not have the collision fixes yet).
   - [ ] The scenery is right from the first picture of every run (sky).
   - [ ] No lag: frame time measured on a quiet Mac, High well under 16.7 ms (sky).
+  - [ ] Only what the run needs is loaded and drawn (sky). Their words: "also tyou sghould only load what you need to during the players run so it lags less . shouldnt affect gameplay or ghow the game looks at all".
   - [ ] Menus answer at once: every click and key shows a result within 100 ms (ui).
   - [ ] Every trick triggers when meant; signature tricks keep the full Flow meter, but the game says so when it is not full (motion).
   - [ ] The Trick Book says exactly what to press and when, for all 44 tricks, checked by a test that follows its words (motion).
