@@ -80,7 +80,8 @@ export class Rider implements RenderModule {
     if (this.hat && this.parts.gear) { const g = this.parts.group, h = this.rig.id.head; this.q.copy(g.quaternion).multiply(this.rig.q[h]); this.a.set(0, 0.12, 0).applyQuaternion(this.rig.q[h]).add(this.rig.pos[h]).applyQuaternion(g.quaternion).add(g.position); this.hatFly.launch(this.a, this.q, this.c.set(f.x + (r(10) - 0.5) * 5, f.y + 4 + r(11) * 3, -f.d * 0.55), this.b.set((r(12) - 0.5) * 20, (r(13) - 0.5) * 14, (r(14) - 0.5) * 20)); this.parts.gear.visible = false; }
   }
   /** Moves a body or a face influence onto the meshes. */
-  private face(x: readonly number[]) { for (const o of [this.parts.body, this.parts.hair]) { const m = o.morphTargetInfluences; if (m) for (let i = 0; i < 5; i++) m[i] = x[i]; } }
+  private faces: THREE.SkinnedMesh[] = [];
+  private face(x: readonly number[]) { if (!this.faces.length) this.faces.push(this.parts.body, this.parts.hair); for (const o of this.faces) { const m = o.morphTargetInfluences; if (m) for (let i = 0; i < 5; i++) m[i] = x[i]; } }
   update(v: View, ctx: Ctx) {
     const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.time = v.time;
     if (this.falling) {
