@@ -14,6 +14,8 @@ export class Knob {
 interface Strip { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode; e: GainNode; src: AudioBufferSourceNode | null; end: number; bus: AudioNode | null; on: Bus; send: number }
 /** Slider 0..1 to gain. Loudness doubles every 10 dB, so half the slider sounds half as loud and every step is the same change to the ear. */
 export const curve = (v: number) => (v <= 0 ? 0 : Math.min(1, v) ** (10 / (20 * Math.log10(2))));
+/** Loudness of a channel at 100, set so that everything at 100 stays clean. */
+const TRIM: Partial<Record<Bus, number>> = { music: 0.8, master: 0.78 };
 const WORLD: Bus[] = ['engine', 'effects', 'ambience', 'rider'];
 export interface ShotOpts { gain?: number; rate?: number; pan?: number; low?: number; echo?: number; delay?: number; bus?: Exclude<Bus, 'master'>; offset?: number; dur?: number; /** heard in the pause menu too, for trying out a volume */ trial?: boolean }
 
@@ -28,7 +30,7 @@ export class Core {
     const G = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -7; lim.ratio.value = 14; lim.knee.value = 5; lim.attack.value = 0.003; lim.release.value = 0.16;
     const all = () => ({ master: G(), music: G(), engine: G(), effects: G(), reward: G(), ambience: G(), driver: G(), rider: G(), menu: G() }); this.bus = all(); this.trial = all(); this.vol = { ...vol }; this.out = lim; this.knobs = {} as Record<Bus, [Knob, Knob]>;
-    for (const k of Object.keys(this.bus) as Bus[]) { this.bus[k].gain.value = this.trial[k].gain.value = curve(vol[k]); this.knobs[k] = [new Knob(c, this.bus[k].gain, 0.03), new Knob(c, this.trial[k].gain, 0.03)]; }
+    for (const k of Object.keys(this.bus) as Bus[]) { this.bus[k].gain.value = this.trial[k].gain.value = curve(vol[k]) * (TRIM[k] ?? 1); this.knobs[k] = [new Knob(c, this.bus[k].gain, 0.03), new Knob(c, this.trial[k].gain, 0.03)]; }
     this.world = G(); this.worldF = c.createBiquadFilter(); this.worldF.type = 'lowpass'; this.worldF.frequency.value = 20000; this.worldF.Q.value = 0.5;
     this.worldFq = new Knob(c, this.worldF.frequency, 0.05); this.worldG = new Knob(c, this.world.gain, 0.06);
     this.w = G(); this.w.connect(this.worldF).connect(this.world).connect(this.bus.master); this.bus.master.connect(lim).connect(c.destination);
@@ -42,7 +44,7 @@ export class Core {
   live(b: Bus): boolean { return this.vol[b] > 0 && this.vol.master > 0; }
   /** Volume of a channel, 0..1 = the slider's 0..100. At 0 the channel is taken out of the graph once it has faded; the master then stops the audio clock. */
   setVol(b: Bus, v: number) {
-    if (v === this.vol[b]) return; this.vol[b] = v; const c = this.c, g = curve(v); clearTimeout(this.ts[b]);
+    if (v === this.vol[b]) return; this.vol[b] = v; const c = this.c, g = curve(v) * (TRIM[b] ?? 1); clearTimeout(this.ts[b]);
     if (v > 0 && b === 'master' && c.state === 'suspended') void c.resume(); if (v > 0 && this.off.delete(b)) { for (const k of this.knobs[b]) k.now(0); this.plug(b); }
     for (const k of this.knobs[b]) k.set(g); for (const s of this.strips) if (s.on === b && s.end > c.currentTime) s.e.gain.setTargetAtTime(s.send * g, c.currentTime, 0.03);
     if (v <= 0) this.ts[b] = setTimeout(() => { if (b === 'master') { void c.suspend(); return; } this.off.add(b); this.bus[b].disconnect(); this.trial[b].disconnect(); for (const s of this.strips) if (s.on === b && s.src) { s.src.onended = null; try { s.src.stop(); } catch { /* over */ } s.src.disconnect(); s.src = null; s.end = 0; } }, 220);
@@ -54,7 +56,8 @@ export class Core {
       if (slap) for (let r = 1; r < 5; r++) { const at = Math.floor(sr * slap * r * (1 + ch * 0.06)); for (let i = 0; i < 260 && at + i < n; i++) o[at + i] += (this.rnd() * 2 - 1) * Math.exp(-i / 70) * 2.4 * 0.5 ** r; } }
     this.echo.buffer = b; this.echoG.set(wet);
   }
-  muffle(k: number) { this.worldFq.set(20000 * (420 / 20000) ** k); this.worldG.set(1 - 0.35 * k); }
+  /** k: 0 open air .. 1 under water. talk: the world steps back a little so that the driver is understood. */
+  muffle(k: number, talk = false) { this.worldFq.set(20000 * (420 / 20000) ** k); this.worldG.set((1 - 0.35 * k) * (talk ? 0.5 : 1), talk ? 0.08 : 0.2); }
   hush(off: boolean) { this.worldG.set(off ? 0 : 1, 0.05); }
   loop(buf: AudioBuffer, out: AudioNode, at = 0, len = 0): AudioBufferSourceNode {
     const s = this.c.createBufferSource(); s.buffer = buf; s.loop = true; if (len) { s.loopStart = 0.2; s.loopEnd = 0.2 + len; } s.connect(out); s.start(0, at || this.rnd() * buf.duration * 0.8); return s;

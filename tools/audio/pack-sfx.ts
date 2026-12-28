@@ -17,7 +17,7 @@ export const SHOTS: Record<string, { src: string; at?: number; max?: number; luf
   rampWood: { src: 'fs:845524', at: 4.6, max: 0.9 }, rampMetal: { src: 'fs:348326', at: 7.1, max: 0.9 }, rampStone: { src: 'fs:578488', at: 1, max: 0.9 }, rampIce: { src: 'foley:skateGlide', at: 1.8, max: 0.9 }, rampRubber: { src: 'fs:330248', max: 0.9 }, stickHit: { src: 'foley:sticks', max: 0.22 },
   whLow1: { src: 'foley:whLow1', pre: 0.16 }, whLow2: { src: 'foley:whLow2', pre: 0.16 }, flyby1: { src: 'foley:flyby1', pre: 0.22, max: 1.6 }, flyby2: { src: 'foley:flyby2', pre: 0.22, max: 1.6 }, whSpin: { src: 'foley:whSpin', pre: 0.35 }, cheer1: { src: 'foley:cheer1', pre: 0.9 }, fireWhoosh: { src: 'foley:fireWhoosh', pre: 0.2 },
   slapA: { src: 'fs:335758', at: 0.08, max: 0.7 }, slapB: { src: 'fs:495118' }, slapC: { src: 'fs:679390', at: 0.68, max: 0.33 }, slapD: { src: 'fs:679390', at: 1.08, max: 0.25 }, slapE: { src: 'fs:679390', at: 1.38, max: 0.35 },
-  churchBell: { src: 'fs:569356', max: 6 },
+  marimba: { src: 'vcsl:marimba-C4', max: 2.5 }, harpC: { src: 'vcsl:harp-C5', max: 3.5 }, churchBell: { src: 'fs:569356', max: 6 },
   boomA: { src: 'foley:boomA', lufs: -16 }, bigdrum1: { src: 'foley:bigdrum1', lufs: -16 }, bigdrum2: { src: 'foley:bigdrum2', lufs: -16 }, explode1: { src: 'foley:explode1', lufs: -14 }, tickKey: { src: 'foley:tickKey', lufs: -22 }, tickWood: { src: 'fs:321083', lufs: -22 }, penCap: { src: 'fs:431492' }, stampA: { src: 'fs:362622' }, stampB: { src: 'fs:362623' }, stampC: { src: 'fs:362624' },
 };
 /** The piano ride: notes of a real grand (VCSL, CC0), named by MIDI number. */

@@ -11,7 +11,7 @@ Moments marked `*` are found by the audio code itself. "nothing" is a decision, 
 | `pop` | Rider pops off the wake | board slaps off the water, a spray of drops, air | slapA, slapB, slapC, slapD, slapE, drop1, drop2, drop3, splashSmall1, splashSmall2, plop1, plop2, plop3, splashMid1, splashMid2, splashMid3 | effects |
 | `takeoff` | Rider leaves the water without a jump, or off a ramp | soft air | whAir1, whAir2 | effects |
 | `land` | Rider comes down | depends on the ride, see "Rides"; the grade adds its own layer | slapA, slapB, slapC, slapD, slapE, splashBig1, splashBig2, splashBig3 | effects |
-| `surface` | A press or butter ends | small splash | splashSmall1, splashSmall2, plop1, plop2, plop3 | effects |
+| `surface` | A press or butter ends | small splash | splashSmall1, splashSmall2, plop1, plop2, plop3, slapA, slapB, slapC, slapD, slapE | effects |
 | `railon` | Rider gets onto a rail | depends on the material, see "Rails" | see the section named | effects |
 | `railoff` | Rider leaves a rail | a lighter knock of the same material | see the section named | effects |
 | `grab` | A hand grabs the board | glove on board | grab1, grab2, grab3 | effects |
@@ -158,7 +158,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `turn` | * Half a turn in the air | one swish per half turn, faster turns are higher | whoosh1, whoosh2, whoosh3, wh1, wh2, wh3, wh4 | effects |
 | `kick` | * Wide-angle kick on a big pop | a deep push of air under the pop | whLow2 | effects |
 | `slowin` | * Live slow motion begins at the top of a big trick | the world is sucked in and goes dull | suck | effects |
-| `slowout` | * Slow motion snaps back | a hard whoosh back to full speed | whoosh3, wh2, whLow1 | effects |
+| `slowout` | * Slow motion snaps back | a hard whoosh back to full speed | whoosh3, wh2, wh4, whLow1, whLow2 | effects |
 | `siglanded` | * A signature trick is landed | orchestra drum, crowd if one is near | bigdrum1, bigdrum2, gong | reward |
 | `splash` | * The rider hits the water after a fall | the biggest splash in the game, then water over the ears | splashBig1, splashBig2, splashBig3, heavy1, heavy2, slapA, splashMid1, splashMid2, splashMid3, splashSmall1, splashSmall2, plop1, plop2, plop3 | effects |
 | `replayin` | Replay starts | a tape deck: button, whirr | deckButton, tapeRoll | menu |
@@ -320,7 +320,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 
 Tool: earshot (two audio models, run on this Mac, nothing uploaded). z of 2.5 and more means it is heard as what it should be; "sounds real" of 0.77 and more means a recording, 0.17 and less means made by code. The tool hears single sounds well; very short clicks and thuds it mostly cannot name, whatever their source.
 
-Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synthetic (all engines, clicks, thuds, creaks, chimes and piano were computed). Now: 199 sounds, 143 heard as intended, 182 sounding recorded, 0 sounding synthetic.
+Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synthetic (all engines, clicks, thuds, creaks, chimes and piano were computed). Now: 209 sounds, 152 heard as intended, 192 sounding recorded, 0 sounding synthetic.
 
 | Sample | Should be | Match z | Sounds real | Closest to | Note |
 |---|---|---|---|---|---|
@@ -376,7 +376,7 @@ Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synth
 | growl | a monster growl | 5.5 | 0.94 | a cow mooing, bubbles underwater |  |
 | gullCall1 | a seagull call | 4.7 | 0.93 | a finger squeaking on glass, a record scratch |  |
 | gullCall2 | a seagull call | 4.9 | 0.95 | a balloon squeak, a finger squeaking on glass |  |
-| harpC | a harp note | 4.0 | 0.97 | a ukulele, a sustained glass harp tone |  |
+| harpC | a harp note | 3.6 | 0.98 | a sustained glass harp tone, pizzicato strings |  |
 | heavy1 | a heavy object dropping on the floor | 1.4 | 0.93 | a snare hit, a snare roll |  |
 | heavy2 | a heavy object dropping on the floor | 3.4 | 0.99 | a door slam, a big drum hit |  |
 | hollow1 | a hollow wooden knock | 3.6 | 0.94 | a wooden block hit, a wooden knock |  |
@@ -390,7 +390,7 @@ Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synth
 | knock | knocking on a door | 3.1 | 0.95 | a wooden block hit, a single mechanical keyboard key press |  |
 | landWood1 | feet landing on a wooden floor | 3.7 | 0.93 | a snare hit, a box lid closing |  |
 | landWood2 | feet landing on a wooden floor | 3.6 | 0.93 | a punchy impact hit, a snare hit |  |
-| marimba | a marimba note | 4.8 | 0.75 | a kalimba note, a marimba |  |
+| marimba | a marimba note | 5.3 | 0.71 | a kalimba note, a marimba |  |
 | metal2 | an anvil hit | 5.0 | 0.89 | a triangle hit, a glass ting |  |
 | metalDrop | metal dropping on the floor | 3.7 | 0.96 | a snare hit, a triangle hit |  |
 | mouthPop | a mouth pop | 4.5 | 0.89 | a mouth pop, a cork pop |  |
@@ -401,7 +401,17 @@ Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synth
 | paperRip | ripping paper | 4.9 | 0.99 | a quick swipe, a record scratch |  |
 | penCap | a small mechanical click | 2.7 | 0.98 | a soft key release click, a pen click |  |
 | piano36 | a grand piano note | 2.8 | 0.94 | solo piano music, a sustained glass harp tone |  |
+| piano43 | a grand piano note | 3.1 | 0.98 | solo piano music, a sustained glass harp tone |  |
+| piano48 | a grand piano note | 2.9 | 0.95 | a sustained glass harp tone, a kalimba note |  |
+| piano53 | a grand piano note | 2.9 | 0.95 | solo piano music, a success chime |  |
+| piano57 | a grand piano note | 3.2 | 0.99 | solo piano music, a sustained glass harp tone |  |
 | piano60 | a grand piano note | 2.7 | 0.96 | solo piano music, a success chime |  |
+| piano64 | a grand piano note | 3.1 | 0.99 | solo piano music, a celesta note |  |
+| piano67 | a grand piano note | 2.8 | 0.98 | solo piano music, a sustained glass harp tone |  |
+| piano71 | a grand piano note | 2.8 | 0.99 | solo piano music, a sustained glass harp tone |  |
+| piano74 | a grand piano note | 2.7 | 0.99 | a sustained glass harp tone, solo piano music |  |
+| piano77 | a grand piano note | 2.6 | 0.99 | a sustained glass harp tone, solo piano music |  |
+| piano81 | a grand piano note | 2.2 | 0.99 | a sustained glass harp tone, a wine glass ring |  |
 | piano84 | a grand piano note | 2.1 | 0.98 | a sustained glass harp tone, a wine glass ring |  |
 | piano91 | a grand piano note | 1.7 | 0.90 | a sustained glass harp tone, ice cubes in a glass |  |
 | plop1 | a drop falling into water | 4.0 | 0.95 | bubbles underwater, a liquid bloop |  |

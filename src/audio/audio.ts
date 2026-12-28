@@ -31,7 +31,7 @@ const CHORDS = [[48, 55, 64, 67, 71], [45, 52, 60, 64, 67], [41, 53, 57, 60, 64]
 
 let core: Core | null = null, loops: Loops | null = null, starting: Promise<void> | null = null, run: RunSound | null = null, paused = false, voicePack: Record<string, Promise<Pack | null>> = {}, riderBufs: Record<string, Record<string, AudioBuffer>> = {};
 const music = new Music(), dir = new Director(); let subtitles = true;
-let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
+let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; at: number; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
 let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, kickT = -9, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
@@ -62,7 +62,7 @@ function talk(tag: LineTag, delay = 0, sure = false) {
   if (!c.live('driver')) { const sec = Math.min(4.5, 1 + p.text.length / 15); dir.playing(t + delay, sec); if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, sec); }, delay * 1000); return; }
   void getPack(dir.driver).then(async (pack) => {
     const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
-    const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
+    const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, at, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
 }
@@ -112,7 +112,7 @@ export const audio = {
       if (!splashed && f >= fallFly) { splashed = true; play(GAME.splash, 1); if (crowd && t - crowd.at < 2) play(GAME.ooh, 0.5, crowd.pan, 1, 1 - crowd.m / 90, 0.6); }
       const d = f - fallFly; under = d > 0.06 && d < 1.25 ? Math.min(1, under + dt * 9) : Math.max(0, under - dt * 2.6);
     } else { fallAt = -1; under = Math.max(0, under - dt * 4); }
-    k.muffle(Math.max(under, slowmo ? 0.4 : 0)); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
+    k.muffle(Math.max(under, slowmo ? 0.4 : 0), t < talkEnd && !!speech && speech.at <= t); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
     // turning in the air: one swish per half turn
     const turn = Math.floor(Math.abs(r.yaw) / Math.PI + 0.25) + Math.floor((Math.abs(r.flip) / Math.PI) * 0.5 + 0.35);
     if (r.mode === 'air') { if (turn > lastSpin) { play(GAME.turn, Math.min(1, turn / 6), rnd() * 0.6 - 0.3, 1 + Math.min(0.5, turn * 0.07)); if (run.ride === 'piano') key(SCALE[note++ % SCALE.length], 0.5); }

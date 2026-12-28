@@ -2,7 +2,7 @@
 "intro": [
 "Tool: earshot (two audio models, run on this Mac, nothing uploaded). z of 2.5 and more means it is heard as what it should be; \"sounds real\" of 0.77 and more means a recording, 0.17 and less means made by code. The tool hears single sounds well; very short clicks and thuds it mostly cannot name, whatever their source.",
 "",
-"Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synthetic (all engines, clicks, thuds, creaks, chimes and piano were computed). Now: 199 sounds, 143 heard as intended, 182 sounding recorded, 0 sounding synthetic."
+"Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synthetic (all engines, clicks, thuds, creaks, chimes and piano were computed). Now: 209 sounds, 152 heard as intended, 192 sounding recorded, 0 sounding synthetic."
 ],
 "rows": {
 "applause1": {
@@ -319,9 +319,9 @@
 },
 "harpC": {
 "want": "a harp note",
-"z": 3.98,
-"real": 0.97,
-"like": "a ukulele, a sustained glass harp tone"
+"z": 3.65,
+"real": 0.984,
+"like": "a sustained glass harp tone, pizzicato strings"
 },
 "heavy1": {
 "want": "a heavy object dropping on the floor",
@@ -403,8 +403,8 @@
 },
 "marimba": {
 "want": "a marimba note",
-"z": 4.8,
-"real": 0.748,
+"z": 5.26,
+"real": 0.71,
 "like": "a kalimba note, a marimba"
 },
 "metal2": {
@@ -467,11 +467,71 @@
 "real": 0.938,
 "like": "solo piano music, a sustained glass harp tone"
 },
+"piano43": {
+"want": "a grand piano note",
+"z": 3.08,
+"real": 0.984,
+"like": "solo piano music, a sustained glass harp tone"
+},
+"piano48": {
+"want": "a grand piano note",
+"z": 2.91,
+"real": 0.947,
+"like": "a sustained glass harp tone, a kalimba note"
+},
+"piano53": {
+"want": "a grand piano note",
+"z": 2.86,
+"real": 0.947,
+"like": "solo piano music, a success chime"
+},
+"piano57": {
+"want": "a grand piano note",
+"z": 3.17,
+"real": 0.988,
+"like": "solo piano music, a sustained glass harp tone"
+},
 "piano60": {
 "want": "a grand piano note",
 "z": 2.74,
 "real": 0.956,
 "like": "solo piano music, a success chime"
+},
+"piano64": {
+"want": "a grand piano note",
+"z": 3.11,
+"real": 0.988,
+"like": "solo piano music, a celesta note"
+},
+"piano67": {
+"want": "a grand piano note",
+"z": 2.8,
+"real": 0.978,
+"like": "solo piano music, a sustained glass harp tone"
+},
+"piano71": {
+"want": "a grand piano note",
+"z": 2.76,
+"real": 0.994,
+"like": "solo piano music, a sustained glass harp tone"
+},
+"piano74": {
+"want": "a grand piano note",
+"z": 2.71,
+"real": 0.986,
+"like": "a sustained glass harp tone, solo piano music"
+},
+"piano77": {
+"want": "a grand piano note",
+"z": 2.64,
+"real": 0.992,
+"like": "a sustained glass harp tone, solo piano music"
+},
+"piano81": {
+"want": "a grand piano note",
+"z": 2.22,
+"real": 0.995,
+"like": "a sustained glass harp tone, a wine glass ring"
 },
 "piano84": {
 "want": "a grand piano note",
