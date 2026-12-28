@@ -33,8 +33,10 @@ export class Director {
   gap(p: number) { const f = this.frequency; return p >= 3 ? 1.2 : p === 2 ? 6 - 4 * f : p === 1 ? 17 - 13 * f : 34 - 26 * f; }
   /** Hands over the Unhinged lines; until then, and for a tag that has none, medium lines are used. */
   addWild(lines: readonly Line[]) { this.wild.clear(); for (const l of lines) { const k = l.driver + l.tag, a = this.wild.get(k); if (a) a.push(l); else this.wild.set(k, [l]); } }
+  /** The recordings of one Unhinged part cannot be fetched: medium lines take their place. */
+  dropWild(who: DriverId, part: number) { for (const [k, a] of this.wild) if (a[0].driver === who && a[0].part === part) this.wild.delete(k); }
   get hasWild() { return this.wild.size > 0; }
-  lines(tag: LineTag): readonly Line[] { const k = this.driver + tag; return (this.lang === 'wild' ? this.wild.get(k) : undefined) ?? this.by.get(k) ?? []; }
+  lines(tag: LineTag, who: DriverId = this.driver): readonly Line[] { const k = who + tag; return (this.lang === 'wild' ? this.wild.get(k) : undefined) ?? this.by.get(k) ?? []; }
 
   /** Ask for a line at time now (seconds, any clock that only goes up). Returns null when silence is better. */
   ask(tag: LineTag, now: number, sure = false): Pick | null {

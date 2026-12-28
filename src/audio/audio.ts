@@ -49,7 +49,7 @@ const loadWild = () => (wildLines ??= import('../data/lines-wild.ts').then((m) =
 /** Fetches this driver's recordings at this level one after the other, crashes first; stops when driver or level changes. */
 async function fetchAhead() {
   if (!core?.live('driver') || !dir.on || !run) return; const mine = ++ahead, d = dir.driver; if (dir.lang === 'wild') await loadWild();
-  for (const n of dir.lang === 'wild' ? [1, 2, 3, 4].map((i) => `${d}-wild-${i}`) : [`${d}-${dir.lang}`, d]) { if (mine !== ahead) return; await getPack(n); }
+  for (const n of dir.lang === 'wild' ? [1, 2, 3, 4].map((i) => `${d}-wild-${i}`) : [`${d}-${dir.lang}`, d]) { if (mine !== ahead) return; if (!(await getPack(n)) && n.includes('-wild-')) dir.dropWild(d as DriverId, +n.slice(-1)); }
 }
 async function loadShots(k: Core) {
   try { const j = (await (await fetch(new URL('sfx/sfx.json', document.baseURI))).json()) as { shots: Record<string, [number, number, number]>; loops: Record<string, number> }; loops!.setLengths(j.loops);
@@ -65,6 +65,8 @@ function shout(kind: string, chance = 1, gain = 1, delay = 0) {
   if (!core?.live('rider') || !run || rnd() > chance || now() - cheerT < 1.1) return; const set = riderBufs[run.riderVoice]; if (!set) { void loadRider(run.riderVoice); return; }
   const n = Object.keys(set).filter((x) => x.startsWith(kind + '-')); if (!n.length) return; cheerT = now() + delay; core.shot(set[pick(n)], { bus: 'rider', gain, delay, echo: 0.45, rate: 0.98 + rnd() * 0.04 });
 }
+let meeting: { s: AudioBufferSourceNode; g: GainNode } | null = null, lastMeet = '';
+const stopMeet = () => { if (meeting && core) { meeting.g.gain.setTargetAtTime(0, now(), 0.03); meeting.s.stop(now() + 0.15); meeting = null; } };
 const hush = () => { if (speech && core) { speech.g.gain.setTargetAtTime(0, now(), 0.03); try { speech.src.stop(now() + 0.15); } catch { /* over */ } speech = null; } };
 /** Ask the driver for a line on this subject. delay: seconds to wait, for timing the joke after the splash. */
 function talk(tag: LineTag, delay = 0, sure = false) {
@@ -73,7 +75,7 @@ function talk(tag: LineTag, delay = 0, sure = false) {
   // driver turned down to nothing: only the subtitle, no download, no decoding
   if (!c.live('driver')) { const sec = Math.min(4.5, 1 + p.text.length / 15); dir.playing(t + delay, sec); if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, sec); }, delay * 1000); return; }
   void getPack(packOf(p.line, p.id)).then(async (pack) => {
-    const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (c.c.currentTime > t + delay + 2.5) { dir.playing(c.c.currentTime, 0); return; /* a slow download: the moment is gone */ } if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
+    if (!pack && p.line.part) dir.dropWild(p.line.driver, p.line.part); const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (c.c.currentTime > t + delay + 2.5) { dir.playing(c.c.currentTime, 0); return; /* a slow download: the moment is gone */ } if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
     const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, at, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
@@ -106,7 +108,7 @@ export const audio = {
   },
   /** Call at the start of every run, restarts included. */
   startRun(r: RunSound): void {
-    run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
+    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void fetchAhead(); if (k.live('rider') && !riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;
@@ -217,6 +219,17 @@ export const audio = {
     else if (b === 'menu') { hold(0.25); play(UI.ok); } else if (b === 'rider') { hold(1); const v = run?.riderVoice ?? 'chill'; void loadRider(v).then(() => { const set = riderBufs[v]; if (set?.['cheer-1'] ?? Object.values(set ?? {})[0]) k.shot(set['cheer-1'] ?? Object.values(set)[0], { ...o, bus: b, gain: 1 }); }); }
     else if (b === 'driver') { if (speech && t < talkEnd) return; hold(4); const l = pick(dir.lines('perfect')), id = l.clean && dir.lang === 'clean' ? l.id + 'c' : l.id; void getPack(packOf(l, id)).then(async (p) => { const x = p && (await k.clip(p, id)); if (x) { hold(x.duration); k.shot(x, { ...o, bus: b, gain: 1 }); } }); }
     else if (b === 'music') { if (music.playing) return; hold(4); music.play(); setTimeout(() => music.pause(), 4000); /* already playing: the slider is heard at once */ } else { hold(1); play(UI.unlock); }
+  },
+  /** A driver introduces himself with one short line at the chosen language level, also one who is not unlocked or loaded yet. Stops whoever was talking. For menus; works while paused. */
+  meet(who: DriverId): void {
+    const mine = ++token; hush(); stopMeet(); talkEnd = 0; if (!core || !dir.on) return; const c = core;
+    void (dir.lang === 'wild' ? loadWild() : Promise.resolve()).then(async () => {
+      const all = dir.lines('start', who), rude = all.filter((l) => l.clean !== null), l = pick((rude.length && !lastMeet.startsWith(who) ? rude : all).filter((x) => x.id !== lastMeet)) ?? all[0], id = l.clean && dir.lang === 'clean' ? l.id + 'c' : l.id, text = id === l.id ? l.text : l.clean!; lastMeet = l.id;
+      const p = c.live('driver') ? await getPack(packOf(l, id)) : null, b = p && (await c.clip(p, id)); if (mine !== token) return;
+      if (!p && l.part && c.live('driver')) { dir.dropWild(who, l.part); audio.meet(who); return; }
+      if (subtitles) audio.onSubtitle(text, DRIVERS[who].name, b ? b.duration + 0.4 : 2.5); if (!b) return;
+      const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.trial.driver); s.start(); meeting = { s, g }; s.onended = () => { if (meeting?.s === s) meeting = null; };
+    });
   },
   setPaused(p: boolean): void { paused = p; if (core) { core.hush(p); music.mix(0, false, 0, false, p); } },
   /** frequency 0 (big moments only) to 1 (chatterbox); 0.5 is normal. */
