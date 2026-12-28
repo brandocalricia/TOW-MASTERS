@@ -33,7 +33,7 @@ export class Spray {
   private n = 0; private head = 0; private cap = MAX; private amount = 1; private rnd = mulberry32(5);
   // state per particle, reused forever
   private p = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private life = new Float32Array(MAX); private age = new Float32Array(MAX).fill(1); private s0 = new Float32Array(MAX); private s1 = new Float32Array(MAX); private al = new Float32Array(MAX); private kind = new Uint8Array(MAX); private drag = new Float32Array(MAX); private wy = new Float32Array(MAX); private seed = new Float32Array(MAX);
-  private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(8); private skip = 0; private bowD = 0;
+  private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(8); private skip = 0; private cr = { t: 0, k: 0, y: 0, f: 0 };
 
   constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
@@ -43,7 +43,7 @@ export class Spray {
     this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
   }
   setQuality(q: Quality, foam: FoamMap) { this.foam = foam; this.amount = q.particles; this.cap = Math.min(MAX, Math.round(4000 * q.particles)); this.clear(); }
-  clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; }
+  clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; this.cr.t = 0; }
 
   private build() {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false;
@@ -55,7 +55,7 @@ export class Spray {
     const vuv = varying(uv()) as N, vk = varying(C.x) as N, va = varying(B.w) as N, vz = varying(vc.z.negate()) as N, vh = varying(C.z.add(off.y)) as N, vs = varying(A.w) as N, vo = varying(A.xyz) as N, vside = varying(vec3(off.div(A.w.max(1e-3)), 0.6)) as N;
     const col = Fn(() => {
       const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar();
-      const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(-0.12, 0.12, vh), near = smoothstep(0.7, 2.6, vz);
+      const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(-0.12, 0.12, vh), near = smoothstep(1.2, 4.2, vz);
       const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(1.9).add(pow(max(dot(L, V.negate()), 0), 40).mul(4)), n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
       const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
       return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
@@ -68,7 +68,7 @@ export class Spray {
     this.kind[i] = kind; this.life[i] = life; this.age[i] = 0; this.s0[i] = s0; this.s1[i] = s1; this.al[i] = alpha; this.drag[i] = drag; this.wy[i] = wy; this.seed[i] = this.rnd() * 6.28;
   }
   /** Whole number to emit this frame for a rate per second. */
-  private rate(slot: number, perSec: number, dt: number) { const c = this.carry[slot] + perSec * this.amount * dt, n = Math.floor(c); this.carry[slot] = c - n; return Math.min(n, 60); }
+  private rate(slot: number, perSec: number, dt: number) { const c = this.carry[slot] + perSec * this.amount * dt, n = Math.floor(c); this.carry[slot] = c - n; return Math.min(n, 110); }
 
   onEvent(e: SimEvent, v: View, ctx: Ctx) {
     const r = v.rider, R = this.rnd, x = r.pos.x, z = r.pos.z, y = ctx.waterY(x, z), fwd = -v.speed;
@@ -77,14 +77,18 @@ export class Spray {
     else if (e.t === 'pop' || e.t === 'takeoff') { const n = Math.round(26 * this.amount); for (let i = 0; i < n; i++) this.put(i % 3 ? DROPS : SHEET, x + (R() - 0.5) * 0.7, y + 0.05, z + R() * 0.8, (R() - 0.5) * 3 + r.vu * 0.5, 1 + R() * Math.min(5, e.v * 0.6), fwd * (0.35 + R() * 0.3), 0.4 + R() * 0.4, 0.1 + R() * 0.12, 0.35, 0.5, 1.1, y); }
     else if (e.t === 'smash') this.crown(x, y, z, 0.7, fwd * 0.5, r.heading);
   }
-  /** Splash crown: two curtains thrown to the sides, a burst of beads, and mist that hangs. Kept low in the middle so what is ahead stays visible. */
+  /** Splash: poured out over a sixth of a second along the board's path, so it opens like a real one instead of popping. */
   private crown(x: number, y: number, z: number, k: number, fwd: number, _h: number) {
-    const R = this.rnd, n = Math.round((60 + 230 * k) * this.amount); this.foam.burst(x, z, 0.9 + 2.3 * k, 0.55 + 0.45 * k);
+    this.cr.k = Math.max(k, this.cr.t > 0 ? this.cr.k * 0.7 : 0); this.cr.t = 0.17; this.cr.y = y; this.cr.f = fwd; this.foam.burst(x, z, 0.9 + 2.3 * k, 0.55 + 0.45 * k);
+  }
+  private pour(x: number, z: number, dt: number) {
+    const R = this.rnd, c = this.cr, k = c.k, y = c.y, late = 1 - c.t / 0.17, n = this.rate(7, (500 + 2900 * k) * (1.25 - 0.7 * late), dt); c.t -= dt;
     for (let i = 0; i < n; i++) {
-      const s = R() < 0.5 ? -1 : 1, a = (0.15 + R() * 0.85) * s, q = R(), up = (1.6 + 5.6 * k * (0.35 + 0.65 * q)) * (0.55 + 0.45 * Math.abs(a)), out = a * (1.6 + 5.2 * k) * (0.6 + 0.5 * R()), back = fwd * (0.45 + 0.35 * R()) + (R() - 0.35) * 2.4;
-      const kind = q < 0.42 ? SHEET : q < 0.85 ? DROPS : BEADS; this.put(kind, x + a * 0.35, y + 0.02, z + (R() - 0.5) * 1.1, out, up, back, 0.55 + R() * 0.55 + k * 0.25, 0.12 + R() * 0.16, 0.45 + k * 0.55 * R(), 0.62, kind === BEADS ? 0.35 : 1.0, y);
+      // Two curtains lean out to the sides; straight up stays thin, so what is ahead can always be seen.
+      const s = R() < 0.5 ? -1 : 1, a = Math.sqrt(R()), q = R(), j = R(), up = (0.9 + 5.4 * k * (0.2 + 0.8 * q * q)) * (0.4 + 0.6 * a) * (1 - 0.35 * late), out = s * a * (1.1 + 4.6 * k) * (0.45 + 0.75 * j), kind = q < 0.3 ? SHEET : q < 0.84 ? DROPS : BEADS;
+      this.put(kind, x + s * (0.12 + a * 0.5 * (0.4 + k)), y + 0.02 + R() * 0.12, z + (R() - 0.4) * 1.5, out + (R() - 0.5), up, c.f * (0.3 + 0.5 * R()) + (R() - 0.35) * 1.8, 0.4 + R() * 0.55 + k * 0.3 * q, 0.09 + R() * 0.12, kind === BEADS ? 0.32 : 0.36 + k * 0.55 * R(), kind === SHEET ? 0.5 : 0.62, kind === BEADS ? 0.3 : 0.8 + R() * 1.1, y);
     }
-    const m = Math.round(26 * k * this.amount); for (let i = 0; i < m; i++) this.put(MIST, x + (R() - 0.5) * 2, y + 0.25 + R() * 0.8, z + (R() - 0.5) * 2, (R() - 0.5) * 3, 0.6 + R() * 1.6, fwd * 0.25, 0.9 + R() * 0.9, 0.5, 1.4 + k, 0.13, 1.7, y);
+    if (R() < 0.7 * k + 0.1) this.put(MIST, x + (R() - 0.5) * 2.4, y + 0.2 + R() * 0.5, z + R() * 1.6, (R() - 0.5) * 3, 0.5 + R() * 1.2, c.f * 0.22, 0.8 + R() * 0.8, 0.4, 1.2 + k * 0.8, 0.1, 1.7, y);
   }
 
   update(v: View, ctx: Ctx) {
@@ -99,6 +103,7 @@ export class Spray {
       }
       if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
       if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }
+      if (this.cr.t > 0) this.pour(r.pos.x, r.pos.z, dt);
       // Propeller boil and a low rooster tail, kept under the rope so the way ahead stays clear
       const n = this.rate(3, (90 + 130 * size) * run, dt); for (let i = 0; i < n; i++) { const q = R(); this.put(q < 0.35 ? SHEET : q < 0.8 ? DROPS : MIST, bx + (R() - 0.5) * 0.6, by - 0.05, bz + R() * 0.9, (R() - 0.5) * 1.5, 0.8 + R() * 1.7 * (0.7 + size * 0.4), -sp * (0.25 + 0.35 * R()), 0.35 + R() * 0.35, 0.1, 0.38, q < 0.8 ? 0.5 : 0.12, 1.5, by - 0.1); }
       // Hull spray peeling off both sides
@@ -107,7 +112,6 @@ export class Spray {
       const w = this.rate(5, 70 * run * size, dt); for (let i = 0; i < w; i++) { const s = R() < 0.5 ? -1 : 1, rr = 2 + R() * 6, u = s * (1.15 + 0.118 * rr), d = v.boat.d - 3.2 - rr, x = sim.path.centre(d) + u, y = ctx.waterY(x, -d); this.put(DROPS, x, y, -d, s * (0.6 + R()), 0.5 + R() * 1.1, -sp * 0.12, 0.35 + R() * 0.25, 0.06, 0.28, 0.4, 1.2, y - 0.05); }
       // Wind tears the tops off big seas
       if (ctx.map.sea.swell > 1) { const c = this.rate(6, 70 * G.swellAmt.value, dt); for (let i = 0; i < c; i++) { const x = r.pos.x + (R() - 0.5) * 70, z = r.pos.z - 45 + R() * 50, y = ctx.waterY(x, z); if (y < ctx.map.sea.swell * 0.55 || Math.abs(x - r.pos.x) < 6) continue; const wx = (G.wind.value as THREE.Vector2).x, wz = (G.wind.value as THREE.Vector2).y; for (let q = 0; q < 5; q++) this.put(q < 3 ? MIST : DROPS, x + (R() - 0.5) * 2.5, y + 0.1, z + (R() - 0.5) * 2.5, wx * 9 + (R() - 0.5) * 2, 0.6 + R() * 1.4, wz * 9 + (R() - 0.5) * 2, 0.8 + R() * 0.8, 0.35, 1.7, q < 3 ? 0.16 : 0.4, 0.5, y - 0.4); } }
-      this.bowD = v.boat.d;
     }
     // move and pack
     const cx = ctx.camera.position.x, cy = ctx.camera.position.y, cz = ctx.camera.position.z, a = this.A.array as Float32Array, b = this.B.array as Float32Array, c = this.C.array as Float32Array; let n = 0;

@@ -135,7 +135,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.5).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(1.5).add(0.95).max(0.3)))).mul(lB.a.mul(0.25).add(lace.mul(0.2)).add(0.66));
     col.assign(mix(col, foamCol, fa2));
     // plankton lights up where the water is stirred
-    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(churn.mul(1.1), dens.mul(0.5)).mul(lB.a.mul(lB.a).mul(1.5).add(0.15))).mul(0.55));
+    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(pow(churn, 1.4).mul(1.2), dens.mul(dens).mul(0.7)).mul(lB.a.mul(lB.a).mul(1.5).add(0.15))).mul(0.55));
     return (aerial as N)(col, wpos);
   })();
   return m;
