@@ -35,20 +35,18 @@ export class Structures implements RenderModule {
   protected put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { let l = c.items.get(name); if (!l) c.items.set(name, (l = [])); l.push(x, y, z, rot, sx, sy, sz, seed); const m = this.models.get(name); if (m?.ivy) { const p = m.ivy, co = Math.cos(rot), si = Math.sin(rot); for (let i = 0; i < p.length; i += 6) { const px = p[i] * sx, pz = p[i + 2] * sz, nx = p[i + 3], nz = p[i + 5]; const h = rnd2(i, Math.round(x * 7), 3), down = Math.abs(p[i + 4]) < 0.6, w = 1.6 + h * 2.4; this.put(c, 'ivy', x + px * co + pz * si + (nx * co + nz * si) * 0.16, y + p[i + 1] * sy, z + pz * co - px * si + (nz * co - nx * si) * 0.16, Math.atan2(nx * co + nz * si, nz * co - nx * si), w, down ? w * 1.25 : w * 0.8, down ? 1 : 0, h); } } }
   /** Lamp glow: size in metres, colour index 0 warm, 1 white, 2 red, 3 flame, 4 cyan, 5 pink, 6 warm and 7 cool light washing over the ground and walls around */
   protected lamp(c: Cell, x: number, y: number, z: number, size: number, col: number, blink = 0) { this.put(c, 'halo', x, y, z, blink, size, col, 1, rnd2(Math.round(x), Math.round(z), 1)); }
-  protected fill(key: number): Cell {
-    const c: Cell = { key, items: new Map() }, L = this.host.land, d0 = key * 128, r = mulberry32(hash2(this.seed * 5 + 77, key)), zero = d0 < -300; if (zero && this.storm) return c;
-    for (const side of [-1, 1]) {
-      const x = (d: number, s: number) => L.x(d, side, s), rot = side > 0 ? 0 : Math.PI;
-      if (this.kind === 'pine') {
-        const h = L.site(key, side); if (h) { const y = L.height(h.d, side, h.s); this.put(c, 'cabin', x(h.d, h.s), y - 0.25, -h.d, rot + (r() - 0.5) * 0.25); this.lamp(c, x(h.d, h.s - 5.6), y + 2.9, -h.d, 7, 0); const s1 = 1.5; if (L.shore(h.d, side) > 27) { this.put(c, 'dock', x(h.d, s1), 0, -h.d, rot); this.lamp(c, x(h.d, s1 - 7.2), 3.1, -h.d - side * 0.72 * 1, 6, 0); } }
-      }
-      if (this.kind === 'neon') this.city(c, r, d0, side, x);
-      if (this.kind === 'sunken') this.ruins(c, r, d0, side, x);
-      if (this.kind === 'redrock' && side > 0 && ((key % 9) + 9) % 9 === 5 && key > 2) { const d = d0 + 64; this.put(c, 'arch' + (key % 2), L.path.centre(d), 10 + r() * 6, -d, L.path.slope(d) * -1 + (r() - 0.5) * 0.3, 1.15, 1.35, 1.2, r()); }
-      if (this.storm) { const cx = L.path.centre(d0); if (((key + (side > 0 ? 4 : 0)) % 9 + 9) % 9 === 3) { const q = side * (420 + r() * 620), a = r() * 6.28; this.put(c, 'rig', cx + q, 0, -d0, a, 1, 1, 1, r()); const lx = 50 * Math.cos(a) + 22 * Math.sin(a), lz = 22 * Math.cos(a) - 50 * Math.sin(a); this.lamp(c, cx + q + lx, 64, -d0 + lz, 90, 3, 2); this.lamp(c, cx + q, 84, -d0, 42, 2, 1); this.lamp(c, cx + q, 40, -d0, 70, 0); } if (((key + (side > 0 ? 3 : 0)) % 7 + 7) % 7 === 5) this.put(c, 'ship', cx + side * (95 + r() * 150), -1.5 - r() * 2, -d0 - 40, r() * 6.28, 1, 1, 1, r()); }
-      if (this.kind === 'pine' || this.kind === 'sunken') for (let i = 0; i < 90; i++) { const d = d0 + r() * 128, s = -4 + r() * 24; if (noise(d / 30, side * 3, this.seed) < -0.1) continue; this.put(c, 'fly', x(d, s), Math.max(0.2, L.height(d, side, s)) + 0.4 + r() * 2.2, -d, r() * 6.28, 1, 1, 1, r()); }
+  /** Fills one side of a 128 m cell. Both sides of a cell share one row of random numbers. */
+  protected side(c: Cell, r: Rng, key: number, side: number) {
+    const L = this.host.land, d0 = key * 128; if (d0 < -300 && this.storm) return;
+    const x = (d: number, s: number) => L.x(d, side, s), rot = side > 0 ? 0 : Math.PI;
+    if (this.kind === 'pine') {
+      const h = L.site(key, side); if (h) { const y = L.height(h.d, side, h.s); this.put(c, 'cabin', x(h.d, h.s), y - 0.25, -h.d, rot + (r() - 0.5) * 0.25); this.lamp(c, x(h.d, h.s - 5.6), y + 2.9, -h.d, 7, 0); const s1 = 1.5; if (L.shore(h.d, side) > 27) { this.put(c, 'dock', x(h.d, s1), 0, -h.d, rot); this.lamp(c, x(h.d, s1 - 7.2), 3.1, -h.d - side * 0.72 * 1, 6, 0); } }
     }
-    return c;
+    if (this.kind === 'neon') this.city(c, r, d0, side, x);
+    if (this.kind === 'sunken') this.ruins(c, r, d0, side, x);
+    if (this.kind === 'redrock' && side > 0 && ((key % 9) + 9) % 9 === 5 && key > 2) { const d = d0 + 64; this.put(c, 'arch' + (key % 2), L.path.centre(d), 10 + r() * 6, -d, L.path.slope(d) * -1 + (r() - 0.5) * 0.3, 1.15, 1.35, 1.2, r()); }
+    if (this.storm) { const cx = L.path.centre(d0); if (((key + (side > 0 ? 4 : 0)) % 9 + 9) % 9 === 3) { const q = side * (420 + r() * 620), a = r() * 6.28; this.put(c, 'rig', cx + q, 0, -d0, a, 1, 1, 1, r()); const lx = 50 * Math.cos(a) + 22 * Math.sin(a), lz = 22 * Math.cos(a) - 50 * Math.sin(a); this.lamp(c, cx + q + lx, 64, -d0 + lz, 90, 3, 2); this.lamp(c, cx + q, 84, -d0, 42, 2, 1); this.lamp(c, cx + q, 40, -d0, 70, 0); } if (((key + (side > 0 ? 3 : 0)) % 7 + 7) % 7 === 5) this.put(c, 'ship', cx + side * (95 + r() * 150), -1.5 - r() * 2, -d0 - 40, r() * 6.28, 1, 1, 1, r()); }
+    if (this.kind === 'pine' || this.kind === 'sunken') for (let j = 0; j < 15; j++) { const d1 = d0 + r() * 122, s1 = -4 + r() * 20, y = Math.max(0.2, L.height(d1, side, s1)); if (noise(d1 / 30, side * 3, this.seed) > -0.1) for (let i = 0; i < 6; i++) { const d = d1 + r() * 6, s = s1 + r() * 4; this.put(c, 'fly', x(d, s), y + 0.4 + r() * 2.2, -d, r() * 6.28, 1, 1, 1, r()); } }
   }
   protected city(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
     const key = c.key, base = 2.3, yard = ((key + (side > 0 ? 3 : 0)) % 6 + 6) % 6 === 4, rot = side > 0 ? 0 : Math.PI, town = 0.55 + 0.75 * Math.max(0, noise(d0 / 900, side * 2.2, this.seed + 4) + 0.35);
@@ -73,19 +71,22 @@ export class Structures implements RenderModule {
     for (let i = 0; i < 2; i++) { const d = d0 + r() * 128, s = 2 + r() * 18; this.put(c, 'shaft', x(d, s), 0.5, -d, 0, 5 + r() * 7, 34 + r() * 16, 1, r()); }
   }
   // ---- drawing lists
-  protected todoCells: number[] = []; protected todoModels: Model[] = []; protected k0 = 0; protected k1 = 0; protected from = 0;
+  protected todoCells: number[] = []; protected todoModels: Model[] = []; protected k0 = 0; protected k1 = 0; protected from = 0; private open: Cell | null = null; private dice!: Rng; protected salt = [5, 77]; protected phase = 0;
   /** Works out which cells and lists are out of date. now = do it all (loading), otherwise one step per frame. */
   protected refresh(d: number, now = true) {
     this.from = d; this.k0 = Math.floor((d - 150) / 128); this.k1 = Math.floor((d + this.ahead) / 128); this.todoCells.length = 0; for (let k = this.k0; k <= this.k1; k++) if (!this.cells.has(k)) this.todoCells.push(k); this.todoModels.length = 0; for (const m of this.models.values()) this.todoModels.push(m);
     if (now) while (this.step()); }
   protected step(): boolean {
-    const k = this.todoCells.shift(); if (k !== undefined) { this.cells.set(k, this.fill(k)); return true; }
+    const k = this.todoCells[0]; if (k !== undefined) { // half a cell per frame
+      if (this.open?.key !== k) { this.open = { key: k, items: new Map() }; this.dice = mulberry32(hash2(this.seed * this.salt[0] + this.salt[1], k)); this.side(this.open, this.dice, k, -1); return true; }
+      this.side(this.open, this.dice, k, 1); this.cells.set(k, this.open); this.open = null; this.todoCells.shift(); return true;
+    }
     const m = this.todoModels.pop(); if (!m) return false; if (!this.todoModels.length) for (const c of this.cells.keys()) if (c < this.k0 || c > this.k1) this.cells.delete(c);
     const A = m.a.array as Float32Array, B = m.b.array as Float32Array; let n = 0; m.s1 = m.s2 = 0; for (let c = this.k0; c <= this.k1 && n < m.cap; c++) { const off = c * 128 - this.from; if (off > m.reach) break; if (off < m.from) continue; if (off <= 200) m.s1 = -1; if (off <= 480) m.s2 = -1; const l = this.cells.get(c)?.items.get(m.name); if (l) for (let i = 0; i < l.length && n < m.cap; i += 8, n++) { const o = n * 4; A[o] = l[i]; A[o + 1] = l[i + 1]; A[o + 2] = l[i + 2]; A[o + 3] = l[i + 3]; B[o] = l[i + 4]; B[o + 1] = l[i + 5]; B[o + 2] = l[i + 6]; B[o + 3] = l[i + 7]; } if (off <= 200) m.s1 = n; if (off <= 480) m.s2 = n; }
     m.n = n; m.s1 = Math.max(0, m.s1); m.s2 = Math.max(0, m.s2); m.g.instanceCount = n; m.mesh.visible = n > 0; if (n) for (const a of [m.a, m.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } return true;
   }
-  update(_v: View, ctx: Ctx) { const d = -ctx.camera.position.z, k = Math.floor(d / 128); if (k !== this.at0) { const jump = !(Math.abs(k - this.at0) < 4); this.at0 = k; this.refresh(d, jump); } else this.step(); }
-  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.cells.clear(); } this.at0 = NaN; }
+  update(_v: View, ctx: Ctx) { const d = -ctx.camera.position.z, k = Math.floor((d + this.phase) / 128); if (k !== this.at0) { const jump = !(Math.abs(k - this.at0) < 4); this.at0 = k; this.refresh(d, jump); } else this.step(); }
+  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.cells.clear(); this.open = null; } this.at0 = NaN; }
   bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const m of this.models.values()) if (m.mesh.visible) { const t = (m.g.index!.count / 3) * m.g.instanceCount; tris += t; draws++; parts[m.name] = t; } return { name: this.label, tris, draws, parts }; }
   dispose() { this.group.removeFromParent(); for (const m of this.models.values()) m.g.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.tex) t.dispose(); }
 

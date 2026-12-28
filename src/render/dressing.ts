@@ -35,75 +35,72 @@ export class Dressing extends Structures {
   /** People near a well landed trick throw their arms up and jump. */
   onEvent(e: SimEvent, v: View) { if (e.t !== 'land' || e.trick.grade === 'sketchy') return; (this.cheerAt.value as THREE.Vector3).copy(v.rider.pos); this.cheerT.value = v.time; }
 
-  protected override fill(key: number): Cell {
-    const c: Cell = { key, items: new Map() }, L = this.host.land, r = mulberry32(hash2(this.seed * 11 + 5, key)); if (key < 0) return c;
-    if (this.storm) { this.sea(c, r, key); return c; }
-    for (const side of [-1, 1]) {
-      if (this.kind === 'neon') { this.quay(c, r, key, side); continue; }
-      const t = L.scene(key, side); if (!t) { this.between(c, r, key, side); continue; }
-      const g = (n: string, dd: number, s: number, rot = 0, sc = 1, sd = r()) => this.ground(c, n, t.d + dd, side, t.s + s, rot, sc, sd), w = (n: string, dd: number, s: number, rot = 0, sc = 1) => this.wet(c, n, t.d + dd, side, t.s + s, rot, sc, r()), who = (dd: number, s: number, sit = false, face = 0) => g(sit ? 'sit' : 'stand', dd, s, face + (r() - 0.5) * 0.7, 0.94 + r() * 0.12), lit = (dd: number, s: number, up: number, size: number, col = 0, beat = 0) => { const y = this.y(t.d + dd, side, t.s + s); if (y !== null) this.lamp(c, L.x(t.d + dd, side, this.inland(t.d + dd, side, t.s + s)), y + up, -(t.d + dd), size, col, beat); }, puff = (dd: number, s: number, up: number, size: number, tone: number) => { const y = this.y(t.d + dd, side, t.s + s); if (y !== null) this.puffs(c, L.x(t.d + dd, side, this.inland(t.d + dd, side, t.s + s)), y + up, -(t.d + dd), size, tone); };
-      const fire = (dd: number, s: number) => { g('fire', dd, s); g('flame', dd, s); lit(dd, s, 0.7, 10, 3, 2); lit(dd, s, 2, 26, 6, 2); puff(dd, s, 0.7, 1.1, 0); }, torch = (dd: number, s: number) => { g('tiki', dd, s); lit(dd, s, 2.5, 3.2, 3, 2); lit(dd, s, 2.5, 15, 6, 2); }, lantern = (dd: number, s: number, col = 0) => { g('lantern', dd, s); lit(dd, s, 1.55, 4, col); lit(dd, s, 2, 16, col ? 7 : 6); }, strings = (dd: number, s: number) => { g('strings', dd, s); for (const q of [-4, 0, 4]) lit(dd + q, s - 0.1, 3, 3.4); lit(dd, s, 2.4, 22, 6); }, crowd = (n: number, wide: number, s = 2.4) => { for (let i = 0; i < n; i++) who((r() - 0.5) * 2 * wide, s + r() * 1.8); }, k = t.kind;
-      if (this.kind === 'pine') switch (k) { // 0 is a cabin, built by Structures
-        case 1: fire(0, 5.5); g('tent', -5.6, 9, -0.5); g('tent', 5.2, 9.6, 0.6); who(-1.7, 5.2, true, 1.9); who(1.6, 5.9, true, 4.4); strings(0, 6.5); g('woodpile', 7.6, 5.4, 0.4); who(3.4, 2.6); break;
-        case 2: g('jetty', 0, 0.4, 0, 1, 0.3); w('rowboat', 4, -1, 0.15); this.ground(c, 'stand', t.d + 0.2, side, t.s - 2.4, 0, 1, r(), 0.58); this.ground(c, 'rod', t.d + 0.2, side, t.s - 2.4, 0, 1, 0, 0.58); g('trail', 4.2, 4.2); g('table', -5, 6, 0.4); who(-4, 5, true, 0.5); lantern(-1.6, 1.4); break;
-        case 3: g('boathouse', 0, 4.6); lit(0, 1.5, 4, 7); g('canoes', 7.6, 5.4, 0.15); who(4.6, 1.8); g('woodpile', -7.2, 6, -0.3); break;
-        case 4: g('lookout', 0, 9.5); lit(0, 9.5, 16.6, 16); g('trail', -4, 3.4); g('table', 5, 4.6, 0.2); who(3, 3); who(4.1, 2.7); break;
-        case 5: g('laundry', 0, 6, 0.1); g('laundry', 1.5, 9, -0.1); g('tent', -6.4, 7, 0.2); g('canoes', 7.5, 5, 0.1); lantern(-3.4, 4); who(-2, 4); who(3, 4.6); break;
-        case 6: strings(-3, 5.5); strings(6, 5.5); g('table', -5, 5, 0.1); g('table', -1, 6.4, -0.2); g('table', 3.4, 5, 0.3); g('table', 7.4, 6.2, 0); crowd(8, 8, 2.6); break;
-        case 7: g('canoes', -5, 4, 0); g('canoes', 1.5, 4.4, 0.08); g('canoes', 8, 4.2, -0.05); g('trail', -9, 3); w('rowboat', -2, -0.6, 1.2); lantern(4.8, 2); who(4.4, 2.4); who(-1.6, 2.6); break;
-        case 8: g('woodpile', -6, 5, 0.1); g('woodpile', -1.5, 6.6, -0.1); g('woodpile', 4, 5.4, 0.2); g('fallen', 6, 9, 1.4); fire(1.6, 3); who(-0.4, 3, true, 1.7); who(-4, 3.2); break;
-        default: g('jetty', -5, 0.4, 0, 1, 0.7); g('jetty', 5, 0.4, 0, 1, 0.2); strings(0, 4); g('bunting', 0, 7); crowd(6, 6, 2); this.ground(c, 'stand', t.d - 5, side, t.s - 2.8, 0, 1, r(), 0.58); this.ground(c, 'stand', t.d + 5, side, t.s - 2.2, 0, 1, r(), 0.58);
-      } else if (this.kind === 'coral') switch (k) {
-        case 0: for (let i = 0; i < 6; i++) torch(-8 + i * 3.2, 1 + (i % 2)); g('bar', 0, 8); lit(0, 4.8, 2.6, 9); g('boards', 6.4, 5, 0.3); g('parasol', -6.4, 3.8, 0.3); for (const q of [-1.6, 0.4, 2.3]) who(q, 3.7, false, Math.PI); who(-4.4, 2.4); break;
-        case 1: for (let i = 0; i < 5; i++) { g('parasol', -9 + i * 4.5, 3.4 + (i % 2) * 2.4, (r() - 0.5) * 0.5); if (i % 2) who(-7.4 + i * 4.5, 2 + r()); } lantern(0, 7); break;
-        case 2: g('hammock', -4, 5, 0.3); g('hammock', 2.5, 6.4, -0.4); g('hammock', 8, 5, 0.1); torch(-0.6, 3); torch(5.4, 3); g('crabpots', -8, 2.6, 1); who(0.6, 3.4); break;
-        case 3: this.wet(c, 'stilt', t.d - 4, side, t.s - 1, 0, 1, r(), true); this.wet(c, 'stilt', t.d + 9, side, t.s + 1, 0.2, 0.92, r(), true); this.lamp(c, L.x(t.d - 4, side, t.s - 4.6), 4.1, -(t.d - 4), 8, 0); this.lamp(c, L.x(t.d + 9, side, t.s - 2.4), 3.8, -(t.d + 9), 8, 0); who(2.6, 4); break;
-        case 4: g('boards', -5, 3.4, 0.2); g('boards', 0, 4, -0.1); g('boards', 5, 3.4, 0.1); fire(-1, 7.4); who(-3, 7, true, 1.7); who(1.6, 2.6); who(2.6, 2.4); who(6.6, 2.2); break;
-        case 5: for (let i = 0; i < 9; i++) torch(Math.cos(i * 0.7) * 6, 6.4 + Math.sin(i * 0.7) * 3.6); fire(0, 6.4); crowd(5, 4, 3.2); break;
-        case 6: for (const [q, a] of [[-27, 0.3], [27, -0.4]] as const) this.wet(c, 'sail', t.d + q, side, t.s - 6, a, 1, r()); g('jetty', 0, 1.4, 0, 1, 0.4); g('drift', 5, 2, 1.3); g('parasol', -6, 4, 0); lantern(1.6, 2); who(-0.4, 2.2); break;
-        case 7: for (const q of [-6, -1, 5]) g('crabpots', q, 2.8 + r(), r() * 6); g('drift', 9, 2, 1.2); g('laundry', 1, 7, 0.2); g('rowboat', -9.5, 2.4, 0.7); lantern(2, 3); who(-3, 3); break;
-        case 8: g('bunting', -5, 4.4); g('bunting', 7, 4.4); g('bar', 1, 9.5); lit(1, 6.3, 2.6, 9); crowd(9, 9, 2.4); torch(-11, 2.4); torch(12.6, 2.4); break;
-        default: this.wet(c, 'stilt', t.d, side, t.s - 1, 0, 1.12, r(), true); this.lamp(c, L.x(t.d, side, t.s - 5), 4.5, -t.d, 9, 0); g('hammock', -9, 4, 0.2); g('parasol', 8, 4, 0.2); who(6.4, 2.6); torch(-6.4, 2);
-      } else if (this.kind === 'redrock') switch (k) {
-        case 0: g('mine', 0, 4.4); lit(0, 2.6, 2.3, 7); lit(0, 3, 4, 30, 6); g('cart', 6.6, 2.6, 1.5); lantern(-3.4, 2.4); lantern(9.4, 2.6); who(3, 1.8); break;
-        case 1: fire(0, 3); g('tent', -4.6, 4.2, -0.4); g('tent', 4.6, 4.4, 0.5); g('bunting', 0, 5); who(-1.6, 2.8, true, 1.9); who(1.5, 1.6); break;
-        case 2: g('slab', 0, 4); torch(-4.6, 2.2); torch(4.6, 2.2); who(1, 1.6); break;
-        case 3: g('raft', 0, 1.4, 0.7); fire(-3, 2.8); who(-4.6, 2.4, true, 1.9); who(2.6, 1.7); lantern(4, 2.4); break;
-        case 4: g('cart', -5, 2.4, 1.6); g('cart', 2, 2.6, 1.5); g('cart', 9, 2.4, 1.6); lantern(-1.5, 1.8); lantern(5.6, 1.8); who(-1, 3); break;
-        case 5: g('balanced', -7, 3.6, 2, 1.3); g('balanced', 0, 4.4, 1, 0.8); g('balanced', 6.5, 4, 4, 1.05); torch(-3.4, 2); torch(3.4, 2); break;
-        case 6: for (const q of [-6.5, 6.5]) g('bunting', q, 3); for (const q of [-12, -4, 4, 12]) torch(q, 1.8); g('table', 0, 3, 0.1); crowd(6, 6, 1.5); break;
-        case 7: this.ropeBridge(c, t.d, r); torch(-5, 2); torch(5, 2); who(1.6, 1.8); g('tent', 0, 4.4, 0.1); break;
-        case 8: g('tent', -7, 4, 0.1); g('tent', 0, 4.4, -0.1); g('tent', 7, 4, 0.2); g('table', -3.4, 2.4, 0.2); for (const q of [-5, 3.4, 10]) lantern(q, 2); crowd(5, 7, 1.4); break;
-        default: g('lookout', 0, 4.6, 0, 0.72); lit(0, 4.6, 12, 14); lit(0, 4.6, 11, 40, 6); g('woodpile', 5, 3, 0.2); g('raft', -5, 1.8, 0.5); lantern(3, 1.8); who(2.2, 1.6);
-      } else if (this.kind === 'glacier') switch (k) {
-        case 0: g('station', 0, 5.2); lit(0, 2.8, 3.9, 9); g('antenna', 9, 5.6); lit(9, 5.6, 17.3, 9, 2, 1); g('snowcat', -9, 3.4, 1.4); for (let i = 0; i < 4; i++) g('flag', -6 + i * 4, 1.2, 0, 0.7); who(2.6, 2.4); who(3.6, 2.2); puff(-2.6, 6.2, 5.3, 1, 1); break;
-        case 1: g('fishrack', -4, 4.4, 0.1); g('fishrack', 5, 4.6, -0.1); lantern(0.4, 2.6); g('sledge', 0.8, 5, 1.2); who(2, 2.6); break;
-        case 2: g('tent', -3, 4.4, 0.2); g('tent', 2.6, 5, -0.3); g('tent', 7.6, 4.4, 0.2); lantern(-0.4, 3); lantern(5, 3); g('sledge', 0, 1.8, 1.5); who(0.8, 2.6); break;
-        case 3: for (let i = 0; i < 7; i++) g('flag', -11 + i * 3.6, 2 + (i % 2) * 0.8); g('sledge', -3, 4, 1.4); g('sledge', 3, 4.2, 1.7); lantern(0, 3); crowd(3, 5, 3); break;
-        case 4: g('snowcat', -5, 3.6, 1.5); g('snowcat', 4, 3.4, 1.6); lit(-5, 2.6, 2.4, 5, 1); lit(4, 2.4, 2.4, 5, 1); g('flag', 9, 2); who(-0.6, 2.4); who(0.4, 2.6); break;
-        case 5: g('antenna', -6, 5); g('antenna', 6, 5.4); lit(-6, 5, 17.3, 9, 2, 1); lit(6, 5.4, 17.3, 9, 2, 1); g('tent', 0, 4, 0.1); lantern(2.6, 2.4); who(1.8, 2.2); break;
-        case 6: for (const [q, s] of [[-13, 1], [0, 0.8], [13, 1.05]] as const) w('floe', q, -1, r() * 6, s); g('flag', 0, 3); lantern(3, 2.6); who(1.6, 2.4); who(2.2, 2.2); break;
-        case 7: fire(0, 4); g('tent', -5, 5, -0.4); g('snowcat', 7, 4, 0.5); who(-1.7, 3.8, true, 1.9); who(1.6, 4.2, true, 4.4); g('flag', -8.6, 2.4); break;
-        case 8: g('station', -5, 5.2); lit(-5, 2.8, 3.9, 9); g('station', 6, 5.6); lit(6, 3.2, 3.9, 9); puff(-7.6, 6.2, 5.3, 1, 1); for (const q of [-10, 0.6, 11]) g('flag', q, 1.6); break;
-        default: g('fishrack', 0, 5, 0); g('snowcat', -8, 3.6, 1.4); g('sledge', 5.4, 2.4, 1.2); g('tent', 8, 4.6, 0.1); lantern(4, 3); who(3, 2.6);
-      } else if (this.kind === 'sunken') {
-        const s = -3.4, wade = (n: string, dd: number, q: number, rot: number, y: number, sc = 1) => this.wet(c, n, t.d + dd, side, q, rot, sc, r(), true, y);
-        lantern(-7, 2); lantern(6, 2.4, 4); lantern(0.6, 3.6, k % 2 ? 4 : 0);
-        switch (k) {
-          case 0: wade('bus', 0, s, 0.3, -0.35); g('roadsign', 7, 1.2, 0.2); wade('roadsign', -7, s, -0.5, -1.2); break;
-          case 1: g('market', 0, 3.4, 0, 1.1); g('drape', -8.6, 2.6, 0.05); who(3, 2.2); who(-2.4, 1.8); fire(5.4, 3.4); break;
-          case 2: wade('balcony', 0, s + 2, 0.06, -1.2, 1.15); wade('drape', 9, s + 1, -0.1, -0.6, 1.1); break;
-          case 3: wade('roofgarden', 0, s + 3, 0.12, -1.4); wade('statue', -9, s, 0.2, -0.8); this.ground(c, 'stand', t.d + 1, side, s + 1.6, 0, 1, r(), 3.3, 3); lit(0, 1.6, 6, 9); break;
-          case 4: for (const q of [-8, 0, 8]) wade('statue', q, s + 1, 0, -0.5, 0.9 + r() * 0.3); break;
-          case 5: g('drape', -8, 3, 0.05); g('drape', 0, 3.4, -0.05); g('drape', 8, 3, 0.1); who(-3.6, 2); who(4, 2.2); break;
-          case 6: wade('bus', -6, s, 1.2, -0.5); wade('bus', 6, s + 1, 0.15, -0.2); g('roadsign', 0, 1.6, -0.2); break;
-          case 7: for (let i = 0; i < 7; i++) lantern(-4.5 + i * 1.5, 1.4 + Math.abs(i - 3) * 0.6, i % 2 ? 4 : 0); g('statue', 0, 4.6, 0, 1.25); fire(4.8, 4.4); who(2.4, 3); break;
-          case 8: wade('balcony', -7, s + 2, 0.02, -1.5, 1); wade('balcony', 2, s + 2, -0.03, -1, 1); who(9, 2); break;
-          default: g('market', -4, 3, 0.1); g('market', 7, 3.6, -0.1); crowd(6, 8, 1.6); lit(-4, 3, 2, 9); fire(1.4, 2.6);
-        }
+  protected override salt = [11, 5]; protected override phase = 64; // half a cell out of step with Structures, so the two never build in the same frame
+  protected override side(c: Cell, r: Rng, key: number, side: number) {
+    const L = this.host.land; if (key < 0) return; if (this.storm) { if (side < 0) this.sea(c, r, key); return; }
+    if (this.kind === 'neon') { this.quay(c, r, key, side); return; }
+    const t = L.scene(key, side); if (!t) { this.between(c, r, key, side); return; }
+    const g = (n: string, dd: number, s: number, rot = 0, sc = 1, sd = r()) => this.ground(c, n, t.d + dd, side, t.s + s, rot, sc, sd), w = (n: string, dd: number, s: number, rot = 0, sc = 1) => this.wet(c, n, t.d + dd, side, t.s + s, rot, sc, r()), who = (dd: number, s: number, sit = false, face = 0) => g(sit ? 'sit' : 'stand', dd, s, face + (r() - 0.5) * 0.7, 0.94 + r() * 0.12), lit = (dd: number, s: number, up: number, size: number, col = 0, beat = 0) => { const y = this.y(t.d + dd, side, t.s + s); if (y !== null) this.lamp(c, L.x(t.d + dd, side, this.inland(t.d + dd, side, t.s + s)), y + up, -(t.d + dd), size, col, beat); }, puff = (dd: number, s: number, up: number, size: number, tone: number) => { const y = this.y(t.d + dd, side, t.s + s); if (y !== null) this.puffs(c, L.x(t.d + dd, side, this.inland(t.d + dd, side, t.s + s)), y + up, -(t.d + dd), size, tone); };
+    const fire = (dd: number, s: number) => { g('fire', dd, s); g('flame', dd, s); lit(dd, s, 0.7, 10, 3, 2); lit(dd, s, 2, 26, 6, 2); puff(dd, s, 0.7, 1.1, 0); }, torch = (dd: number, s: number) => { g('tiki', dd, s); lit(dd, s, 2.5, 3.2, 3, 2); lit(dd, s, 2.5, 15, 6, 2); }, lantern = (dd: number, s: number, col = 0) => { g('lantern', dd, s); lit(dd, s, 1.55, 4, col); lit(dd, s, 2, 16, col ? 7 : 6); }, strings = (dd: number, s: number) => { g('strings', dd, s); for (const q of [-4, 0, 4]) lit(dd + q, s - 0.1, 3, 3.4); lit(dd, s, 2.4, 22, 6); }, crowd = (n: number, wide: number, s = 2.4) => { for (let i = 0; i < n; i++) who((r() - 0.5) * 2 * wide, s + r() * 1.8); }, k = t.kind;
+    if (this.kind === 'pine') switch (k) { // 0 is a cabin, built by Structures
+      case 1: fire(0, 5.5); g('tent', -5.6, 9, -0.5); g('tent', 5.2, 9.6, 0.6); who(-1.7, 5.2, true, 1.9); who(1.6, 5.9, true, 4.4); strings(0, 6.5); g('woodpile', 7.6, 5.4, 0.4); who(3.4, 2.6); break;
+      case 2: g('jetty', 0, 0.4, 0, 1, 0.3); w('rowboat', 4, -1, 0.15); this.ground(c, 'stand', t.d + 0.2, side, t.s - 2.4, 0, 1, r(), 0.58); this.ground(c, 'rod', t.d + 0.2, side, t.s - 2.4, 0, 1, 0, 0.58); g('trail', 4.2, 4.2); g('table', -5, 6, 0.4); who(-4, 5, true, 0.5); lantern(-1.6, 1.4); break;
+      case 3: g('boathouse', 0, 4.6); lit(0, 1.5, 4, 7); g('canoes', 7.6, 5.4, 0.15); who(4.6, 1.8); g('woodpile', -7.2, 6, -0.3); break;
+      case 4: g('lookout', 0, 9.5); lit(0, 9.5, 16.6, 16); g('trail', -4, 3.4); g('table', 5, 4.6, 0.2); who(3, 3); who(4.1, 2.7); break;
+      case 5: g('laundry', 0, 6, 0.1); g('laundry', 1.5, 9, -0.1); g('tent', -6.4, 7, 0.2); g('canoes', 7.5, 5, 0.1); lantern(-3.4, 4); who(-2, 4); who(3, 4.6); break;
+      case 6: strings(-3, 5.5); strings(6, 5.5); g('table', -5, 5, 0.1); g('table', -1, 6.4, -0.2); g('table', 3.4, 5, 0.3); g('table', 7.4, 6.2, 0); crowd(8, 8, 2.6); break;
+      case 7: g('canoes', -5, 4, 0); g('canoes', 1.5, 4.4, 0.08); g('canoes', 8, 4.2, -0.05); g('trail', -9, 3); w('rowboat', -2, -0.6, 1.2); lantern(4.8, 2); who(4.4, 2.4); who(-1.6, 2.6); break;
+      case 8: g('woodpile', -6, 5, 0.1); g('woodpile', -1.5, 6.6, -0.1); g('woodpile', 4, 5.4, 0.2); g('fallen', 6, 9, 1.4); fire(1.6, 3); who(-0.4, 3, true, 1.7); who(-4, 3.2); break;
+      default: g('jetty', -5, 0.4, 0, 1, 0.7); g('jetty', 5, 0.4, 0, 1, 0.2); strings(0, 4); g('bunting', 0, 7); crowd(6, 6, 2); this.ground(c, 'stand', t.d - 5, side, t.s - 2.8, 0, 1, r(), 0.58); this.ground(c, 'stand', t.d + 5, side, t.s - 2.2, 0, 1, r(), 0.58);
+    } else if (this.kind === 'coral') switch (k) {
+      case 0: for (let i = 0; i < 6; i++) torch(-8 + i * 3.2, 1 + (i % 2)); g('bar', 0, 8); lit(0, 4.8, 2.6, 9); g('boards', 6.4, 5, 0.3); g('parasol', -6.4, 3.8, 0.3); for (const q of [-1.6, 0.4, 2.3]) who(q, 3.7, false, Math.PI); who(-4.4, 2.4); break;
+      case 1: for (let i = 0; i < 5; i++) { g('parasol', -9 + i * 4.5, 3.4 + (i % 2) * 2.4, (r() - 0.5) * 0.5); if (i % 2) who(-7.4 + i * 4.5, 2 + r()); } lantern(0, 7); break;
+      case 2: g('hammock', -4, 5, 0.3); g('hammock', 2.5, 6.4, -0.4); g('hammock', 8, 5, 0.1); torch(-0.6, 3); torch(5.4, 3); g('crabpots', -8, 2.6, 1); who(0.6, 3.4); break;
+      case 3: this.wet(c, 'stilt', t.d - 4, side, t.s - 1, 0, 1, r(), true); this.wet(c, 'stilt', t.d + 9, side, t.s + 1, 0.2, 0.92, r(), true); this.lamp(c, L.x(t.d - 4, side, t.s - 4.6), 4.1, -(t.d - 4), 8, 0); this.lamp(c, L.x(t.d + 9, side, t.s - 2.4), 3.8, -(t.d + 9), 8, 0); who(2.6, 4); break;
+      case 4: g('boards', -5, 3.4, 0.2); g('boards', 0, 4, -0.1); g('boards', 5, 3.4, 0.1); fire(-1, 7.4); who(-3, 7, true, 1.7); who(1.6, 2.6); who(2.6, 2.4); who(6.6, 2.2); break;
+      case 5: for (let i = 0; i < 9; i++) torch(Math.cos(i * 0.7) * 6, 6.4 + Math.sin(i * 0.7) * 3.6); fire(0, 6.4); crowd(5, 4, 3.2); break;
+      case 6: for (const [q, a] of [[-27, 0.3], [27, -0.4]] as const) this.wet(c, 'sail', t.d + q, side, t.s - 6, a, 1, r()); g('jetty', 0, 1.4, 0, 1, 0.4); g('drift', 5, 2, 1.3); g('parasol', -6, 4, 0); lantern(1.6, 2); who(-0.4, 2.2); break;
+      case 7: for (const q of [-6, -1, 5]) g('crabpots', q, 2.8 + r(), r() * 6); g('drift', 9, 2, 1.2); g('laundry', 1, 7, 0.2); g('rowboat', -9.5, 2.4, 0.7); lantern(2, 3); who(-3, 3); break;
+      case 8: g('bunting', -5, 4.4); g('bunting', 7, 4.4); g('bar', 1, 9.5); lit(1, 6.3, 2.6, 9); crowd(9, 9, 2.4); torch(-11, 2.4); torch(12.6, 2.4); break;
+      default: this.wet(c, 'stilt', t.d, side, t.s - 1, 0, 1.12, r(), true); this.lamp(c, L.x(t.d, side, t.s - 5), 4.5, -t.d, 9, 0); g('hammock', -9, 4, 0.2); g('parasol', 8, 4, 0.2); who(6.4, 2.6); torch(-6.4, 2);
+    } else if (this.kind === 'redrock') switch (k) {
+      case 0: g('mine', 0, 4.4); lit(0, 2.6, 2.3, 7); lit(0, 3, 4, 30, 6); g('cart', 6.6, 2.6, 1.5); lantern(-3.4, 2.4); lantern(9.4, 2.6); who(3, 1.8); break;
+      case 1: fire(0, 3); g('tent', -4.6, 4.2, -0.4); g('tent', 4.6, 4.4, 0.5); g('bunting', 0, 5); who(-1.6, 2.8, true, 1.9); who(1.5, 1.6); break;
+      case 2: g('slab', 0, 4); torch(-4.6, 2.2); torch(4.6, 2.2); who(1, 1.6); break;
+      case 3: g('raft', 0, 1.4, 0.7); fire(-3, 2.8); who(-4.6, 2.4, true, 1.9); who(2.6, 1.7); lantern(4, 2.4); break;
+      case 4: g('cart', -5, 2.4, 1.6); g('cart', 2, 2.6, 1.5); g('cart', 9, 2.4, 1.6); lantern(-1.5, 1.8); lantern(5.6, 1.8); who(-1, 3); break;
+      case 5: g('balanced', -7, 3.6, 2, 1.3); g('balanced', 0, 4.4, 1, 0.8); g('balanced', 6.5, 4, 4, 1.05); torch(-3.4, 2); torch(3.4, 2); break;
+      case 6: for (const q of [-6.5, 6.5]) g('bunting', q, 3); for (const q of [-12, -4, 4, 12]) torch(q, 1.8); g('table', 0, 3, 0.1); crowd(6, 6, 1.5); break;
+      case 7: this.ropeBridge(c, t.d, r); torch(-5, 2); torch(5, 2); who(1.6, 1.8); g('tent', 0, 4.4, 0.1); break;
+      case 8: g('tent', -7, 4, 0.1); g('tent', 0, 4.4, -0.1); g('tent', 7, 4, 0.2); g('table', -3.4, 2.4, 0.2); for (const q of [-5, 3.4, 10]) lantern(q, 2); crowd(5, 7, 1.4); break;
+      default: g('lookout', 0, 4.6, 0, 0.72); lit(0, 4.6, 12, 14); lit(0, 4.6, 11, 40, 6); g('woodpile', 5, 3, 0.2); g('raft', -5, 1.8, 0.5); lantern(3, 1.8); who(2.2, 1.6);
+    } else if (this.kind === 'glacier') switch (k) {
+      case 0: g('station', 0, 5.2); lit(0, 2.8, 3.9, 9); g('antenna', 9, 5.6); lit(9, 5.6, 17.3, 9, 2, 1); g('snowcat', -9, 3.4, 1.4); for (let i = 0; i < 4; i++) g('flag', -6 + i * 4, 1.2, 0, 0.7); who(2.6, 2.4); who(3.6, 2.2); puff(-2.6, 6.2, 5.3, 1, 1); break;
+      case 1: g('fishrack', -4, 4.4, 0.1); g('fishrack', 5, 4.6, -0.1); lantern(0.4, 2.6); g('sledge', 0.8, 5, 1.2); who(2, 2.6); break;
+      case 2: g('tent', -3, 4.4, 0.2); g('tent', 2.6, 5, -0.3); g('tent', 7.6, 4.4, 0.2); lantern(-0.4, 3); lantern(5, 3); g('sledge', 0, 1.8, 1.5); who(0.8, 2.6); break;
+      case 3: for (let i = 0; i < 7; i++) g('flag', -11 + i * 3.6, 2 + (i % 2) * 0.8); g('sledge', -3, 4, 1.4); g('sledge', 3, 4.2, 1.7); lantern(0, 3); crowd(3, 5, 3); break;
+      case 4: g('snowcat', -5, 3.6, 1.5); g('snowcat', 4, 3.4, 1.6); lit(-5, 2.6, 2.4, 5, 1); lit(4, 2.4, 2.4, 5, 1); g('flag', 9, 2); who(-0.6, 2.4); who(0.4, 2.6); break;
+      case 5: g('antenna', -6, 5); g('antenna', 6, 5.4); lit(-6, 5, 17.3, 9, 2, 1); lit(6, 5.4, 17.3, 9, 2, 1); g('tent', 0, 4, 0.1); lantern(2.6, 2.4); who(1.8, 2.2); break;
+      case 6: for (const [q, s] of [[-13, 1], [0, 0.8], [13, 1.05]] as const) w('floe', q, -1, r() * 6, s); g('flag', 0, 3); lantern(3, 2.6); who(1.6, 2.4); who(2.2, 2.2); break;
+      case 7: fire(0, 4); g('tent', -5, 5, -0.4); g('snowcat', 7, 4, 0.5); who(-1.7, 3.8, true, 1.9); who(1.6, 4.2, true, 4.4); g('flag', -8.6, 2.4); break;
+      case 8: g('station', -5, 5.2); lit(-5, 2.8, 3.9, 9); g('station', 6, 5.6); lit(6, 3.2, 3.9, 9); puff(-7.6, 6.2, 5.3, 1, 1); for (const q of [-10, 0.6, 11]) g('flag', q, 1.6); break;
+      default: g('fishrack', 0, 5, 0); g('snowcat', -8, 3.6, 1.4); g('sledge', 5.4, 2.4, 1.2); g('tent', 8, 4.6, 0.1); lantern(4, 3); who(3, 2.6);
+    } else if (this.kind === 'sunken') {
+      const s = -3.4, wade = (n: string, dd: number, q: number, rot: number, y: number, sc = 1) => this.wet(c, n, t.d + dd, side, q, rot, sc, r(), true, y);
+      lantern(-7, 2); lantern(6, 2.4, 4); lantern(0.6, 3.6, k % 2 ? 4 : 0);
+      switch (k) {
+        case 0: wade('bus', 0, s, 0.3, -0.35); g('roadsign', 7, 1.2, 0.2); wade('roadsign', -7, s, -0.5, -1.2); break;
+        case 1: g('market', 0, 3.4, 0, 1.1); g('drape', -8.6, 2.6, 0.05); who(3, 2.2); who(-2.4, 1.8); fire(5.4, 3.4); break;
+        case 2: wade('balcony', 0, s + 2, 0.06, -1.2, 1.15); wade('drape', 9, s + 1, -0.1, -0.6, 1.1); break;
+        case 3: wade('roofgarden', 0, s + 3, 0.12, -1.4); wade('statue', -9, s, 0.2, -0.8); this.ground(c, 'stand', t.d + 1, side, s + 1.6, 0, 1, r(), 3.3, 3); lit(0, 1.6, 6, 9); break;
+        case 4: for (const q of [-8, 0, 8]) wade('statue', q, s + 1, 0, -0.5, 0.9 + r() * 0.3); break;
+        case 5: g('drape', -8, 3, 0.05); g('drape', 0, 3.4, -0.05); g('drape', 8, 3, 0.1); who(-3.6, 2); who(4, 2.2); break;
+        case 6: wade('bus', -6, s, 1.2, -0.5); wade('bus', 6, s + 1, 0.15, -0.2); g('roadsign', 0, 1.6, -0.2); break;
+        case 7: for (let i = 0; i < 7; i++) lantern(-4.5 + i * 1.5, 1.4 + Math.abs(i - 3) * 0.6, i % 2 ? 4 : 0); g('statue', 0, 4.6, 0, 1.25); fire(4.8, 4.4); who(2.4, 3); break;
+        case 8: wade('balcony', -7, s + 2, 0.02, -1.5, 1); wade('balcony', 2, s + 2, -0.03, -1, 1); who(9, 2); break;
+        default: g('market', -4, 3, 0.1); g('market', 7, 3.6, -0.1); crowd(6, 8, 1.6); lit(-4, 3, 2, 9); fire(1.4, 2.6);
       }
     }
-    return c;
   }
   /** The quiet shore opposite a scene: one small thing, and enough light that the bank does not vanish at night. */
   private between(c: Cell, r: Rng, key: number, side: number) {

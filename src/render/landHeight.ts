@@ -45,7 +45,7 @@ export class Land {
   /** The scene people left in this cell on this side: distance, metres inland of its front edge, which one it is. */
   scene(cell: number, side: number): { d: number; s: number; kind: number } | null {
     const d = this.plot(cell, side); if (d < 0) return null; const kind = this.sceneKind(cell, SCENES[this.map]); let s = 0; if (this.map === 'pine' && kind === 0) return null;
-    if (this.biome.land === 'islets') { for (s = Math.round(30 - this.shore(d, side)); s < 40 && this.height(d, side, s) < 1.15; s += 1); }
+    if (this.biome.land === 'islets') { for (s = Math.round(25 - this.shore(d, side)); s < 40 && this.height(d, side, s) < 1.15; s += 1); }
     return { d, s, kind };
   }
   T(x: number, z: number): number {
@@ -67,7 +67,7 @@ export class Land {
       }
       case 'islets': {
         const w = 26 * noise(d / 70, X / 70, S), a = Math.max(noise((d + w) / 215, X / 150 + 3, S + 1) * 1.25, noise(d / 520 + 7, X / 420, S + 2) * 1.35 - 0.05) - 0.34 * (1 - sstep(0, 70, q)), far = sstep(260, 700, q);
-        const land = 1.05 * this.reach(d, side) * Math.exp(-(((q + shore - 47) / 17) ** 2)), isle = a + (Math.max(a, 0.44) - a) * Math.min(1, land) - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
+        const land = 1.05 * this.reach(d, side) * Math.exp(-(((q + shore - 42) / 17) ** 2)), isle = a + (Math.max(a, 0.44) - a) * Math.min(1, land) - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
         const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5));
         o.B = bed * (1 - 0.42 * sstep(14, 70, Math.abs(X))) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) + 0.1 * noise(d / 4, X / 4, S);
         if (q < 0) o.B += (Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2) - o.B) * sstep(0.22, 0.03, land);

@@ -23,9 +23,12 @@ const W = typeof self !== 'undefined' && typeof (self as any).postMessage === 'f
 let land: Land, specs: BlockSpec[] = []; const sp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 export function setLand(l: Land) { land = l; specs = [0, 1, 2, 3, 4].map((k) => blockSpec(l.biome.land, k as BlockKind)); }
 
-export function buildBlock(kind: BlockKind, d0: number) {
-  const s = specs[kind], R = s.rows, C = s.cols.length, n = blockVerts(s), pos = new Float32Array(n * 3), mor = new Float32Array(n * 3), nrm = new Int16Array(n * 4), aux = new Uint8Array(n * 4);
-  const gR = R + 3, gC = C + 2, row = s.len / R, X = new Float64Array(gR * gC), Y = new Float64Array(gR * gC), B = new Float64Array(gR * gC), A = new Float64Array(gR * gC), T = new Float64Array(gR * gC), D = new Float64Array(gR), V = new Float32Array(gR * gC), Q = new Float32Array(gR * gC); let lo = 1e9, hi = -1e9;
+/** The four vertex lists of a block. Used lists come back from the page and are filled again, so riding makes no garbage. */
+export interface BlockLists { pos: Float32Array; mor: Float32Array; nrm: Int16Array; aux: Uint8Array }
+let scratch: Float64Array[] = [];
+export function buildBlock(kind: BlockKind, d0: number, old?: BlockLists) {
+  const s = specs[kind], R = s.rows, C = s.cols.length, n = blockVerts(s), { pos, mor, nrm, aux } = old && old.pos.length === n * 3 ? old : { pos: new Float32Array(n * 3), mor: new Float32Array(n * 3), nrm: new Int16Array(n * 4), aux: new Uint8Array(n * 4) };
+  const gR = R + 3, gC = C + 2, row = s.len / R, m = gR * gC; if (!scratch.length || scratch[0].length < m) scratch = Array.from({ length: 8 }, () => new Float64Array(m)); const [X, Y, B, A, T, D, V, Q] = scratch; let lo = 1e9, hi = -1e9;
   for (let sd = 0; sd < 2; sd++) {
     const side = sd ? 1 : -1, off = sd * gR * gC;
     // one ring outside the block, for normals that match the neighbour
@@ -108,7 +111,7 @@ if (W) W.onmessage = async (e: MessageEvent) => {
     if (m.tile) { l.tile = parseTile(new Uint8Array(await new Response((await fetch(m.tile)).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); if (m.wantTile) tex = tileTexture(l.tile.h, l.tile.wash); }
     setLand(l); W.postMessage({ t: 'ready', tex }, tex ? [tex.buffer] : []);
   } else if (m.t === 'seed') { const l = new Land(land.map, m.seed); l.tile = land.tile; setLand(l); }
-  else if (m.t === 'block') { const b = buildBlock(m.kind, m.d0); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
+  else if (m.t === 'block') { const b = buildBlock(m.kind, m.d0, m.old); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
   else if (m.t === 'plants') { const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer]); }
   else if (m.t === 'image') { const px = await unpack(m.url); W.postMessage({ t: 'image', id: m.id, px }, [px.buffer]); }
 };
