@@ -2,13 +2,16 @@
 // All positions here are metres from SEA.origin, a point near the camera that the CPU folds into the phases in double
 // precision, so waves stay exact and rock steady fifteen kilometres into a run.
 import * as THREE from 'three/webgpu';
-import { uniform, uniformArray, float, vec2, vec3, mix, exp, abs, smoothstep, Fn } from 'three/tsl';
+import * as TSL from 'three/tsl';
 import { G, pathCentre } from './shared.ts';
 import { MAX_WAVES } from '../sim/waves.ts';
 import { WAKE } from '../sim/wake.ts';
 import { STERN } from '../sim/rider.ts';
 
 type N = any;
+const { uniform, uniformArray, float, vec2, vec3, exp, abs, smoothstep, Fn, viewportSharedTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
+/** The picture and its depth as they were before the water went on. One node each: every extra one costs a copy. */
+export const behindColor = viewportSharedTexture(), behindDepth = viewportDepthTexture();
 const SWELLS = 4; // makeWaves lists the long swells first, then the chop
 export const SEA = {
   origin: uniform(new THREE.Vector2()), originD: 0,
@@ -84,4 +87,3 @@ export function wakeSlope(u: N, r: N, bend: N): N {
   const E = 0.03, h = (a: N, b: N) => (wakeHeightN as N)(a, b, G.wakeH), hu = h(u.add(E), r).sub(h(u.sub(E), r)).div(2 * E).toVar(), hr = h(u, r.add(E * 2)).sub(h(u, r.sub(E * 2))).div(4 * E);
   return vec2(hu, hr.add(hu.mul(bend)));
 }
-export { mix };

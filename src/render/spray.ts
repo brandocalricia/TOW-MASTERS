@@ -1,0 +1,128 @@
+// Flying water. A fixed pool of soft sprites moved on the CPU, drawn in one instanced call, lit by the shared sun and sky.
+// Board sheet when cutting, prop and rooster tail, landing crown, wipeout skips, ramp drips, crest spindrift and mist.
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { G, skyIrradiance, aerial } from './shared.ts';
+import { mulberry32 } from '../core/rng.ts';
+import { behindDepth } from './wakeNode.ts';
+import type { FoamMap } from './foam.ts';
+import type { Ctx, Quality, View } from './types.ts';
+import type { SimEvent } from '../sim/rider.ts';
+
+type N = any;
+const { attribute, texture, float, vec2, vec3, vec4, uv, varying, mix, smoothstep, max, dot, normalize, length, pow, Fn, mrt, screenUV, cameraPosition, cameraNear, cameraFar, cameraProjectionMatrix, cameraViewMatrix, perspectiveDepthToViewZ, uniform } = TSL as N; // three's shader types change between releases; this side stays loose
+const MAX = 5200, GRAV = 9.8;
+/** Kinds, matching the four corners of the sprite sheet. */
+const MIST = 0, SHEET = 1, DROPS = 2, BEADS = 3;
+
+function sheet(): THREE.CanvasTexture {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!, r = mulberry32(77), h = S / 2;
+  const dot2 = (px: number, py: number, s: number, a: number, hard = 0.35) => { const g = x.createRadialGradient(px, py, 0, px, py, s); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(hard, `rgba(255,255,255,${a * 0.75})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - s, py - s, s * 2, s * 2); };
+  const cell = (k: number, f: (ox: number, oy: number) => void) => { const ox = (k % 2) * h, oy = Math.floor(k / 2) * h; x.save(); x.beginPath(); x.rect(ox, oy, h, h); x.clip(); f(ox + h / 2, oy + h / 2); x.restore(); };
+  const ga = () => { let s = 0; for (let i = 0; i < 4; i++) s += r(); return s / 2 - 1; };
+  cell(MIST, (a, b) => { for (let i = 0; i < 90; i++) { const q = ga() * 52, w = ga() * 52; dot2(a + q, b + w, 20 + r() * 30, 0.045 + r() * 0.05, 0.1); } });
+  // torn sheet: strands of droplets strung along the direction of flight (vertical in the sprite)
+  cell(SHEET, (a, b) => { for (let s = 0; s < 26; s++) { let q = a + ga() * 70, w = b - 105 + r() * 60; const lean = (q - a) * 0.004, len = 14 + r() * 26; for (let i = 0; i < len; i++) { q += lean * 6 + (r() - 0.5) * 7; w += 3 + r() * 5; const e = 1 - Math.abs(w - b) / 118; if (e > 0) dot2(q, w, 2 + r() * 6 * e, 0.35 + r() * 0.5); } } for (let i = 0; i < 34; i++) dot2(a + ga() * 58, b + ga() * 62, 12 + r() * 22, 0.07); });
+  cell(DROPS, (a, b) => { for (let i = 0; i < 150; i++) { const q = ga() * 104, w = ga() * 104, d = Math.hypot(q, w) / 118; if (d < 1) dot2(a + q, b + w, (1.4 + r() * r() * 9) * (1.1 - d * 0.6), 0.5 + r() * 0.5, 0.5); } for (let i = 0; i < 16; i++) dot2(a + ga() * 45, b + ga() * 45, 26, 0.05); });
+  cell(BEADS, (a, b) => { for (let i = 0; i < 26; i++) { const q = ga() * 108, w = ga() * 108; if (Math.hypot(q, w) < 112) dot2(a + q, b + w, 2.5 + r() * r() * 11, 0.95, 0.62); } });
+  const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; t.colorSpace = THREE.NoColorSpace; return t;
+}
+
+export class Spray {
+  mesh: THREE.Mesh; tint = uniform(new THREE.Color(1, 1, 1)); private geo: THREE.InstancedBufferGeometry; private mat: THREE.MeshBasicNodeMaterial; private foam: FoamMap; private tex = sheet();
+  private n = 0; private head = 0; private cap = MAX; private amount = 1; private rnd = mulberry32(5);
+  // state per particle, reused forever
+  private p = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private life = new Float32Array(MAX); private age = new Float32Array(MAX).fill(1); private s0 = new Float32Array(MAX); private s1 = new Float32Array(MAX); private al = new Float32Array(MAX); private kind = new Uint8Array(MAX); private drag = new Float32Array(MAX); private wy = new Float32Array(MAX); private seed = new Float32Array(MAX);
+  private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(8); private skip = 0; private bowD = 0;
+
+  constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
+    this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    g.setAttribute('sA', this.A = at()); g.setAttribute('sB', this.B = at()); g.setAttribute('sC', this.C = at()); g.instanceCount = 0;
+    this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
+  }
+  setQuality(q: Quality, foam: FoamMap) { this.foam = foam; this.amount = q.particles; this.cap = Math.min(MAX, Math.round(4000 * q.particles)); this.clear(); }
+  clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; }
+
+  private build() {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false;
+    const q = (attribute('position', 'vec3') as N).xy, A = attribute('sA', 'vec4') as N, B = attribute('sB', 'vec4') as N, C = attribute('sC', 'vec4') as N; // A: offset from camera, size. B: velocity, alpha. C: kind, turn, height above water, stretch
+    const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
+    // Sheets and beads point where they fly; mist tumbles freely.
+    const f = smoothstep(0.3, 2, sp).mul(C.w.min(1)), ax = normalize(mix(vec2(sa, ca), along, f)), side = vec2(ax.y, ax.x.negate()), off = side.mul(q.x).add(ax.mul(q.y).mul(C.w.add(1))).mul(A.w);
+    m.vertexNode = cameraProjectionMatrix.mul(vec4(vc.add(vec3(off, 0)), 1));
+    const vuv = varying(uv()) as N, vk = varying(C.x) as N, va = varying(B.w) as N, vz = varying(vc.z.negate()) as N, vh = varying(C.z.add(off.y)) as N, vs = varying(A.w) as N, vo = varying(A.xyz) as N, vside = varying(vec3(off.div(A.w.max(1e-3)), 0.6)) as N;
+    const col = Fn(() => {
+      const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar();
+      const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(-0.12, 0.12, vh), near = smoothstep(0.7, 2.6, vz);
+      const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(1.9).add(pow(max(dot(L, V.negate()), 0), 40).mul(4)), n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
+      const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
+      return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
+    })().toVar();
+    m.colorNode = col.rgb; m.opacityNode = col.a; (m as N).mrtNode = mrt({ velocity: vec4(0, 0, 0, 0) }); return m;
+  }
+
+  private put(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, alpha: number, drag: number, wy: number) {
+    const i = this.head; this.head = (i + 1) % this.cap; const j = i * 3; this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.vel[j] = vx; this.vel[j + 1] = vy; this.vel[j + 2] = vz;
+    this.kind[i] = kind; this.life[i] = life; this.age[i] = 0; this.s0[i] = s0; this.s1[i] = s1; this.al[i] = alpha; this.drag[i] = drag; this.wy[i] = wy; this.seed[i] = this.rnd() * 6.28;
+  }
+  /** Whole number to emit this frame for a rate per second. */
+  private rate(slot: number, perSec: number, dt: number) { const c = this.carry[slot] + perSec * this.amount * dt, n = Math.floor(c); this.carry[slot] = c - n; return Math.min(n, 60); }
+
+  onEvent(e: SimEvent, v: View, ctx: Ctx) {
+    const r = v.rider, R = this.rnd, x = r.pos.x, z = r.pos.z, y = ctx.waterY(x, z), fwd = -v.speed;
+    if (e.t === 'land') { const hit = Math.min(1, Math.max(0.15, (Math.sqrt(2 * 10.6 * Math.max(0.1, e.trick.height)) - 2) / 9)); this.crown(x, y, z, hit, fwd, r.heading); }
+    else if (e.t === 'fall') this.crown(x, y, z, 1, fwd * 0.8, r.heading);
+    else if (e.t === 'pop' || e.t === 'takeoff') { const n = Math.round(26 * this.amount); for (let i = 0; i < n; i++) this.put(i % 3 ? DROPS : SHEET, x + (R() - 0.5) * 0.7, y + 0.05, z + R() * 0.8, (R() - 0.5) * 3 + r.vu * 0.5, 1 + R() * Math.min(5, e.v * 0.6), fwd * (0.35 + R() * 0.3), 0.4 + R() * 0.4, 0.1 + R() * 0.12, 0.35, 0.5, 1.1, y); }
+    else if (e.t === 'smash') this.crown(x, y, z, 0.7, fwd * 0.5, r.heading);
+  }
+  /** Splash crown: two curtains thrown to the sides, a burst of beads, and mist that hangs. Kept low in the middle so what is ahead stays visible. */
+  private crown(x: number, y: number, z: number, k: number, fwd: number, _h: number) {
+    const R = this.rnd, n = Math.round((60 + 230 * k) * this.amount); this.foam.burst(x, z, 0.9 + 2.3 * k, 0.55 + 0.45 * k);
+    for (let i = 0; i < n; i++) {
+      const s = R() < 0.5 ? -1 : 1, a = (0.15 + R() * 0.85) * s, q = R(), up = (1.6 + 5.6 * k * (0.35 + 0.65 * q)) * (0.55 + 0.45 * Math.abs(a)), out = a * (1.6 + 5.2 * k) * (0.6 + 0.5 * R()), back = fwd * (0.45 + 0.35 * R()) + (R() - 0.35) * 2.4;
+      const kind = q < 0.42 ? SHEET : q < 0.85 ? DROPS : BEADS; this.put(kind, x + a * 0.35, y + 0.02, z + (R() - 0.5) * 1.1, out, up, back, 0.55 + R() * 0.55 + k * 0.25, 0.12 + R() * 0.16, 0.45 + k * 0.55 * R(), 0.62, kind === BEADS ? 0.35 : 1.0, y);
+    }
+    const m = Math.round(26 * k * this.amount); for (let i = 0; i < m; i++) this.put(MIST, x + (R() - 0.5) * 2, y + 0.25 + R() * 0.8, z + (R() - 0.5) * 2, (R() - 0.5) * 3, 0.6 + R() * 1.6, fwd * 0.25, 0.9 + R() * 0.9, 0.5, 1.4 + k, 0.13, 1.7, y);
+  }
+
+  update(v: View, ctx: Ctx) {
+    const dt = v.dt, r = v.rider, sim = ctx.sim, R = this.rnd, sp = v.speed;
+    if (dt > 0) {
+      const wy = r.waterY, bx = v.boat.stern.x, bz = v.boat.stern.z, by = v.boat.pos.y, size = G.wakeH.value as number, run = Math.max(0, Math.min(1, (sp - 4) / 10));
+      if (r.mode === 'water' && sim.cls !== 'hover') {
+        const cut = Math.min(1, Math.abs(r.vu) / 9) * Math.min(1, Math.abs(r.edge) * 1.3 + 0.12), side = -Math.sign(r.vu || 1), foil = sim.foil ? 0.35 : 1, n = this.rate(0, (30 + 620 * cut) * run * foil, dt);
+        // The board throws its sheet away from the turn, off the loaded edge, low and long.
+        for (let i = 0; i < n; i++) { const q = R(), along = (R() - 0.35) * 1.25, up = (0.5 + 4.4 * cut * q) * (0.7 + 0.3 * run), out = side * (0.8 + 5.4 * cut * (0.4 + 0.6 * R())); const kd = q < 0.5 ? SHEET : q < 0.9 ? DROPS : BEADS; this.put(kd, r.pos.x + side * 0.16, wy + 0.03, r.pos.z + along, out + r.vu * 0.35, up, -sp * (0.42 + 0.3 * R()), 0.35 + R() * 0.45 + cut * 0.22, 0.05 + R() * 0.08 + cut * 0.05, 0.2 + cut * 0.55 * R(), 0.3 + 0.32 * cut, 1.3, wy); }
+        const m = this.rate(1, 34 * cut * run * foil, dt); for (let i = 0; i < m; i++) this.put(MIST, r.pos.x + side * (0.5 + R()), wy + 0.25 + R() * 0.4, r.pos.z + 0.5 + R(), side * (1 + 2 * R()), 0.5 + R() * cut * 1.5, -sp * 0.35, 0.7 + R() * 0.6, 0.25, 1.1, 0.1, 1.8, wy);
+      }
+      if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
+      if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }
+      // Propeller boil and a low rooster tail, kept under the rope so the way ahead stays clear
+      const n = this.rate(3, (90 + 130 * size) * run, dt); for (let i = 0; i < n; i++) { const q = R(); this.put(q < 0.35 ? SHEET : q < 0.8 ? DROPS : MIST, bx + (R() - 0.5) * 0.6, by - 0.05, bz + R() * 0.9, (R() - 0.5) * 1.5, 0.8 + R() * 1.7 * (0.7 + size * 0.4), -sp * (0.25 + 0.35 * R()), 0.35 + R() * 0.35, 0.1, 0.38, q < 0.8 ? 0.5 : 0.12, 1.5, by - 0.1); }
+      // Hull spray peeling off both sides
+      const h = this.rate(4, 150 * run, dt); for (let i = 0; i < h; i++) { const s = R() < 0.5 ? -1 : 1, d = 0.6 + R() * 2.6, c = Math.cos(v.boat.yaw), sn = Math.sin(v.boat.yaw), lx = s * (1.05 + R() * 0.1), lz = -d; this.put(R() < 0.6 ? SHEET : DROPS, bx + lx * c + lz * sn, by + 0.02, bz - lx * sn + lz * c, s * (1.6 + R() * 2.2) * (0.5 + 0.5 * run), 0.7 + R() * 1.5, -sp * (0.45 + 0.3 * R()), 0.3 + R() * 0.35, 0.07, 0.36, 0.42, 1.2, by - 0.05); }
+      // Breaking wake shoulders near the boat
+      const w = this.rate(5, 70 * run * size, dt); for (let i = 0; i < w; i++) { const s = R() < 0.5 ? -1 : 1, rr = 2 + R() * 6, u = s * (1.15 + 0.118 * rr), d = v.boat.d - 3.2 - rr, x = sim.path.centre(d) + u, y = ctx.waterY(x, -d); this.put(DROPS, x, y, -d, s * (0.6 + R()), 0.5 + R() * 1.1, -sp * 0.12, 0.35 + R() * 0.25, 0.06, 0.28, 0.4, 1.2, y - 0.05); }
+      // Wind tears the tops off big seas
+      if (ctx.map.sea.swell > 1) { const c = this.rate(6, 70 * G.swellAmt.value, dt); for (let i = 0; i < c; i++) { const x = r.pos.x + (R() - 0.5) * 70, z = r.pos.z - 45 + R() * 50, y = ctx.waterY(x, z); if (y < ctx.map.sea.swell * 0.55 || Math.abs(x - r.pos.x) < 6) continue; const wx = (G.wind.value as THREE.Vector2).x, wz = (G.wind.value as THREE.Vector2).y; for (let q = 0; q < 5; q++) this.put(q < 3 ? MIST : DROPS, x + (R() - 0.5) * 2.5, y + 0.1, z + (R() - 0.5) * 2.5, wx * 9 + (R() - 0.5) * 2, 0.6 + R() * 1.4, wz * 9 + (R() - 0.5) * 2, 0.8 + R() * 0.8, 0.35, 1.7, q < 3 ? 0.16 : 0.4, 0.5, y - 0.4); } }
+      this.bowD = v.boat.d;
+    }
+    // move and pack
+    const cx = ctx.camera.position.x, cy = ctx.camera.position.y, cz = ctx.camera.position.z, a = this.A.array as Float32Array, b = this.B.array as Float32Array, c = this.C.array as Float32Array; let n = 0;
+    for (let i = 0; i < this.cap; i++) {
+      const L = this.life[i]; if (this.age[i] >= L) continue; const j = i * 3, k = Math.exp(-this.drag[i] * dt), kd = this.kind[i];
+      this.age[i] += dt; this.vel[j] *= k; this.vel[j + 2] *= k; this.vel[j + 1] = this.vel[j + 1] * k - (kd === MIST ? 0.7 : GRAV) * dt;
+      this.p[j] += this.vel[j] * dt; this.p[j + 1] += this.vel[j + 1] * dt; this.p[j + 2] += this.vel[j + 2] * dt;
+      const t = this.age[i] / L, above = this.p[j + 1] - this.wy[i]; if (t >= 1 || above < -0.5) { this.age[i] = L; continue; }
+      const q = n * 4, fade = Math.min(1, t * 12) * (1 - t) ** (kd === MIST ? 1.2 : 0.8);
+      a[q] = this.p[j] - cx; a[q + 1] = this.p[j + 1] - cy; a[q + 2] = this.p[j + 2] - cz; a[q + 3] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
+      b[q] = this.vel[j]; b[q + 1] = this.vel[j + 1]; b[q + 2] = this.vel[j + 2]; b[q + 3] = this.al[i] * fade; c[q] = kd; c[q + 1] = this.seed[i]; c[q + 2] = above; c[q + 3] = kd === MIST ? 0 : kd === SHEET ? 0.7 : 0.15; n++;
+    }
+    this.n = n; this.geo.instanceCount = n; this.mesh.visible = n > 0; if (!n) return;
+    for (const t of [this.A, this.B, this.C]) { t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
+  }
+  get count() { return this.n; }
+  dispose() { this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); }
+}

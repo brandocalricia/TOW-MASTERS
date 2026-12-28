@@ -1,0 +1,241 @@
+// The water. One camera-centred grid, exact physics waves plus wake, fine ripples from a worker, foam that stays put,
+// and its own light: Fresnel, sky and screen-space reflections, refraction with depth colour, crest glow, sun glitter.
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import * as shared from './shared.ts';
+import { SEA, behindColor, behindDepth, sumWaves, surfaceAt, updateSea, wakeSlope, wakeWallN } from './wakeNode.ts';
+import { FoamMap } from './foam.ts';
+import { Spray } from './spray.ts';
+import { WATER, type WaterLook } from '../data/waterlooks.ts';
+import { hash2 } from '../core/rng.ts';
+import type { Ctx, Quality, RenderModule, View } from './types.ts';
+import type { SimEvent } from '../sim/rider.ts';
+import { CAUSTIC_N, CAUSTIC_TILE, FFT_N, PATTERN_N, TILE, type FromWorker, type ToWorker } from '../workers/fft.worker.ts';
+
+type N = any;
+const { uniform, texture, attribute, varyingProperty, float, vec2, vec3, vec4, mix, exp, pow, abs, max, min, smoothstep, normalize, reflect, dot, length, Fn, If, Loop, Break, mrt, screenUV, screenCoordinate, cameraPosition, cameraNear, cameraFar, cameraProjectionMatrix, cameraViewMatrix, perspectiveDepthToViewZ, fract, floor } = TSL as N; // three's shader types change between releases; this side stays loose
+const { G, skyRadiance, skyIrradiance, aerial } = shared;
+const cloudShadow: (xz: N) => N = (shared as N)['cloudShadow'] ?? (() => float(1));
+
+// ---- textures filled by the worker; they exist from the start so any material can already use caustics()
+function halfTex() { const t = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }
+function byteTex(f: THREE.PixelFormat, n: number) { const t = new THREE.DataTexture(new Uint8Array(f === THREE.RedFormat ? 1 : 4), 1, 1, f, THREE.UnsignedByteType); void n; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }
+function fill(t: THREE.DataTexture, mips: (Uint16Array | Uint8Array)[], n: number) {
+  if (t.mipmaps!.length !== mips.length) t.mipmaps = mips.map((_, l) => ({ data: null as N, width: n >> l, height: n >> l })) as N;
+  for (let l = 0; l < mips.length; l++) (t.mipmaps as N)[l].data = mips[l];
+  t.image = (t.mipmaps as N)[0]; t.needsUpdate = true;
+}
+const T = { a: [halfTex(), halfTex()], b: [halfTex(), halfTex()], c: [byteTex(THREE.RedFormat, CAUSTIC_N), byteTex(THREE.RedFormat, CAUSTIC_N)], pattern: byteTex(THREE.RGBAFormat, PATTERN_N) };
+const nA = T.a.map((t) => texture(t) as N), nB = T.b.map((t) => texture(t) as N), nC = T.c.map((t) => texture(t) as N), nP = texture(T.pattern) as N;
+const U = {
+  blend: uniform(0), offA: uniform(new THREE.Vector2()), offB: uniform(new THREE.Vector2()), offP: uniform(new THREE.Vector2()), camY: uniform(2), yaw: uniform(new THREE.Vector2(1, 0)),
+  absorb: uniform(new THREE.Vector3(0.5, 0.2, 0.2)), scatter: uniform(new THREE.Vector3(0.01, 0.05, 0.05)), sss: uniform(new THREE.Vector3(0.1, 0.4, 0.3)), glow: uniform(new THREE.Vector3(0, 0.5, 1)), foamTint: uniform(new THREE.Vector3(1, 1, 1)),
+  murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1),
+  vpNow: uniform(new THREE.Matrix4()), vpOld: uniform(new THREE.Matrix4()), camMove: uniform(new THREE.Vector3()), pix: uniform(0.001), 
+};
+const ROT = [Math.cos(0.41), Math.sin(0.41)], rot = (p: N): N => vec2(p.x.mul(ROT[0]).sub(p.y.mul(ROT[1])), p.x.mul(ROT[1]).add(p.y.mul(ROT[0])));
+
+/** Dancing light lines from the surface at a world position. About 1 on average, up to 5 in the bright lines; multiply sunlight by it.
+ *  The water already applies it to everything seen THROUGH the surface; use this for what sticks out: dock undersides, hulls, bridge arches. */
+export const caustics = Fn(([wpos]: N[]) => {
+  const drop = (wpos as N).y.negate(), at = (wpos as N).xz.add((G.sunDir as N).xz.div((G.sunDir as N).y.max(0.25)).mul(drop)).toVar();
+  const s = (uv: N) => mix(nC[0].sample(uv).r, nC[1].sample(uv).r, U.blend).mul(6);
+  const a = s(at.div(CAUSTIC_TILE)), b = s(rot(at).div(CAUSTIC_TILE * 1.63).add(0.31));
+  return min(a, b).mul(0.75).add(a.mul(b).mul(0.35)); // two unlike copies: no tiling, thinner lines
+});
+
+function buildGrid(rad: number, front: number, back: number): THREE.BufferGeometry {
+  // Fine in front of the camera and close by, coarse behind and far away.
+  const na = front + back, R = 8, FAR = 7200, k = Math.log(FAR / R + 1) / rad, pos = new Float32Array((rad + 1) * (na + 1) * 3), idx = new Uint32Array(rad * na * 6), half = 1.02;
+  let p = 0, q = 0;
+  for (let j = 0; j <= rad; j++) { const r = j === 0 ? 0 : R * (Math.exp(k * j) - 1); for (let i = 0; i <= na; i++) { const a = i <= front ? -half + (2 * half * i) / front : half + ((2 * Math.PI - 2 * half) * (i - front)) / back; pos[p++] = Math.sin(a) * r; pos[p++] = k * (r + R); pos[p++] = -Math.cos(a) * r; } }
+  for (let j = 0; j < rad; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, b = a + na + 1; idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; idx[q++] = a + 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+}
+
+function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.blending = THREE.NoBlending; m.name = `water${level}`; (m as N).userData.worldStatic = true;
+  // ---- vertex: x,z offset from the camera, y holds the local grid spacing
+  const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld');
+  m.vertexNode = Fn(() => {
+    const g = attribute('position', 'vec3'), p = vec2(g.x.mul(U.yaw.x).sub(g.z.mul(U.yaw.y)), g.x.mul(U.yaw.y).add(g.z.mul(U.yaw.x))).toVar();
+    const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))));
+    // Under the hull the water is pressed down so it never shows inside the boat.
+    const hull = float(1).sub(smoothstep(0.72, 1.0, abs(S.u))).mul(smoothstep(-6.1, -5.2, S.r)).mul(float(1).sub(smoothstep(-0.5, -0.05, S.r)));
+    const rel = vec3(S.X.x, S.y.sub(hull.mul(0.55)).sub(U.camY), S.X.y).toVar();
+    vRel.assign(rel); vP.assign(p); vW.assign(vec4(S.u, S.r, S.bend, S.lane)); vH.assign(vec2(S.swellY, S.wake));
+    now.assign((U.vpNow as N).mul(vec4(rel, 1))); old.assign((U.vpOld as N).mul(vec4(rel.add(U.camMove).sub(S.vel.mul(G.dt)), 1)));
+    return cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(rel, 0)).xyz, 1));
+  })();
+  (m as N).mrtNode = mrt({ velocity: vec4(now.xy.div(now.w).sub(old.xy.div(old.w)), 0, 1) });
+
+  // ---- pixel
+  m.colorNode = Fn(() => {
+    const dist = length(vRel).toVar(), V = vRel.div(dist).negate().toVar(), wpos = vRel.add(cameraPosition).toVar(), X = vRel.xz, u = vW.x, r = vW.y, bend = vW.z, lane = vW.w.clamp(0, 1).toVar();
+    // How much water one pixel covers along the view; waves shorter than that become roughness instead of noise.
+    const foot = dist.mul(U.pix).div(V.y.max(0.03)).toVar(), keep = (len: N) => float(1).sub(smoothstep(0.12, 0.5, foot.div(len)));
+    const s = sumWaves(vP, false, { slope: true }, keep), c = sumWaves(vP, true, { slope: true }, keep), ck = float(1).sub(lane);
+    const jx = float(1).sub(s.jxx).sub(c.jxx.mul(ck)).toVar(), jz = float(1).sub(s.jzz).sub(c.jzz.mul(ck)).toVar(), jd = s.jxz.add(c.jxz.mul(ck)).negate().toVar(), det = jx.mul(jz).sub(jd.mul(jd)).toVar(), ds = s.slope.add(c.slope.mul(ck)).toVar();
+    const slope = vec2(jz.mul(ds.x).sub(jd.mul(ds.y)), jx.mul(ds.y).sub(jd.mul(ds.x))).div(det.max(0.25)).toVar();
+    const wkS = wakeSlope(u, r, bend).toVar(); slope.addAssign(wkS);
+    // ripples: wind patches decide where the surface is glass and where it is brushed
+    const pw = X.add(U.offP).toVar(), pat = nP.sample(pw.div(97).add((G.wind as N).mul(G.time).mul(0.004))).toVar(), pat2 = nP.sample(pw.div(23.7).add(pat.g.mul(0.1))).toVar();
+    const patch = smoothstep(0.18, 0.85, pat.r.mul(0.65).add(pat2.g.mul(0.35))), gust = mix(float(1), patch.mul(1.35).add(0.12), U.gusts).toVar();
+    const wall = wakeWallN(r), e = abs(u).sub(wall).toVar(), behind = smoothstep(0, 4, r).toVar();
+    const calm = float(1).sub(lane.mul(1.12).min(0.96)).toVar(), amp = gust.mul((G.chopAmt as N)).mul(calm).toVar();
+    const fa = vP.div(TILE[0].size).add(U.offA), fA = mix(nA[0].sample(fa), nA[1].sample(fa), U.blend).toVar(); const kA = amp.mul(U.ripple.x).toVar();
+    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.00018).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.sub(fA.x.mul(fA.x).add(fA.y.mul(fA.y))).max(0).mul(kA).mul(kA)).toVar();
+    if (level > 0) {
+      const fb = rot(vP).div(TILE[1].size).add(U.offB), fB = mix(nB[0].sample(fb), nB[1].sample(fb), U.blend).toVar(), kB = amp.mul(U.ripple.y).toVar(), b = fB.xy;
+      slope.addAssign(vec2(b.x.mul(ROT[0]).add(b.y.mul(ROT[1])), b.y.mul(ROT[0]).sub(b.x.mul(ROT[1]))).mul(kB)); rough2.addAssign(fB.z.sub(dot(b, b)).max(0).mul(kB).mul(kB));
+      // Fine feathered wavelets fan off the outside of the wake, as behind any real hull
+      const fe = e.sub(1.3).max(0), fk = float(4.6).div(fe.mul(0.05).add(1)), th = fe.mul(fk).sub(r.mul(0.9)).add(pat2.r.mul(3)), fr = smoothstep(0, 0.8, fe).mul(exp(fe.mul(-0.34))).mul(behind).mul(exp(r.max(0).div(-40))).mul(G.wakeH).mul(0.16).mul(keep(float(1.4))), dv = th.cos().mul(fr).toVar();
+      slope.addAssign(vec2(dv.mul(u.sign()), dv.mul(u.sign().mul(bend).sub(0.2))));
+      If((G.rain as N).greaterThan(0.01), () => { slope.addAssign(rainRings(pw.mul(3.1), foot).mul(G.rain).mul(0.5)); rough2.addAssign((G.rain as N).mul(0.0022)); });
+    }
+    // ---- foam
+    const fuv = foam.uvOf(X).toVar(), fIn = smoothstep(0, 0.04, fuv.x).mul(smoothstep(1, 0.96, fuv.x)).mul(smoothstep(0, 0.04, fuv.y)).mul(smoothstep(1, 0.96, fuv.y)), fm = foam.tex.sample(fuv).level(0).rg.mul(fIn).toVar();
+    const lp = vP.add(U.offP).toVar(), lA = nP.sample(lp.div(3.3)).toVar(), lB = nP.sample(rot(lp).div(1.13)).toVar(), lC = nP.sample(lp.div(9.1)).b;
+    const lace = lA.b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18)).toVar();
+    const wc = smoothstep(0.62, 0.28, det.add(pat2.g.mul(0.2))).mul(U.whitecaps).toVar();
+    const dens = max(fm.x, wc.mul(0.8)).toVar(), churn = max(fm.y, wc.mul(0.35)).toVar();
+    // ---- what lies behind: refraction
+    const nv0 = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), waterZ = (cameraViewMatrix as N).mul(vec4(vRel, 0)).z.negate().toVar();
+    const zAt = (uv: N) => perspectiveDepthToViewZ(behindDepth.sample(uv).r, cameraNear, cameraFar).negate();
+    const straight = zAt(screenUV).toVar(), through = straight.sub(waterZ).max(0).toVar();
+    const bent = screenUV.add((cameraViewMatrix as N).mul(vec4(nv0.x, 0, nv0.z, 0)).xy.mul(vec2(1, -1)).mul(through.div(through.add(1.5)).mul(0.32).div(dist.mul(0.25).add(1)))).clamp(0.001, 0.999).toVar();
+    const bz = zAt(bent).toVar(), ok = bz.greaterThan(waterZ), ruv = ok.select(bent, screenUV), rz = ok.select(bz, straight).toVar();
+    const k = rz.div(waterZ).sub(1).max(0).toVar(), path = dist.mul(k).min(400).toVar(), depth = path.mul(V.y).toVar();
+    const shade = cloudShadow(wpos.xz).toVar(), sun = (G.sunColor as N).mul(shade).toVar(), L = G.sunDir as N;
+    const seen = behindColor.sample(ruv).rgb.min(40).toVar();
+    if (level > 0) { const floorPos = wpos.sub(V.mul(path)); seen.mulAssign(mix(float(1), caustics(floorPos).mul(0.75).add(0.35), exp(depth.mul(-0.22)).mul(smoothstep(0.02, 0.35, depth)).mul(U.caustics).mul(L.y.max(0).mul(1.6).min(1)).mul(shade).mul(smoothstep(60, 25, dist)).mul(float(1).sub((G.night as N).mul(0.7))))); }
+    const amb = (skyIrradiance as N)(vec3(0, 1, 0)).toVar(), light = amb.add(sun.mul(L.y.max(0).mul(0.32))).toVar();
+    const airy = churn.mul(0.75).add(dens.mul(0.18)).toVar(), body = mix(U.scatter as N, (U.sss as N).mul(0.55).add(0.16), airy.mul(0.7)).mul(light).toVar(), trans = exp((U.absorb as N).mul(airy.mul(4).add(1)).mul(path.mul(0.8)).negate()).toVar();
+    // light through thin crests and wake walls, strongest looking toward the sun
+    const crestH = vH.x.max(0).mul(0.55).add(vH.y.max(0).mul(0.9)).add(slope.length().mul(0.28)).toVar(), toward = pow(max(dot(L, V.negate()), 0), 3), thin = pow(float(1).sub(max(dot(L.mul(vec3(1, 0.35, 1)), nv0), 0)).mul(0.5).add(0.5), 2);
+    const sss = (U.sss as N).mul(sun).mul(crestH.min(1.6)).mul(toward.mul(0.42).add(0.05)).mul(thin).mul(float(1).sub(V.y.mul(0.5))).add((U.sss as N).mul(amb).mul(crestH.min(1.4)).mul(0.13));
+    const below = seen.mul(trans).add(body.mul(vec3(1).sub(trans))).add(sss.mul(vec3(1).sub(trans.mul(0.6)))).toVar();
+    // ---- reflection
+    const Nn = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), ndv0 = dot(Nn, V), Nf = normalize(Nn.add(V.mul(ndv0.negate().add(0.02).max(0)))).toVar(), ndv = max(dot(Nf, V), 0.02).toVar();
+    const alpha = rough2.mul(2).sqrt().min(0.6).toVar(), F = float(0.02).add(pow(float(1).sub(ndv), float(5).mul(exp(alpha.mul(-2.69)))).mul(0.98).div(pow(alpha, 1.5).mul(22.7).add(1))).toVar();
+    const Rr = reflect(V.negate(), Nf).toVar(), R = normalize(vec3(Rr.x, abs(Rr.y).add(alpha.mul(0.35)).max(0.004), Rr.z)).toVar();
+    const refl = (skyRadiance as N)(R, alpha.mul(0.75).min(0.8)).toVar();
+    if (ssr) { const h = ssrMarch(vRel, R, waterZ, zAt).toVar(); refl.assign(mix(refl, behindColor.sample(h.xy).rgb.min(12), h.z.mul(float(1).sub(smoothstep(0.12, 0.4, alpha))))); }
+    // sun or moon glitter
+    const H = normalize(L.add(V)), nh = max(dot(Nf, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
+    const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(28));
+    const col = mix(below, refl, F).add(spec).toVar();
+    // ---- foam on top. Shallow edges get their own lapping line.
+    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, depth.add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
+    const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.3), smoothstep(8, 60, dist)).toVar();
+    const lit = lace.sub(nP.sample(lp.add(L.xz.mul(0.05)).div(3.3)).b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18))).mul(1.6).toVar();
+    const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)), solid = smoothstep(0.42, 1.0, churn.add(lB.a.sub(0.5).mul(0.55)).add(lA.b.sub(0.5).mul(0.3)));
+    const fa2 = max(lacy.mul(mix(float(0.5), float(0.92), cover)), solid.mul(0.95)).clamp(0, 1).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));
+    const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.35).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(0.9).add(0.95).max(0.35)))).mul(lace.mul(0.22).add(0.8));
+    col.assign(mix(col, foamCol, fa2));
+    // plankton lights up where the water is stirred
+    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(churn.mul(1.1), dens.mul(0.5)).mul(lB.a.mul(lB.a).mul(1.5).add(0.15))).mul(0.55));
+    return (aerial as N)(col, wpos);
+  })();
+  return m;
+}
+
+/** Expanding rings from raindrops, as a slope. */
+const rainRings = (p: N, foot: N): N => {
+  const o = vec2(0).toVar();
+  for (let i = 0; i < 2; i++) {
+    const q = p.mul(i ? 0.73 : 1).add(i * 17.3).toVar(), id = floor(q).toVar(), h = fract(vec3(id.x, id.y, id.x.add(id.y)).mul(vec3(0.1031, 0.103, 0.0973)).add(0.13)).toVar(); h.addAssign(dot(h, h.yzx.add(33.33))); const n = fract(h.xxy.add(h.yzz).mul(h.zyx)).toVar();
+    const t = fract((G.time as N).mul(1.15).add(n.z)), d = fract(q).sub(n.xy.mul(0.5).add(0.25)).toVar(), l = length(d).max(1e-3).toVar(), w = l.sub(t.mul(0.42)), ring = w.mul(42).sin().mul(smoothstep(0.075, 0, abs(w))).mul(float(1).sub(t)).mul(smoothstep(0.5, 0.36, l));
+    o.addAssign(d.div(l).mul(ring));
+  }
+  return o.mul(smoothstep(0.12, 0.02, foot));
+};
+
+/** Follow the mirrored ray across the picture. Even steps on screen with exact depth in between, so near boats and far peaks both land. Returns uv, strength. */
+const ssrMarch = (rel: N, R: N, z0: N, zAt: (uv: N) => N): N => Fn(() => {
+  const clip = (v: N, w: number) => cameraProjectionMatrix.mul(vec4((cameraViewMatrix as N).mul(vec4(v, 0)).xyz, w)), toUv = (c: N) => c.xy.div(c.w).mul(vec2(0.5, -0.5)).add(0.5);
+  const dz = (cameraViewMatrix as N).mul(vec4(R, 0)).z.negate().toVar(); // how fast the ray moves away from the camera
+  const len = dz.lessThan(-1e-3).select(z0.mul(0.9).div(dz.negate()), float(6000)).min(6000).toVar(), end = rel.add(R.mul(len)).toVar();
+  const a = toUv(clip(rel, 1)).toVar(), b = toUv(clip(end, 1)).toVar(), dir = b.sub(a).toVar();
+  // stop at the picture's edge so no step is wasted
+  const lim = min(dir.x.greaterThan(0).select(float(1).sub(a.x), a.x).div(abs(dir.x).max(1e-5)), dir.y.greaterThan(0).select(float(1).sub(a.y), a.y).div(abs(dir.y).max(1e-5))).min(1).toVar();
+  const i0 = float(1).div(z0), i1 = float(1).div(z0.add(dz.mul(len)).max(0.05)), STEPS = 18, jit = fract(fract(dot(screenCoordinate.xy.add((G.time as N).mul(60).floor().mod(16).mul(5.588)), vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
+  const hit = float(0).toVar(), t0 = float(0).toVar(), t1 = float(0).toVar(), prev = z0.toVar();
+  Loop(STEPS, ({ i }: N) => {
+    const q = float(i).add(jit).add(0.15).div(STEPS), t = q.mul(q.mul(0.55).add(0.45)).mul(lim).toVar(), rz = float(1).div(mix(i0, i1, t)).toVar(), sz = zAt(a.add(dir.mul(t))).toVar();
+    const thick = rz.sub(prev).mul(1.4).max(rz.mul(0.06).add(0.35));
+    If(sz.lessThan(rz).and(rz.sub(sz).lessThan(thick)).and(sz.greaterThan(0.5)), () => { hit.assign(1); t1.assign(t); Break(); });
+    t0.assign(t); prev.assign(rz);
+  });
+  If(hit.greaterThan(0.5), () => { for (let i = 0; i < 4; i++) { const m = t0.add(t1).mul(0.5).toVar(), rz = float(1).div(mix(i0, i1, m)), sz = zAt(a.add(dir.mul(m))); If(sz.lessThan(rz), () => { t1.assign(m); }).Else(() => { t0.assign(m); }); } });
+  const uv = a.add(dir.mul(t1)).toVar(), edge = min(min(uv.x, float(1).sub(uv.x)), min(uv.y, float(1).sub(uv.y)));
+  return vec3(uv, hit.mul(smoothstep(0, 0.05, edge)));
+})();
+
+export class Water implements RenderModule {
+  mesh!: THREE.Mesh; foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private fresh = false; private tNew = 0; private tOld = 0; private spare: Extract<ToWorker, { t: 'step' }>['back']; private inbox: Extract<FromWorker, { t: 'field' }> | null = null; private step: ToWorker = { t: 'step', time: 0 };
+  private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
+  private ready!: Promise<void>;
+
+  async init(ctx: Ctx) {
+    this.look = WATER[ctx.map.id]; this.applyLook(ctx);
+    this.worker = new Worker(new URL('../workers/fft.worker.ts', import.meta.url), { type: 'module' });
+    let done!: () => void; this.ready = new Promise((r) => { done = r; }); let got = 0;
+    this.worker.onmessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data; if (m.t === 'pattern') { fill(T.pattern, m.mips, PATTERN_N); return; }
+      if (got < 2) { fill(T.a[got], m.a, FFT_N); fill(T.b[got], m.b, FFT_N); fill(T.c[got], m.c, CAUSTIC_N); this.latest = got; this.tOld = this.tNew; this.tNew = m.time; if (++got === 2) done(); return; }
+      this.inbox = m; this.pending = false;
+    };
+    const send = (m: ToWorker) => this.worker.postMessage(m);
+    send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), levels: 2 }); send({ t: 'step', time: 0 }); send({ t: 'step', time: 0.034 });
+    await this.ready; this.fresh = true;
+    this.make(ctx); this.spray = new Spray(ctx, this.foam, nP); ctx.scene.add(this.spray.mesh); this.reset(ctx);
+  }
+  private applyLook(ctx: Ctx) {
+    const l = this.look; U.absorb.value.set(...l.absorb); U.scatter.value.set(...l.scatter); U.sss.value.set(...l.sss); U.glow.value.set(...l.glow); U.foamTint.value.set(...l.foamTint); U.murk.value = l.murk; U.ripple.value.set(...l.ripple); U.gusts.value = l.gusts; U.whitecaps.value = l.whitecaps; U.caustics.value = l.caustics;
+    U.plankton.value = (hash2(ctx.seed, 91) % 1000) / 1000 < l.plankton ? 1 : 0;
+  }
+  private make(ctx: Ctx) {
+    const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps);
+    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(340, 270, 90), mat = buildMaterial(q.water, q.ssr && q.water === 2, this.foam);
+    if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
+    else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh); }
+  }
+  setQuality(q: Quality, ctx: Ctx) { ctx.quality = q; this.make(ctx); this.spray.setQuality(q, this.foam); }
+  reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; }
+  /** Glowing plankton tonight or not, for menus and photo mode. */
+  setPlankton(v: number) { U.plankton.value = v; }
+
+  update(v: View, ctx: Ctx) {
+    const cam = ctx.camera, c = cam.position, ox = c.x, oz = c.z; updateSea(ox, oz, v.boat.d); U.camY.value = c.y;
+    cam.getWorldDirection(this.dir); const l = Math.hypot(this.dir.x, this.dir.z) || 1; U.yaw.value.set(-this.dir.z / l, this.dir.x / l);
+    U.offA.value.set((ox / TILE[0].size) % 1, (oz / TILE[0].size) % 1); U.offB.value.set(((ox * ROT[0] - oz * ROT[1]) / TILE[1].size) % 1, ((ox * ROT[1] + oz * ROT[0]) / TILE[1].size) % 1); U.offP.value.set(ox, oz);
+    U.pix.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(400, ctx.renderer.domElement.height * ctx.quality.scale);
+    // motion vectors, measured from the camera so they stay exact far down the river
+    this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); U.vpOld.value.copy(this.hasLast ? U.vpNow.value : this.vp); U.vpNow.value.copy(this.vp);
+    U.camMove.value.copy(c); if (this.hasLast) U.camMove.value.sub(this.lastCam); else U.camMove.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
+    this.ripples(v); this.foam.update(v, ctx); this.spray.update(v, ctx);
+  }
+  private ripples(v: View) {
+    const t = v.time;
+    // Show the newest field fully before replacing the older one, so nothing ever jumps.
+    let k = this.tNew > this.tOld ? (t - 0.05 - this.tOld) / (this.tNew - this.tOld) : 1; if (this.fresh) { k = 1; this.fresh = false; }
+    if (k >= 1) {
+      k = 1; const m = this.inbox;
+      if (m) { const o = this.latest ^ 1, old = { a: (T.a[o].mipmaps as N).map((q: N) => q.data), b: (T.b[o].mipmaps as N).map((q: N) => q.data), c: (T.c[o].mipmaps as N).map((q: N) => q.data) }; fill(T.a[o], m.a, FFT_N); fill(T.b[o], m.b, FFT_N); fill(T.c[o], m.c, CAUSTIC_N); this.spare = old; this.latest = o; this.tOld = Math.max(this.tNew, t - 0.09); this.tNew = m.time; this.inbox = null; k = Math.min(1, Math.max(0, (t - 0.05 - this.tOld) / Math.max(0.001, this.tNew - this.tOld))); }
+      if (!this.pending && !this.inbox) { this.pending = true; const s = this.step as Extract<ToWorker, { t: 'step' }>; s.time = Math.max(t, this.tNew + 0.02); s.back = this.spare; this.spare = undefined; if (s.back) this.worker.postMessage(s, [...s.back.a, ...s.back.b, ...s.back.c].map((q) => q.buffer)); else this.worker.postMessage(s); }
+    }
+    U.blend.value = this.latest ? k : 1 - k;
+  }
+  onEvent(e: SimEvent, v: View, ctx: Ctx) { this.spray.onEvent(e, v, ctx); }
+  dispose() { this.worker.terminate(); this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.foam.dispose(); this.spray.dispose(); }
+
+  /** Draws the shader's own height at random points into a small target and compares with the simulation. Largest error in metres. */
+  async checkSea(ctx: Ctx, n = 256): Promise<{ max: number; mean: number; n: number }> {
+    const W = 16, pts = new Float32Array(W * W * 4), sim = ctx.sim, ox = SEA.origin.value.x, oz = SEA.origin.value.y; for (let i = 0; i < W * W; i++) { pts[i * 4] = sim.x + (Math.random() - 0.5) * 34 - ox; pts[i * 4 + 1] = -(sim.bd - 5 - Math.random() * 45) - oz; }
+    const t = new THREE.DataTexture(pts, W, W, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; const m = new THREE.NodeMaterial(), uv = (TSL as N).uv;
+    m.fragmentNode = Fn(() => { const s = surfaceAt((texture(t).sample(uv()) as N).xy); return vec4(s.X, s.y, 1); })(); const q = new THREE.QuadMesh(m), rt = new THREE.RenderTarget(W, W, { type: THREE.FloatType, depthBuffer: false }), R = ctx.renderer;
+    R.setRenderTarget(rt); q.render(R); R.setRenderTarget(null); const o = (await R.readRenderTargetPixelsAsync(rt, 0, 0, W, W)) as Float32Array; let mx = 0, sum = 0, c = 0;
+    for (let i = 0; i < W * W && c < n; i++, c++) { const d = Math.abs(o[i * 4 + 2] - ctx.waterY(o[i * 4] + ox, o[i * 4 + 1] + oz)); mx = Math.max(mx, d); sum += d; } rt.dispose(); t.dispose(); m.dispose(); return { max: mx, mean: sum / c, n: c };
+  }
+}

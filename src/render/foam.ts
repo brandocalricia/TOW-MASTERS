@@ -2,13 +2,14 @@
 // red = lacy foam that lingers, green = churned white water that settles within a second. The window moves in whole
 // texels, so foam is nailed to the world. What foam looks like (lace, bubbles) is decided in water.ts.
 import * as THREE from 'three/webgpu';
-import { uniform, uniformArray, texture, uv, float, vec2, vec4, exp, abs, smoothstep, max, min, step } from 'three/tsl';
+import * as TSL from 'three/tsl';
 import { World } from '../sim/world.ts';
 import { G } from './shared.ts';
 import { SEA, sumWaves, wakeCoords, wakeWallN } from './wakeNode.ts';
 import type { View, Ctx } from './types.ts';
 
 type N = any;
+const { uniform, uniformArray, texture, uv, float, vec2, vec4, exp, abs, smoothstep, max, min, step, Fn } = TSL as N; // three's shader types change between releases; this side stays loose
 export const FOAM_SIZE = 116; // metres
 const RINGS = 12, SPLATS = 6;
 
@@ -27,7 +28,7 @@ export class FoamMap {
     const o = { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const;
     this.rt = [new THREE.RenderTarget(res, res, o), new THREE.RenderTarget(res, res, o)]; this.rt[0].texture.name = 'foamA'; this.rt[1].texture.name = 'foamB';
     this.prev = texture(this.rt[0].texture); this.tex = texture(this.rt[1].texture);
-    this.mat = new THREE.NodeMaterial(); this.mat.depthTest = this.mat.depthWrite = false; this.mat.fragmentNode = this.build(pattern, whitecaps); this.quad = new THREE.QuadMesh(this.mat);
+    this.mat = new THREE.NodeMaterial(); this.mat.depthTest = this.mat.depthWrite = false; this.mat.fragmentNode = Fn(() => this.build(pattern, whitecaps))(); this.quad = new THREE.QuadMesh(this.mat);
   }
   /** uv in the foam map for a point given as an offset from SEA.origin */
   uvOf(X: N): N { return X.sub(this.centre).div(FOAM_SIZE).add(0.5); }
