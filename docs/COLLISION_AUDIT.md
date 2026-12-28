@@ -19,3 +19,5 @@ To be filled in during step 2, before anything is changed.
 
 | Id | Vehicle and object | What goes wrong | Cause | Fixed | How to test it yourself |
 |---|---|---|---|---|---|
+| 1 | Every ride, side of a ramp | Riding into the side lifts the rider onto the top in one step: +1.33 m (mid gear, lab t 79.058), +1.06 m (end gear, t 75.667), +0.65 m (start gear, t 172.783). Going off sideways drops 0.3 to 0.4 m the same way. | `surfaceAt` and `rampUnder` in src/sim/rider.ts treat the ramp as solid up to its edge, with no side wall | no | Aim at the side of a ramp instead of its foot |
+| 2 | Every ride, take-off with a tight rope | Snaps 0.2 to 0.4 m toward the boat in one step | `launch()` sets `this.stretch = 0` at once; let it fade over about 0.3 s | no | Cut hard, jump at the top of the wake, watch the board at take-off |
