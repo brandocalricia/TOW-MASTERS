@@ -50,6 +50,19 @@ test('a deleted playlist plays on, and undo brings it back in its place', () => 
   const p = make(), a = p.create(['a', 'b', 'c'])!, b = p.create(['d'])!; p.rename(a.id, '  Beach   day '); assert.equal(p.info(a.id)!.name, 'Beach day'); p.start(a.id); const back = p.remove(a.id); assert.equal(p.s.fromName, 'Beach day'); assert.equal(run(p, 4), 'bcab'); back(); assert.deepEqual(p.s.lists.map((l) => l.id), [a.id, b.id]); assert.equal(p.next(), 'c');
 });
 test('liked songs are a playlist, newest first', () => { const p = make(); p.like('a'); p.like('d'); assert.deepEqual(p.songs('liked'), ['d', 'a']); p.start('liked'); p.like('g'); assert.equal(run(p, 2), 'ag'); p.like('d'); assert.deepEqual(p.songs('liked'), ['g', 'a']); });
+test('a genre without songs is not shown, an unknown one gets its own name', () => { const p = make(); assert.deepEqual(p.lists().filter((l) => l.kind === 'genre').map((l) => l.name), ['Surf rock']); p.setLibrary([...lib('ab'), { ...lib('z')[0], genre: 'polka' }]); assert.deepEqual(p.lists().filter((l) => l.kind === 'genre').map((l) => l.name), ['Surf rock', 'Polka']); });
+test('shuffle never plays the same artist twice in a row while another one is left, over many rounds', () => {
+  for (let seed = 1; seed < 12; seed++) for (const clean of [false, true]) { const p = new Player(newMusic(), mulberry32(seed)); p.clean = clean; p.setLibrary(fakeTracks()); for (const list of ['all', 'genre:reggae', 'genre:punk']) { let was = p.track(p.start(list, { shuffle: true }))!.artist; for (let i = 0; i < p.songs(list).length * 2.5; i++) { const a = p.track(p.next(true))!.artist; assert.notEqual(a, was, `${list}, seed ${seed}, song ${i}`); was = a; } } }
+  const q = new Player(newMusic(), mulberry32(3)); q.setLibrary(lib('abcdefg').map((t, i) => ({ ...t, artist: i < 4 ? 'One' : t.artist }))); q.start('all', { shuffle: true }); assert.deepEqual(q.s.order.map((x) => 'abcd'.includes(x)), [true, false, true, false, true, false, true], 'four of seven by one artist: every other song');
+});
+test('a playlist can take over next: the playing song and the queue come first', () => {
+  const p = new Player(newMusic(), mulberry32(4)); p.s.shuffle = false; p.setLibrary(fakeTracks()); const now = p.start('genre:rock')!; const q = p.songs('genre:surf')[3]; p.add(q); assert.ok(p.startNext('genre:reggae')); assert.equal(p.s.now!.id, now); assert.equal(p.next(true), q); const r = p.songs('genre:reggae'); assert.equal(p.next(true), r[0]); assert.equal(p.next(true), r[1]); assert.equal(p.startNext('genre:none'), false);
+  p.start('genre:rock'); p.startNext('genre:reggae'); p.next(); assert.equal(p.prev(), p.songs('genre:rock')[0]); assert.equal(p.next(), r[0]);
+});
+test('artists: from A to Z, each with its songs, as a playlist and in the search', () => {
+  const p = new Player(newMusic(), mulberry32(2)); p.setLibrary(fakeTracks()); const a = p.artists(); assert.equal(a.reduce((n, x) => n + x.songs.length, 0), p.tracks.length); assert.ok(a.findIndex((x) => x.name === 'The Broken Leashes') < a.findIndex((x) => x.name === 'Dad Says No')); const id = 'artist:Dad Says No'; assert.equal(p.info(id)!.name, 'Dad Says No'); assert.ok(p.songs(id).every((x) => p.track(x)!.artist === 'Dad Says No')); assert.ok(p.start(id)); assert.equal(p.s.fromName, 'Dad Says No'); assert.equal(p.info('artist:Nobody'), null);
+  assert.equal(p.searchLists('dad')[0].id, id); for (const t of ['hip hop', 'hiphop', 'Hip-Hop']) { assert.equal(p.searchLists(t)[0].id, 'genre:hiphop'); assert.ok(p.search(t).length >= p.songs('genre:hiphop').length); }
+});
 test('songs that fail, and songs with swearing in clean mode, are passed over everywhere', () => {
   const p = make(); p.tracks[2].explicit = true; p.clean = true; p.start('all'); p.dead.add('b'); p.add('c'); p.add('b'); p.add('g'); assert.equal(p.peek(), 'g'); assert.equal(run(p, 2), 'gd'); assert.equal(p.start('all', { song: 'c' }), null); p.clean = false; assert.equal(p.start('all', { song: 'c' }), 'c');
   const q = make('ab'); q.dead.add('a'); q.dead.add('b'); assert.equal(q.start('all'), null); assert.equal(q.next(), null);
@@ -64,6 +77,6 @@ test('old and damaged saves still load', () => {
   const n = newSave(); n.music.queue = ['a', 'b']; n.music.liked = ['ü']; assert.deepEqual(importCode(exportCode(n)).music, n.music);
 });
 test('search finds parts of titles and artists without caring about accents or case; moods and genres become playlists', () => {
-  const p = new Player(newMusic(), mulberry32(2)); p.setLibrary(fakeTracks()); assert.equal(p.search('senor FOAM').length, 6); assert.ok(p.search('neon').every((x) => /neon/i.test(p.track(x)!.title))); assert.equal(p.search('zzz').length, 0); assert.equal(p.search('dad says').length, p.search('says dad').length);
-  const l = p.lists(); assert.deepEqual(l.map((x) => x.name), ['All songs', 'Liked songs', 'House and electronic', 'Surf rock', 'Skate punk', 'Chill', 'Sunny', 'Fast', 'Heavy', 'Night', 'Funny', 'Epic']); for (const x of l) if (x.kind === 'mood') assert.ok(p.songs(x.id).length > 5);
+  const p = new Player(newMusic(), mulberry32(2)); p.setLibrary(fakeTracks()); assert.equal(p.search('senor FOAM').length, 7); assert.ok(p.search('neon').every((x) => /neon/i.test(p.track(x)!.title))); assert.equal(p.search('zzz').length, 0); assert.equal(p.search('dad says').length, p.search('says dad').length);
+  const l = p.lists(); assert.deepEqual(l.map((x) => x.name), ['All songs', 'Liked songs', 'House and electronic', 'Hip-hop', 'Reggae', 'Rock', 'Skate punk', 'Surf rock', 'Chill', 'Sunny', 'Fast', 'Heavy', 'Night', 'Funny', 'Epic']); for (const x of l) if (x.kind === 'mood') assert.ok(p.songs(x.id).length > 5);
 });

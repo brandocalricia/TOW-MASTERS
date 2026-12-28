@@ -85,7 +85,7 @@ export class App {
     // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
     const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || !this.mapKey) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
     const t = progress === IDLE ? 0 : window.setInterval(step, 60);
-    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
+    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
   }
 
   // ---------- graphics on Automatic
@@ -166,7 +166,7 @@ export class App {
     this.startRun();
   }
   /** What each part is built from. The driver sits in the boat, so a new boat needs a new driver as well. */
-  private gear(): Record<string, string> { const l = loadout, k = (...x: unknown[]) => JSON.stringify(x); return { boat: k(l.boat, l.levels), rider: k(l.ride, l.look, l.graphic, l.rope), driver: k(l.driver, l.boat, l.levels) }; }
+  private gear(): Record<string, string> { const l = loadout, k = (...x: unknown[]) => JSON.stringify(x); return { boat: k(l.boat, l.levels, l.skin), rider: k(l.ride, l.look, l.graphic, l.rope), driver: k(l.driver, l.boat, l.levels, l.skin) }; }
   /** Starts the run `o` and rebuilds the boat, the rider and the driver where they changed; the map stays. */
   private async swapGear(o: Parameters<Game['restart']>[0]) {
     const g = this.game, now = this.gear(), old = this.gearKey; this.gearKey = now; g.restart(o); let any = false;
@@ -213,7 +213,7 @@ export class App {
   muted = false;
   mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
   /** Clean language passes over songs with swearing. One that is on right now stops too, and a paused one does not come back. */
-  private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
+  private cleanSongs(on: boolean) { const m = audio.music, p = m.player, was = p.clean; p.clean = on; if (on !== was) p.respread(); if (!on || was || !m.current?.explicit) return; if (m.playing) m.next(); else { p.next(); m.changed(); } }
   private masterVolume() { audio.setVolume('master', this.muted ? 0 : Number(this.v['v.master'])); }
   /** The music keys work while riding and in every menu. */
   private songKey(a: string) {
@@ -298,12 +298,12 @@ export class App {
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }
   /** Spray colour goes to the water, softer lightning to the sky. Two-colour sprays drift between their colours. */
-  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } }
+  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } if (s.style === 'cycle') c.setHSL((this.game.view.time * 0.12) % 1, 0.95, 0.62); if (s.style) c.multiplyScalar(1 + (G.night.value as number) * (s.style === 'glow' ? 2.6 : 1.2)); }
   private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {
-    const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
-    if (r) l.rope = { color: r.color!, color2: r.color2! }; if (s) l.spray = { color: s.color!, color2: s.color2! }; l.look = this.look();
+    const p = this.save.pick, l = loadout, r = shopItem(p.rope), s = shopItem(p.spray); l.ride = p.ride; l.boat = p.boat; l.levels = { ...levelsOf(this.save, p.boat) }; l.skin = shopItem(p.boatskin)?.id.slice(9) ?? ''; l.driver = p.driver; l.graphic = shopItem(p.graphic)?.index ?? 0;
+    if (r) l.rope = { color: r.color!, color2: r.color2!, style: r.style }; if (s) l.spray = { color: s.color!, color2: s.color2!, style: s.style }; l.look = this.look();
   }
   look(): RiderLook { return decent(cleanLook(this.save.look ?? NEUTRAL)); }
   /** The look with one item put on; anything that cannot be worn with it comes off. */

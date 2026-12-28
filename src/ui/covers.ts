@@ -2,7 +2,7 @@
 import { mulberry32 } from '../core/rng.ts';
 import type { Track } from '../audio/playlist.ts';
 
-const INK = '#15193d', PAPER = '#f6f7f2', PINK = '#ff3d68', YELLOW = '#ffdb1f', POOL = '#14b8c4', ORANGE = '#ff8a3c', LILAC = '#b9a5ff', MINT = '#8ff0c8';
+const INK = '#15193d', PAPER = '#f6f7f2', PINK = '#ff3d68', YELLOW = '#ffdb1f', POOL = '#14b8c4', ORANGE = '#ff8a3c', LILAC = '#b9a5ff', MINT = '#8ff0c8', GREEN = '#1f9d5a', NAVY = '#2a2f78';
 type R = () => number;
 const hash = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
 const pick = <T>(r: R, a: T[]) => a[Math.floor(r() * a.length)], n = (v: number) => v.toFixed(1), rect = (c: string) => `<path fill="${c}" d="M0 0h100v100H0z"/>`;
@@ -17,6 +17,16 @@ const ART: Record<string, (r: R) => string> = {
   // punk: ripped diagonals, checks and a bolt
   punk: (r) => { const [bg, a, b] = pick(r, [[YELLOW, INK, PINK], [PINK, INK, YELLOW], [PAPER, INK, PINK], [INK, YELLOW, PINK], [ORANGE, INK, PAPER]]), m = r() < 0.5 ? -1 : 1; const rip = (y: number, h: number, c: string) => { let t = '', d = ''; for (let x = -10; x <= 110; x += 6) { const s = y + (x - 50) * 0.42 * m; t += `L${x} ${n(s + (r() - 0.5) * 8)}`; d = `L${x} ${n(s + h + (r() - 0.5) * 8)}` + d; } return `<path fill="${c}" d="M${(t + d).slice(1)}z"/>`; }; let chk = ''; const cy = r() < 0.5 ? 0 : 80; for (let i = 0; i < 20; i++) if ((i + Math.floor(i / 10)) % 2) chk += `M${(i % 10) * 10} ${cy + Math.floor(i / 10) * 10}h10v10h-10z`;
     const x = 34 + r() * 26; return rect(bg) + rip(26 + r() * 16, 40 + r() * 12, a) + `<path fill="${a}" d="${chk}"/>` + (r() < 0.6 ? `<path fill="${b}" stroke="${bg}" stroke-width="3" d="M${n(x + 16)} 12l-26 42h16l-8 36 32-48h-17l14-30z"/>` : `<g stroke="${b}" stroke-width="11" transform="rotate(${n(r() * 30 - 15)} 50 50)"><path d="M28 28 72 72M72 28 28 72"/></g>`); },
+  // hip-hop: a big record under wet paint that runs down
+  hiphop: (r) => { const [bg, disc, paint, dot] = pick(r, [[LILAC, INK, YELLOW, PINK], [YELLOW, INK, PINK, PAPER], [NAVY, PAPER, POOL, YELLOW], [PAPER, INK, LILAC, YELLOW], [PINK, INK, PAPER, POOL]]), x = r() < 0.5 ? 28 + r() * 8 : 64 + r() * 8, y = 72 + r() * 8; let o = rect(bg) + [46, 38, 31, 24].map((q, i) => `<circle cx="${n(x)}" cy="${n(y)}" r="${q}" fill="${i % 2 ? bg : disc}"/>${i % 2 ? `<circle cx="${n(x)}" cy="${n(y)}" r="${q - 1.6}" fill="${disc}"/>` : ''}`).join('') + `<circle cx="${n(x)}" cy="${n(y)}" r="13" fill="${dot}"/><circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${disc}"/>`;
+    let d = 'M0 0H100V14'; const k = 5 + Math.floor(r() * 3), w = 100 / k; for (let i = k - 1; i >= 0; i--) { const l = i * w, deep = 22 + r() * 34, m = w * 0.27; d += `H${n(l + w - m)}V${n(deep)}a${n(w / 2 - m)} ${n(w / 2 - m)} 0 0 1-${n(w - 2 * m)} 0V14`; } return o + `<path fill="${paint}" d="${d}H0z"/>`; },
+  // rock: a plectrum in front of stage beams
+  rock: (r) => { const [bg, beam, pickC, mark] = pick(r, [[INK, ORANGE, PAPER, PINK], [PINK, YELLOW, INK, PAPER], [INK, PINK, YELLOW, INK], [ORANGE, PAPER, INK, YELLOW], [NAVY, LILAC, PINK, PAPER]]), k = 9 + Math.floor(r() * 5), turn = r() * 40; let o = rect(bg) + `<g fill="${beam}">`; for (let i = 0; i < k; i++) o += `<path transform="rotate(${n(turn + (i * 360) / k)} 50 54)" d="M50 54 ${n(50 - 420 / k)}-60H${n(50 + 420 / k)}z"/>`;
+    const bolt = r() < 0.5 ? `<path fill="none" stroke="${mark}" stroke-width="6" d="M36 40l11 10-6 8 14 14"/>` : `<g fill="${mark}"><path d="M30 36h40v7H30zM35 49h30v7H35zM41 62h18v7H41z"/></g>`; return o + `</g><g transform="rotate(${n(r() * 36 - 18)} 50 52)"><path fill="${pickC}" stroke="${bg}" stroke-width="5" d="M50 91C38 91 16 47 16 30 16 19 32 15 50 15s34 4 34 15c0 17-22 61-34 61z"/>${bolt}</g>`; },
+  // reggae: a palm leaf over three broad stripes
+  reggae: (r) => { const [a, b, c, leaf] = pick(r, [[GREEN, YELLOW, PINK, INK], [YELLOW, GREEN, INK, PAPER], [PINK, YELLOW, GREEN, INK], [GREEN, INK, YELLOW, PAPER], [ORANGE, YELLOW, GREEN, INK]]), tilt = pick(r, [-30, 0, 30, 90]), m = r() < 0.5 ? -1 : 1; let o = rect(b) + `<g transform="rotate(${tilt} 50 50)"><path fill="${a}" d="M-40-40h180v74H-40z"/><path fill="${c}" d="M-40 66h180v74H-40z"/></g>`; let blades = ''; const k = 7 + Math.floor(r() * 3);
+    for (let i = 0; i < k; i++) { const t = i / (k - 1), x = 14 + t * 68, y = 88 - t * 62 - Math.sin(t * 3.1) * 8, len = 34 - Math.abs(t - 0.4) * 26; for (const s of [-1, 1]) blades += `<path transform="translate(${n(x)} ${n(y)}) rotate(${n(-42 + s * (62 - t * 26))})" d="M0 0Q${n(len * 0.5)}-7 ${n(len)} 0 ${n(len * 0.5)} 6 0 0z"/>`; } return o + `<g fill="${leaf}" transform="translate(50 0) scale(${m} 1) translate(-50 0)">${blades}<path fill="none" stroke="${leaf}" stroke-width="4" d="M8 95C34 66 52 46 90 20"/></g>`; },
+  artists: () => rect(YELLOW) + `<path fill="${INK}" d="M12 100c0-26 16-38 38-38s38 12 38 38z"/><circle cx="50" cy="36" r="21" fill="${PINK}"/><path fill="none" stroke="${INK}" stroke-width="7" d="M26 40V34a24 24 0 0 1 48 0v6"/><path fill="${INK}" d="M20 34h12v18H20zM68 34h12v18H68z"/>`,
   all: () => rect(INK) + [44, 35, 26].map((q, i) => `<circle cx="50" cy="50" r="${q}" fill="${[PINK, INK, POOL][i]}"/>`).join('') + `<circle cx="50" cy="50" r="13" fill="${YELLOW}"/><circle cx="50" cy="50" r="4" fill="${INK}"/>`,
   liked: () => rect(PINK) + `<path fill="${INK}" d="M53 89C18 62 13 48 13 36c0-12 9-20 19-20 9 0 16 5 21 13 5-8 12-13 21-13 10 0 19 8 19 20 0 12-5 26-40 53z"/><path fill="${YELLOW}" d="M48 84C13 57 8 43 8 31c0-12 9-20 19-20 9 0 16 5 21 13 5-8 12-13 21-13 10 0 19 8 19 20 0 12-5 26-40 53z"/>`,
   own: (r) => rect(pick(r, [POOL, LILAC, ORANGE, MINT])) + `<path fill="${INK}" d="M8 27h84v50H8z"/><path fill="${PAPER}" d="M16 34h68v17H16z"/><circle cx="33" cy="64" r="8" fill="${PAPER}"/><circle cx="67" cy="64" r="8" fill="${PAPER}"/>`,
@@ -33,7 +43,7 @@ const url = (s: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns=
 export function cover(t: Track): string { let u = made.get(t.id); if (!u) made.set(t.id, (u = url(inner(t)))); return u; }
 /** A playlist: its motif, or its first four songs for the player's own. */
 export function listCover(id: string, songs: Track[]): string {
-  const k = id.slice(id.indexOf(':') + 1), own = id.startsWith('own:'), key = own ? id + songs.slice(0, 4).map((t) => t.id).join('|') : id; let u = made.get(key); if (u) return u;
+  const k = id.slice(id.indexOf(':') + 1), own = /^(own|artist):/.test(id), key = own ? id + songs.slice(0, 4).map((t) => t.id).join('|') : id; let u = made.get(key); if (u) return u;
   const four = own && songs.length > 3 ? songs.slice(0, 4).map((t, i) => `<svg x="${(i % 2) * 50}" y="${i > 1 ? 50 : 0}" width="50" height="50" viewBox="0 0 100 100">${inner(t)}</svg>`).join('') : '';
   made.set(key, (u = url(four || (own && songs.length ? inner(songs[0]) : (ART[own ? 'own' : k] ?? ART.own)(mulberry32(hash(id))))))); return u;
 }

@@ -9,7 +9,7 @@ import { G, rimLight, throughLight } from './shared.ts';
 import { skinFx, type FxOut } from './skinfx.ts';
 
 type N = any;
-export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin' | 'metal' | 'poly';
+export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin' | 'metal' | 'poly' | 'hull' | 'hullt' | 'hullf' | 'hullr' | 'ink' | 'inkt';
 
 // ---------- textures, made once at first use, shared by every model
 const lattice = (() => { const a = new Float32Array(65536); let s = 1234567; for (let i = 0; i < 65536; i++) { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; a[i] = s / 0x7fffffff; } return a; })();
@@ -59,13 +59,13 @@ export const hardTextures = () => (texCache ??= makeTextures());
 const glow = mix(float(0.55), float(5), G.night) as N;
 export interface Look { tint?: THREE.Color; /** 0 showroom, 1 wreck */ wear?: number; /** boat: stains around the waterline */ waterline?: boolean; graphic?: THREE.Texture; /** moving picture, see skinfx.ts */ fx?: string; /** length / width of the picture */ aspect?: number; wrap?: Wrap }
 /** Puts a picture on things that have no printed deck, by projecting it from above and from the sides. */
-export interface Wrap { /** box of the painted part in model space */ lo: THREE.Vector3; hi: THREE.Vector3; /** surfaces that take it */ on: Surface[]; /** only where the model is painted in this colour or in the tint; none = everywhere */ only?: THREE.Color; /** sides and top use separate halves of the picture, and the sides are fitted to the height */ split?: boolean; rough?: number; metal?: number; coat?: number }
+export interface Wrap { /** box of the painted part in model space */ lo: THREE.Vector3; hi: THREE.Vector3; /** surfaces that take it */ on: Surface[]; /** only where the model is painted in this colour or in the tint; none = everywhere */ only?: THREE.Color; /** sides and top use separate halves of the picture, and the sides are fitted to the height */ split?: boolean; /** colour of the lettering on a painted hull */ ink?: THREE.Color; rough?: number; metal?: number; coat?: number }
 export type MatSet = ((s: Surface) => THREE.Material) & { tint: THREE.Color; dispose(): void };
 
 /** Builds materials on demand for one machine. Colours and wear are uniforms, so all machines share the same compiled shaders. */
 export function materialSet(look: Look = {}): MatSet {
   const T = hardTextures(), tintU = uniform((look.tint ?? new THREE.Color(0xff5a1f)).clone()), wearU = uniform(look.wear ?? 0.08) as N, made = new Map<Surface, THREE.Material>();
-  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, laid = (c4.a.mul(127.5).add(0.25).fract() as N).greaterThan(0.5).select(1, 0) as N, kind = (attribute('aS', 'vec4') as N).x as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
+  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, laid = (c4.a.mul(127.5).add(0.25).fract() as N).greaterThan(0.5).select(1, 0) as N, kind = (attribute('aS', 'vec4') as N).x as N, outer = (attribute('aS', 'vec4') as N).yz as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
   const nm = (t: THREE.Texture, u: N, k: number) => normalMap(tx(t, u), vec2(k, k) as N) as N;
   const grime = (m: THREE.MeshStandardNodeMaterial, col: N, rough: N) => {
     let c = col, r = rough;
@@ -103,7 +103,7 @@ export function materialSet(look: Look = {}): MatSet {
   };
   const std = (rough: N, metal: number, col: N = alb) => { const m = new THREE.MeshStandardNodeMaterial(); grime(m, col, rough); m.metalnessNode = float(metal); return m; };
   const fres = () => float(1).sub(abs((normalView as N).dot(positionViewDirection)).clamp(0, 1)) as N;
-  const build = (s: Surface): THREE.Material => { const m = plain(s), w = look.wrap; return w?.on.includes(s) && look.graphic ? dress(m as THREE.MeshStandardNodeMaterial, where(s === 'gel' ? kind : float(0)), wrapped()) : m; };
+  const build = (s: Surface): THREE.Material => { const m = plain(s), w = look.wrap; if (!w?.on.includes(s) || !look.graphic) return m; dress(m as THREE.MeshStandardNodeMaterial, w.split ? outer.x : where(s === 'gel' ? kind : float(0)), wrapped()); if (w.ink) (m as N).colorNode = mix((m as N).colorNode, vec3(uniform(w.ink) as N), outer.y); return m; };
   const plain = (s: Surface): THREE.Material => {
     const g = tx(T.grunge, U.mul(0.8));
     switch (s) {
@@ -138,15 +138,15 @@ export function materialSet(look: Look = {}): MatSet {
 }
 
 // ---------- models
-/** Close relatives share one draw: [material, value of the per-vertex switch aS]. */
-const GROUP: Partial<Record<Surface, [Surface, number]>> = { gel: ['gel', 0], tint: ['gel', 1], chrome: ['metal', 0], steel: ['metal', 1], plast: ['poly', 0], rubber: ['poly', 1] };
+/** Close relatives share one draw: [material, tinted or second kind, outer skin that a boat's paint scheme covers, lettering on it]. The three numbers are the per-vertex switch aS. */
+const GROUP: Partial<Record<Surface, [Surface, number, number?, number?]>> = { hull: ['gel', 0, 1], hullt: ['gel', 1, 1], hullf: ['flake', 0, 1], hullr: ['rust', 0, 1], ink: ['gel', 0, 0, 1], inkt: ['gel', 1, 0, 1], flake: ['flake', 0], rust: ['rust', 0], gel: ['gel', 0], tint: ['gel', 1], chrome: ['metal', 0], steel: ['metal', 1], plast: ['poly', 0], rubber: ['poly', 1] };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map<string, Promise<THREE.Group>>();
 /** `boats/skiff`, `rides/couch`: raw nodes from public/models, fetched once. */
 export function loadKit(path: string): Promise<THREE.Group> {
   let p = files.get(path); if (!p) { p = loader.loadAsync(`${import.meta.env.BASE_URL}models/${path}.glb`).then((g) => g.scene as unknown as THREE.Group); p.catch(() => files.delete(path)); files.set(path, p); } return p;
 }
 const MOVING = /^(prop|wheel|tail|jaw|key|spin|sway|fin)\d*/;
-function kindOf(g: THREE.BufferGeometry, k: Surface): Surface { const e = GROUP[k]; if (!e) return k; if (!g.attributes.aS) g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(e[1] * 255), 4, true)); return e[0]; }
+function kindOf(g: THREE.BufferGeometry, k: Surface): Surface { const e = GROUP[k]; if (!e) return k; if (!g.attributes.aS) { const n = g.attributes.position.count, q = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { q[i * 4] = e[1] * 255; q[i * 4 + 1] = (e[2] ?? 0) * 255; q[i * 4 + 2] = (e[3] ?? 0) * 255; } g.setAttribute('aS', new THREE.BufferAttribute(q, 4, true)); } return e[0]; }
 export interface Assembly { group: THREE.Group; node(name: string): THREE.Object3D | undefined; /** 0 close up, 1 from the chase camera, 2 far away. Rides only have level 0 shown. */ setLod(level: 0 | 1 | 2): void; dispose(): void }
 /** Fills the cockpit opening in the depth buffer only, after everything solid and before the water: lake water behind it is never drawn inside the boat. */
 const lidMat = (() => { let m: THREE.MeshBasicNodeMaterial | null = null; return () => { if (!m) { m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false }); m.colorWrite = false; m.name = 'cockpit lid'; } return m; }; })();

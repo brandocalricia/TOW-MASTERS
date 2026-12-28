@@ -40,6 +40,8 @@ export class SteadyUpscaler extends (TAAUNode as N) {
     const r = frame.renderer, t = this.beautyNode.value, old = r.getRenderTarget(), m = r.getMRT(); this.box.setSize(t.image?.width ?? t.width, t.image?.height ?? t.height); r.getDrawingBufferSize(this.outSize.value);
     r.setMRT(null); r.setRenderTarget(this.box); boxQuad.material = this.boxMaterial; boxQuad.render(r); r.setRenderTarget(old); r.setMRT(m); super.updateBefore(frame);
   }
+  /** The next picture starts from itself instead of from what was drawn before (three seeds the past anew when its size does not fit). */
+  forget() { this._historyRenderTarget.setSize(1, 1); }
   dispose() { this.box.dispose(); this.boxMaterial.dispose(); super.dispose(); }
   setup(builder: N) {
     const out = super.setup(builder); void OnAfterRenderPipeline;
