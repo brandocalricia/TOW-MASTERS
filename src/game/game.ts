@@ -50,7 +50,9 @@ export class Game {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9000);
     this.ctx = { renderer: this.renderer, scene, camera, map: MAPS[o.map], seed: o.seed, quality, sim: this.sim, waterY: (x, z) => this.waterY(x, z) };
     this.fillView(1, 0);
-    for (const s of this.set) { const m = s.make(); await m.init(this.ctx); this.modules.push({ name: s.name, m }); }
+    // The land comes first, because others stand on it. The rider and the driver build their bodies in workers meanwhile. The list keeps its order.
+    const parts = this.set.map((s) => ({ name: s.name, m: s.make() })), slow = parts.filter((p) => p.name === 'rider' || p.name === 'driver'), early = slow.map((p) => p.m.init(this.ctx)); for (const e of early) e.catch(() => {});
+    for (const p of parts) { await (slow.includes(p) ? early[slow.indexOf(p)] : p.m.init(this.ctx)); this.modules.push(p); }
     this.pushFeatures(this.sim.world.features);
   }
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
