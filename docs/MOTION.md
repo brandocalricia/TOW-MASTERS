@@ -78,3 +78,25 @@ Moments with their own logic:
 | Barefoot | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 3 | hand 5 to 10 cm from the foot |
 
 Seen on the strips but not in the numbers: both skis move as one plate; presses and butters look the same as standing on all rides that face forward; the wakeskate rides like a strapped board; in Superman and Coffin the ride stands on edge at the soles; heavy rides float over the head in the Helicopter; seated riders stand up inside the ride.
+
+**After the work.** 20 of 792 are still over the limits (366 before under the same 3-picture rule). The rule was made fairer on the way: three pictures of contact are allowed instead of one, feet and shins inside foot straps and ski bindings do not count, and a bare foot that is lifted on purpose is not "off its place". So the two totals are not measured in exactly the same way.
+
+| Ride | Faulty of 44 | What is left |
+|---|---|---|
+| Trolley | 6 | upper arm brushes the side rail for 4 or 5 pictures at take-off of four spins; Starfish; Helicopter |
+| Couch | 3 | forearm on the arm rest in the melon grab, heels 6 cm off for a moment in the tail press, Helicopter |
+| Piano | 2 | Coffin and Helicopter, while the legs pass |
+| Bathtub | 2 | feet 4 cm off while stepping up in the tail press; Helicopter |
+| Shark, Pro Board, Hoverboard, three foils | 1 each | Helicopter: the ride swings past the body in 4 to 9 pictures |
+| Barefoot | 1 | tail grab, hand 5 cm from the heel |
+| all others | 0 | |
+
+This table joins the full run on commit 75ffc4b with later runs of single rides (couch, bathtub, saucer, piano, trolley, shark, kneeboard, foils). Goofy riders were checked with 12 tricks per ride, not with all 44.
+
+**How it works.**
+- `holds.ts` says for each ride that is not a board where feet, seat and hands belong, in metres on the real model: one entry per grab, press and signature trick. `holdOn` in `pose.ts` moves the hand there and leans the body until the arm reaches.
+- `wall` lifts elbows and hands over the rim of the tub or the trolley; `room` keeps the hips inside the trolley; `gap` lets the ride fall away a little while the legs pass over it.
+- Two skis are one plate for the game rules, but each is drawn under its own foot (`legsApart`, `placeSki`; `skis.ts` cuts the model in two). Bare feet use the same legs without a ski.
+- When the feet leave the bindings, the boots stay on the board and the rider is barefoot until he is back (`Animator.barefooted`, `Boots.wear`). Both looks live in one mesh; changing the mesh made the rider vanish for some pictures.
+- The Trick Book shows every trick on the player's own ride behind the best boat (`demoGear` in `src/game/demo.ts`).
+- A new pose number goes at the end of `ZERO` and into both `pack` and `unpack`.
