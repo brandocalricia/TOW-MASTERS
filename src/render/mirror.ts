@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, cameraPosition, float, fract, interleavedGradientNoise, materialColor, normalWorld, output, positionWorld, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
+import { Aside } from './warm.ts';
 type N = any;
 
 const LAYER = 7, SKIP = /^(water|deep|spray|Sky|Stars|tufts|steam)/, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
@@ -34,17 +35,19 @@ export class Mirror {
     let col: N = base.mul(light); if (s.emissiveNode) col = col.add(vec3(s.emissiveNode)); b.colorNode = col; b.outputNode = vec4((output as N).rgb.min(8), positionWorld.sub(cameraPosition).length()); this.plain.set(src, b); return b;
   }
   /** on = false empties the picture once and costs nothing after that. */
-  render(ctx: Ctx, on: boolean) {
-    U.on.value = on ? 1 : 0; if (!on || (this.n++ & 1)) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
+  render(ctx: Ctx, on: boolean, dt = 0) {
+    this.fade = on && this.whole ? Math.min(1, this.fade + dt * 1.5) : on ? this.fade : 0; U.on.value = this.fade; if (!on || (this.n++ & 1)) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
     if (this.n % 30 === 1) { this.list.length = 0; ctx.scene.traverse(this.pick); }
     r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * 0.33), h = Math.round(this.size.y * 0.33); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     // same place and look, mirrored at the water; the picture is a little wider so bent rays still find something
     c.getWorldDirection(this.fwd); this.up.setFromMatrixColumn(c.matrixWorld, 1); v.position.set(p.x, -p.y, p.z); v.up.set(-this.up.x, this.up.y, -this.up.z); this.fwd.y = -this.fwd.y; v.lookAt(this.fwd.add(v.position)); v.fov = Math.min(100, c.fov * 1.12); v.aspect = c.aspect; v.near = 0.3; v.far = c.far; v.updateProjectionMatrix(); v.updateMatrixWorld();
     U.vp.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse);
     const l = this.list, k = this.kept; for (let i = 0; i < l.length; i++) { k[i] = l[i].material as THREE.Material; l[i].material = this.simple(k[i]); }
-    const target = r.getRenderTarget(), alpha = r.getClearAlpha(); r.getClearColor(this.clear as N); r.setClearColor(this.black, 0); r.setRenderTarget(this.rt); r.render(ctx.scene, v); r.setRenderTarget(target); r.setClearColor(this.clear, alpha);
+    const target = r.getRenderTarget(), alpha = r.getClearAlpha(); r.getClearColor(this.clear as N); r.setClearColor(this.black, 0); r.setRenderTarget(this.rt); this.drawn.scene = ctx.scene; this.drawn.r = r; const a = (this.aside ??= new Aside(r)); if (this.whole) r.render(ctx.scene, v); else { a.budget(this.draw, 5, 4); this.clean = a.missing ? 0 : this.clean + 1; this.whole = this.clean > 1; } r.setRenderTarget(target); r.setClearColor(this.clear, alpha);
     for (let i = 0; i < l.length; i++) l[i].material = k[i]; U.tex.value = this.rt.texture;
   }
+  // Its shaders are built while the game already runs, a few milliseconds per picture; until all are there the water shows the sky picture, then the mirror fades in.
+  private aside: Aside | null = null; private whole = false; private clean = 0; private fade = 0; private drawn = { r: null as THREE.WebGPURenderer | null, scene: null as THREE.Scene | null }; private draw = () => this.drawn.r!.render(this.drawn.scene!, this.cam);
   /** New map: forget the old one's materials. */
-  reset() { for (const m of this.plain.values()) m.dispose(); this.plain.clear(); this.list.length = this.kept.length = 0; this.n = 0; U.on.value = 0; }
+  reset() { for (const m of this.plain.values()) m.dispose(); this.plain.clear(); this.list.length = this.kept.length = 0; this.n = this.clean = this.fade = 0; this.whole = false; U.on.value = 0; }
 }
