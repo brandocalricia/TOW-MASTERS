@@ -25,6 +25,7 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 - Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
 - Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
 - Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
+- Eleven graphics effects by name: procedural noise, normal maps, roughness maps, ambient occlusion, soft directional shadows, subsurface scattering, planar reflection, Fresnel rim light, volumetric fog, emissive bloom, ACES filmic tone mapping. Missing or partial: planar reflection, rim light, volumetric fog, ACES; shadow softness to confirm: in progress (sky). Proof goes to docs/GRAPHICS.md.
 - Custom characters only: the player builds a rider in the creator, no ready-made templates and no secret riders. Unlocks are clothes and gear for that rider; clothes are looks only: in progress (ui, rider).
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
