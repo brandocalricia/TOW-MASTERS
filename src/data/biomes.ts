@@ -19,14 +19,14 @@ export interface Biome {
   small: { cell: number; per: number; s: [number, number]; h: [number, number]; clump: number; wet?: boolean }[];
   rocks: { per: number; s: [number, number]; r: [number, number] }[]; rockTint: RGB; moss: number;
 }
-const PINE_TREES: Biome['trees'] = [{ kind: 'spruce', share: 5, size: [0.55, 1.2] }, { kind: 'spruce2', share: 4, size: [0.5, 1.1] }, { kind: 'pine', share: 1.5, size: [0.75, 1.15] }, { kind: 'larch', share: 1.6, size: [0.55, 1.0] }, { kind: 'birch', share: 0.8, size: [0.6, 1.0] }];
+const PINE_TREES: Biome['trees'] = [{ kind: 'spruce', share: 5, size: [0.55, 1.2] }, { kind: 'spruce2', share: 4, size: [0.5, 1.1] }, { kind: 'pine', share: 1.1, size: [0.75, 1.1] }, { kind: 'larch', share: 1.6, size: [0.55, 1.0] }, { kind: 'birch', share: 0.8, size: [0.6, 1.0] }];
 export const BIOMES: Record<MapId, Biome> = {
   pine: {
     land: 'mountain', lat: 47,
     layers: [['forrest_ground_01', 4.5, [0.062, 0.066, 0.026], 0.8], ['leafy_grass', 3.5, [0.125, 0.115, 0.036], 0.8], ['ganges_river_pebbles', 3.2, [0.17, 0.155, 0.13], 1], ['rock_face_03', 11, [0.165, 0.155, 0.145], 0.4], ['snow_02', 9, [0.8, 0.83, 0.88], 0.3]],
     rock: [0.24, 0.4], cap: [640, 230, 0.42], beach: [0.35, 1.0], bedTint: [0.75, 0.85, 0.7], forest: [0.021, 0.034, 0.013], wetDark: 0.45,
-    trees: PINE_TREES, treeStep: 5.2, farTreeStep: 13, treeLine: 520,
-    small: [{ cell: 12, per: 0.5, s: [1.4, 26], h: [0.45, 1.0], clump: 0.1 }, { cell: 15, per: 0.12, s: [2.5, 22], h: [0.5, 0.95], clump: 0.35 }, { cell: 13, per: 0.55, s: [-3.6, 0.9], h: [1.3, 2.4], clump: 0.42, wet: true }, { cell: 7, per: 0.07, s: [6, 34], h: [0.7, 1.3], clump: 0.2 }, { cell: 6, per: 0.02, s: [4, 40], h: [1.2, 2.4], clump: 0.2 }],
+    trees: PINE_TREES, treeStep: 4.7, farTreeStep: 9.6, treeLine: 540,
+    small: [{ cell: 12, per: 0.95, s: [1.2, 26], h: [0.3, 0.75], clump: 0.0 }, { cell: 15, per: 0.12, s: [2.5, 22], h: [0.5, 0.95], clump: 0.35 }, { cell: 13, per: 0.55, s: [-3.6, 0.9], h: [1.3, 2.4], clump: 0.42, wet: true }, { cell: 7, per: 0.07, s: [6, 34], h: [0.7, 1.3], clump: 0.2 }, { cell: 6, per: 0.02, s: [4, 40], h: [1.2, 2.4], clump: 0.2 }],
     rocks: [{ per: 0.012, s: [-5, 5], r: [0.4, 1.7] }, { per: 0.0016, s: [-3, 40], r: [1.6, 4.2] }], rockTint: [0.17, 0.16, 0.148], moss: 0.55,
   },
   coral: {

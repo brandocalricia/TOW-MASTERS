@@ -50,7 +50,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   // the forest floor is dark; far away the crowns themselves take over
   const wood: N = aux.x.mul(sst(b.treeLine * 1.15, b.treeLine * 0.75, y.add(wob.mul(90)))).mul(b.trees.length ? 1 : 0);
   col = col.mul(mix(float(1), float(0.6), wood));
-  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(260, 1100, dist)).mul(land === 'canyon' || land === 'islets' ? 0.35 : 0.92));
+  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' || land === 'islets' ? 0.35 : 0.92));
   col = mix(col, sh.rgb, wShore);
   // washed-out gravel fans on high ground
   if (land === 'mountain') col = mix(col, vec3(...L[3][2]).mul(0.95).mul(g0.w.mul(0.5).add(0.75)), sst(0.45, 0.8, macro.w.add(wob.mul(0.3))).mul(sst(b.treeLine * 0.7, b.treeLine * 1.2, y)));

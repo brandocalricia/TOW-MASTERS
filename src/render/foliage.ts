@@ -31,7 +31,7 @@ interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float3
 const inst = (base: THREE.BufferGeometry, cap: number) => {
   const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return { g, a, b };
 };
-const FAR_CAP = 1300, OUT_CAP = 4600, SMALL_CAP = 3400, VIEWS = 8, ELEV = [0.07, 0.62];
+const FAR_CAP = 1300, OUT_CAP = 7000, SMALL_CAP = 3400, VIEWS = 8, ELEV = [0.07, 0.62];
 
 export class Foliage implements RenderModule {
   group = new THREE.Group(); private host: LandHost; private pools: Pool[] = []; private patches = new Map<string, Patch>(); private rock: { g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }[] = [];
@@ -91,7 +91,7 @@ export class Foliage implements RenderModule {
   private smallMaterial(): THREE.Material {
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = at('info', 'vec4'), u: N = uv(), cell: N = floor(iB.z.add(0.5)), d: N = iA.xyz.sub(cameraPosition).length(), grow: N = sst(LOD.small, (LOD.small as N).mul(0.72), d.add(iB.w.mul(24)));
     m.positionNode = Fn(() => { const c: N = iB.x.cos(), s: N = iB.x.sin(), g: N = positionGeometry, q: N = g.mul(vec3(1, grow, 1)).mul(iA.w), p: N = vec3(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s))).toVar(); const w: N = grow.lessThan(0.02).select(vec3(iA.xyz), sway(p, iA.xyz, g.y, g.y, iB.w.mul(6), 0.16).add(iA.xyz)); (positionPrevious as N).assign(w); return w; })();
-    const tuv: N = varying(vec2(cell.mod(4).add(u.x), floor(cell.div(4)).add(u.y)).div(4)), t: N = S(this.atlas, tuv).toVar(), hue: N = varying(iB.y), c: N = hueShift(t.rgb, hue).toVar(), ao: N = varying(info.x); m.colorNode = c; m.roughnessNode = float(0.7); m.maskNode = t.a.greaterThan(0.36); m.aoNode = ao; m.emissiveNode = glow(c, ao); m.normalNode = transformNormalToView(vec3(0, 1, 0).add(varying(turn(normalGeometry as N, iB)).mul(0.8)).normalize()) as N; this.mats.push(m); return m;
+    const tuv: N = varying(vec2(cell.mod(4).add(u.x), floor(cell.div(4)).add(u.y)).div(4)), t: N = S(this.atlas, tuv).toVar(), hue: N = varying(iB.y), c: N = hueShift(t.rgb, hue).mul(varying(info.x).mul(0.45).add(0.3)).toVar(), ao: N = varying(info.x); m.colorNode = c; m.roughnessNode = float(0.7); m.maskNode = t.a.greaterThan(0.3); m.aoNode = ao; m.emissiveNode = glow(c, ao); m.normalNode = transformNormalToView(vec3(0, 1, 0).add(varying(turn(normalGeometry as N, iB)).mul(0.8)).normalize()) as N; this.mats.push(m); return m;
   }
   private rockMaterial(near: boolean): THREE.Material {
     const b = this.host.biome, l = b.layers![3], m = new THREE.MeshStandardNodeMaterial(), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), tex = this.host.tex, tn: N = normalize(varying(turn(normalGeometry as N, iB))).toVar(), P: N = positionWorld, sc = b.land === 'canyon' ? 5 : 3.2;

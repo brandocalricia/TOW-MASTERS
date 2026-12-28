@@ -30,22 +30,22 @@ function conifer(r: Rng, cells: number[], H: number, R: number, whorls: number, 
     const t = 0.07 + 0.92 * Math.pow(w / (whorls - 1), 0.92), prof = Math.pow(1 - t, 0.8) * (0.86 + 0.14 * Math.sin(w * 2.3)) * (t < 0.16 ? 0.55 + t * 2.8 : 1); const n = Math.max(3, Math.round(per * (0.6 + 0.4 * (1 - t)))), a0 = r() * 6.28;
     for (let i = 0; i < n; i++) {
       if (r() < sparse) continue; const a = a0 + (i / n) * 6.283 + (r() - 0.5) * 0.5, L = R * prof * (0.72 + 0.42 * r()) * (1 + 0.14 * Math.cos(a - lop)) + 0.28, pitch = 0.5 * t * t * 1.7 - 0.12 - 0.26 * (1 - t) + (r() - 0.5) * 0.16, d = V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)), o = at(t); o.y += (r() - 0.5) * (H / whorls) * 0.9;
-      const core = at(t); core.y -= L * 0.55; m.card(o, d, V(0, 1, 0), L, L * (0.62 + 0.2 * r()) + 0.25, cells[(w + i) % cells.length], segs, 0.42, t < 0.75 ? 0.16 + 0.12 * (1 - t) : -0.05, core, 0.34, r() * 6);
+      const core = at(t); core.y -= L * 0.55; m.card(o, d, V(0, 1, 0), L, L * (0.7 + 0.2 * r()) + 0.4, cells[(w + i) % cells.length], segs, 0.42, t < 0.75 ? 0.16 + 0.12 * (1 - t) : -0.05, core, 0.34, r() * 6);
     }
   }
   for (let i = 0; i < 3; i++) { const a = i * 1.05; m.card(at(0.93), V(Math.cos(a) * 0.05, 1, Math.sin(a) * 0.05).normalize(), V(Math.cos(a), 0, Math.sin(a)), H * 0.085, 0.42, cells[0], 1, 0, 0, at(0.8), 0.8, r()); }
   return m.geo();
 }
 /** Trunk that splits, leaf sprays around the twig ends. */
-function crown(r: Rng, o: { H: number; bare: number; spread: number; cells: number[]; clumps: number; cards: number; leaf: number; trunk: number; flat: number; lean: number; seg: number; vines?: number }): THREE.BufferGeometry {
+function crown(r: Rng, o: { H: number; bare: number; spread: number; cells: number[]; clumps: number; cards: number; leaf: number; trunk: number; flat: number; lean: number; seg: number; vines?: number; pine?: boolean }): THREE.BufferGeometry {
   const m = new Mesh(), top = V((r() - 0.5) * o.lean, o.H * 0.8, (r() - 0.5) * o.lean), pts: THREE.Vector3[] = [], rad: number[] = [];
   for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push(V(top.x * t * t + (i ? (r() - 0.5) * 0.25 : 0), top.y * t, top.z * t * t + (i ? (r() - 0.5) * 0.25 : 0))); rad.push(o.trunk * (1 - t * 0.78) + (i ? 0 : o.trunk * 0.5)); } m.tube(pts, rad, o.seg, 2.4, 0.7);
   const mid = V(top.x * 0.6, o.H * (o.bare + 1) * 0.5, top.z * 0.6);
   for (let c = 0; c < o.clumps; c++) {
-    const g = (c + 0.5) / o.clumps, a = c * 2.39996 + r() * 0.5, up = 1 - 2 * g * 0.86, rr = Math.sqrt(1 - up * up), q = V(mid.x + Math.cos(a) * rr * o.spread * (0.75 + 0.3 * r()), mid.y + up * o.H * (1 - o.bare) * 0.5 * o.flat * (0.85 + 0.25 * r()), mid.z + Math.sin(a) * rr * o.spread * (0.75 + 0.3 * r()));
-    const t = Math.min(0.96, Math.max(o.bare * 0.9, (q.y / o.H) * 0.85 - 0.08)), i = Math.min(4, Math.floor(t * 5)), root = V().lerpVectors(pts[i], pts[i + 1], t * 5 - i), bend = V().lerpVectors(root, q, 0.55); bend.y -= 0.12 * o.spread * r(); if (o.seg > 4 || c % 3 === 0) m.tube([root, bend, V().lerpVectors(root, q, 0.92)], [o.trunk * 0.34, o.trunk * 0.2, o.trunk * 0.07], Math.max(3, o.seg - 3), 2, 0.55);
+    const g = (c + 0.5) / o.clumps, a = c * 2.39996 + r() * 0.5, up = 1 - 2 * g * 0.86, rr = o.pine ? Math.sqrt(1 - up * up) * (0.62 - 0.38 * up) * (0.55 + 0.6 * r()) + 0.05 : Math.sqrt(1 - up * up), q = V(mid.x + Math.cos(a) * rr * o.spread * (0.75 + 0.3 * r()), mid.y + up * o.H * (1 - o.bare) * 0.5 * o.flat * (0.85 + 0.25 * r()), mid.z + Math.sin(a) * rr * o.spread * (0.75 + 0.3 * r()));
+    const t = Math.min(0.96, Math.max(o.bare * 0.9, o.pine ? (q.y / o.H) * 1.2 - 0.1 : (q.y / o.H) * 0.85 - 0.08)), i = Math.min(4, Math.floor(t * 5)), root = V().lerpVectors(pts[i], pts[i + 1], t * 5 - i), bend = V().lerpVectors(root, q, 0.55); bend.y -= 0.12 * o.spread * r(); if (o.seg > 4 || c % 3 === 0) m.tube([root, bend, V().lerpVectors(root, q, 0.92)], [o.trunk * 0.34, o.trunk * 0.2, o.trunk * 0.07], Math.max(3, o.seg - 3), 2, 0.55);
     const out = V().subVectors(q, mid).normalize();
-    for (let k = 0; k < o.cards; k++) { const w = (k / o.cards) * 6.283 + r(), s = V(Math.cos(w), (r() - 0.42) * 0.95, Math.sin(w)).addScaledVector(out, 0.75).normalize(), L = o.leaf * (0.75 + 0.5 * r()); m.card(V().copy(q).addScaledVector(s, -L * 0.3), s, V(0, 1, 0).addScaledVector(out, 0.6).normalize(), L, L * 0.92, o.cells[(c + k) % o.cells.length], 1, 0.3, 0.12, mid, 0.42 + 0.3 * Math.max(0, up), r() * 6, 1, 0.42); }
+    for (let k = 0; k < o.cards; k++) { const w = (k / o.cards) * 6.283 + r(), s = V(Math.cos(w), (r() - 0.42) * (o.pine ? 0.45 : 0.95), Math.sin(w)).addScaledVector(out, 0.75).normalize(), L = o.leaf * (0.75 + 0.5 * r()); m.card(V().copy(q).addScaledVector(s, -L * 0.3), s, V(0, 1, 0).addScaledVector(out, 0.6).normalize(), L, L * 0.92, o.cells[(c + k) % o.cells.length], 1, 0.3, 0.12, mid, 0.42 + 0.3 * Math.max(0, up), r() * 6, 1, 0.42); }
     if (o.vines && c % o.vines === 0 && up < 0.3) { const L = o.H * (0.18 + 0.2 * r()), s = V(Math.cos(a), 0, Math.sin(a)); const u0 = 2 / 4, v0 = 2 / 4, side = V(-s.z, 0, s.x), b = this_(m, q, side, L, u0, v0, r); void b; }
   }
   return m.geo();
@@ -60,10 +60,10 @@ function palm(r: Rng, H: number, lean: number, n: number, segs: number, seg: num
 export function growTree(k: TreeKind): TreeShape {
   const r = () => mulberry32(k.length * 97 + k.charCodeAt(0) * 7 + k.charCodeAt(k.length - 1)), two = (f: (r: Rng, near: boolean) => THREE.BufferGeometry, bark: 0 | 1 | 2 = 0): TreeShape => { const near = f(r(), true), mid = f(r(), false); near.computeBoundingBox(); const b = near.boundingBox!; return { near, mid, height: b.max.y, radius: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), bark }; };
   switch (k) {
-    case 'spruce': return two((q, n) => conifer(q, n ? [0, 1] : [0], 21, 3.3, n ? 34 : 15, n ? 7 : 5, n ? 2 : 1, 0.05, n ? 8 : 4));
-    case 'spruce2': return two((q, n) => conifer(q, n ? [1, 0] : [1], 17, 2.3, n ? 30 : 14, n ? 6 : 4, n ? 2 : 1, 0.1, n ? 8 : 4));
-    case 'larch': return two((q, n) => conifer(q, [3], 17.5, 3.1, n ? 27 : 14, n ? 7 : 5, n ? 2 : 1, 0.12, n ? 8 : 4));
-    case 'pine': return two((q, n) => crown(q, { H: 18, bare: 0.5, spread: 2.9, cells: [2], clumps: n ? 30 : 16, cards: n ? 8 : 5, leaf: n ? 1.7 : 2.3, trunk: 0.27, flat: 1.05, lean: 2.2, seg: n ? 9 : 4 }));
+    case 'spruce': return two((q, n) => conifer(q, n ? [0, 1] : [0], 21, 4.3, n ? 40 : 19, n ? 8 : 6, n ? 2 : 1, 0.03, n ? 8 : 4));
+    case 'spruce2': return two((q, n) => conifer(q, n ? [1, 0] : [1], 17.5, 3.2, n ? 36 : 17, n ? 7 : 6, n ? 2 : 1, 0.06, n ? 8 : 4));
+    case 'larch': return two((q, n) => conifer(q, [3], 17.5, 3.6, n ? 32 : 17, n ? 8 : 6, n ? 2 : 1, 0.12, n ? 8 : 4));
+    case 'pine': return two((q, n) => crown(q, { H: 20, bare: 0.36, spread: 3.7, cells: [2], clumps: n ? 46 : 22, cards: n ? 7 : 5, leaf: n ? 1.65 : 2.4, trunk: 0.26, flat: 1.12, lean: 1.4, pine: true, seg: n ? 9 : 4 }));
     case 'birch': return two((q, n) => crown(q, { H: 13, bare: 0.24, spread: 2.2, cells: [4], clumps: n ? 34 : 17, cards: n ? 7 : 5, leaf: n ? 1.5 : 2.1, trunk: 0.13, flat: 1.1, lean: 1.6, seg: n ? 7 : 4 }), 2);
     case 'juniper': return two((q, n) => crown(q, { H: 4.6, bare: 0.12, spread: 1.7, cells: [6, 1], clumps: n ? 22 : 11, cards: n ? 6 : 4, leaf: n ? 1.0 : 1.5, trunk: 0.2, flat: 1.0, lean: 1.4, seg: n ? 7 : 4 }));
     case 'jungle': return two((q, n) => crown(q, { H: 19, bare: 0.36, spread: 6.4, cells: [5], clumps: n ? 48 : 24, cards: n ? 8 : 5, leaf: n ? 2.9 : 4.2, trunk: 0.45, flat: 0.95, lean: 3, seg: n ? 9 : 5, vines: n ? 3 : 5 }));
