@@ -6,6 +6,7 @@ import type { Screen } from './nav.ts';
 import { BOATS, RIDES, boat as boatDef, ride as rideDef, type BoatDef, type RideDef } from '../data/gear.ts';
 import { BOAT_STAT_INFO, RIDE_STAT_INFO, type BoatStat, type RideStat } from '../data/stats.ts';
 import { CLOTHES, forSale, GRAPHICS, ROPES, SPRAYS, type ShopItem } from '../data/cosmetics-shop.ts';
+import { outfit } from '../data/outfits.ts';
 import { bestNextBuy, boatStats, buy, FEATS, levelsOf, type Offer } from '../game/progress.ts';
 import { MAX_LEVEL, upgradePrice } from '../data/economy.ts';
 
@@ -49,7 +50,7 @@ export function garage(a: App): Screen {
   function lookInfo(i: ShopItem) {
     const own = s.cosmetics.includes(i.id), hidden = !!i.secret && !own; if (hidden) { clearTimeout(rt); void a.stage.show(null); info.replaceChildren(...kids(h('h2', null, '???'), h('p', null, i.secret), h('p', { class: 'dim' }, 'A suit nobody sells. Find it and it is yours.'), msg)); return; }
     if (i.slot === 'graphic') void a.stage.show({ kind: 'ride', id: ['board', 'skate', 'foil', 'knee'].includes(rideDef(s.pick.ride).cls) ? s.pick.ride : 'proboard', graphic: String(i.index) }); else if (i.slot === 'outfit') { clearTimeout(rt); rt = window.setTimeout(() => void a.stage.show({ kind: 'rider', look: a.dressed(i.id) }), 160); } else void a.stage.show({ kind: 'trick', id: 'fs360' });
-    info.replaceChildren(...kids(h('h2', null, i.name), i.slot === 'outfit' && h('span', { class: 'stamp', style: 'align-self:flex-start' }, rank(i)), h('p', null, i.blurb), i.earn && !own && prize(i), (i.color !== undefined) && h('div', { style: `height:3.4rem;border-radius:.3rem;box-shadow:inset 0 0 0 .16rem var(--ink);background:repeating-linear-gradient(115deg,${css(i.color)} 0 2.4rem,${css(i.color2)} 2.4rem 3rem)` }), h('p', { class: 'dim' }, own ? (i.slot === 'outfit' ? 'Yours. Enter puts it on or takes it off. Change its colours under Character.' : 'Yours. Enter uses it.') : 'Looks only. It never changes your stats.'), msg));
+    info.replaceChildren(...kids(h('h2', null, i.name), i.slot === 'outfit' && h('span', { class: 'stamp', style: 'align-self:flex-start' }, rank(i)), h('p', null, i.blurb), i.earn && !own && prize(i), (i.color !== undefined) && h('div', { style: `height:3.4rem;border-radius:.3rem;box-shadow:inset 0 0 0 .16rem var(--ink);background:repeating-linear-gradient(115deg,${css(i.color)} 0 2.4rem,${css(i.color2)} 2.4rem 3rem)` }), h('p', { class: 'dim' }, own ? (i.slot === 'outfit' ? `Yours. Enter puts it on or takes it off.${outfit(i.id)?.colors.length ? ' Change its colours under Character.' : ''}` : 'Yours. Enter uses it.') : 'Looks only. It never changes your stats.'), msg));
   }
   const kids = (...k: Kid[]) => { const d = h('div'); for (const x of k.flat(3)) if (x) d.append(x as Node); return [...d.childNodes]; };
 

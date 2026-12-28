@@ -3,7 +3,7 @@
 // The ui part styles tm-panel, tm-btn, tm-tabs, tm-slider, tm-swatch and tm-grid; the CSS here is structure only.
 import * as THREE from 'three/webgpu';
 import { BEARDS, BODY_BASE, BODY_SHAPE, BROWS, CELEBRATIONS, EYE_COLORS, FACE, FACE_GROUPS, HAIR, HAIR_COLORS, PAINTS, PAINT_COLORS, NEUTRAL, SCARS, SKIN_FANTASY, SKIN_NATURAL, TATTOOS, TATTOO_SPOTS, VOICES, WIPEOUTS, cleanLook, randomLook, type Named, type RiderLook, type SliderDef, type SlotId } from '../data/look.ts';
-import { OUTFITS, isBasic, outfit, randomOutfit, visibleOutfit, wear } from '../data/outfits.ts';
+import { type Outfit, OUTFITS, isBasic, outfit, randomOutfit, visibleOutfit, wear } from '../data/outfits.ts';
 import type { RiderParts } from '../render/rider/create.ts';
 import type { Rig } from '../render/rider/rig.ts';
 
@@ -69,12 +69,13 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
   };
   const h = (t: string) => el('h4', {}, t), amount = (name: string, k: 'freckles' | 'wrinkles' | 'blush') => slider({ id: k, name, lo: 'None', hi: 'Lots' }, () => look[k], (v) => (look[k] = v), 0, 'all');
   const thumb = () => { frame(); const c = document.createElement('canvas'), k = Math.min(canvas.width / 120, canvas.height / 160); c.width = 120; c.height = 160; c.getContext('2d')!.drawImage(canvas, (canvas.width - 120 * k) / 2, (canvas.height - 160 * k) / 2, 120 * k, 160 * k, 0, 0, 120, 160); return c.toDataURL('image/webp', 0.7); };
+  const rank = (x: Outfit) => (isBasic(x) || owned(x.id) ? 0 : x.secret ? 3 : x.earn ? 2 : 1); // yours, the shop, prizes, hidden
   const outfitPage = () => {
     const seen = visibleOutfit(look), out: Node[] = [];
     for (const [slot, name] of SLOT_NAMES) {
       const g = el('div', { class: 'tm-grid', role: 'group', 'aria-label': name }), cur = look.outfit[slot], def = cur && outfit(cur.id);
       g.append(btn('Nothing', () => { change(() => delete look.outfit[slot]); draw(); }, { 'aria-pressed': String(!cur) }));
-      for (const x of OUTFITS.filter((q) => q.slot === slot).sort((m, n) => Number(!(isBasic(m) || owned(m.id))) - Number(!(isBasic(n) || owned(n.id))) || m.price - n.price)) { const ok = isBasic(x) || owned(x.id), hidden = !!x.secret && !ok, b = btn(hidden ? '???' : x.name, () => { if (!ok) { if (x.earn || hidden) say(x.earn ?? 'Hidden somewhere on the water. Look at Secrets under Goals.'); else if (opt.buy) opt.buy(x.id); else say(`${x.price.toLocaleString('en-US')} Tow Bucks in the garage. Ride to earn them.`); return; } change(() => { look.outfit[slot] = wear(x.id); if (slot === 'suit' || slot === 'top' || slot === 'bottom') delete look.outfit.full; if (slot === 'top' || slot === 'bottom') delete look.outfit.suit; }); draw(); }, { 'aria-pressed': String(cur?.id === x.id), title: hidden ? '' : x.blurb }); if (!ok) { b.classList.add('locked'); b.append(el('small', {}, x.earn ? 'A prize' : hidden ? 'Find it' : x.price.toLocaleString('en-US'))); } g.append(b); }
+      for (const x of OUTFITS.filter((q) => q.slot === slot).sort((m, n) => rank(m) - rank(n) || m.price - n.price)) { const ok = isBasic(x) || owned(x.id), hidden = !!x.secret && !ok, b = btn(hidden ? '???' : x.name, () => { if (!ok) { if (x.earn || hidden) say(x.earn ?? 'Hidden somewhere on the water. Look at Secrets under Goals.'); else if (opt.buy) opt.buy(x.id); else say(`${x.price.toLocaleString('en-US')} Tow Bucks in the garage. Ride to earn them.`); return; } change(() => { look.outfit[slot] = wear(x.id); if (slot === 'suit' || slot === 'top' || slot === 'bottom') delete look.outfit.full; if (slot === 'top' || slot === 'bottom') delete look.outfit.suit; }); draw(); }, { 'aria-pressed': String(cur?.id === x.id), title: hidden ? '' : x.blurb }); if (!ok) { b.classList.add('locked'); b.append(el('small', {}, x.earn ? 'A prize' : hidden ? 'Find it' : x.price.toLocaleString('en-US'))); } g.append(b); }
       out.push(h(name), g); if (cur && !seen[slot]) out.push(el('p', {}, 'Hidden under what you are wearing now.'));
       def?.colors.forEach((c, i) => out.push(colors([...new Set([c, '#16191e', '#f4f1e8', '#e23b2e', '#ffb01f', '#25b7d3', '#3bbf57', '#7a35d6', '#ff4fa3'])], () => cur!.c[i] ?? c, (v) => (cur!.c[i] = v), `${def.name} colour ${i + 1}`)));
     } return out;
