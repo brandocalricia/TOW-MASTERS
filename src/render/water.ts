@@ -232,7 +232,7 @@ export class Water implements RenderModule {
 
   /** Draws the shader's own height at random points into a small target and compares with the simulation. Largest error in metres. */
   async checkSea(ctx: Ctx, n = 256): Promise<{ max: number; mean: number; n: number }> {
-    const W = 16, pts = new Float32Array(W * W * 4), sim = ctx.sim, ox = SEA.origin.value.x, oz = SEA.origin.value.y; for (let i = 0; i < W * W; i++) { pts[i * 4] = sim.x + (Math.random() - 0.5) * 34 - ox; pts[i * 4 + 1] = -(sim.bd - 5 - Math.random() * 45) - oz; }
+    const W = 16, pts = new Float32Array(W * W * 4), sim = ctx.sim, ox = SEA.origin.value.x, oz = SEA.origin.value.y; updateSea(ox, oz, sim.bd); /* the picture smooths the boat between steps, the test must not */ for (let i = 0; i < W * W; i++) { pts[i * 4] = sim.x + (Math.random() - 0.5) * 34 - ox; pts[i * 4 + 1] = -(sim.bd - 5 - Math.random() * 45) - oz; }
     const t = new THREE.DataTexture(pts, W, W, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; const m = new THREE.NodeMaterial(), uv = (TSL as N).uv;
     m.fragmentNode = Fn(() => { const s = surfaceAt((texture(t).sample(uv()) as N).xy); return vec4(s.X, s.y, 1); })(); const q = new THREE.QuadMesh(m), rt = new THREE.RenderTarget(W, W, { type: THREE.FloatType, depthBuffer: false }), R = ctx.renderer;
     R.setRenderTarget(rt); q.render(R); R.setRenderTarget(null); const o = (await R.readRenderTargetPixelsAsync(rt, 0, 0, W, W)) as Float32Array; let mx = 0, sum = 0, c = 0;
