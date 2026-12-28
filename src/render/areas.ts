@@ -26,7 +26,7 @@ export class Areas implements RenderModule {
     if (this.q.length) { const f = this.q[0], s = this.spots[f.variant % 2]; if (!s.f) { this.q.shift(); s.f = f; s.on = f.done; s.lit = 0.3; const sg = Math.sign(f.u), d = f.d + 7; s.root.position.set(ctx.sim.path.centre(d) + sg * OUT, 0, -d); s.root.rotation.y = -ctx.sim.heading(d) + (sg < 0 ? Math.PI : 0); s.root.visible = true; s.root.updateMatrixWorld(); } }
     for (const s of this.spots) {
       const f = s.f; if (!f) continue; if (v.rider.d > f.d + 70) { s.f = null; s.root.visible = false; continue; } const near = Math.abs(f.d - v.rider.d);
-      s.lit = damp(s.lit, s.on ? 1.9 : 0.3 + 0.12 * Math.sin(v.time * 1.7), s.on ? 2.2 : 3, v.dt); for (const m of s.meshes) m.userData.lit = s.lit; if (s.spin) s.spin.rotation.x += v.dt * (s.on ? 1.5 : 0.35);
+      s.lit = damp(s.lit, s.on ? 1.25 : 0.3 + 0.12 * Math.sin(v.time * 1.7), s.on ? 2.2 : 3, v.dt); for (const m of s.meshes) m.userData.lit = s.lit; if (s.spin) s.spin.rotation.x += v.dt * (s.on ? 1.5 : 0.35);
       if (near < 90) for (this.t += v.dt * (s.on ? 34 : 3); this.t > 1; this.t--) { const a = hash(v.time * 31 + this.t) * 6.283, r = 9 * Math.sqrt(hash(v.time * 17 + this.t * 3)); this.motes.spawn(s.root.position.x + Math.cos(a) * r, 0.4 + hash(v.time * 7) * 2, s.root.position.z + Math.sin(a) * r, 0, s.on ? 2.2 : 0.5, 0, s.on ? 0.5 : 0.35, 2.6, 0.9); }
     }
     this.motes.update(v.dt, 0, 0.2);

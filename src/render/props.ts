@@ -11,7 +11,7 @@ import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seafor
 type N = any;
 export type HazardMarkers = 'off' | 'shape' | 'high';
 const NEAR = 78, MAX = 640;
-const RIM = { solid: new THREE.Color(0.95, 0.42, 0.12), ride: new THREE.Color(0.22, 0.62, 0.8), pick: new THREE.Color(0.5, 0.45, 0.3) };
+const RIM = { solid: new THREE.Color(0.7, 0.3, 0.09), ride: new THREE.Color(0.08, 0.22, 0.3), pick: new THREE.Color(0.5, 0.45, 0.3) };
 const NONE = new THREE.Color(0, 0, 0);
 /** These rise and tip with the water. Everything else stands on the bed. */
 const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout']);

@@ -114,7 +114,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
   const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4);
-  const lamp = base.mul(e.x).mul((G.night as N).mul(9).add(0.35)).mul(lampBoost).mul(litU);
+  const lamp = base.mul(e.x).mul((G.night as N).mul(4.6).add(0.35)).mul(lampBoost).mul(litU);
   let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.1)).mul(tint.a));
   if (o.ice) {
     const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);

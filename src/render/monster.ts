@@ -11,7 +11,7 @@ type N = any;
 
 function hide(): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), t = varying(attribute('tint', 'vec4') as N) as N, k = varying(attribute('matl', 'vec4') as N) as N, base = t.rgb.mul(t.rgb) as N, lum = dot(base, vec3(0.3, 0.6, 0.1)) as N;
-  const q = (uv() as N).mul(vec2(2.9, 2.5)), aa = float(1).sub(smoothstep(0.18, 0.6, fwidth(q.y))), on = float(1).sub(smoothstep(0.16, 0.3, lum)).mul(aa);
+  const q = (uv() as N).mul(vec2(2.9, 2.5)), aa = float(1).sub(smoothstep(0.18, 0.6, fwidth(q.y))), on = float(1).sub(smoothstep(0.16, 0.3, lum)).mul(aa).mul(float(1).sub(smoothstep(0.03, 0.09, base.r.sub(base.g))));
   const h = (Fn as N)(() => { // overlapping scales: three staggered rows can cover a point, the nearest one on top wins
     const cell = (o: number) => { const r = floor(q.y).add(o), x = fract(q.x.add(r.mul(0.5))).sub(0.5), y = q.y.sub(r), d = length(vec2(x.mul(1.12), y.sub(0.15))) as N; return smoothstep(0.98, 0.7, d).mul(float(0.55).add(y.mul(0.35)).sub(x.mul(x).mul(1.2))) as N; };
     return cell(0).max(cell(-1).mul(0.62));
@@ -59,7 +59,7 @@ class Coil {
 function shadowMesh(): THREE.Mesh {
   const g = new THREE.PlaneGeometry(1, 1, 60, 1).rotateX(-Math.PI / 2), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), u = uv() as N;
   m.positionNode = still(() => { const p = positionGeometry as N; return vec3(p.x.mul(58), 0.06, p.z.mul(9).add((sin as N)(p.x.mul(13).sub((G.time as N).mul(2.2))).mul(float(0.55).sub(p.x)).mul(3.4))); });
-  const x = u.x, y = u.y.sub(0.5).abs().mul(2), w = (sin as N)(x.pow(0.62).mul(3.14)).max(0).pow(0.6).mul(0.5).add(smoothstep(0.86, 0.93, x).mul(smoothstep(1, 0.95, x)).mul(0.22)), fl = smoothstep(0.1, 0.02, x).mul(0.75); m.opacityNode = float(1).sub(smoothstep(w.max(fl).mul(0.45), w.max(fl).add(0.05), y)).mul(0.62).mul(varying(attribute('fade', 'float') as N) as N) as N; m.colorNode = vec3(0.003, 0.012, 0.016) as N;
+  const x = u.x, y = u.y.sub(0.5).abs().mul(2), w = (sin as N)(x.pow(0.62).mul(3.14)).max(0).pow(0.6).mul(0.5).add(smoothstep(0.86, 0.93, x).mul(smoothstep(1, 0.95, x)).mul(0.22)), fl = smoothstep(0.1, 0.02, x).mul(0.75); m.opacityNode = float(1).sub(smoothstep(w.max(fl).mul(0.45), w.max(fl).add(0.05), y)).mul(0.8).mul(varying(attribute('fade', 'float') as N) as N) as N; m.colorNode = vec3(0.003, 0.012, 0.016) as N;
   g.setAttribute('fade', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; return mesh;
 }
 
@@ -94,7 +94,7 @@ export class SeaMonster implements RenderModule {
     if (this.todo.length) { const c = this.pool.find((q) => !q.f); if (c) this.shape(c, this.todo.shift()!, ctx); } // one per frame
     const chase = M.phase === 'chase', done = M.phase === 'done'; if (chase) this.k += v.dt;
     // the shadow slides under the boat before anything breaks the surface
-    const st = this.t; this.shadow.visible = st < 9.5 && !done; if (this.shadow.visible) { const d = rd - 48 + st * 21, u = Math.sin(st * 0.5) * 7 - 2, x = ctx.sim.path.centre(d) + u; this.shadow.position.set(x, ctx.waterY(x, -d) + 0.02, -d); this.shadow.rotation.y = Math.PI / 2 - ctx.sim.heading(d) + Math.cos(st * 0.5) * 0.12; const f = this.shadow.geometry.attributes.fade as THREE.BufferAttribute, e = ss(0, 1.5, st) * (1 - ss(7.5, 9.5, st)); (f.array as Float32Array).fill(e); f.needsUpdate = true; if (hash(st * 71) < 0.3) this.spray.spawn(x + (hash(st) - 0.5) * 5, 0.1, -d - 24, 0, 0.8, 0, 3.5, 1.4, 0.35); }
+    const st = this.t; this.shadow.visible = st < 9.5 && !done; if (this.shadow.visible) { const d = rd - 40 + st * 15, u = Math.sin(st * 0.5) * 7 - 2, x = ctx.sim.path.centre(d) + u; this.shadow.position.set(x, ctx.waterY(x, -d) + 0.24, -d); this.shadow.rotation.y = Math.PI / 2 - ctx.sim.heading(d) + Math.cos(st * 0.5) * 0.12; const f = this.shadow.geometry.attributes.fade as THREE.BufferAttribute, e = ss(0, 1.5, st) * (1 - ss(7.5, 9.5, st)); (f.array as Float32Array).fill(e); f.needsUpdate = true; if (hash(st * 71) < 0.3) this.spray.spawn(x + (hash(st) - 0.5) * 5, 0.1, -d - 24, 0, 0.8, 0, 3.5, 1.4, 0.35); }
     for (const c of this.pool) {
       const f = c.f; if (!f) continue; const dd = f.d - rd; if (dd < -46) { c.f = null; c.mesh.visible = false; continue; }
       const up = done && dd > 0 ? 0 : ss(112, 66, dd), was = c.rise; c.rise = damp(c.rise, up, 3.2, v.dt); if (dd < 40 && up > 0.9) c.rise = Math.max(c.rise, 0.985); const lift = ctx.sim.liftOf(f, f.d), sl = Math.atan(ctx.sim.liftSlope), low = f.kind === 'solid' ? 9 : 7; c.mesh.position.y = lift - low * (1 - c.rise) * (c.rise > 0.984 ? 0 : 1); c.mesh.rotation.x = sl; c.mesh.visible = c.rise > 0.03;

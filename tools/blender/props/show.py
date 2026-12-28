@@ -15,6 +15,7 @@ def pine():
             if u < .6: t = u / .6; z = -4 + (top + 4) * t; x = base + 3.4 * t ** 1.4
             else: t = (u - .6) / .4; z = top + 3 * math.sin(t * 2) - 10 * t * t * (1 - .5 * e); x = base + 3.4 + 26 * t
             p = Vector((x, y, z)); n = fbm(p, .16, 4, s + 5); led = math.floor(z * .42 + n * 1.2); p.x += 1.7 * n3((led * 7, y * .11, s), 1) + 1.1 * n + .5 * abs(fbm(p, .55, 3, 2)); p.z += .8 * fbm(p, .3, 3, 8) * (u > .2); p.x = max(p.x, 15.6)
+            p.z = (p.z + 5) * (1 - smooth(.72, 1, (u - .6) / .4)) * (1 - smooth(.9, 1, abs(y) / 46)) - 5
             return (s * p.x, p.y, p.z)
         slab(m, f, 64, 110, 'rock', (.2, .19, .175), flip=s < 0)
         for k in range(16): y = R.uniform(-38, 44); m.add(rock(k + s * 40, R.uniform(.8, 2.2), R.uniform(.8, 2), R.uniform(.7, 1.6), 3, 14, .74), 'rock', (.22, .21, .19), at=(s * R.uniform(17, 20), y, R.uniform(-.3, .2)))
@@ -37,6 +38,7 @@ def redrock():
             wave = math.sin(y * .075 + s * 1.3 + z * .06) * 2.1 + math.sin(y * .16 + z * .13 + s) * 1.0; over = 11.2 * smooth(13, 38, z) * (1 - e ** 2) ; x = w0 + max(-.1, wave + 1.6) * (1 if z < 13 else .8) - over
             p = Vector((s * x, y, z)); b = z * .8 + fbm(p, .08, 3, 3) * 3; x += .42 * n3((math.floor(b) * 5.3, y * .05, s), 1) + .25 * ((b % 1) ** 3) + .8 * fbm(p, .11, 3, s) ; x = max(x, 15.0) if z < 14 else max(x, 3.2)
             if u > .72: q = (u - .72) / .28; x += 34 * q ** 1.2; z += 4 * math.sin(q * 3) + 1.6 * fbm((x * .2, y * .2, 0), 1, 3, 1)
+            z = (z + 6) * (1 - smooth(.75, 1, (u - .72) / .28)) * (1 - smooth(.93, 1, e)) - 6
             return (s * x, y, z)
         slab(m, f, 96, 170, 'redrock', B[1], big, flip=s < 0)
         for k in range(12): m.add(rock(k + s * 30, R.uniform(.7, 1.7), R.uniform(.7, 1.6), R.uniform(.6, 1.3), 3, 14, .72), 'redrock', B[2], paint=big, at=(s * R.uniform(16, 18.5), R.uniform(-60, 60), 0), jit=0)
@@ -74,6 +76,7 @@ def glacier():
         x = base + 3 * t + crev + tooth * t * .6 + 1.2 * fbm((y * .2, z * .13, 1), 1, 4, 5); notch = 9 * math.exp(-((y - 12) / 13) ** 4) * (t > .08); x += notch
         if u > .7: q = (u - .7) / .3; x += 70 * q ** 1.3; z += 16 * q + (tooth * .9 - crev * .8) * (1 - q) + 2.5 * fbm((x * .08, y * .08, 2), 1, 3, 1)
         else: z += (tooth * .9 - crev * .8) * t ** 6
+        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) * (1 - smooth(.95, 1, abs(y) / 95)) - 6
         return (x, y, z)
     slab(m, f, 90, 230, 'snow', ICE, ice, rough=.5); m.bm.normal_update()
     for v in m.bm.verts:
