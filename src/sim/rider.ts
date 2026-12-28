@@ -12,6 +12,10 @@ import { FLOATS, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts'
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
+/** How early a trick key may come. */
+const EARLY = 0.25;
+/** How long after the signature key its direction may still arrive. */
+const LATE = 0.25;
 export const ROPE = 18;
 export const STERN = 3.2;
 const G = 10.6;
@@ -38,7 +42,7 @@ export interface AirTrick {
 export type SimEvent =
   | { t: 'pop'; v: number; perfect: boolean } | { t: 'takeoff'; v: number } | { t: 'land'; trick: AirTrick }
   | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
-  | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
+  | { t: 'nosig'; flow: number } | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
   | { t: 'bump'; skin: string; v: number; side: number }
   | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
@@ -178,13 +182,13 @@ export class Sim {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.power) { this.powerT -= dt; if (this.powerT <= 0) this.power = null; }
     this.lastAirSince += dt;
-    this.gather();
+    this.gather(); this.presses(inp, dt);
     if (this.mode === 'water') this.stepWater(inp, dt);
     else if (this.mode === 'air') this.stepAir(inp, dt);
     else if (this.mode === 'rail') this.stepRail(inp, dt);
     else this.stepFall(dt);
     if (this.mode !== 'fall') { this.place(); this.collide(); }
-    this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
+    this.steerWas = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
     const f = this.world.ensure(this.bd); for (const x of f) this.fresh.push(x);
     if (this.monster) this.monster.step(this);
   }
@@ -229,7 +233,7 @@ export class Sim {
     if (this.surface) this.surfaceT += dt;
     const yawT = this.surface === 'butterL' ? -1.25 : this.surface === 'butterR' ? 1.25 : 0;
     this.yaw = damp(this.yaw, yawT, 9, dt); this.yawV = 0; this.flip = damp(this.flip, 0, 12, dt);
-    if (inp.alt && !this.wasAlt) { this.switched = !this.switched; this.emit({ t: 'switch' }); }
+    if (inp.alt && !this.wasAlt && !this.loading && this.popBuf <= 0) { this.switched = !this.switched; this.emit({ t: 'switch' }); }
 
     if (this.railOnWater()) return;
 
@@ -342,6 +346,25 @@ export class Sim {
   }
   private knockT = -9;
 
+  /** Presses made a moment early wait here, so a trick key hit just before take-off is not lost. Seconds left. */
+  private sigBuf = 0; private passBuf = 0;
+  /** A steering key still down from the cut when the board left the water; let go soon, it was no spin. */
+  private carried = 0; private steerWas = 0;
+  /** The grab keys in the order they went down; the newest one counts. */
+  private grabKeys: GrabId | null = null; private hadGrab = 0;
+  private presses(inp: Input, dt: number) {
+    this.sigBuf = inp.sig && !this.wasSig ? EARLY : Math.max(0, this.sigBuf - dt); this.passBuf = inp.alt && !this.wasAlt ? EARLY : Math.max(0, this.passBuf - dt);
+    const now = (inp.gUp ? 1 : 0) | (inp.gDown ? 2 : 0) | (inp.gLeft ? 4 : 0) | (inp.gRight ? 8 : 0), fresh = now & ~this.hadGrab; this.hadGrab = now;
+    if (fresh) this.grabKeys = fresh & 1 ? 'nose' : fresh & 2 ? 'tail' : fresh & 4 ? 'melon' : 'indy';
+    else if (!now) this.grabKeys = null; else if (this.grabKeys && !(now & (this.grabKeys === 'nose' ? 1 : this.grabKeys === 'tail' ? 2 : this.grabKeys === 'melon' ? 4 : 8))) this.grabKeys = now & 1 ? 'nose' : now & 2 ? 'tail' : now & 4 ? 'melon' : 'indy';
+  }
+  /** The signature trick the held keys ask for. A steering key left over from the cut does not count until `late`. */
+  private wanted(inp: Input, late: boolean): Signature {
+    for (const q of SIGNATURES) if (q.key && q.key !== 'left' && q.key !== 'right' && inp[q.key as keyof Input]) return q;
+    for (const q of SIGNATURES) if ((q.key === 'left' && inp.left && (late || this.carried >= 0)) || (q.key === 'right' && inp.right && (late || this.carried <= 0))) return q;
+    return SIGNATURES[0];
+  }
+
   private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
 
   private launch(surfV: number, pop: number, ramp: boolean, spot: string, drop = false) {
@@ -352,7 +375,7 @@ export class Sim {
     if (v < 1.2 && !drop) { this.popBuf = 0; this.load = 0; return; }
     this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
     this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
-    this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
+    this.spinBack = false; this.carried = 0; this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
     this.yaw = 0; this.yawV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabs = []; this.passes = 0; this.sig = null; this.sigT = 0;
     this.spunAt = 0;
     if (pop > 0) { this.emit({ t: 'pop', v, perfect: this.popTiming > 0 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
@@ -383,11 +406,16 @@ export class Sim {
     const ttl = this.timeToLand(); this.predicted = ttl;
 
     // Signature
-    if (inp.sig && !this.wasSig && !this.sig && this.flow >= 1 && this.signatureOK) {
-      const s = SIGNATURES.find((q) => q.key && q.key !== 'left' && q.key !== 'right' && inp[q.key as keyof Input]) ?? SIGNATURES.find((q) => q.key && inp[q.key as keyof Input]) ?? SIGNATURES[0];
-      this.sig = s; this.sigT = 0; this.flow = 0; this.emit({ t: 'sig', id: s.id });
-      const need = s.time + 0.3; // always gives enough air to finish it
-      if (ttl < need) this.vy = Math.max(this.vy, this.gravity() * need / 2 - Math.max(0, this.y - this.waterY) / need);
+    if (this.airT <= DT * 1.5) { this.carried = this.steerWas > 0 && inp.right ? 1 : this.steerWas < 0 && inp.left ? -1 : 0; if (inp.sig) this.sigBuf = EARLY; }
+    else if ((this.carried > 0 && !inp.right) || (this.carried < 0 && !inp.left)) { if (this.airT < 0.2) this.spinBack = true; this.carried = 0; }
+    else if (this.airT > 0.3) this.carried = 0; // still down by now: it is meant
+    if (this.sigBuf > 0 && !this.sig && this.signatureOK) {
+      this.sigBuf = 0;
+      if (this.flow >= 1) { this.sig = this.wanted(inp, false); this.sigT = 0; this.flow = 0; this.emit({ t: 'sig', id: this.sig.id }); this.sigLift(); }
+      else this.emit({ t: 'nosig', flow: this.flow });
+    } else if (this.sig && this.sigT <= LATE) {
+      // the direction may come a moment after the signature key; the trick has begun and only now shows which one it is
+      const w = this.wanted(inp, this.sigT > LATE - DT); if (w.key && w !== this.sig && (!this.sig.key || ((this.sig.key === 'left' || this.sig.key === 'right') && w.key !== 'left' && w.key !== 'right'))) { this.sig = w; this.sigLift(); }
     }
     if (this.sig) this.sigT += dt;
     const free = !this.sig || this.sigT > this.sig.time;
@@ -395,13 +423,13 @@ export class Sim {
     // Spin and flip: immediate, constant speed while held. On release the turn finishes itself to the nearest clean angle.
     this.rotate(free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, free ? (inp.fwd ? 1 : 0) - (inp.back ? 1 : 0) : 0, ttl, dt);
 
-    const g: GrabId | null = !free ? null : inp.gUp ? 'nose' : inp.gDown ? 'tail' : inp.gLeft ? 'melon' : inp.gRight ? 'indy' : null;
+    const g: GrabId | null = free ? this.grabKeys : null;
     if (g !== this.grab) { this.grab = g; this.grabT = 0; if (g) { this.emit({ t: 'grab', id: g }); } }
     if (g) {
       this.grabT += dt;
       if (this.grabT > 0.1) { const e = this.grabs.find((q) => q.id === g); if (e) e.t += dt; else this.grabs.push({ id: g, t: 0.1 }); }
     }
-    if (inp.alt && !this.wasAlt && this.passCool <= 0 && Math.abs(this.yawV) > 2) { this.passes++; this.passCool = 0.2; this.passAnim = 1; this.emit({ t: 'pass' }); }
+    if (this.passBuf > 0 && this.passCool <= 0 && Math.abs(this.yawV) > 2) { this.passBuf = 0; this.passes++; this.passCool = 0.2; this.passAnim = 1; this.emit({ t: 'pass' }); }
 
     if (this.railInAir()) return;
     this.place();
@@ -413,14 +441,20 @@ export class Sim {
     if (this.y <= surf + mast && this.vy < 1) { if (mast) this.rampLift = Math.max(0.05, this.y - surf); this.land(surf); if (mast && (this.mode as string) === 'water') this.y = surf + this.rampLift; }
   }
 
+  /** A signature trick always gets enough air to finish. */
+  private sigLift() { const need = this.sig!.time + 0.3 - this.sigT; if (this.timeToLand() < need) this.vy = Math.max(this.vy, this.gravity() * need / 2 - Math.max(0, this.y - this.waterY) / need); }
+  private spinBack = false;
+
   private rotate(sy: number, sf: number, ttl: number, dt: number) {
     const T = this.tun, help = this.landHelp;
+    if (sy) this.spinBack = false;
     const auto = (angle: number, vel: number, step: number, rate: number) => {
       // Finish to the next multiple in the direction of travel, unless barely past the last one.
       const q = angle / step; let goal = Math.round(q) * step;
       const ahead = (vel >= 0 ? Math.ceil(q) : Math.floor(q)) * step;
       const togo = Math.abs(ahead - angle);
       if (Math.abs(vel) > 0.5 && togo < step * 0.72 && togo / rate < ttl + 0.05) goal = ahead;
+      if (this.spinBack && step < 4) goal = 0; // a cut key let go right after take-off
       const err = goal - angle;
       const need = Math.abs(err) / Math.max(0.06, ttl * 0.8);
       const v = clamp(err * 11, -1, 1) * clamp(Math.max(rate * 0.8, need), 0, rate * (1 + 0.45 * help));
@@ -473,7 +507,7 @@ export class Sim {
     if (this.airT > 0.3) {
       // A trick onto the rail is scored as a landing without touching the water.
       const ny = Math.round(this.yaw / PI), nf = Math.round(this.flip / (PI * 2));
-      if (ny || nf || this.grabs.length || this.sig) this.emit({ t: 'land', trick: { spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: this.sig, air: this.airT, height: this.airTop - this.airY0, switched: this.switched, grade: 'clean', wakeToWake: false, fromRail: false, fromRamp: this.airRamp, spot: f.spot, dist: this.d - this.airD0 } });
+      if (ny || nf || this.grabs.length || this.sig) this.emit({ t: 'land', trick: { spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: this.sig, air: this.airT, height: this.airTop - this.airY0, switched: this.switched, grade: 'clean', wakeToWake: false, fromRail: this.airRail, fromRamp: this.airRamp, spot: f.spot, dist: this.d - this.airD0 } });
       if (Math.abs(ny) % 2 === 1) this.switched = !this.switched;
     }
     this.mode = 'rail'; this.rail = f; this.railT = 0; this.railB = clamp((this.u - f.u) * 0.3, -0.3, 0.3); this.railBV = 0;
