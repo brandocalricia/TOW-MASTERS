@@ -1,5 +1,6 @@
 import { mulberry32, hash2, clamp, smoothstep, type Rng } from '../core/rng.ts';
 import type { MapDef, SolidSkin } from '../data/maps.ts';
+import { sizeSolid } from './solid.ts';
 
 export type FeatureKind = 'ramp' | 'rail' | 'solid' | 'coin' | 'power' | 'item' | 'secret' | 'show';
 export type PowerId = 'magnet' | 'boost' | 'slowmo' | 'shield';
@@ -13,6 +14,10 @@ export interface Feature {
   variant: number; spot: string; done: boolean;
   /** taken out of play by an event; the picture sinks away */
   hidden?: boolean;
+  /** solids: outline of the drawn model at nine heights (sim/solid.ts); null for a plain cylinder */
+  shape?: readonly number[] | null;
+  /** solids: closest the rider has come */
+  gap?: number;
 }
 
 /** How far behind the boat the rider usually is. Movers are timed around this. */
@@ -76,8 +81,9 @@ export class World {
     let pick = r() * total, skin: SolidSkin = this.map.solids[0][0];
     for (const s of this.map.solids) { pick -= s[1]; if (pick <= 0) { skin = s[0]; break; } }
     const sh = SOLID_SHAPE[skin];
-    const edge = 2.7 + sh.r; // never on the boat's own line
-    return this.f('solid', skin, d, Math.abs(u) < edge ? edge * (u < 0 ? -1 : 1) : u, { r: sh.r, h: sh.h });
+    const f = sizeSolid(this.map.id, this.f('solid', skin, d, u, { r: sh.r, h: sh.h })), edge = 2.7 + f.r; // never on the boat's own line
+    if (Math.abs(u) < edge) f.u = edge * (u < 0 ? -1 : 1);
+    return f;
   }
   private coins(out: Feature[], d: number, u0: number, u1: number, n: number, y = 0, arc = 0) {
     for (let i = 0; i < n; i++) {
@@ -147,7 +153,7 @@ export class World {
           const dir = i ? -s : s;
           // position when the rider arrives; while the boat passes it is still well outside the hull
           const arrive = dir * r() * 1.2;
-          out.push(this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r() * 0.05), variant: 1000 + i }));
+          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r() * 0.05), variant: 1000 + i })));
         }
         this.coins(out, d + 12, -s * 5, -s * 8, 5);
       } else { // scatter
@@ -200,7 +206,7 @@ export class World {
         this.reach = nx;
       }
       for (const s of solids) {
-        if (s.done || Math.abs(s.d - d) > s.r + 1.2) continue;
+        if (s.done || Math.abs(s.d - d) > s.len / 2 + 1.2) continue;
         const test = this.reach.slice();
         let left = 0;
         for (let i = 0; i < n; i++) { if (Math.abs(i - REACH - s.u) < s.r + 0.8) test[i] = 0; left += test[i]; }
@@ -225,7 +231,7 @@ export function pathExists(features: readonly Feature[], from: number, to: numbe
       for (let i = 0; i < n; i++) if (reach[i]) { if (i) nx[i - 1] = 1; if (i < n - 1) nx[i + 1] = 1; }
       reach = nx;
     }
-    for (const s of solids) if (Math.abs(s.d - d) < s.r + 0.4) for (let i = 0; i < n; i++) if (Math.abs(i / 2 - REACH - s.u) < s.r + 0.4) reach[i] = 0;
+    for (const s of solids) if (Math.abs(s.d - d) < s.len / 2 + 0.4) for (let i = 0; i < n; i++) if (Math.abs(i / 2 - REACH - s.u) < s.r + 0.4) reach[i] = 0;
     if (!reach.includes(1)) return false;
   }
   return true;

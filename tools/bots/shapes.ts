@@ -1,6 +1,6 @@
 // Compares what the rider collides with (sim/world.ts) with the models that are drawn: node tools/bots/shapes.ts [-v]
 // Solids: the outline of everything between the water and 1.8 m above it, seen from above. Ramps: height of the deck along and across. Rails: height and width of the top.
-import { readFileSync, existsSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { MAPS, MAP_ORDER } from '../../src/data/maps.ts'; import { SOLID_SHAPE } from '../../src/sim/world.ts';
 export interface Model { name: string; P: Float64Array; I: Int32Array }
 const cache = new Map<string, Map<string, Model>>();
@@ -33,4 +33,18 @@ if (process.argv[1]?.endsWith('shapes.ts')) {
       const tops = [...col.values()]; let half = 0, hi = -9; for (let i = 0; i < p.length; i += 3) { if (p[i + 1] > q(tops, 0.5) - 0.12) half = Math.max(half, Math.abs(p[i])); hi = Math.max(hi, p[i + 1]); } say(Math.abs(q(tops, 0.5)) < 0.08 && Math.abs(q(tops, 0.02)) < 0.25 && hi < 0.25, `${map} rail ${r} ${k}: top against the collider: middle ${q(tops, 0.5).toFixed(2)}, lowest ${q(tops, 0.02).toFixed(2)}, highest ${hi.toFixed(2)}; half width at the top ${half.toFixed(2)}, long ${z0.toFixed(2)}..${z1.toFixed(2)}, lowest point ${low.toFixed(2)}`); }
   }
   console.log(`${bad} to look at`);
+}
+// --write: fits a turned box with round corners to every solid at nine heights and writes src/data/solidshapes.ts, which the simulation collides with.
+// Every slice covers what a body standing at that height would touch: from the slice's height to 1.5 m above it.
+export const AT = [0, 0.3, 0.6, 0.9, 1.2, 1.6, 2.2, 3, 4], INSIDE = 0.08;
+function fit(p: number[], y0: number, ang: number): number[] | null {
+  const c = Math.cos(ang), s = Math.sin(ang), seen = new Set<number>(), X: number[] = [], Z: number[] = []; for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < y0 + 0.05 || p[i + 1] > y0 + 1.5) continue; const x = p[i] * c - p[i + 2] * s, z = p[i] * s + p[i + 2] * c, k = Math.floor(x / 0.08 + 500) * 1000 + Math.floor(z / 0.08 + 500); if (seen.has(k)) continue; seen.add(k); X.push(x); Z.push(z); }
+  if (X.length < 6) return null; const x0 = q(X, 0.015), x1 = q(X, 0.985), z0 = q(Z, 0.015), z1 = q(Z, 0.985), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = Math.max(0.06, (x1 - x0) / 2 - INSIDE), hz = Math.max(0.06, (z1 - z0) / 2 - INSIDE); let cr = Math.min(hx, hz);
+  for (; cr > 0.05; cr -= 0.05) { let out = 0; for (let i = 0; i < X.length; i++) { const a = Math.abs(X[i] - cx) - hx + cr, b = Math.abs(Z[i] - cz) - hz + cr, d = Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - cr; if (d > INSIDE + 0.06) out++; } if (out < X.length * 0.04) break; }
+  return [cx, cz, hx, hz, Math.max(0.05, cr)];
+}
+if (process.argv[1]?.endsWith('shapes.ts') && process.argv.includes('--write')) {
+  const out: string[] = []; for (const map of MAP_ORDER) { const M = MAPS[map]; for (const skin of [...new Set([...M.solids.map((x) => x[0]), ...M.movers])].sort()) for (let v = 0; v < 3; v++) { const m = solidModel(map, skin, v); if (!m) continue; const p = points(m, 0.06); let ang = 0, best = 1e9; for (let a = 0; a < 12; a++) { const f = fit(p, 0, (a * Math.PI) / 24); if (f) { const A = 4 * f[2] * f[3] - 0.858 * f[4] * f[4]; if (A < best * 0.96) { best = A; ang = (a * Math.PI) / 24; } } }
+    let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); const row = [ang, top]; for (const y of AT) { const f = fit(p, y, ang); if (!f) break; row.push(...f); } out.push(`  '${map}/${skin}/${v}': [${row.map((n) => +n.toFixed(2)).join(',')}],`); } }
+  writeFileSync('src/data/solidshapes.ts', `// Written by node tools/bots/shapes.ts --write from the models in public/models/props. Do not edit by hand.\n// Turn, top, then for each height in AT: middle x and z, half size x and z, corner radius (metres, model axes after the turn).\nexport const AT = [${AT.join(', ')}];\nexport const SHAPES: Record<string, readonly number[]> = {\n${out.join('\n')}\n};\n`); console.log(out.length, 'shapes');
 }

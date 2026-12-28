@@ -6,8 +6,9 @@ import { GRABS, SIGNATURES, type GrabId, type Signature, type SurfaceId } from '
 import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
 import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
-import { World, type Feature, type PowerId, intensity } from './world.ts';
+import { SOLID_SHAPE, World, type Feature, type PowerId, intensity } from './world.ts';
 import { Monster } from './monster.ts';
+import { FLOATS, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts';
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
@@ -16,6 +17,12 @@ export const STERN = 3.2;
 const G = 10.6;
 export const U_MAX = 14.2;
 
+/** Half the width of a ride and its rider, a little inside what is drawn. */
+export const BODY: Record<RideClass, number> = { ski: 0.3, board: 0.3, knee: 0.3, skate: 0.3, foot: 0.25, foil: 0.3, hover: 0.35, heavy: 0.6, shark: 0.45 };
+/** What hangs under the feet: the mast of a foil. */
+export const MAST: Partial<Record<RideClass, number>> = { foil: 0.6 };
+/** Push against a solid, in metres a second, that still only knocks: heavier rides take more. */
+const KNOCK: Partial<Record<RideClass, number>> = { heavy: 4.6, shark: 4 };
 export type RideClass = 'ski' | 'board' | 'knee' | 'skate' | 'foot' | 'foil' | 'hover' | 'heavy' | 'shark';
 export interface Input {
   left: boolean; right: boolean; fwd: boolean; back: boolean; jump: boolean;
@@ -33,8 +40,11 @@ export type SimEvent =
   | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
   | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
+  | { t: 'bump'; skin: string; v: number; side: number }
   | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
   | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
+/** Things a hoverboard glides over. */
+const lowThing = (f: Feature) => (SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE]?.h ?? 9) <= 0.5;
 /** Soft ceiling on take-off speed: huge, never silly. */
 const softCap = (v: number) => (v > 9 ? 9 + (v - 9) * 0.32 : v);
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
@@ -205,7 +215,8 @@ export class Sim {
     this.surfV = damp(this.surfV, clamp(v, -14, 14), 45, dt);
     if (this.foil) {
       this.foilH = clamp(this.foilH + ((inp.fwd ? -1 : 0) + (inp.back ? 1 : 0)) * dt * 1.4 + (0.45 - this.foilH) * dt * (inp.fwd || inp.back ? 0 : 0.8), 0.05, 1);
-      const lift = this.cls === 'hover' ? 0.35 + this.foilH * 0.4 : 0.25 + this.foilH * 0.75;
+      let lift = this.cls === 'hover' ? 0.35 + this.foilH * 0.4 : 0.25 + this.foilH * 0.75;
+      if (this.cls === 'hover') for (const f of this.world.features) { if (f.d - 12 > this.d) break; if (f.kind !== 'solid' || !lowThing(f)) continue; const dd = this.d - f.d, half = f.len / 2; if (dd > -half - this.speed * 0.4 && dd < half + 0.3 && Math.abs(this.u + this.vu * 0.2 - World.offsetAt(f, this.bd)) < f.r + 0.6) lift = Math.max(lift, f.h + 0.15); }
       this.y = damp(this.y, surf + lift, 7, dt); // glides over the chop
     } else { this.y = surf; }
     this.vy = this.surfV;
@@ -422,19 +433,32 @@ export class Sim {
           else { const id = f.skin as PowerId; if (id === 'shield') this.shield = true; else { this.power = id; this.powerT = id === 'slowmo' ? 6 : 10; } this.emit({ t: 'power', id }); }
         }
       } else if (f.kind === 'solid') {
-        const gap = Math.sqrt(du * du + dd * dd) - f.r - 0.32;
-        const over = this.y > f.h + this.waterY - 0.12;
-        const hover = this.cls === 'hover' && f.h <= 0.5;
-        if (gap < 0 && !over && !hover) {
-          if (this.invuln > 0 || this.mode === 'rail') continue;
-          f.done = true;
-          if ((this.cls === 'shark' && f.r < 1.2) || (this.cls === 'heavy' && f.r <= 1.35 && f.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; continue; }
-          if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); continue; }
-          this.fall('solid', f.skin); return;
-        }
-        if (dd > f.r + 0.5) { f.done = true; const side = Math.abs(du) - f.r - 0.32; if (side < 1.35 && this.mode !== 'rail') { this.emit({ t: 'near', skin: f.skin, gap: side }); this.addFlow(0.05); } }
+        if (f.shape === undefined) sizeSolid(this.map.id, f);
+        const half = f.len ? f.len / 2 : f.r;
+        if (Math.abs(dd) < half + 1.5 && this.solid(f, du, dd)) return;
+        if (dd > half + 0.5) { f.done = true; const side = f.gap ?? 9; if (side > 0 && side < 1.35 && this.mode !== 'rail') { this.emit({ t: 'near', skin: f.skin, gap: side }); this.addFlow(0.05); } }
       } else if (f.kind === 'show' && !f.done && this.d > f.d - 80) { f.done = true; this.emit({ t: 'show', id: f.skin }); }
     }
+  }
+
+  /** One solid against the rider. True when it ended the ride. */
+  private solid(f: Feature, du: number, dd: number): boolean {
+    const mast = MAST[this.cls] ?? 0, y = Math.max(0, this.y - (FLOATS.has(f.skin) || !f.shape ? this.waterY : 0) - mast);
+    const low = this.cls === 'hover' && lowThing(f);
+    const g = probe(f, solidYaw(f) + driftYaw(f, this.bd) - this.heading(f.d), du, dd, y + 0.12) - BODY[this.cls];
+    if (g > 0 || low) { f.gap = Math.min(f.gap ?? 9, Math.max(0.01, g)); return false; }
+    if (this.invuln > 0 || this.mode === 'rail') { f.gap = 9; return false; }
+    // how hard the two push together, along the way out
+    const across = this.vu - f.rate * this.speed, vn = -(across * touch.nu + this.speed * touch.nd), knock = KNOCK[this.cls] ?? 3.2;
+    if (vn < knock && Math.abs(touch.nu) > 0.5) {
+      const out = Math.sign(touch.nu); this.u += out * Math.min(0.08, -g / Math.abs(touch.nu));
+      if (vn > 0.2) { this.vu = f.rate * this.speed + out * (0.8 + 0.4 * vn); this.edge *= 0.4; if (f.gap !== -1) { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, 0.2 + 0.1 * Math.max(0, vn)); this.wobbleDir = out; this.emit({ t: 'bump', skin: f.skin, v: vn, side: -out }); } }
+      f.gap = -1; this.place(); return false;
+    }
+    f.done = true; const shape = SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE] ?? f;
+    if ((this.cls === 'shark' && shape.r < 1.2) || (this.cls === 'heavy' && shape.r <= 1.35 && shape.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; return false; }
+    if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); return false; }
+    this.fall('solid', f.skin); return true;
   }
 
   fall(why: FallWhy, skin: string) {

@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, smoothstep, uniform, uv, varying, vec3, mix, fract, max, abs, length } from 'three/tsl';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import { RIDER_LAG, type Feature } from '../sim/world.ts';
+import { FLOATS, driftYaw, solidYaw } from '../sim/solid.ts';
 import { G } from './shared.ts';
 import { loadPack, makePropMaterial, type PropModel } from './propbank.ts';
 import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seaforms.ts';
@@ -16,8 +17,6 @@ const NONE = new THREE.Color(0, 0, 0);
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
 const TINT: Record<string, [number, number, number]> = { glacier_iceberg: [0.22, 0.42, 0.72], glacier_icefloe: [0.28, 0.5, 0.8], sunken_column: [0.92, 0.34, 0.2], sunken_statue: [0.72, 0.3, 0.16], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
-const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout']);
-const TURNED = new Set(['log', 'rock', 'boulder', 'iceberg', 'icefloe', 'wreck', 'canoe', 'mine', 'buoy', 'sandbar', 'tree']);
 const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon' };
 
 /** One model drawn many times, near version and far version. */
@@ -68,7 +67,7 @@ export class Props implements RenderModule {
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
       if (f.skin === 'monster' || f.hidden) continue;
-      if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; if (TURNED.has(f.skin)) i.yaw += f.skin === 'log' || f.skin === 'canoe' ? Math.sin(f.variant * 3.1) * 0.7 : f.variant * 1.7; else if (f.skin === 'duck') i.yaw += f.rate > 0 ? Math.PI / 2 : -Math.PI / 2; } }
+      if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; i.yaw += solidYaw(f); } }
       else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) { i.mark = 2; i.sz = 1 / Math.cos(i.yaw); i.sx = Math.cos(i.yaw); } } // the river runs at an angle, lengths are measured along it
       else if (f.kind === 'rail') {
         const n = Math.max(1, Math.round(f.len / 4)), l = f.len / n;
@@ -96,7 +95,7 @@ export class Props implements RenderModule {
         }
         y += i.pitch; const sway = i.tilt ? 0.035 * Math.sin(t * 1.3 + f.variant) : 0;
         if (f.skin === 'spout') i.ph = i.roll = 0;
-        e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + (f.rate ? t * 0.06 * Math.sign(f.rate) * (f.skin === 'duck' ? 0 : 1) : 0), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
+        e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
         if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
