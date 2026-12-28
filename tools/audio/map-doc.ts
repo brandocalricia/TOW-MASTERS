@@ -1,0 +1,18 @@
+// Writes docs/SOUND_MAP.md from src/audio/soundmap.ts and the listening results in tools/audio/heard.json.
+//   node tools/audio/map-doc.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import * as SM from '../../src/audio/soundmap.ts';
+type Heard = Record<string, { want: string; z: number; real: number; like: string; before?: string; note?: string }>;
+const CH = new Map([...SM.ALL].map(([n, m]) => [m, SM.channelOf(n)]));
+const esc = (s: string) => s.replace(/\|/g, '/');
+export function mapDoc(): string {
+  const o: string[] = ['# Sound map', '', 'Every moment in the game and what is heard. Written by `node tools/audio/map-doc.ts` from `src/audio/soundmap.ts`, the table the game plays from. `tests/soundmap.test.ts` fails when something is missing.', '', 'Moments marked `*` are found by the audio code itself. "nothing" is a decision, with its reason.', ''];
+  const sec = (title: string, names: [string, SM.Moment][], intro = '') => { o.push(`## ${title}`, ''); if (intro) o.push(intro, ''); o.push('| Name | When | Heard | Samples | Channel |', '|---|---|---|---|---|'); for (const [k, m] of names) o.push(`| \`${k}\` | ${esc(m.when)} | ${m.play ? esc(m.sound) + (m.by === 'loop' ? ' (loop)' : '') : `nothing: ${esc(m.why ?? '')}`} | ${m.play?.length ? [...new Set(m.play.flatMap((l) => l.s))].join(', ') : m.play && m.by !== 'loop' ? 'see the section named' : ''} | ${CH.get(m) ?? ''} |`); o.push(''); };
+  const e = (x: object) => Object.entries(x) as [string, SM.Moment][];
+  sec('Events of the simulation', e(SM.EVENTS)); sec('Landing grades', e(SM.GRADES)); sec('Rides', e(SM.RIDES), 'Played on every landing; the height of the jump is the strength.'); sec('Extra layer of single rides', e(SM.RIDE_EXTRA)); sec('Falls', e(SM.FALLS)); sec('Obstacles', e(SM.SOLIDS)); sec('Ramps', e(SM.RAMPS)); sec('Rails', e(SM.RAILS), 'A knock when the rider gets on, a loop of the material while sliding, a lighter knock when leaving.');
+  sec('Power-ups', Object.entries(SM.POWERS).flatMap(([k, v]) => [[k + ' on', v.on], [k + ' off', v.off]] as [string, SM.Moment][])); sec('Game moments', e(SM.GAME), 'Played with `audio.cue(name, strength 0..1, pan -1..1)`.'); sec('Showpieces', e(SM.SHOWS)); sec('Rare events and the sea monster', e(SM.RARE), "`audio.cue('event:<id>')`; the monster phases come from the simulation."); sec('Along the shore', e(SM.NEAR), '`audio.near(kind, metres, pan)`, called every frame while within reach.'); sec('Weather', e(SM.WEATHER)); sec('Menus', e(SM.UI), '`audio.ui(name)`.');
+  const list = (t: string, x: Record<string, string>) => { o.push(`## ${t}`, '', '| What | How |', '|---|---|'); for (const [k, v] of Object.entries(x)) o.push(`| ${k} | ${esc(v)} |`); o.push(''); }; list('Loops that follow the game', Object.fromEntries(Object.entries(SM.LOOPS).map(([k, v]) => [k, `${v} (${SM.LOOP_CHANNEL[k]})`]))); list('Silent on purpose', SM.SILENT);
+  const f = 'tools/audio/heard.json'; if (existsSync(f)) { const h = JSON.parse(readFileSync(f, 'utf8')) as { intro: string[]; rows: Heard }; o.push('## What the listening tool heard', '', ...h.intro, '', '| Sample | Should be | Match z | Sounds real | Closest to | Note |', '|---|---|---|---|---|---|'); for (const [k, r] of Object.entries(h.rows)) o.push(`| ${k} | ${esc(r.want)} | ${r.z.toFixed(1)} | ${r.real.toFixed(2)} | ${esc(r.like)} | ${esc(r.note ?? '')} |`); o.push(''); }
+  return o.join('\n');
+}
+if (process.argv[1]?.endsWith('map-doc.ts')) { writeFileSync('docs/SOUND_MAP.md', mapDoc()); console.log('docs/SOUND_MAP.md written,', SM.ALL.size, 'moments,', SM.NEEDED.length, 'samples'); }

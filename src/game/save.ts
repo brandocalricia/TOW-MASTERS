@@ -6,6 +6,7 @@ import { MAP_ORDER } from '../data/maps.ts';
 import type { BoatStat } from '../data/stats.ts';
 import { FREE_ITEMS, shopItem } from '../data/cosmetics-shop.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
+import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
 
 export const SAVE_VERSION = 2;
 export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
@@ -23,7 +24,7 @@ export interface Save {
   recent: { map: MapId; ride: RideId }[]; clock: number;
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
-  music: { off: string[]; shuffle: boolean };
+  music: MusicSave;
   flags: { tutorial: boolean; intro: boolean };
 }
 export const newLevels = (): Levels => ({ engine: 0, ballast: 0, tower: 0, hull: 0 });
@@ -34,7 +35,7 @@ export function newSave(): Save {
     pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
-    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: { off: [], shuffle: true }, flags: { tutorial: false, intro: false },
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), flags: { tutorial: false, intro: false },
   };
 }
 
@@ -90,7 +91,7 @@ export function repair(raw: any): Save {
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
-  if (isObj(s.music)) { n.music.off = strs(s.music.off); n.music.shuffle = s.music.shuffle !== false; }
+  n.music = repairMusic(s.music);
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; }
   return n;
 }
