@@ -32,7 +32,7 @@ export class Aside {
   /** Behind a loading screen or into a hidden target: at most `slice` ms of building and `wide` shaders under way; everything after that is left out of this picture. Things that are not `first` are left out altogether. */
   budget(draw: () => void, slice: number, wide: number, first: ((o: THREE.Object3D) => boolean) | null = null) { this.slice = slice; this.wide = wide; this.first = first; this.quads = false; this.run(draw); }
   /** In the running game: a new thing shows up as soon as its shader is there. Full-screen passes are still built on the spot, the picture would be black without them. */
-  live(draw: () => void) { this.slice = 5; this.wide = 6; this.first = null; this.quads = true; this.run(draw); }
+  live(draw: () => void, wide = 2) { this.slice = 5; this.wide = wide; this.first = null; this.quads = true; this.run(draw); }
   private run(draw: () => void) {
     const r = this.r, b = r.backend, own = Object.prototype.hasOwnProperty.call(b, 'createRenderPipeline'), m = b.createRenderPipeline, o = r._renderObjectDirect; this.missing = this.held = false; this.spent = this.inner = 0; // the mirror runs inside the picture of the game, so put back what was there
     b.createRenderPipeline = this.build; r._renderObjectDirect = this.careful; try { draw(); } finally { if (own) { b.createRenderPipeline = m; r._renderObjectDirect = o; } else { delete b.createRenderPipeline; delete r._renderObjectDirect; } } if (this.open > 0) this.missing = true;

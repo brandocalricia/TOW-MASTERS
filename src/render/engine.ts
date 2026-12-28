@@ -59,7 +59,7 @@ export class Frame {
   }
   /** Every shader of the next picture. What is out of view, the mirror and hidden things follow while the game runs. */
   private async warmUp(ctx: Ctx, draw: () => void, first: (o: THREE.Object3D) => boolean) {
-    this.warming = true; try { await warm(ctx.renderer, draw, { first }); } finally { this.warming = false; this.post.fresh(); }
+    this.warming = true; try { await warm(ctx.renderer, draw, { first }); } finally { this.warming = false; this.calm = 30; this.post.fresh(); } // the first pictures go out alone, without new shaders to build beside them
     const seen = new Set<THREE.Material>(); this.later.length = 0; ctx.scene.traverseVisible((o) => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && m.frustumCulled && !seen.has(a)) { seen.add(a); this.later.push(m); } });
   }
   /** Land, water, sky, the boat with its driver, and the rider. Camps, rocks, animals, flies, props and showpieces come one after the other during the title. */
@@ -71,7 +71,7 @@ export class Frame {
   private later: THREE.Mesh[] = []; private guest: THREE.Mesh | null = null;
   /** One thing after the other is drawn although it is out of view, so its shader is there before the camera turns to it. */
   private introduce() { if (this.guest) { this.guest.frustumCulled = true; this.guest = null; } if (this.later.length && this.ticks % 4 === 0 && this.aside!.open === 0) { this.guest = this.later.pop()!; this.guest.frustumCulled = false; } }
-  private warming = false; private aside: Aside | null = null;
+  private warming = false; private calm = 0; private aside: Aside | null = null;
   private holding: Promise<void> | null = null; private again = false; private inside = false;
   /**
    * At the start, and after setQuality (frame and modules): builds the shaders of the new level at the side. Until then the last picture stays on the screen and render() does nothing, so menus keep moving.
@@ -87,12 +87,12 @@ export class Frame {
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {
-    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture); this.introduce(); }
+    if (this.holding && !this.inside) return; this.ctx = ctx; this.view = view; if (this.warming) this.picture(); else { (this.aside ??= new Aside(ctx.renderer)).live(this.picture, this.calm > 0 ? 0 : 2); if (this.calm > 0) this.calm--; else this.introduce(); }
   }
   private ctx!: Ctx; private view!: View;
   private readonly picture = () => {
     const ctx = this.ctx, view = this.view;
-    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; if (this.ticks++ % 20 === 0) ctx.scene.traverse(quiet); this.sky.update(view, ctx); if (!this.warming) this.mirror.render(ctx, ctx.quality.ssr, view.dt); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
+    const r = ctx.renderer, n = r.info.render, d0 = n.drawCalls, t0 = n.triangles; if (this.ticks++ % 20 === 0) ctx.scene.traverse(quiet); this.sky.update(view, ctx); if (!this.warming && (this.calm < 1 || this.mirror.whole)) this.mirror.render(ctx, ctx.quality.ssr, view.dt); RIM.value = ctx.quality.rim ? 1 : 0; this.slot ^= 1;
     if (this.slot) { this.measure(r, 'sky', () => this.sky.render(r, view.dt)); this.post.render(ctx, this.sky, view.dt); } else { this.sky.render(r, view.dt); this.measure(r, 'picture', () => this.post.render(ctx, this.sky, view.dt)); }
     this.counts.draws = n.drawCalls - d0; this.counts.triangles = n.triangles - t0;
   };
