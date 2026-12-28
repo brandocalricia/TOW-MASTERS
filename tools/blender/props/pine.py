@@ -123,6 +123,7 @@ def rocks():
         R.seed(60 + i); m = Model(f'solid_rock_{i}'); m.add(rock(s, sx, sy, sz, 5, 18, .74, .1, 1.5), 'rock', (.3, .285, .265), at=(0, 0, -.05))
         if i != 1: m.add(rock(s + 40, .62, .5, .5, 4), 'rock', (.27, .26, .25), at=(.95 - 1.9 * (i == 2), -.75, .02))
         if i == 1: m.add(rock(s + 41, .75, .6, .62, 4), 'rock', (.31, .29, .27), at=(-.7, .7, .3))
+        m.warp(lambda c: Vector((c.x * (1 + .12 * max(0, -.4 - c.z)), c.y * (1 + .12 * max(0, -.4 - c.z)), c.z if c.z > -.4 else -.4 + (c.z + .4) * 6.5)))  # a foot down to the bed: in Coral's clear water it hung in the middle
         moss(m, .12, 2, amt=.85, seed=i * 5 + 1, f=1.3); waterline(m, .02, (.045, .045, .03), .3); P.add(m, (1, .12), tri=True, ao=1.5)
 def hull(m, L, B, D, layer, tint, inner, n=26, k=14, rocker=.28, thick=.03, M=Matrix(), gunnel=WOOD, lift=.94):
     def f(u, v):
