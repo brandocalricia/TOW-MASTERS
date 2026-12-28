@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { Sim, noInput, type Input, type SimEvent } from '../../src/sim/rider.ts';
 import { Bot, SKILLS } from '../../src/sim/bot.ts';
+import { SIGNATURES } from '../../src/data/tricks.ts';
 import { MAPS } from '../../src/data/maps.ts';
 import { type RiderLook } from '../../src/data/look.ts';
 import { TEST_LOOKS as PRESETS } from './testLooks.ts';
@@ -35,7 +36,11 @@ export const DO: Record<string, (s: Sim, t: number, i: Input) => void> = {
   ride: () => {}, carve: (_s, t, i) => { const k = t % 4; i.right = k < 1.6; i.left = k > 2 && k < 3.6; }, left: (_s, _t, i) => { i.left = true; }, right: (_s, _t, i) => { i.right = true; },
   jump: jump(() => {}), jumpT: jump(() => {}, -1), jump180: jump(yawTo(180)), jump360: jump(yawTo(360)), jump720: jump(yawTo(-720)), back: jump((s, i) => { i.back = Math.abs(s.flip) < 4.2; }), front: jump((s, i) => { i.fwd = Math.abs(s.flip) < 4.2; }),
   indy: jump(grab('gRight')), melon: jump(grab('gLeft')), nose: jump(grab('gUp')), tail: jump(grab('gDown')), hop: (_s, t, i) => { i.jump = t > 0.4 && t < 0.75; },
-  press: (_s, t, i) => { i.gDown = t > 0.5 && t < 2.2; i.gUp = t > 2.6 && t < 4; }, butter: (_s, t, i) => { i.gRight = t > 0.5 && t < 2.2; }, alt: (_s, t, i) => { i.alt = t > 0.5 && t < 0.6; },
+  press: (_s, t, i) => { i.gDown = t > 0.5 && t < 2.2; i.gUp = t > 2.6 && t < 4; }, butterL: (_s, t, i) => { i.gLeft = t > 0.5 && t < 2.2; }, pass: jump((s, i) => { yawTo(360)(s, i); i.alt = Math.abs(s.yaw) > 1.6 && Math.abs(s.yaw) < 2.6; }),
+  rail: (s, t, i) => { const q = s as any; if (t >= 0.8 && !q.__r) { q.__r = 1; s.y = 1.6; q.mountRail({ kind: 'rail', id: 3, d: s.d + 26, u: s.u, h: 1.1, len: 50, w: 0.9, r: 0.45, skin: 'log', spot: '', done: false }); } if (s.mode === 'rail') { i.left = s.railB > 0.12; i.right = s.railB < -0.12; i.gLeft = q.railT > 1.2 && q.railT < 2; } },
+  wobble: (s, t) => { if (t > 0.6 && !(s as any).__w) { (s as any).__w = 1; s.wobble = 0.62; s.wobbleDir = 1; } },
+  ...Object.fromEntries(SIGNATURES.map((g) => ['sig_' + g.id, jump((s, i) => { if (s.airT < 0.1) { s.flow = 1; return; } if (!s.sig && s.airT < 0.3) { i.sig = true; if (g.key) (i as any)[g.key] = true; } })])),
+  butter: (_s, t, i) => { i.gRight = t > 0.5 && t < 2.2; }, alt: (_s, t, i) => { i.alt = t > 0.5 && t < 0.6; },
 };
 const PIVOT = 0.95, q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.Vector3();
 /** Same maths as Game.fillView. */
