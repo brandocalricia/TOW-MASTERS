@@ -1,6 +1,6 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, getViewPosition, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp, exp2, float, fract, getViewPosition, int, ivec2, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
@@ -23,6 +23,14 @@ class MotionNode extends BaseVelocity {
   }
 }
 
+/** ACES filmic, with bright light rolled off as a whole first. Channel by channel the curve would turn a sunset yellow-green, a noon sky navy and the sun's reflection into a flat patch. */
+const filmic = Fn(([c]: N[]) => {
+  const top = max(c.r, max(c.g, c.b)).max(1e-4).toVar(), A = 0.55, B = 5, soft = top.greaterThan(A).select(float(A).add(float(B - A).mul(float(1).sub((exp as N)(top.sub(A).div(-(B - A)))))), top), kept = c.mul(soft.div(top)).toVar();
+  const pale = smoothstep(1.2, 9, top).mul(0.55), blue = smoothstep(0, 0.6, kept.b.sub(kept.r).div(kept.b.max(1e-4))).mul(0.12); // hot light goes white like on film; blue keeps some green, so sky stays sky
+  kept.assign(mix(kept, vec3(luminance(kept)), pale)); kept.g.addAssign(kept.b.sub(kept.g).max(0).mul(blue));
+  return (acesFilmicToneMapping as N)(kept, float(1));
+});
+
 /** Water on the lens: beads that sit, a few that run down. Returns uv offset (xy) and how much drop is here (z). */
 const lensDrops = Fn(([at, aspect, wet]: N[]) => {
   const out = vec3(0).toVar(), h2 = (p: N) => fract((sin as N)(vec2(p.dot(vec2(127.1, 311.7)), p.dot(vec2(269.5, 183.3)))).mul(43758.5453));
@@ -38,8 +46,8 @@ export class Post {
   pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
-  /** 0 AgX, 1 ACES. Only for comparing. */
-  tone = uniform(0); private snap = 3;
+  /** 0 ACES (the game's look), 1 AgX. Only for comparing. */
+  tone = uniform(0); snap = 3;
 
   constructor(renderer: THREE.WebGPURenderer) {
     this.pipeline = new THREE.RenderPipeline(renderer); this.pipeline.outputColorTransform = false;
@@ -62,13 +70,20 @@ export class Post {
     let shade: N = float(1);
     if (q.ao) { // contact shading, only close to the camera so it never dirties the haze
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
-      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; shade = mix(float(1), a.getTextureNode().r, mask.mul(0.85));
+      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; 
+      const T = a.getTextureNode(), Z = (at: N): N => float(ctx.camera.near).div(depth.sample(at).r.oneMinus().max(1e-7)); // distance, near enough for comparing neighbours
+      const even = (Fn as N)(() => { // its few rays leave a grain that shows on plain light cloth: average the neighbours that lie on the same surface
+        const at = uv(), px = vec2(1).div(vec2(T.size())), z = Z(at).toVar(), sum = T.sample(at).r.toVar(), w = float(1).toVar();
+        If(z.lessThan(26), () => { for (const [x, y] of [[1.4, 0.5], [-0.5, 1.4], [-1.4, -0.5], [0.5, -1.4], [2.6, -1.6], [1.6, 2.6], [-2.6, 1.6], [-1.6, -2.6]] as const) { const q = at.add(px.mul(vec2(x, y))), k = float(1).sub(Z(q).sub(z).abs().div(z.mul(0.02).add(0.03))).max(0).toVar(); sum.addAssign(T.sample(q).r.mul(k)); w.addAssign(k); } });
+        return sum.div(w);
+      })();
+      shade = mix(float(1), even, mask.mul(0.85));
     }
-    if (q.godRays) this.rays = new GodRays(ctx, sky, depth, q.scale);
+    if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, q.scale, q.godRays, q.fog);
     const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: q.scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
-    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
+    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(12), 1), 0.2, 0.75, 1.0); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
     this.pipeline.outputNode = Fn(() => {
       const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { /* the middle stays clear: drops never hide a hazard */ drop.assign((lensDrops as N)(at, this.aspect, G.lensWet.mul(smoothstep(0.16, 0.6, at.sub(0.5).mul(vec2(1.1, 1)).length()).mul(0.8)))); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
       const px = vec2(1).div(vec2(img.size())), e = ev().toVar();
@@ -77,8 +92,8 @@ export class Post {
       const a = img.sample(at.add(vec2(px.x, 0))).rgb, b = img.sample(at.sub(vec2(px.x, 0))).rgb, c = img.sample(at.add(vec2(0, px.y))).rgb, d = img.sample(at.sub(vec2(0, px.y))).rgb, lo = min(min(a, b), min(min(c, d), mid)), hi = max(max(a, b), max(max(c, d), mid));
       col.assign(mid.mul(1.7).sub(a.add(b).add(c).add(d).mul(0.175)).clamp(lo, hi));
       if (q.motionBlur) {
-        const near = depth.sample(at).r.toVar(), v0 = vel.sample(at).xy.toVar(), lp = vec2(1).div(vec2(colour.size()));
-        for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
+        const T: N = this.taa?.boxA ? this.taa : null, cell = T ? ivec2(at.mul(vec2(colour.size()))) : null, near = float(1).toVar(), v0 = (T ? vec2(T.boxA.load(cell).w, T.boxB.load(cell).w) : vel.sample(at).xy).toVar(), lp = vec2(1).div(vec2(colour.size()));
+        if (!T) near.assign(depth.sample(at).r); if (!T) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
         const mv = v0.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
         If(len.greaterThan(0.0012), () => {
           const sum = col.toVar(), w = float(1).toVar(), j = interleavedGradientNoise(screenCoordinate).sub(0.5), n = 7;
@@ -91,8 +106,9 @@ export class Post {
       }
       col.assign(fromWork(col).mul(e)); if (this.bloomNode) col.addAssign(this.bloomNode.getTextureNode().sample(at).rgb);
       if (q.lensDrops) col.mulAssign(float(1).add(drop.z.mul(0.12))); const v = uv().sub(0.5).mul(vec2(this.aspect, 1)), vig = float(1).sub(v.dot(v).mul(0.2)); col.mulAssign(vig);
-      col.mulAssign(this.gain); const grey = luminance(col); col.assign(mix(vec3(grey), col, this.sat).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con)).mul(0.18));
-      const mapped = mix((agxToneMapping as N)(col, float(1.25)), (acesFilmicToneMapping as N)(col, float(1)), this.tone).add(this.lift).clamp(0, 1);
+      col.mulAssign(this.gain); const grey = luminance(col), old = this.tone.greaterThan(0.5).toVar(); // ACES brings its own punch, so it needs less of the lift
+      col.assign(mix(vec3(grey), col, this.sat.mul(old.select(float(1), float(0.86)))).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con.mul(old.select(float(1), float(0.82))))).mul(0.18));
+      const mapped = vec3(0).toVar(); If(old, () => { mapped.assign((agxToneMapping as N)(col, float(1.25))); }).Else(() => { mapped.assign((filmic as N)(col)); }); mapped.assign(mapped.add(this.lift).clamp(0, 1));
       const noise = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(7.13))).sub(0.5).div(255);
       return vec4((sRGBTransferOETF as N)(mapped).add(noise), 1);
     })();
@@ -101,12 +117,13 @@ export class Post {
   render(ctx: Ctx, sky: Sky, dt: number) {
     const d = sky.dn; this.rays?.update(ctx, sky);
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
-    this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
-    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 16 : 1.6)); if (this.snap > 0) this.snap--;
+    if (this.bloomNode) this.bloomNode.strength.value = 0.045 + 0.155 * d.night; /* lamps and neon glow at night; a bright day sky must not lay a veil over the rider */ this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
+    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 30 : 1.6)); if (this.snap > 0) this.snap--;
     this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.litNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
     G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
   }
+  /** After pictures nobody was meant to see: exposure and upscaler start anew. */
+  fresh() { this.snap = 12; this.taa?.forget(); }
   setScale(s: number) { this.passNode.setResolutionScale(s); }
-  compile(r: THREE.WebGPURenderer) { return this.passNode.compileAsync(r) as Promise<void>; }
 }

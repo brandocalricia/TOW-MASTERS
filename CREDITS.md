@@ -5,6 +5,8 @@
 | Bowlby One (headings font) | Vernon Adams | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/bowlby-one |
 | Knewave (logo and trick names font) | Tyler Finck | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/knewave |
 | Barlow Semi Condensed (text font) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Lettering on boats and rides (outlines turned into model geometry) | Barlow Semi Condensed ExtraBold, The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Boats and rides (models, materials, board graphics) | Made for this game in code (tools/blender/hard, src/render/hard.ts, src/render/rides.ts) | Part of this project | |
 | Logo, map posters, paper textures, icons | Made for this game in code (src/ui/art.ts) | Part of this project | |
 | Aerial Beach 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/aerial_beach_01 |
 | Asphalt 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |
@@ -263,7 +265,7 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 
 ## Sound effects and ambience
 
-All CC0 1.0 (public domain), checked on each sound's own Freesound page. Cut, looped and level-matched. Every sound not listed here (engines, wind, water, rope, bells, menu clicks, piano) is made by the game's own code.
+Freesound recordings are all CC0 1.0 (public domain), checked on each sound's own page on 28 December 2026. Cut, looped and level-matched.
 
 | Sound | Author | Licence | Link |
 |---|---|---|---|
@@ -275,27 +277,50 @@ All CC0 1.0 (public domain), checked on each sound's own Freesound page. Cut, lo
 | water splash- small | morganveilleux | CC0 1.0 | https://freesound.org/s/390005/ |
 | Tiny Splash | dslrguide | CC0 1.0 | https://freesound.org/s/321490/ |
 | Small Water Spill | Braleven | CC0 1.0 | https://freesound.org/s/319418/ |
-| water_slap.wav | j1987 | CC0 1.0 | https://freesound.org/s/335758/ |
 | Wooden Thud (Mono) | Breviceps | CC0 1.0 | https://freesound.org/s/449955/ |
-| log-wood-timber-knock-hit.wav | LeavidenceDesign | CC0 1.0 | https://freesound.org/s/522111/ |
-| Thud / Falling on wooden floor / Snapping, breaking neck | Breviceps | CC0 1.0 | https://freesound.org/s/447922/ |
-| Metal Impact | Rickplayer | CC0 1.0 | https://freesound.org/s/530486/ |
 | Anvil Hit 2 | michorvath | CC0 1.0 | https://freesound.org/s/270588/ |
 | Swing Woosh | Jofae | CC0 1.0 | https://freesound.org/s/389590/ |
 | Fast whoosh, bamboo swoosh through air, version 1 | zapsplat.com | CC0 1.0 | https://freesound.org/s/719636/ |
 | Whoosh - Long Bamboo stick - OS ST 13 | Sadiquecat | CC0 1.0 | https://freesound.org/s/855844/ |
-| loon.wav | pschrandt | CC0 1.0 | https://freesound.org/s/428077/ |
 | baldeagle-flap_and_cry.ogg | stackpool | CC0 1.0 | https://freesound.org/s/39338/ |
-| Foghorn.wav | JalynCatbtg | CC0 1.0 | https://freesound.org/s/616350/ |
 | Loud boat horn | SamsterBirdies | CC0 1.0 | https://freesound.org/s/437687/ |
 | Thunder.ogg | lennyboy | CC0 1.0 | https://freesound.org/s/244053/ |
 | sfx_thunder blast.wav | bajko | CC0 1.0 | https://freesound.org/s/399656/ |
 | thunder | netaj | CC0 1.0 | https://freesound.org/s/193170/ |
 | distant rumbling thunderstorm, ambience | greyfeather | CC0 1.0 | https://freesound.org/s/712914/ |
 | ice grinding cracking freezing designed.wav | kyles | CC0 1.0 | https://freesound.org/s/452645/ |
-| Cash Register Purchase | Zott820 | CC0 1.0 | https://freesound.org/s/209578/ |
 | Spray Paint.wav | sKydran | CC0 1.0 | https://freesound.org/s/240899/ |
 | paint_shake_and_spray.wav | Mohagged | CC0 1.0 | https://freesound.org/s/707374/ |
+| Concrete SMASH 2 | magnuswaker | CC0 1.0 | https://freesound.org/s/522099/ |
+| S020_Rock_Impact_Mono.wav by Pól | P%C3%B3l | CC0 1.0 | https://freesound.org/s/385938/ |
+| rope leathery creaking.wav | vestibule-door | CC0 1.0 | https://freesound.org/s/664929/ |
+| Stretch - Medium | NearTheAtmoshphere | CC0 1.0 | https://freesound.org/s/676987/ |
+| Creaking Wood | Breviceps | CC0 1.0 | https://freesound.org/s/456814/ |
+| shopping_cart.wav | philberts | CC0 1.0 | https://freesound.org/s/71511/ |
+| Dolphin.wav | Forpus_Prod | CC0 1.0 | https://freesound.org/s/391317/ |
+| Big Slow Heavy Drone Hovering Idle Loop | qubodup | CC0 1.0 | https://freesound.org/s/854382/ |
+| R01-71-Close up Seagull.wav | craigsmith | CC0 1.0 | https://freesound.org/s/479595/ |
+| Seabirds - Ring-billed Gull; Single Call, Take 2 | TheKingOfGeeks360 | CC0 1.0 | https://freesound.org/s/861350/ |
+| Monster Growl | JonCon_Library | CC0 1.0 | https://freesound.org/s/481642/ |
+| Monster Roar 2.wav | quadraslayer | CC0 1.0 | https://freesound.org/s/398908/ |
+| DRAGON_ROAR.wav | JoelAudio | CC0 1.0 | https://freesound.org/s/85568/ |
+| Quick sea lion bark | RavenWolfProds | CC0 1.0 | https://freesound.org/s/503658/ |
+| Sea Lion 3.wav | nifvimp | CC0 1.0 | https://freesound.org/s/680735/ |
+| whale song | muri_kuri | CC0 1.0 | https://freesound.org/s/684188/ |
+| Hover Craft/Board Sound Effect | BRYANSMOSH | CC0 1.0 | https://freesound.org/s/261858/ |
+| Skateboarding Rail Slide | C-V | CC0 1.0 | https://freesound.org/s/845524/ |
+| Skateboard_Grinds.wav | BlackNeon1234 | CC0 1.0 | https://freesound.org/s/348326/ |
+| Dragging a Cinderblock Across Concrete | PostProdDog | CC0 1.0 | https://freesound.org/s/578488/ |
+| Rubber squeeze 7.wav | deleted_user_2104797 | CC0 1.0 | https://freesound.org/s/330248/ |
+| water_slap.wav | j1987 | CC0 1.0 | https://freesound.org/s/335758/ |
+| Wet Splat 1.mp3 | nebulasnails | CC0 1.0 | https://freesound.org/s/495118/ |
+| Water Slapping (fast) | adviseme333 | CC0 1.0 | https://freesound.org/s/679390/ |
+| Church Bell.wav | MVMTech | CC0 1.0 | https://freesound.org/s/569356/ |
+| Wooden Click | BenjaminNelan | CC0 1.0 | https://freesound.org/s/321083/ |
+| Pen Click | LexzachGames | CC0 1.0 | https://freesound.org/s/431492/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362622/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362623/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362624/ |
 | Birds at weston park.wav | freesoundjon01 | CC0 1.0 | https://freesound.org/s/202025/ |
 | SummerOpenFieldDusk.wav | kvgarlic | CC0 1.0 | https://freesound.org/s/135472/ |
 | AMBIENCE NIGHT FIELD CRICKET 01.wav | sengjinn | CC0 1.0 | https://freesound.org/s/175020/ |
@@ -304,16 +329,39 @@ All CC0 1.0 (public domain), checked on each sound's own Freesound page. Cut, lo
 | Jungle, Tropical birds and insects | myrinvp | CC0 1.0 | https://freesound.org/s/423711/ |
 | Night city atmosphere | Soundkrampf | CC0 1.0 | https://freesound.org/s/237329/ |
 | AMB_Waves_Distant_Harbor.wav | cribbler | CC0 1.0 | https://freesound.org/s/443019/ |
-| Desert wind stereo | KasDonatov | CC0 1.0 | https://freesound.org/s/402710/ |
-| Wind__Artic__Cold.wav | cobratronik | CC0 1.0 | https://freesound.org/s/117136/ |
+| Looping Gentle Wind Ambience on an Open Desert Plain.wav | dhallcomposer | CC0 1.0 | https://freesound.org/s/697217/ |
+| S21-20 Blizzard wind cold.wav | craigsmith | CC0 1.0 | https://freesound.org/s/675701/ |
 | Gentle small waves lapping on shore.wav | Alex_hears_things | CC0 1.0 | https://freesound.org/s/352356/ |
 | atlantic storm.wav | bruno.auzet | CC0 1.0 | https://freesound.org/s/544119/ |
 | Water Dripping in Cave.wav | Sclolex | CC0 1.0 | https://freesound.org/s/177958/ |
 | rain_near_smooth.aif | loopbasedmusic | CC0 1.0 | https://freesound.org/s/157487/ |
 | Heavy Rain Sound - Inu Etc.mp3 | inuetc | CC0 1.0 | https://freesound.org/s/507902/ |
 | Creek 06 (loop) | VKProduktion | CC0 1.0 | https://freesound.org/s/231536/ |
-| Skateboarding Rail Slide | C-V | CC0 1.0 | https://freesound.org/s/845524/ |
-| Skateboard_Grinds.wav | BlackNeon1234 | CC0 1.0 | https://freesound.org/s/348326/ |
+| outboard motor boat idle or slow rattly3 quieter.flac | kyles | CC0 1.0 | https://freesound.org/s/637742/ |
+| speed boat outboard motors low gear bubbling gurgling bassy2.flac | kyles | CC0 1.0 | https://freesound.org/s/454201/ |
+| Muscle_Idle.ogg | FreeCarSoundsGaming | CC0 1.0 | https://freesound.org/s/535038/ |
+| Speedboat Loop.wav | morganpurkis | CC0 1.0 | https://freesound.org/s/394287/ |
+| Long-tail boat | zachrau | CC0 1.0 | https://freesound.org/s/232437/ |
+| Turbine plane SFX .wav | szegvari | CC0 1.0 | https://freesound.org/s/547050/ |
+| Diesel motor on Fishing Boat.MP3 | Bansemer | CC0 1.0 | https://freesound.org/s/35499/ |
+| Scraping.mp3 | kingsrow | CC0 1.0 | https://freesound.org/s/150238/ |
+| cart_moving.wav | helenacm | CC0 1.0 | https://freesound.org/s/101691/ |
+| Strong wind blowing in the plain in Anatolia (Turkey) | felix.blume | CC0 1.0 | https://freesound.org/s/167684/ |
+| Strong wind directly on a microphone | macdaddyno1 | CC0 1.0 | https://freesound.org/s/382591/ |
+| Huge Waterfall | deleted_user_7146007 | CC0 1.0 | https://freesound.org/s/383732/ |
+| pope sailing wake.wav | bruno.auzet | CC0 1.0 | https://freesound.org/s/570926/ |
+| Grand Piano, Kawai (14 notes, for the piano ride), marimba and concert harp (one note each) | Versilian Community Sample Library | CC0 1.0 | https://github.com/sgossner/VCSL |
+
+All other effects are rendered on our own machine by the earshot sound catalogue (MIT, https://github.com/Leonxlnx/earshot, designs learned from CC0 and public-domain recordings of BigSoundBank, Kenney, VCSL, VSCO-2 CE, Karoryfer and Freesound; its author asks for no credit). Designs used: applause/audience, balloon/burst, bass_drum/orchestral, boom/heavy, brake_drum/hit, break/crate, buzzer/deny, cafe/busy, camera/shutter, can/drop, cash_register/open, chain/rattle, clip/snap, cloth/flag, cloth/rustle, coin/bright, coin/cup, coins/floor, crowd/cheer, dial/click, door/knock, drop/sack, duck/quack, explosion/far, explosion/near, fire/camp, fire/whoosh, flick/paper, gasp/breath, gate/metal, gong/hit, heavy_drop/floor, hit/drop, hit/slap, ice/crack, ice_skate/glide, knock/hollow, land/wood, laugh/crowd, leather/grab, metal/drop, owl/hoot, page/turn, paper/ball, paper/rip, pass/flyby, pen/cap, plate/ceramic, pop/mouth, record/scratch, rocket/launch, sofa/sit, splash/plunge, stamp/press, sticks/count, stop/tape, stream/river, suck/in, swell/air, swell/cymbal, swing/creak, switch/push, switch/small, switch/wall, tape/roll, tick/key, tick/wood, toy/squeak, tree/fall, twigs/snap, water/plop, water/sizzle, whoosh/airy, whoosh/low, whoosh/spin, whoosh/stick, wind/gale, wind/open, wolf/howl, zipper/jacket. They are listed in `tools/audio/foley.ts`.
+All CC0 1.0 (public domain), checked on each sound's own Freesound page. Cut, looped and level-matched. Every sound not listed here (engines, wind, water, rope, bells, menu clicks, piano) is made by the game's own code.
+| log-wood-timber-knock-hit.wav | LeavidenceDesign | CC0 1.0 | https://freesound.org/s/522111/ |
+| Thud / Falling on wooden floor / Snapping, breaking neck | Breviceps | CC0 1.0 | https://freesound.org/s/447922/ |
+| Metal Impact | Rickplayer | CC0 1.0 | https://freesound.org/s/530486/ |
+| loon.wav | pschrandt | CC0 1.0 | https://freesound.org/s/428077/ |
+| Foghorn.wav | JalynCatbtg | CC0 1.0 | https://freesound.org/s/616350/ |
+| Cash Register Purchase | Zott820 | CC0 1.0 | https://freesound.org/s/209578/ |
+| Desert wind stereo | KasDonatov | CC0 1.0 | https://freesound.org/s/402710/ |
+| Wind__Artic__Cold.wav | cobratronik | CC0 1.0 | https://freesound.org/s/117136/ |
 
 ## Voices
 
@@ -322,7 +370,7 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 | Role | Library voice |
 |---|---|
 | Earl | Grampa Werthers - Old & Cranky |
-| Roxy | Veronica - Sassy & Energetic |
+| Randy | Johnny Dynamite - Vintage Radio DJ |
 | Nigel | Timothy Pemberton Smythe - British Posh |
 | Rider, laid-back | Jacob L. - Laid-Back California Surfer |
 | Rider, gruff | Josh - Expressive Character Actor |
@@ -331,3 +379,5 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 
 - Terms read on 28 December 2026: https://elevenlabs.io/terms-of-use (updated 9 October 2026) lets paid subscribers use the service commercially and keep the rights to their output. The plan in use is Creator (paid).
 - Budget: 120,000 characters. Sent: about 26,000 characters in 19 takes. Account counter before: 0, after: 18,685 of 249,126.
+- Randy and the Unhinged level: 49 more takes with the same model (four of them auditions), 48,039 credits. Account counter after: 66,724 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.
+| Roxy | Veronica - Sassy & Energetic |

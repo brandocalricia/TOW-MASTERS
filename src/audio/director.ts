@@ -17,19 +17,26 @@ export const RULES: Record<LineTag, Rule> = {
 /** When a tag has nothing fresh left, one of these may stand in. */
 const FALLBACK: Partial<Record<LineTag, LineTag>> = { 'fall:wobble': 'fall:landing', 'fall:signature': 'fall:landing', 'fall:rail': 'fall:landing', hazardL: 'hazard', hazardR: 'hazard' };
 export const NO_REPEAT = 600;
+/** clean: no swearing. medium: some. wild: the Unhinged set, adults only. */
+export type Lang = 'clean' | 'medium' | 'wild';
 export interface Pick { line: Line; id: string; text: string; interrupt: boolean }
 
 export class Director {
-  driver: DriverId = 'earl'; on = true; clean = true;
+  driver: DriverId = 'earl'; on = true; lang: Lang = 'clean';
   /** 0 = only the big moments, 0.5 = normal, 1 = never shuts up */
   frequency = 0.5;
   /** when the line now playing ends, and how important it is */
   until = -99; level = 0;
   private last = -99; private said = new Map<string, number>(); private tags = new Map<LineTag, number>(); private rnd: () => number;
-  private by = new Map<string, Line[]>();
+  private by = new Map<string, Line[]>(); private wild = new Map<string, Line[]>();
   constructor(rnd: () => number = Math.random) { this.rnd = rnd; for (const l of LINES) { const k = l.driver + l.tag; const a = this.by.get(k); if (a) a.push(l); else this.by.set(k, [l]); } }
   gap(p: number) { const f = this.frequency; return p >= 3 ? 1.2 : p === 2 ? 6 - 4 * f : p === 1 ? 17 - 13 * f : 34 - 26 * f; }
-  lines(tag: LineTag): readonly Line[] { return this.by.get(this.driver + tag) ?? []; }
+  /** Hands over the Unhinged lines; until then, and for a tag that has none, medium lines are used. */
+  addWild(lines: readonly Line[]) { this.wild.clear(); for (const l of lines) { const k = l.driver + l.tag, a = this.wild.get(k); if (a) a.push(l); else this.wild.set(k, [l]); } }
+  /** The recordings of one Unhinged part cannot be fetched: medium lines take their place. */
+  dropWild(who: DriverId, part: number) { for (const [k, a] of this.wild) if (a[0].driver === who && a[0].part === part) this.wild.delete(k); }
+  get hasWild() { return this.wild.size > 0; }
+  lines(tag: LineTag, who: DriverId = this.driver): readonly Line[] { const k = who + tag; return (this.lang === 'wild' ? this.wild.get(k) : undefined) ?? this.by.get(k) ?? []; }
 
   /** Ask for a line at time now (seconds, any clock that only goes up). Returns null when silence is better. */
   ask(tag: LineTag, now: number, sure = false): Pick | null {
@@ -43,7 +50,7 @@ export class Director {
     let line = this.fresh(tag, now); if (!line && FALLBACK[tag]) line = this.fresh(FALLBACK[tag]!, now);
     if (!line) return null;
     this.said.set(line.id, now); this.tags.set(tag, now); this.last = now; this.level = r.p;
-    const c2 = this.clean && line.clean !== null;
+    const c2 = this.lang === 'clean' && line.clean !== null;
     return { line, id: c2 ? line.id + 'c' : line.id, text: c2 ? line.clean! : line.text, interrupt: busy };
   }
   /** Tell the director how long the chosen line lasts. */

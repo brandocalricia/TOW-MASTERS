@@ -3,6 +3,7 @@
 // The facts for each song (artist, licence, year and so on) come from credits.json, by file name.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { GENRES } from '../src/audio/playlist.ts';
 type Facts = { title?: string; artist?: string; album?: string; year?: number; seconds?: number; bpm?: number; mood?: string[]; vocals?: boolean; explicit?: boolean; licence?: string; source?: string; backup?: boolean };
 const root = 'public/music', path = `${root}/credits.json`;
 const facts: Record<string, Facts> = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
@@ -11,7 +12,7 @@ const length = (file: string): number => {
   try { return Math.round(Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))) || 0; } catch { return 0; }
 };
 const tracks: object[] = [];
-for (const genre of ['house', 'surf', 'punk', 'hiphop', 'rock', 'reggae']) {
+for (const genre of Object.keys(GENRES)) {
   if (!existsSync(`${root}/${genre}`)) continue;
   for (const f of readdirSync(`${root}/${genre}`).filter((n) => /\.(mp3|ogg|m4a|wav)$/i.test(n)).sort()) {
     const file = `${genre}/${f}`, c = facts[file] ?? {}, st = statSync(`${root}/${file}`);

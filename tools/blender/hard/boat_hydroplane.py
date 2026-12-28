@@ -21,18 +21,20 @@ half = [V(p) for p in lay(.335, .95)[:26]]; top = floor(half, 14, .06, 'gel', CR
 for sx in (-1, 1):
     sp = fus(interp([(.2, .3, .06, .36, 3.5), (.8, .4, -.12, .46, 3.4), (1.8, .43, -.2, .54, 3.2), (3.0, .41, -.1, .58, 3), (4.2, .3, .16, .56, 2.6), (4.9, .17, .32, .5, 2.2), (5.2, .04, .4, .44, 2)], 26), paints=[('gel', CR) if i < 15 else ('gel', RD) if i < 18 else ('gel', NV) if i < 19 else ('tint', '#ffffff') for i in range(26)]).move(sx * 1.45, 0, 0); m.add('base', sp)
     m.add('base', box(.62, .02, .22, .006, 2, 'steel', '#aeb4b8', (sx * 1.45, .24, -.02)), ext([(-.12, 0), (.16, 0), (.1, -.3), (-.02, -.34)], .014, .005, 2, 'yz', 'steel', '#c9ced2').move(sx * 1.9 - sx * .1, .7, .0), [bolt(.008, (sx * 1.45 + a * .26, .228, .05), (0, -1, 0)) for a in (-1, -.5, 0, .5, 1)])
+    sp.skin = 'hull'
     for sd, F in (('x', False), ('-x', True)):
         if (sd == 'x') == (sx > 0): m.add('base', decal(text('7', .5, shear=.15), sp, (3, 1.75, .19), sd, .005, flip=F, step=.08).paint('gel', NV), decal(text('MISS THUNDERCLAP', .16, shear=.1, space=1.05), sp, (3, 2.95, .26), sd, .005, flip=F, step=.06).paint('gel', RD) if False else None)
 # centre fuselage: nose, cockpit, engine bay
 f = fus(interp([(-3.0, .34, .3, .56, 3), (-2.0, .44, .28, .78, 3), (-1.0, .47, .28, .86, 3), (0, .46, .3, .88, 2.9), (1.0, .43, .32, .92, 2.7), (2.0, .36, .34, .84, 2.5), (3.2, .22, .38, .68, 2.3), (3.95, .05, .47, .55, 2)], 40), paints=[('gel', CR)] * 30 + [('gel', RD)] * 4 + [('gel', NV)] + [('tint', '#ffffff')] * 5)
 f.cut(ext([(-.30, -.52), (.30, -.52), (.33, .1), (.26, .42), (-.26, .42), (-.33, .1)], 1.0, 0, 1, 'xy', 'vinyl', '#6b2a1c', at=(0, .62, 1.0))); f.cut(box(.6, 1.36, .5, 0, 1, 'plast', '#17191c', (0, -1.1, .86))); m.add('base', f)
 for sd in ('x', '-x'): m.add('base', decal(text('MISS THUNDERCLAP', .23, shear=.12, space=1.08), f, (3, 1.75, .62), sd, .005, flip=sd == '-x', step=.06).paint('gel', NV) if False else None)
-bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .19, shear=.1, space=1.05).rot(z=sx * 90), top, (sx * .8, -.62, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)])
+top.skin = 'hull'; bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .19, shear=.1, space=1.05).rot(z=sx * 90), top, (sx * .8, -.62, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)])
 for x0, x1, c in ((1.2, 1.26, RD), (1.28, 1.31, NV)): m.add('base', mir(decal(ext([(x0 - 1.2, -1.2), (x1 - 1.2, -1.2), (x1 - 1.2 + .06, 1.4), (x0 - 1.2 + .06, 1.4)], .002, 0), top, (1.1, -1.2, 3), 'z', .005).paint('gel', c)))
 bf = BVHTree.FromBMesh(f.bm)
 # cockpit: leather rim, bucket, dials, screen
 rim = [V((x, .62 + y, 0)) for x, y in [(p.x, p.y) for p in fillet([(-.31, -.53), (.31, -.53), (.34, .1), (.27, .43), (-.27, .43), (-.34, .1)], .08, 5, True)]]; pr = []
 for p in rim: q = bf.ray_cast(V((p.x * 1.05, p.y + (p.y - .62) * .04, 3)), V((0, 0, -1)))[0]; pr.append(q + V((0, 0, .008)) if q else V((p.x, p.y, .9)))
+lid(m, [V((abs(p.x), p.y, p.z - .01)) for p in sorted((q for q in pr if q.x > 0), key=lambda q: q.y)])
 m.add('base', tube(pr, .026, 9, True, 'vinyl', '#7a3420'), cushion(.48, .12, .5, .05, .02, 5, 'x', col='#7a3420', pipe_col='#e0c9a0').rot(x=-14).move(0, .2, .74), cushion(.46, .4, .1, .045, .02, 5, 'x', col='#7a3420', pipe_col='#e0c9a0', at=(0, .42, .56)), dash(.5, .97, 0, .8, '#d9dcda', n=4, sw=5, tilt=66))
 m.add('wheel', wheel(.155, '#5a3319', '#d8dadd', 4, rim='wood').rot(x=66).move(0, .8, .8), pivot=(0, .8, .8), tilt=66); m.empty('driverSeat', (0, .4, .62), 0, 0, {'wheelR': .155})
 b = [V((sx_ * x, y, 0)) for sx_, x, y in ((1, .36, .72), (1, .3, 1.02), (1, .16, 1.18), (1, 0, 1.22), (-1, .16, 1.18), (-1, .3, 1.02), (-1, .36, .72))]; b = [V((p.x, p.y, (bf.ray_cast(V((p.x, p.y, 3)), V((0, 0, -1)))[0] or V((0, 0, .85))).z)) for p in b]; m.add('base', screen(b, .22, .2, .8, '#8fa6ad', posts=(8, 17), c=V((0, 0, 0))))
@@ -63,5 +65,5 @@ def pod(node, x, y, l, col): m.add(node, mir(rev([(0, .5), (.5, .42), (.9, .2), 
 for i, (x, y, l) in enumerate(((1.0, -.9, .8), (.72, .1 + .2, .7), (1.2, -.2, .7), (.72, -.75, .6), (1.0, -1.95, .8))): pod(f'up_ballast_{i + 1}', x, y, l, [NV, RD][i % 2])
 rack('up_tower_1', m, -.5, -.4, 1.26, -1, ('chrome', SS)); m.add('up_tower_1', tube([(-.52, -.4, 1.32), (.52, -.4, 1.32)], .018, 10, mat='chrome', col=SS)); rack('up_tower_2', m, .5, -.4, 1.26, 1, ('chrome', SS)); board('up_tower_2', m, .62, -.4, 1.48); board('up_tower_3', m, -.62, -.4, 1.48, NV, mat='gel', stripe=CR); speaker('up_tower_4_top', m, -.18, -.4, 1.9, .085, RD, L=.24); speaker('up_tower_4_top', m, .18, -.4, 1.9, .085, RD, L=.24)
 m.add('up_tower_5_top', tube([(0, -.42, 2.16), (0, -.5, 2.95)], [.01, .004], 7, mat='chrome'), grid_rows([[(.05 * sin(i * .9) * i / 9, -.52 - i * .07, 2.88 + s * .2 - .01 * i) for i in range(10)] for s in (-1, 0)], mat='fabric', col=RD, to=(1, 0, 0), ang=80).solid(.006))
-m.add('up_hull_1', mir(box(.4, .26, .014, .005, 2, 'steel', '#c9ced2', (.7, -3.2, .0)), tube([(.7, -3.08, .2), (.7, -3.26, .02)], .013, 8, mat='chrome', col=SS))); m.add('up_hull_2', mir(tube([(1.88, y, .3 + .02 * y) for y in (.6, 1.4, 2.2, 3.0)], .02, 7, mat='tint', col='#ffffff', flat_=.5))); m.add('up_hull_3', mir(ext([(-.2, 0), (.2, 0), (.1, -.42), (-.06, -.46)], .016, .006, 2, 'yz', 'steel', '#c9ced2').move(1.9, 1.3, .02))); m.add('up_hull_4', mir(wing([(1.86, 2.6, .4, .5, 2), (2.2, 2.45, .5, .26, 2)], 'tint', '#ffffff', 7, .03, .12))); m.add('up_hull_5', wing([(-1.28, 4.72, .62, .16, 10), (0, 4.68, .62, .18, 10), (1.28, 4.72, .62, .16, 10)], 'gel', RD, 7, .05, .14))
-m.export('boats/hydroplane.glb')
+hullkit(m, BVHTree.FromBMesh(dk.bm), 1.12, .36, zc=(.06, .24), fin=(.55, -2.75), col=('gel', NV))
+m.skin_big(.45); m.export('boats/hydroplane.glb')

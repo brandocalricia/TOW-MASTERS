@@ -26,7 +26,7 @@ export class Game {
   view: View; hour = 12; dayMinutes = 60; timePaused = false; timeScale = 1; paused = false; private acc = 0; private a = snap(); private b = snap();
   private ws = { y: 0, sx: 0, sd: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
   readonly renderer: THREE.WebGPURenderer; readonly set: ModuleSet;
-  readonly recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
+  recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
   /** cost in ms per part of the frame, for the debug overlay */
   cost: Record<string, number> = {};
 
@@ -50,11 +50,21 @@ export class Game {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9000);
     this.ctx = { renderer: this.renderer, scene, camera, map: MAPS[o.map], seed: o.seed, quality, sim: this.sim, waterY: (x, z) => this.waterY(x, z) };
     this.fillView(1, 0);
-    for (const s of this.set) { const m = s.make(); await m.init(this.ctx); this.modules.push({ name: s.name, m }); }
+    // The land comes first, because others stand on it. The rider and the driver build their bodies in workers meanwhile. The list keeps its order.
+    const parts = this.set.map((s) => ({ name: s.name, m: s.make() })), slow = parts.filter((p) => p.name === 'rider' || p.name === 'driver'), early = slow.map((p) => p.m.init(this.ctx)); for (const e of early) e.catch(() => {});
+    for (const p of parts) { await (slow.includes(p) ? early[slow.indexOf(p)] : p.m.init(this.ctx)); this.modules.push(p); }
     this.pushFeatures(this.sim.world.features);
   }
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
   restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
+  /** Sets the present run aside, so that another one can play in the same world. The result brings it back exactly as it was. */
+  park(): () => void {
+    const v = this.view, k = { opts: this.opts, sim: this.sim, score: this.score, bot: this.bot, fallWhy: this.fallWhy, recorder: this.recorder, hour: this.hour, paused: this.paused, timeScale: this.timeScale, freeCam: this.freeCam, acc: this.acc, a: this.a, b: this.b }, weather = v.weather;
+    this.recorder = new Recorder(); this.a = snap(); this.b = snap(); this.replay = null;
+    return () => { Object.assign(this, k); this.replay = null; v.weather = weather; this.ctx.sim = this.sim; this.ctx.seed = this.opts.seed; this.cam.snap(); this.fillView(1, 0); this.uploadSea(); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); };
+  }
+  /** Rides n steps ahead without drawing. */
+  ahead(n: number) { for (let i = 0; i < n; i++) { this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.sim.events.length = 0; } if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh); this.acc = 0; this.take(this.a); this.take(this.b); this.cam.snap(); this.fillView(1, 0); }
   unload() { for (const { m } of this.modules) m.dispose(); this.modules.length = 0; }
   /** Plays the best trick of the finished run. Returns false if there is none worth showing. */
   startReplay(): boolean {
@@ -71,6 +81,10 @@ export class Game {
   }
   private take(o: Snap) { const s = this.sim; o.x = s.x; o.y = s.y; o.d = s.d; o.u = s.u; o.bd = s.bd; o.by = s.by; o.yaw = s.yaw; o.flip = s.flip; o.edge = s.edge; }
 
+  /** Setting: forward and back trade places in the air. */
+  invertFlips = false; private swapped = { ...this.input };
+  /** the ride has read the keys */ onStepped: () => void = () => {};
+  private flipped() { const i = this.input; if (!this.invertFlips || this.sim.mode !== 'air') return i; const o = Object.assign(this.swapped, i), f = i.fwd; o.fwd = i.back; o.back = f; return o; }
   frame(rawDt: number) {
     const dt = Math.min(rawDt, 0.1), v = this.view;
     const speed = this.timeScale * (this.paused || this.replay || this.freeCam ? 1 : this.cam.ramp(v, dt));
@@ -84,14 +98,17 @@ export class Game {
     if (!this.paused) {
       if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24;
       this.acc += dt * speed * (this.sim.power === 'slowmo' ? 0.62 : 1);
+      let stepped = false;
       while (this.acc >= DT) {
+        stepped = true;
         this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
-        this.sim.step(this.bot ? this.bot.step(this.sim) : this.input); this.take(this.b);
+        this.sim.step(this.bot ? this.bot.step(this.sim) : this.flipped()); this.take(this.b);
         if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
         this.score.tick(this.sim, DT); this.recorder.step(this.sim);
         for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); this.cam.event(e); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
         this.sim.events.length = 0;
       }
+      if (stepped) this.onStepped();
       if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
     }
     this.fillView(this.acc / DT, v.dt); this.uploadSea();

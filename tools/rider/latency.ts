@@ -1,0 +1,7 @@
+// Like tools/latency.ts, but watches what is drawn: the board and the rider's bones after a real key press. node tools/rider/latency.ts [port]
+import { chromium } from 'playwright';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal'] }), p = await b.newPage({ viewport: { width: 900, height: 600 } });
+await p.goto(`http://localhost:${process.argv[2] ?? 5209}/?map=pine&q=low`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 70000 }); await p.waitForTimeout(1500);
+await p.evaluate(() => { const g = (window as any).__tm.game, w = window as any, R = g.modules.find((x: any) => x.name === 'rider').m; w.lat = []; addEventListener('keydown', (e: KeyboardEvent) => { const q0 = R.parts.group.quaternion.clone(), t0 = performance.now(), before = R.parts.group.quaternion.clone(); let n = 0; const f = () => { n++; const d = (R.parts.group.quaternion.angleTo(q0) * 180) / Math.PI; if (n === 1) w.lat.push([e.code, +(performance.now() - t0).toFixed(1), +d.toFixed(2)]); void before; }; requestAnimationFrame(f); }, true); });
+for (let i = 0; i < 12; i++) { const k = i % 2 ? 'KeyA' : 'KeyD'; await p.keyboard.down(k); await p.waitForTimeout(350); await p.keyboard.up(k); await p.waitForTimeout(600); }
+const l = (await p.evaluate(() => (window as any).lat)) as [string, number, number][]; console.log(`presses ${l.length}; the drawn board turned on the first frame by ${l.map((x) => x[2]).join(' ')} degrees; ms ${l.map((x) => x[1]).join(' ')}`); await b.close();

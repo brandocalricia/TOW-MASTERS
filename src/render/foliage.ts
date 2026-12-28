@@ -2,9 +2,10 @@
 // The three versions cross-fade with complementary dither, so a tree never pops.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
-import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import means from '../data/land-means.json';
+import { areaGlow } from './areaLight.ts';
+import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, withShadowShape, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import means from '../data/land-means.json';
 type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = soft;
-const LOD = { near: uniform(62), mid: uniform(210), small: uniform(125) }, BAND = 0.16;
+const LOD = { near: uniform(46), mid: uniform(118), small: uniform(105) }, BAND = 0.16;
 const url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promise<THREE.Texture> {
   const im = await createImageBitmap(await (await fetch(url(file))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(im as any); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
@@ -26,24 +27,26 @@ const hueShift = (c: N, h: N): N => c.mul(mix(vec3(0.66, 0.78, 0.8), vec3(1.16, 
 
 /** Leaves scatter light instead of mirroring it: almost no highlight, so low sun does not bleach a forest. */
 export class LeafMaterial extends THREE.MeshStandardNodeMaterial { override setupSpecular() { (specularColor as N).assign(vec3(0.02)); (specularColorBlended as N).assign(vec3(0.02)); (specularF90 as N).assign(0.12); } }
-interface Pool { near: THREE.InstancedBufferGeometry; mid: THREE.InstancedBufferGeometry; nA: THREE.InstancedBufferAttribute; nB: THREE.InstancedBufferAttribute; mA: THREE.InstancedBufferAttribute; mB: THREE.InstancedBufferAttribute; nn: number; mn: number; shape: TreeShape }
+interface Pool { near: THREE.InstancedBufferGeometry; mid: THREE.InstancedBufferGeometry; nA: THREE.InstancedBufferAttribute; nB: THREE.InstancedBufferAttribute; mA: THREE.InstancedBufferAttribute; mB: THREE.InstancedBufferAttribute; nn: number; mn: number; cast: number; shape: TreeShape }
 interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float32Array; far: THREE.Mesh | null; tufts: THREE.Mesh | null }
+/** The shadow maps are three squares of 9, 42 and 200 m. Nothing of the land stands in the smallest one. */
+export const ringOf = (cam: any): number => (cam.right < 12 ? 0 : cam.right < 60 ? 1 : 2);
 const inst = (base: THREE.BufferGeometry, cap: number) => {
-  const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); return { g, a, b };
+  const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.setDrawRange(base.drawRange.start, base.drawRange.count); return { g, a, b };
 };
 const FAR_CAP = 1300, OUT_CAP = 7000, SMALL_CAP = 3400, VIEWS = 8, ELEV = [0.07, 0.62];
 
 export class Foliage implements RenderModule {
   group = new THREE.Group(); private host: LandHost; private pools: Pool[] = []; private patches = new Map<string, Patch>(); private rock: { g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }[] = [];
   private freeFar: THREE.Mesh[] = []; private freeOut: THREE.Mesh[] = []; private freeSmall: THREE.Mesh[] = []; private atlas!: THREE.Texture; private bark!: THREE.Texture; private mats: THREE.Material[] = []; private targets: THREE.RenderTarget[] = [];
-  private farBase!: THREE.BufferGeometry; private tuft!: THREE.BufferGeometry; private farMat!: THREE.Material; private smallMat!: THREE.Material; private lastX = NaN; private lastZ = NaN; private dirty = true; private amount = 1; private inbox: PlantMsg[] = []; private seed = 0; private ready = false; private viewPlane = new THREE.Vector3(); private lastDir = new THREE.Vector3();
+  private farBase!: THREE.BufferGeometry; private tuft!: THREE.BufferGeometry; private farMat!: THREE.Material; private smallMat!: THREE.Material; private lastX = NaN; private lastZ = NaN; private dirty = true; private amount = 1; private inbox: PlantMsg[] = []; private seed = 0; private ready = false; private casters = 0; private castFrom: (Float32Array | null)[] = new Array(900).fill(null); private castAt = new Int32Array(900); private viewPlane = new THREE.Vector3(); private lastDir = new THREE.Vector3();
   constructor(host: LandHost) { this.host = host; host.onPlants = (p) => this.inbox.push(p); }
   async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return; this.setQuality(ctx.quality, ctx);
     if (b.trees.length || b.small.length) { this.atlas = await loadTexture('leaves.webp', true, 4); this.bark = await loadTexture((b.trees[0]?.kind === 'palm' ? 'palm_tree_bark' : 'pine_bark') + '_c.webp', true); }
     for (const t of b.trees) this.makePool(growTree(t.kind)); if (this.pools.length) this.bake(ctx);
     if (b.small.length) { this.tuft = growTuft(); this.smallMat = this.smallMaterial(); }
-    if (b.rocks.length) for (let i = 0; i < 3; i++) for (const det of [5, 2]) { const { g, a, b: bb } = inst(growRock(i + 1, det), det === 5 ? 90 : 420), m = new THREE.Mesh(g, this.rockMaterial(det === 5)); m.frustumCulled = false; m.castShadow = det === 5; m.receiveShadow = true; m.name = 'boulders'; this.group.add(m); this.rock.push({ g, a, b: bb, n: 0 }); }
+    if (b.rocks.length) for (let i = 0; i < 3; i++) for (const det of [5, 2]) { const { g, a, b: bb } = inst(growRock(i + 1, det), det === 5 ? 90 : 420), m = new THREE.Mesh(g, this.rockMaterial(det === 5)); m.frustumCulled = false; m.castShadow = det === 5; m.receiveShadow = true; m.name = 'boulders'; m.renderOrder = 4; this.group.add(m); const rk = { g, a, b: bb, n: 0 }; this.rock.push(rk); m.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { g.instanceCount = ringOf(cam) ? rk.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rk.n; }; }
     this.ready = true;
   }
   /** Instance lists are rebuilt as the camera moves, so motion vectors must treat plants as standing still. */
@@ -59,15 +62,15 @@ export class Foliage implements RenderModule {
       m.colorNode = isB.select(barkTint, leaf); m.roughnessNode = isB.select(float(0.92), float(0.62)); m.aoNode = ao.mul(ao).mul(0.8).add(0.2);
       const cut: N = isB.or(al.mul(d.mul(0.006).add(1)).greaterThan(0.42)); m.maskNode = near ? cut.and(still.lessThan(fN)) : cut.and(still.greaterThanEqual(fN)).and(still.lessThan(fM)); m.maskShadowNode = isB.or(al.greaterThan(0.35));
       m.normalNode = transformNormalToView(normalize(turn(varying(normalGeometry as N), varying(iB)))) as N; m.emissiveNode = isB.select(vec3(0), glow(leaf, ao.mul(ao)));
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = near; mesh.receiveShadow = near; mesh.name = near ? 'trees-near' : 'trees-mid'; this.group.add(mesh); this.keep(m); return { g, a, b };
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = near; mesh.receiveShadow = near; mesh.name = near ? 'trees-near' : 'trees-mid'; mesh.renderOrder = near ? 2 : 4; this.group.add(mesh); this.keep(m); return { g, a, b, mesh };
     };
-    const n = mk(shape.near, 260, true), m = mk(shape.mid, 1500, false); this.pools.push({ near: n.g, mid: m.g, nA: n.a, nB: n.b, mA: m.a, mB: m.b, nn: 0, mn: 0, shape });
+    const both = withShadowShape(shape.near, shape.mid), n = mk(both.geo, 420, true), m = mk(shape.mid, 1500, false); this.pools.push({ near: n.g, mid: m.g, nA: n.a, nB: n.b, mA: m.a, mB: m.b, nn: 0, mn: 0, cast: 0, shape }); const pool = this.pools[this.pools.length - 1], own = n.mesh; own.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { n.g.instanceCount = ringOf(cam) ? pool.cast : 0; n.g.setDrawRange(both.main, both.cast); }; own.onAfterShadow = () => { n.g.instanceCount = pool.nn; n.g.setDrawRange(0, both.main); };
   }
   /** Draws every tree from 8 sides and 2 heights into one picture, once. */
   private bake(ctx: Ctx) {
     const kinds = this.pools.length, rows = kinds * 2, cell = 256, sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, VIEWS, 0, -rows, 0.1, 20); cam.position.z = 10; const meshes: THREE.Mesh[] = [], mk = (geo: THREE.BufferGeometry, bark: number, nrm: boolean) => {
       const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), { c, a } = this.leafColour(), info: N = at('info', 'vec4'), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5); m.maskNode = isB.or(a.greaterThan(0.3)); m.toneMapped = false; m.fog = false;
-      const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15); m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(0.6).add(0.4)), 1); return m;
+      const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15); m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(1.0).add(0.12)), 1); return m;
     };
     for (const nrm of [false, true]) {
       const rt = new THREE.RenderTarget(VIEWS * cell, rows * cell, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: nrm ? THREE.NoColorSpace : THREE.SRGBColorSpace }); rt.texture.anisotropy = 4; this.targets.push(rt);
@@ -85,9 +88,9 @@ export class Foliage implements RenderModule {
     m.positionNode = Fn(() => { const q: N = positionGeometry, h: N = q.y.add(0.5), sz: N = W.mul(iA.w); const p: N = mid.add(right.mul(q.x.mul(sz))).add(up.mul(q.y.mul(sz))).add(vec3(G.wind.x, 0, G.wind.y).mul(h.mul(h).mul(0.12).mul(G.time.mul(1.3).add(iA.x.mul(0.05)).sin()))).toVar(); const o: N = gone.select(iA.xyz, p); (positionPrevious as N).assign(o); return o; })();
     const ang: N = (atan as N)(flat.x, flat.z).sub(iB.x).div(Math.PI * 2).add(2).mul(VIEWS), va: N = varying(ang), vk: N = varying(kind), vh: N = varying(hi), vb: N = varying(iB), q: N = varying((positionGeometry as N).xy);
     const fr: N = fract(va), col: N = floor(va).add(sst(0.32, 0.68, fr).greaterThan(still.mul(0.98).add(0.01)).select(float(1), float(0))).mod(VIEWS), row: N = floor(vk.add(0.5)).mul(2).add(vh.greaterThan(0.5).select(float(1), float(0)));
-    const tuv: N = vec2(col.add(q.x.add(0.5).clamp(0.004, 0.996)).div(VIEWS), row.add(float(0.5).sub(q.y).clamp(0.004, 0.996)).div(rows)); const gx: N = q.x.dFdx().abs().max(q.y.dFdx().abs(), q.x.dFdy().abs(), q.y.dFdy().abs()).mul(256), lod: N = gx.max(1).log2().min(5);
-    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).mul(0.84).toVar();
-    m.colorNode = c; m.roughnessNode = float(0.8); m.maskNode = ct.a.mul(lod.mul(0.22).add(1)).greaterThan(0.4).and(still.greaterThanEqual(fadeOut(d, LOD.mid)));
+    const tuv: N = vec2(col.add(q.x.add(0.5).clamp(0.004, 0.996)).div(VIEWS), row.add(float(0.5).sub(q.y).clamp(0.004, 0.996)).div(rows)); const gx: N = q.x.dFdx().abs().max(q.y.dFdx().abs(), q.x.dFdy().abs(), q.y.dFdy().abs()).mul(256), lod: N = gx.max(1).log2().sub(0.6).clamp(0, 5);
+    const ct: N = S(this.targets[0].texture, tuv).level(lod).toVar(), nt: N = S(this.targets[1].texture, tuv).level(lod).toVar(), c: N = hueShift(ct.rgb, vb.y).mul(1.12).toVar();
+    m.colorNode = c; m.roughnessNode = float(0.8); m.maskNode = ct.a.mul(lod.mul(0.16).add(1)).greaterThan(0.5).and(still.greaterThanEqual(fadeOut(d, LOD.mid)));
     m.normalNode = transformNormalToView(normalize(turn(nt.xyz.mul(2).sub(1), vb))) as N; m.aoNode = sst(-0.6, 0.35, q.y).mul(0.55).add(0.45); m.emissiveNode = glow(c, sst(-0.45, 0.5, q.y).mul(0.42)); this.keep(m); return m;
   }
   private smallMaterial(): THREE.Material {
@@ -102,10 +105,10 @@ export class Foliage implements RenderModule {
     const c: N = T(tex.col, px).mul(wt.x).add(T(tex.col, py).mul(wt.y)).add(T(tex.col, pz).mul(wt.z)).toVar(), mean = (means as any)[l[0]] as [number, number, number], q: N = c.rgb.div(vec3(...mean)), nx: N = T(tex.nrm, px), ny: N = T(tex.nrm, py), nzz: N = T(tex.nrm, pz), up: N = (v: N) => v.rg.mul(2).sub(1);
     const bump: N = vec3(0, (up as any)(nx).y, (up as any)(nx).x).mul(wt.x).add(vec3((up as any)(ny).x, 0, (up as any)(ny).y.negate()).mul(wt.y)).add(vec3((up as any)(nzz).x, (up as any)(nzz).y, 0).mul(wt.z)), n: N = normalize(tn.add(bump.mul(0.9))).toVar();
     const moss: N = sst(0.45, 0.8, n.y.add(c.a.mul(0.35)).sub(0.2)).mul(b.moss).mul(sst(0.45, 1.1, P.y)), wet: N = sst(0.4, 0.12, P.y).max(G.wet.mul(0.75)), snow: N = b.land === 'ice' ? sst(0.35, 0.6, n.y).mul(sst(0.25, 0.6, P.y)) : float(0);
-    let col: N = mix(vec3(q.dot(vec3(0.3, 0.55, 0.15))), q, l[3]).mul(vec3(...b.rockTint)).mul(varying(iB.y).mul(0.4).add(0.8)); col = mix(col, vec3(0.055, 0.07, 0.018).mul(c.a.add(0.5)), moss); col = mix(col, vec3(0.8, 0.85, 0.92), snow).mul(mix(float(1), float(b.wetDark), wet)); m.colorNode = col; m.roughnessNode = mix(float(0.86), float(0.18), wet); m.aoNode = sst(-0.75, 0.5, varying((positionGeometry as N).y)).mul(0.6).add(0.4); m.normalNode = transformNormalToView(n) as N;
-    const d: N = varying(iA.xyz.sub(cameraPosition).length()), r: N = varying(iA.w).mul(26).add(24), f: N = fadeOut(d, r); m.maskNode = near ? still.lessThan(f) : still.greaterThanEqual(f).and(still.lessThan(fadeOut(d, varying(iA.w).mul(260).add(120)))); this.keep(m); return m;
+    let col: N = mix(vec3(q.dot(vec3(0.3, 0.55, 0.15))), q, l[3]).mul(vec3(...b.rockTint)).mul(varying(iB.y).mul(0.4).add(0.8)); col = mix(col, vec3(0.055, 0.07, 0.018).mul(c.a.add(0.5)), moss); col = mix(col, vec3(0.8, 0.85, 0.92), snow).mul(mix(float(1), float(b.wetDark), wet)); m.colorNode = col; m.roughnessNode = mix(float(0.86), float(0.18), wet); m.aoNode = sst(-0.75, 0.5, varying((positionGeometry as N).y)).mul(0.6).add(0.4); m.normalNode = transformNormalToView(n) as N; if (near) m.emissiveNode = areaGlow(col, n);
+    const d: N = varying(iA.xyz.sub(cameraPosition).length()), r: N = varying(iA.w).mul(18).add(15), f: N = fadeOut(d, r); m.maskNode = near ? still.lessThan(f) : still.greaterThanEqual(f).and(still.lessThan(fadeOut(d, varying(iA.w).mul(190).add(90)))); this.keep(m); return m;
   }
-  private pooled(list: THREE.Mesh[], base: THREE.BufferGeometry, cap: number, mat: THREE.Material, name: string) { const o = list.pop(); if (o) return o; const { g } = inst(base, cap), m = new THREE.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; g.boundingSphere = new THREE.Sphere(); this.group.add(m); return m; }
+  private pooled(list: THREE.Mesh[], base: THREE.BufferGeometry, cap: number, mat: THREE.Material, name: string) { const o = list.pop(); if (o) return o; const { g } = inst(base, cap), m = new THREE.Mesh(g, mat); m.name = name; m.renderOrder = name === 'tufts' ? 3 : name === 'trees-far' ? 8 : 6; m.matrixAutoUpdate = false; g.boundingSphere = new THREE.Sphere(); this.group.add(m); return m; }
   private fill(m: THREE.Mesh, src: Float32Array, cap: number, d0: number, outer: boolean, share: number) {
     const g = m.geometry as THREE.InstancedBufferGeometry, a = g.attributes.iA as THREE.InstancedBufferAttribute, b = g.attributes.iB as THREE.InstancedBufferAttribute; let n = 0; const total = src.length / 8, keep = Math.min(share, cap / Math.max(1, total)); let acc = 0;
     for (let i = 0; i < total; i++) { acc += keep; if (acc < 1) continue; acc -= 1; const s = i * 8; for (let k = 0; k < 4; k++) { (a.array as any)[n * 4 + k] = src[s + k]; (b.array as any)[n * 4 + k] = src[s + 4 + k]; } n++; if (n >= cap) break; }
@@ -120,28 +123,31 @@ export class Foliage implements RenderModule {
   }
   /** Sorts trees and boulders around the camera into the near and mid draw lists. */
   private gather(cam: THREE.Camera) {
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, f = this.viewPlane, R0 = (LOD.near.value * (1 + BAND)) ** 2, R1 = (LOD.mid.value * (1 + BAND)) ** 2, back = 34; for (const p of this.pools) p.nn = p.mn = 0; for (const r of this.rock) r.n = 0; const thin = Math.min(1, this.amount);
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, f = this.viewPlane, R0 = (LOD.near.value * (1 + BAND)) ** 2, R1 = (LOD.mid.value * (1 + BAND)) ** 2, back = 34, R2 = 78 * 78, half = Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360) * (cam as THREE.PerspectiveCamera).aspect * 1.12; for (const p of this.pools) p.nn = p.mn = p.cast = 0; this.casters = 0; for (const r of this.rock) r.n = 0; const thin = Math.min(1, this.amount);
     for (const p of this.patches.values()) {
       if (p.outer) continue; const near = Math.abs(-cz - (p.d0 + 64)) - 64; if (p.tufts) p.tufts.visible = near < LOD.small.value;
       if (near < LOD.mid.value * (1 + BAND)) { const t = p.trees; let acc = 0; for (let i = 0; i < t.length; i += 8) {
-        acc += thin; if (acc < 1) continue; acc -= 1; const x = t[i] - cx, y = t[i + 1] - cy, z = t[i + 2] - cz, q = x * x + y * y + z * z; if (q > R1) continue; const w = x * f.x + z * f.z; if (w < -back) continue; const P = this.pools[t[i + 6]];
-        if (q < R0 && P.nn < 260) { put(P.nA, P.nB, P.nn++, t, i); } if (q > (LOD.near.value * (1 - BAND)) ** 2 && w > -8 && P.mn < 1500) put(P.mA, P.mB, P.mn++, t, i);
+        acc += thin; if (acc < 1) continue; acc -= 1; const x = t[i] - cx, y = t[i + 1] - cy, z = t[i + 2] - cz, q = x * x + y * y + z * z; if (q > R1) continue; const w = x * f.x + z * f.z; if (w < -back) continue; const P = this.pools[t[i + 6]], seen = Math.abs(x * f.z - z * f.x) < w * half + 13;
+        if (q < R0 && seen && P.nn < 260) put(P.nA, P.nB, P.nn++, t, i); else if (q < R2 && this.casters < 900) { this.castFrom[this.casters] = t; this.castAt[this.casters++] = i; }
+        if (seen && q > (LOD.near.value * (1 - BAND)) ** 2 && w > -8 && P.mn < 1500) put(P.mA, P.mB, P.mn++, t, i);
       } }
-      if (this.rock.length && near < 700) { const t = p.rocks; for (let i = 0; i < t.length; i += 8) { const x = t[i] - cx, z = t[i + 2] - cz, q = Math.sqrt(x * x + z * z), r = t[i + 3], k = t[i + 6] % 3, lim = r * 26 + 24; if (q > (r * 260 + 120) * 1.2 || x * f.x + z * f.z < -back) continue; const a = this.rock[k * 2], b = this.rock[k * 2 + 1]; if (q < lim * (1 + BAND) * 1.05 && a.n < 90) put(a.a, a.b, a.n++, t, i); if (q > lim * (1 - BAND) * 0.95 && b.n < 420) put(b.a, b.b, b.n++, t, i); } }
+      if (this.rock.length && near < 700) { const t = p.rocks; for (let i = 0; i < t.length; i += 8) { const x = t[i] - cx, z = t[i + 2] - cz, q = Math.sqrt(x * x + z * z), r = t[i + 3], k = t[i + 6] % 3, lim = r * 18 + 15; if (q > (r * 190 + 90) * 1.2 || x * f.x + z * f.z < -back) continue; const a = this.rock[k * 2], b = this.rock[k * 2 + 1]; if (q < lim * (1 + BAND) * 1.05 && a.n < 90) put(a.a, a.b, a.n++, t, i); if (q > lim * (1 - BAND) * 0.95 && b.n < 420) put(b.a, b.b, b.n++, t, i); } }
     }
-    for (const p of this.pools) { p.near.instanceCount = p.nn; p.mid.instanceCount = p.mn; send(p.nA, p.nn); send(p.nB, p.nn); send(p.mA, p.mn); send(p.mB, p.mn); } for (const r of this.rock) { r.g.instanceCount = r.n; send(r.a, r.n); send(r.b, r.n); }
+    for (const p of this.pools) p.cast = p.nn; for (let i = 0; i < this.casters; i++) { const t = this.castFrom[i]!, o = this.castAt[i], P = this.pools[t[o + 6]]; if (P.cast < 420) put(P.nA, P.nB, P.cast++, t, o); }
+    for (const p of this.pools) { p.near.instanceCount = p.nn; p.mid.instanceCount = p.mn; send(p.nA, p.cast); send(p.nB, p.cast); send(p.mA, p.mn); send(p.mB, p.mn); } for (const r of this.rock) { r.g.instanceCount = r.n; send(r.a, r.n); send(r.b, r.n); }
   }
+  get waiting(): number { return this.inbox.length; }
   update(_v: View, ctx: Ctx) {
-    if (!this.ready) return; const c = ctx.camera, max = this.inbox.length > 24 ? 8 : 1; for (let i = 0; i < max && this.inbox.length; i++) this.accept(this.inbox.shift()!);
+    if (!this.ready) return; const c = ctx.camera, max = this.host.hurry ? 1e9 : this.inbox.length > 24 ? 8 : 1; for (let i = 0; i < max && this.inbox.length; i++) this.accept(this.inbox.shift()!);
     c.getWorldDirection(this.viewPlane); this.viewPlane.y = 0; this.viewPlane.normalize();
     if (this.dirty || Math.abs(c.position.x - this.lastX) + Math.abs(c.position.z - this.lastZ) > 1.5 || this.lastDir.distanceToSquared(this.viewPlane) > 0.002) {
       if (Math.abs(c.position.z - this.lastZ) > 40 || this.dirty) for (const [k, p] of this.patches) if (p.d0 + (p.outer ? 512 : 128) < -c.position.z - 520 || p.d0 > -c.position.z + 3700) { this.drop(p); this.patches.delete(k); }
       this.lastX = c.position.x; this.lastZ = c.position.z; this.lastDir.copy(this.viewPlane); this.dirty = false; this.gather(c);
     }
   }
-  setQuality(q: Quality, _ctx: Ctx) { this.amount = q.foliage; const k = Math.sqrt(q.foliage); LOD.near.value = 62 * k; LOD.mid.value = 210 * k; LOD.small.value = 125 * k; this.dirty = true; }
+  setQuality(q: Quality, _ctx: Ctx) { this.amount = q.foliage; const k = Math.sqrt(q.foliage); LOD.near.value = 46 * k; LOD.mid.value = 118 * k; LOD.small.value = 105 * k; this.dirty = true; }
   reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.inbox.length = 0; for (const p of this.patches.values()) this.drop(p); this.patches.clear(); } this.dirty = true; }
-  bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const o of this.group.children as THREE.Mesh[]) { const g = o.geometry as THREE.InstancedBufferGeometry; if (!o.visible || !g.instanceCount) continue; const t = (g.index!.count / 3) * g.instanceCount; tris += t; draws++; parts[o.name] = (parts[o.name] ?? 0) + t; } return { name: 'foliage', tris, draws, parts }; }
+  bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const o of this.group.children as THREE.Mesh[]) { const g = o.geometry as THREE.InstancedBufferGeometry; if (!o.visible || !g.instanceCount) continue; const t = (Math.min(g.index!.count, g.drawRange.count) / 3) * g.instanceCount; tris += t; draws++; parts[o.name] = (parts[o.name] ?? 0) + t; } return { name: 'foliage', tris, draws, parts }; }
   dispose() { this.group.removeFromParent(); for (const o of this.group.children as THREE.Mesh[]) o.geometry.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.targets) t.dispose(); this.atlas?.dispose(); this.bark?.dispose(); }
 }
 function put(a: THREE.InstancedBufferAttribute, b: THREE.InstancedBufferAttribute, n: number, t: Float32Array, i: number) { const A = a.array as Float32Array, B = b.array as Float32Array, o = n * 4; A[o] = t[i]; A[o + 1] = t[i + 1]; A[o + 2] = t[i + 2]; A[o + 3] = t[i + 3]; B[o] = t[i + 4]; B[o + 1] = t[i + 5]; B[o + 2] = t[i + 6]; B[o + 3] = t[i + 7]; }

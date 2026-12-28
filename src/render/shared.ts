@@ -21,6 +21,12 @@ function placeholderEnv(): THREE.DataTexture {
 // One upload per render for all of these, instead of one per object.
 const share = <T extends Record<string, any>>(o: T): T => { for (const k in o) { const n = o[k]; if (n.isUniformNode && !n.isTextureNode || n.isUniformArrayNode || n.isArrayBufferNode) n.setGroup(renderGroup); } return o; };
 
+/**
+ * For render targets of a fixed size that any material may read through G. The rider creator draws with a renderer of its own; the first time that one meets
+ * a target it marks the texture as changed for everybody, and the game's renderer then destroys and remakes it in the middle of a picture
+ * ("Destroyed texture used in a submit"). These never change size, so nobody may mark them. The other renderer sees them as black.
+ */
+export function fixedTarget<T extends THREE.RenderTarget>(t: T): T { for (const x of t.textures) Object.defineProperty(x, 'needsUpdate', { set() {} }); return t; }
 function placeholderWhite(): THREE.DataTexture { const t = new THREE.DataTexture(new Uint8Array(4 * 4 * 4).fill(255), 4, 4); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 
 export const G = share({
@@ -77,6 +83,22 @@ export const skyRadiance = Fn(([dir, rough]: N[]) => {
 export const cloudShadow = Fn(([xz]: N[]) => {
   const p = (xz as N).sub(G.cloudShadowAt.xy).mul(G.cloudShadowAt.z), edge = p.abs().x.max(p.abs().y).mul(2).smoothstep(0.8, 1).oneMinus();
   return mix(float(1), G.cloudShadowTex.sample(vec2(p.x.add(0.5), p.y.add(0.5))).level(0).r, edge.mul(G.cloudShadowAt.w));
+});
+
+/** 1 while light edges are switched on (graphics setting). */
+export const RIM = uniform(1);
+/** Fresnel rim light: sun or moon catching the edge of a surface, strongest against the light and at night. Add it to a material's emissiveNode.
+ *  n: normal in the world, wpos: position in the world. An edge of light on the form itself, never an outline: it needs the light to come from behind or the side. */
+export const rimLight = Fn(([n, wpos]: N[]) => {
+  const V = normalize(cameraPosition.sub(wpos)), edge = (n as N).dot(V).clamp(0, 1).oneMinus().pow(3.2), against = V.dot(G.sunDir).negate().mul(0.5).add(0.5), side = (n as N).dot(G.sunDir).mul(0.6).add(0.55).clamp(0, 1);
+  const beam = vec3(G.sunColor as N).mul(against.mul(against).mul(0.3).add(0.05)).mul(side).mul(mix(float(1), float(2.6), G.night)), sky = (skyIrradiance as N)(n).mul(0.22);
+  return beam.add(sky).mul(edge).mul(RIM);
+});
+
+/** Light that shines through thin cloth, sails, leaves or skin when the sun stands behind them. thin 0..1. Multiply by the surface colour and add it to emissiveNode. */
+export const throughLight = Fn(([n, wpos, thin]: N[]) => {
+  const V = normalize(cameraPosition.sub(wpos)), behind = V.dot(G.sunDir).negate().clamp(0, 1).pow(2.5), facing = (n as N).dot(G.sunDir).negate().mul(0.5).add(0.5);
+  return vec3(G.sunColor as N).mul(behind.mul(0.34).add(0.03)).mul(facing).mul(thin);
 });
 
 /** Aerial perspective. Every lit surface goes through this once (scene.fogNode does it for standard materials). */

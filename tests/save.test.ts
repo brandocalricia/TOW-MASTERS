@@ -1,5 +1,8 @@
+import { BOATS, RIDES } from '../src/data/gear.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { NEUTRAL } from '../src/data/look.ts';
+import { TEST_LOOKS } from '../tools/rider/testLooks.ts';
 import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, type Store } from '../src/game/save.ts';
 
 const mem = (): Store & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
@@ -33,4 +36,20 @@ test('storage that refuses to work never crashes the game; wiping removes everyt
   const bad: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); }, removeItem: () => {} };
   assert.equal(loadSave(bad).note, 'new'); assert.equal(storeSave(bad, newSave()), false);
   const st = mem(); storeSave(st, rich()); wipeSave(st); assert.equal(st.m.size, 0);
+});
+test('a version 1 save with a found rider keeps everything and gets the suit instead', () => {
+  const old: any = { ...newSave(), v: 1, bucks: 777, riders: ['yeti'] }; old.pick = { ...old.pick, rider: 'yeti' }; old.look = { ...NEUTRAL, name: 'Mine' }; old.flags = { tutorial: true, intro: true };
+  const s = repair(migrate(old)); assert.ok(s.bucks >= 777); assert.ok(s.cosmetics.includes('secret_yeti')); assert.equal((s.look as any).name, 'Mine'); assert.equal((s.look as any).outfit.full.id, 'secret_yeti'); assert.ok(!('riders' in s) && !('rider' in s.pick)); assert.ok(s.flags.intro);
+});
+test('whoever still rode a ready-made rider makes their own, and loses nothing else', () => {
+  const old: any = { ...newSave(), v: 1, bucks: 50, look: { ...TEST_LOOKS[3] }, slots: [{ look: { ...TEST_LOOKS[0] }, img: '' }] }; old.flags = { tutorial: true, intro: true };
+  const s = repair(migrate(old)); assert.equal(s.look, null); assert.ok(!s.flags.intro && s.flags.tutorial); assert.equal(s.bucks, 50); assert.equal((s.slots[0] as any).look.name, '');
+});
+test('version 2 saves: Roxy becomes Randy, and the clean-language switch becomes a level', () => {
+  const old = (clean?: boolean) => { const s: any = { ...newSave(), v: 2, drivers: ['earl', 'roxy'] }; s.pick = { ...s.pick, driver: 'roxy' }; s.settings = { units: 'mph', ...(clean === undefined ? {} : { clean }) }; return repair(migrate(s)); };
+  const a = old(true), b = old(false), c = old(); assert.deepEqual(a.drivers, ['earl', 'randy']); assert.equal(a.pick.driver, 'randy'); assert.deepEqual(a.settings, { units: 'mph', lang: 'clean' }); assert.deepEqual(b.settings, { units: 'mph' }); assert.deepEqual(c.settings, { units: 'mph' });
+});
+test('version 4: saved money still buys what it bought, whatever was owned', () => {
+  const old = { slalom: 350, trickskis: 1500, kneeboard: 2400, piano: 24500, bowrider: 3000, hydroplane: 24000 } as Record<string, number>, all = [...RIDES, ...BOATS];
+  for (const bucks of [0, 200, 900, 2600, 7000, 25000, 90000]) for (const owned of [['woodskis'], ['woodskis', 'slalom', 'trickskis', 'kneeboard']]) { const s: any = newSave(); s.v = 3; s.bucks = bucks; s.rides = owned; const n = repair(migrate(s)); assert.ok(n.bucks >= bucks); for (const id in old) if (!owned.includes(id) && old[id] <= bucks) assert.ok(n.bucks >= all.find((x) => x.id === id)!.price, `${id} with ${bucks}`); }
 });

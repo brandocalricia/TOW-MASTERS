@@ -8,18 +8,19 @@ import { sunThrough } from './atmos.ts';
 /** lat, decl: degrees. noon: clock time of the highest sun. face: where the sun stands at the map's signature hour, degrees right of straight ahead. */
 export interface SkyDef {
   lat: number; decl: number; noon: number; face: number; faceHour?: number; haze: number; fog: number; fogH: number; ground: [number, number, number];
+  /** drifting fog banks: density per metre at the water, height in metres; their colour; light from lamps inside them at night */ bank: [number, number]; bankTint: [number, number, number]; lamp: [number, number, number];
   rays: number; city: number; aurora: number; moonLag: number;
   /** grade: gain per channel, shadow tint, saturation, contrast */
   gain: [number, number, number]; lift: [number, number, number]; sat: number; con: number;
 }
 export const SKY: Record<MapId, SkyDef> = {
-  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], rays: 1.35, city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06 },
-  coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], rays: 0.9, city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04 },
-  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], rays: 2.2, city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08 },
-  neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], rays: 1, city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08 },
-  glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], rays: 1, city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06 },
-  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], rays: 1.9, city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04 },
-  storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], rays: 1.2, city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1 },
+  pine: { lat: 46, decl: 8, noon: 12.5, face: 24, haze: 1.5, fog: 0.00016, fogH: 150, ground: [0.05, 0.075, 0.07], rays: 1.35, city: 0, aurora: 0, moonLag: 2.2, gain: [1.03, 1, 0.965], lift: [-0.002, 0.001, 0.005], sat: 1.12, con: 1.06, bank: [0.0018, 6.5], bankTint: [0.94, 1, 1.07], lamp: [0.05, 0.025, 0.008] },
+  coral: { lat: 17, decl: 16, noon: 12.3, face: 38, haze: 0.9, fog: 0.00007, fogH: 220, ground: [0.03, 0.13, 0.15], rays: 0.9, city: 0, aurora: 0, moonLag: 1.6, gain: [1.01, 1.01, 0.99], lift: [-0.002, 0.002, 0.004], sat: 1.18, con: 1.04, bank: [0.00012, 20], bankTint: [1, 1, 1], lamp: [0.02, 0.01, 0.004] },
+  redrock: { lat: 36, decl: 12, noon: 12.4, face: 32, haze: 1.9, fog: 0.00012, fogH: 260, ground: [0.2, 0.1, 0.055], rays: 2.2, city: 0, aurora: 0, moonLag: 2.6, gain: [1.05, 1, 0.94], lift: [0.003, 0, 0.002], sat: 1.12, con: 1.08, bank: [0.0009, 45], bankTint: [1.12, 0.86, 0.62], lamp: [0.03, 0.015, 0.005] },
+  neon: { lat: 35, decl: 4, noon: 12.2, face: -20, faceHour: 18, haze: 2.3, fog: 0.00026, fogH: 160, ground: [0.045, 0.05, 0.06], rays: 1, city: 1, aurora: 0, moonLag: 2.8, gain: [1, 0.99, 1.03], lift: [0.001, -0.001, 0.007], sat: 1.14, con: 1.08, bank: [0.00075, 14], bankTint: [0.95, 0.97, 1.05], lamp: [0.1, 0.045, 0.09] },
+  glacier: { lat: 64, decl: -6, noon: 12.2, face: 26, haze: 0.8, fog: 0.00011, fogH: 200, ground: [0.2, 0.27, 0.31], rays: 1, city: 0, aurora: 1, moonLag: 1.4, gain: [0.98, 1, 1.03], lift: [-0.002, 0.001, 0.007], sat: 1.06, con: 1.06, bank: [0.0011, 26], bankTint: [0.98, 1, 1.04], lamp: [0, 0, 0] },
+  sunken: { lat: 28, decl: 14, noon: 12.4, face: 40, haze: 3, fog: 0.00042, fogH: 110, ground: [0.055, 0.085, 0.06], rays: 1.9, city: 0, aurora: 0, moonLag: 2, gain: [1.02, 1.01, 0.95], lift: [-0.001, 0.003, 0.002], sat: 1.1, con: 1.04, bank: [0.0014, 22], bankTint: [1.03, 1, 0.9], lamp: [0.02, 0.02, 0.01] },
+  storm: { lat: 50, decl: 4, noon: 12.4, face: 22, haze: 1.7, fog: 0.00028, fogH: 300, ground: [0.035, 0.055, 0.065], rays: 1.2, city: 0, aurora: 0, moonLag: 2, gain: [0.98, 1, 1.02], lift: [-0.002, 0.001, 0.005], sat: 0.98, con: 1.1, bank: [0.0014, 11], bankTint: [0.97, 1, 1.02], lamp: [0.03, 0.022, 0.012] },
 };
 
 /** cover 0..1 share of the sky, base and thick in km, dense: how solid, cirrus 0..1, gloom 0..1 grey closed sky, sun: share of direct light left on average. */
@@ -58,6 +59,7 @@ export class DayNight {
   hour = 12; sun = new THREE.Vector3(); moon = new THREE.Vector3(); stars = new THREE.Quaternion(); w: Weather = W({}); private to: Weather = WEATHER.clear; private from = W({}); private mix = 1;
   sunTop = new THREE.Color(); moonTop = new THREE.Color(); cloudDir = new THREE.Vector3(0, 1, 0); cloudLight = new THREE.Color(); cirrusLight = new THREE.Color(); cirrusDir = new THREE.Vector3(0, 1, 0); private lit = [this.cloudLight, this.cirrusLight];
   night = 0; starsOn = 0; key = 0.18; evMin = 0.3; evMax = 6; haze = 1; def: SkyDef = SKY.pine; fading = 0;
+  /** fog banks right now: density per metre, height */ bank = 0; bankH = 10;
   gain = new THREE.Vector3(1, 1, 1); lift = new THREE.Vector3(); sat = 1; con = 1;
   private a = 12; private turn = 0; private c = new THREE.Color(); private q = new THREE.Quaternion(); private pole = new THREE.Vector3(); private boltIn = 6; private boltT = 9; private ready = false;
 
@@ -75,7 +77,9 @@ export class DayNight {
   }
   setHour(h: number, instant = false) { if (instant) { this.hour = this.a = h; this.fading = 0; } else { this.a = this.hour; this.fading = 1; } }
   /** Lightning flash now. */
-  strike() { this.boltT = 0; }
+  strike(near = Math.random()) { this.boltT = 0; this.struck++; this.boltNear = near; }
+  /** Counts the strikes, and how close the last one was (0 horizon, 1 overhead), for the thunder. */
+  struck = 0; boltNear = 0;
 
   update(dt: number, clock: number) {
     if (!this.ready) { this.setHour(clock, true); this.ready = true; }
@@ -102,14 +106,17 @@ export class DayNight {
     } else { this.cloudDir.copy(moon); this.cloudLight.setRGB(0.6, 0.76, 1).multiplyScalar(0.19 * moonUp * smoothstep(-0.1, -0.17, y)); this.cirrusDir.copy(moon); this.cirrusLight.copy(this.cloudLight); }
     for (const l of this.lit) { const g = l.r * 0.3 + l.g * 0.55 + l.b * 0.15; l.r += (g - l.r) * 0.22; l.g += (g - l.g) * 0.22; l.b += (g * 1.1 - l.b) * 0.22; } // light bounces inside a cloud and loses some colour
     // lightning: a double flash
-    this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.boltT = 0; }
+    this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.strike(); }
     this.boltT += dt; const bt = this.boltT; G.flash.value = (G.flashAmt.value as number) * (bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0);
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
-    G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.7);
+    G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.42);
+    // fog banks: pine and sunken steam in the morning, harbour and storm mist is thickest at night
+    const h = this.hour, dawn = smoothstep(3.5, 5.5, h) * smoothstep(11, 8, h), id = s === SKY.pine || s === SKY.sunken ? 0.16 + 1.04 * dawn + 0.35 * night : s === SKY.neon || s === SKY.storm ? 0.6 + 0.4 * night : 0.75;
+    this.bank = s.bank[0] * id * Math.min(2.2, 0.6 + 0.4 * Math.sqrt(w.fog)); this.bankH = s.bank[1] * (1 + 0.15 * Math.min(6, w.fog - 1));
     // camera and grade
-    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk;
+    const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.07 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = 1.9 + 3.6 * night + 1.6 * dusk + 7 * smoothstep(-0.05, -0.13, y) * smoothstep(-0.24, -0.15, y); // the eye opens furthest between the last of the sun and the moon
     this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con;
   }
 }

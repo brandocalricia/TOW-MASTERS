@@ -2,12 +2,12 @@
 // the cost is small and even, and nothing pops. A dome stores light amounts, not colours, so dusk colours stay live.
 import * as THREE from 'three/webgpu';
 import { Break, Fn, If, Loop, atan, cos, exp, float, fract, interleavedGradientNoise, max, mix, normalize, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { G } from './shared.ts';
+import { G, fixedTarget } from './shared.ts';
 import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 160 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 320 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -37,7 +37,7 @@ export class Clouds {
 
   /** Another sky for every map and run. */
   setSeed(n: number) { this.drift.set((n * 137.31) % 900, (n * 71.77) % 900); }
-  async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = this.shadeRt.texture; }
+  async init(level: 0 | 1 | 2) { this.noise = await cloudNoise(); this.setLevel(level); this.shade = fsq('Cloud shadows', this.shadeShader()); G.cloudShadowTex.value = fixedTarget(this.shadeRt).texture; }
   setLevel(level: 0 | 1 | 2) {
     for (const d of this.domes) d.rt.dispose(); this.L = LEVEL[level]; this.strip = 0;
     this.domes = [0, 1, 2].map(() => ({ rt: new THREE.RenderTarget(this.L.w, this.L.h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping }), at: new THREE.Vector3() }));
@@ -133,8 +133,9 @@ export class Clouds {
   private swap() { const l = this.look, o = l[0]; l[0] = l[1]; l[1] = l[2]; l[2] = o; this.strip = 0; }
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
-  render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 10 : 1; // redraws faster while the clock is gliding
+  /** draw = false: only move the finished pictures along, add no new strip. */
+  render(r: THREE.WebGPURenderer, d: DayNight, dt: number, draw = true) {
+    const n = this.L.strips, count = dt <= 0 || !draw ? 0 : d.fading > 0 ? n >> 4 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }

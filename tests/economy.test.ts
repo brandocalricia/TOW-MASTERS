@@ -1,14 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newSave } from '../src/game/save.ts';
-import { bestNextBuy, buy, claimGoals, discover, finishRun, goalMet, mapOpen, offers } from '../src/game/progress.ts';
+import { newSave, type Save } from '../src/game/save.ts';
+import { Bot, SKILLS } from '../src/sim/bot.ts';
+import { NEUTRAL } from '../src/data/look.ts';
+import { OUTFITS, wear } from '../src/data/outfits.ts';
+import { bestNextBuy, buy, claimFeats, claimGoals, claimSponsor, discover, FEATS, finishRun, goalMet, mapOpen, offers, rideSetup, sponsorOf, starsOf } from '../src/game/progress.ts';
 import { FactTracker, bookIds, type RunFacts } from '../src/game/facts.ts';
 import { Scorer } from '../src/sim/score.ts';
 import { GOALS, goalsOf } from '../src/data/goals.ts';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
+import { BOATS, RIDES } from '../src/data/gear.ts';
+import { LOOK_PRIZES } from '../src/data/cosmetics-shop.ts';
 import { SPOTS } from '../src/sim/world.ts';
-import { PAY, upgradePrice } from '../src/data/economy.ts';
-import type { AirTrick, Sim } from '../src/sim/rider.ts';
+import { lookPrice, PAY, SPONSORS, upgradePrice } from '../src/data/economy.ts';
+import { Sim, type AirTrick } from '../src/sim/rider.ts';
 
 const air = (o: Partial<AirTrick> = {}): AirTrick => ({ spin: 0, flip: 0, grabs: [], passes: 0, sig: null, air: 1, height: 2, switched: false, grade: 'clean', wakeToWake: false, fromRail: false, fromRamp: false, spot: '', dist: 10, ...o });
 const sim = { speed: 10 } as Sim;
@@ -50,4 +55,28 @@ test('surviving the monster pays 1000 the first time, 200 after that, and stands
   const s = newSave(), a = discover(s, 'leviathan'), b = discover(s, 'leviathan'); assert.deepEqual([a.first, a.pay, b.first, b.pay, s.bucks], [true, PAY.monster, false, PAY.monsterAgain, PAY.monster + PAY.monsterAgain]);
   assert.equal(discover(s, 'meteors').pay, PAY.event); assert.equal(discover(s, 'meteors').pay, 0);
   const before = s.bucks, p = finishRun(s, facts('pine', []), [], undefined, [{ note: 'Old Hollowback', amount: 1000 }]), line = p.lines.find((l) => l.label === 'Rare sight'); assert.equal(line?.amount, 1000); assert.equal(p.total - 1000, s.bucks - before);
+});
+test('clothes are looks only: any outfit rides, scores and pays exactly the same', () => {
+  const play = (s: Save) => { const g = rideSetup(s), sim = new Sim({ map: MAPS.pine, seed: 77, ...g }), sc = new Scorer(g.rideBonus), bot = new Bot(SKILLS.strong, 7), tr = new FactTracker(sc, { map: 'pine', ride: s.pick.ride, boat: s.pick.boat, hour: 12, free: false }); let track = 0; for (let n = 0; n < 45 * 120 && sim.mode !== 'fall'; n++) { sim.step(bot.step(sim)); for (const e of sim.events) sc.handle(e, sim); sim.events.length = 0; sim.fresh.length = 0; sc.tick(sim, 1 / 120); track = (track * 31 + sim.u * 1e6 + sim.d * 1e3 + sim.y * 1e6) % 1e12; } sc.finish(); tr.pull(); const p = finishRun(s, tr.f); return JSON.stringify([g, track, tr.f.stats, p.total, p.lines]); };
+  const plain = play(newSave()); for (const o of OUTFITS.filter((x, i) => x.slot === 'full' || x.earn || i % 6 === 0)) { const s = newSave(); s.cosmetics.push(o.id); s.look = { ...NEUTRAL, outfit: { [o.slot]: wear(o.id) } }; assert.equal(play(s), plain, o.id); }
+});
+test('prizes and hidden suits cannot be bought, only earned', () => {
+  const s = newSave(); s.bucks = 1e9; for (const o of OUTFITS.filter((x) => x.earn || x.secret)) { assert.equal(buy(s, { kind: 'cosmetic', id: o.id }), 'locked'); assert.ok(!offers(s).some((x) => x.id === o.id)); }
+  s.goals.push(...goalsOf('neon').slice(1).map((g) => g.id)); assert.ok(!claimFeats(s).some((u) => u.id === 'discosuit')); s.goals.push(goalsOf('neon')[0].id); assert.ok(claimFeats(s).some((u) => u.id === 'discosuit' && u.kind === 'outfit')); assert.ok(s.cosmetics.includes('discosuit'));
+});
+test('later maps and better sponsors multiply a run, and the payslip says so in lines that add up', () => {
+  for (let i = 1; i < MAP_ORDER.length; i++) assert.ok(PAY.map[MAP_ORDER[i]] >= PAY.map[MAP_ORDER[i - 1]] * 1.1); for (let i = 1; i < SPONSORS.length; i++) assert.ok(SPONSORS[i].pay > SPONSORS[i - 1].pay && SPONSORS[i].stars > SPONSORS[i - 1].stars);
+  const pay = (map: RunFacts['map'], up: number) => { const s = newSave(); s.goals = GOALS.map((g) => g.id); s.boats.skiff = { engine: up, ballast: up, tower: up, hull: up }; const p = finishRun(s, facts(map, [], PAY.par[map])); assert.equal(p.total, p.lines.reduce((a, l) => a + l.amount, 0)); assert.equal(s.bucks, p.total); return p; };
+  const a = pay('pine', 0), b = pay('storm', 0); assert.ok(Math.abs(b.total / a.total - PAY.map.storm) < 0.05); assert.ok(b.lines.some((l) => l.label === 'Map pays x3')); assert.ok(!a.lines.some((l) => l.label.startsWith('Map pays'))); assert.ok(a.lines.some((l) => l.label.startsWith('Sponsor pays x'))); assert.ok(pay('storm', 5).total > b.total);
+});
+test('stars: goals, rides, boats, upgrades and hidden places; every sponsor is announced once', () => {
+  const s = newSave(); assert.equal(starsOf(s), 0); assert.equal(sponsorOf(s).now.pay, 1); s.goals = goalsOf('pine').map((g) => g.id); assert.equal(starsOf(s), 8); assert.equal(claimSponsor(s)?.name, SPONSORS[1].name); assert.equal(claimSponsor(s), null); s.rides.push('slalom'); s.areas.push('Mill Pond'); s.boats.skiff!.engine = 2; assert.equal(starsOf(s), 12);
+  const most = GOALS.length + RIDES.length - 1 + BOATS.length - 1 + BOATS.length * 20 + 14; assert.ok(SPONSORS.at(-1)!.stars <= most - 10, 'the best sponsor does not need every last thing');
+});
+test('looks that are prizes: won by counting, never sold', () => {
+  for (const p of LOOK_PRIZES) { const f = FEATS.find((x) => x.id === p.id)!; assert.ok(f, p.id); const s = newSave(); assert.equal(buy(s, { kind: 'cosmetic', id: p.id }), 'locked'); if (p.count === 'goals') s.goals = GOALS.slice(0, p.need).map((g) => g.id); else s.totals[p.count] = p.need; assert.deepEqual(f.progress(s), [f.progress(s)[1], f.progress(s)[1]]); assert.ok(claimFeats(s).some((u) => u.id === p.id && u.kind === 'look')); assert.ok(s.cosmetics.includes(p.id)); if (p.count === 'goals') s.goals.pop(); else s.totals[p.count] = p.need - 61; assert.ok(!f.done(s)); }
+});
+test('prices: a more special look costs more, a part costs less than its costume, a better ride or boat costs more than the one before', () => {
+  let was = 0; for (let w = 600; w <= 9600; w += 10) { assert.ok(lookPrice(w) >= was); was = lookPrice(w); } for (const o of OUTFITS) if (o.of && o.price) { const c = OUTFITS.find((x) => x.id === o.of)!; if (c.price) assert.ok(o.price < c.price, o.id); }
+  for (const l of [RIDES, BOATS]) for (const t of [2, 3, 4, 5]) assert.ok(Math.min(...l.filter((x) => x.tier === t && x.price).map((x) => x.price)) > Math.max(...l.filter((x) => x.tier === t - 1).map((x) => x.price)), `tier ${t}`); for (let i = 1; i < BOATS.length - 1; i++) assert.ok(BOATS[i].upCost > BOATS[i - 1].upCost);
 });

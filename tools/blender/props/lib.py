@@ -230,4 +230,4 @@ class Pack:
     def save(s):
         h = json.dumps(s.head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, s.file), 'wb') as f: f.write(struct.pack('<4sI', b'TMP1', len(h)) + h + s.blob)
-        print('SAVED', s.file, round((len(s.blob) + len(h)) / 1e6, 2), 'MB', flush=True)
+        print('now run: node tools/pack-props.ts'); print('SAVED', s.file, round((len(s.blob) + len(h)) / 1e6, 2), 'MB', flush=True)

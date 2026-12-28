@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=6 \"tests/*.test.ts\"",
+    "collide": "node tools/bots/collide.ts",
     "bots": "node tools/bots/run-bots.ts",
     "economy": "node tools/bots/economy.ts",
     "verify:release": "node tools/verify-release.ts"

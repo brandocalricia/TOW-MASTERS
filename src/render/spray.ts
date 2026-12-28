@@ -22,7 +22,7 @@ function sheet(): THREE.CanvasTexture {
   const ga = () => { let s = 0; for (let i = 0; i < 4; i++) s += r(); return s / 2 - 1; };
   cell(MIST, (a, b) => { for (let i = 0; i < 90; i++) { const q = ga() * 52, w = ga() * 52; dot2(a + q, b + w, 20 + r() * 30, 0.045 + r() * 0.05, 0.1); } });
   // torn sheet: strands of droplets strung along the direction of flight (vertical in the sprite)
-  cell(SHEET, (a, b) => { for (let s = 0; s < 26; s++) { let q = a + ga() * 70, w = b - 105 + r() * 60; const lean = (q - a) * 0.004, len = 14 + r() * 26; for (let i = 0; i < len; i++) { q += lean * 6 + (r() - 0.5) * 7; w += 3 + r() * 5; const e = 1 - Math.abs(w - b) / 118; if (e > 0) dot2(q, w, 2 + r() * 6 * e, 0.35 + r() * 0.5); } } for (let i = 0; i < 34; i++) dot2(a + ga() * 58, b + ga() * 62, 12 + r() * 22, 0.07); });
+  cell(SHEET, (a, b) => { for (let s = 0; s < 26; s++) { let q = a + ga() * 70, w = b - 105 + r() * 60; const lean = (q - a) * 0.004, len = 14 + r() * 26; for (let i = 0; i < len; i++) { q += lean * 6 + (r() - 0.5) * 7; w += 3 + r() * 5; const e = 1 - Math.max(Math.abs(w - b), Math.abs(q - a)) / 118; if (e > 0) dot2(q, w, 2 + r() * 6 * e, 0.35 + r() * 0.5); } } for (let i = 0; i < 34; i++) dot2(a + ga() * 46, b + ga() * 46, 12 + r() * 22, 0.07); });
   cell(DROPS, (a, b) => { for (let i = 0; i < 330; i++) { const q = ga() * 104, w = ga() * 104, d = Math.hypot(q, w) / 118; if (d < 1) dot2(a + q, b + w, (0.9 + r() ** 4 * 8) * (1.1 - d * 0.6), 0.35 + r() * 0.65, 0.4); } for (let i = 0; i < 16; i++) dot2(a + ga() * 45, b + ga() * 45, 26, 0.05); });
   cell(BEADS, (a, b) => { for (let i = 0; i < 60; i++) { const q = ga() * 108, w = ga() * 108; if (Math.hypot(q, w) < 112) dot2(a + q, b + w, 1.2 + r() ** 4 * 8, 0.9, 0.5); } });
   const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; t.colorSpace = THREE.NoColorSpace; return t;
@@ -38,7 +38,7 @@ export class Spray {
   constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); return a; };
     g.setAttribute('sA', this.A = at()); g.setAttribute('sB', this.B = at()); g.setAttribute('sC', this.C = at()); g.instanceCount = 0;
     this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
   }
@@ -46,7 +46,7 @@ export class Spray {
   clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; this.cr.t = 0; }
 
   private build() {
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false;
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false; m.forceSinglePass = true;
     const q = (attribute('position', 'vec3') as N).xy, A = attribute('sA', 'vec4') as N, B = attribute('sB', 'vec4') as N, C = attribute('sC', 'vec4') as N; // A: offset from camera, size. B: velocity, alpha. C: kind, turn, height above water, stretch
     const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
     // Sheets and beads point where they fly; mist tumbles freely.

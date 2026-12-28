@@ -29,6 +29,7 @@ for (const d of ['BRANDON_TODO.md', 'README.md', 'CREDITS.md', 'PLAYTEST.md', 'P
 add('dressing', 'World dressing exists for every map', existsSync('src/render/dressing.ts') && MAP_ORDER.every((m) => new RegExp(`\\b${m}\\b`).test(readFileSync('src/render/dressing.ts', 'utf8'))));
 add('godrays', 'God rays are in the engine and can be switched', /godRays/.test(readFileSync('src/render/types.ts', 'utf8')));
 add('flow', 'Water flow mapping is in, with settings per map', /flow/i.test(readFileSync('src/data/waterlooks.ts', 'utf8')));
+{ const g = existsSync('docs/GRAPHICS.md') ? readFileSync('docs/GRAPHICS.md', 'utf8').toLowerCase() : ''; for (const e of ['procedural noise', 'normal map', 'roughness map', 'ambient occlusion', 'soft directional shadow', 'subsurface scattering', 'planar reflection', 'rim light', 'volumetric fog', 'emissive bloom', 'aces']) add('graphics-list', `Graphics: ${e} is documented`, g.includes(e)); }
 add('soundmap', 'Sound map covers the game', existsSync('src/audio/soundmap.ts') && existsSync('docs/SOUND_MAP.md'));
 add('launcher', 'Play Tow Masters.command can be double-clicked', existsSync('Play Tow Masters.command') && (statSync('Play Tow Masters.command').mode & 0o111) !== 0);
 for (const extra of ['tools/checks/data.ts', 'tools/audio/check.ts']) { if (existsSync(extra)) { const r = await run('node', [extra]); add(extra.includes('audio') ? 'audio' : 'data', extra, r.code === 0, r.text.trim().split('\n').slice(-1)[0]?.slice(0, 160)); } else add(extra.includes('audio') ? 'audio' : 'data', extra, false, 'missing'); }

@@ -3,21 +3,21 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, positionLocal, uniformArray, vec3 } from 'three/tsl';
 import type { RideId } from '../data/gear.ts';
-import { assemble, loadKit, materialSet } from './hard.ts';
+import { MORE_GRAPHICS, type BoardGraphic, type Pen } from './graphics.ts';
+import { assemble, loadKit, materialSet, type Surface, type Wrap } from './hard.ts';
 
 type C = CanvasRenderingContext2D;
-interface Pen { c: C; h: number; a: string; dark: string; light: string; rnd: () => number; top: boolean; word: (s: string, x: number, y: number, size: number, fill: string, style?: string) => void }
-export interface BoardGraphic { id: string; name: string; /** colour used when the player picks none */ color: string; draw(p: Pen): void }
+export type { BoardGraphic } from './graphics.ts';
 const poly = (c: C, pts: number[], fill: string) => { c.fillStyle = fill; c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
 const grad = (c: C, x0: number, y0: number, x1: number, y1: number, ...s: string[]) => { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((k, i) => g.addColorStop(i / (s.length - 1), k)); return g; };
 const bg = (p: Pen, f: string | CanvasGradient) => { p.c.fillStyle = f; p.c.fillRect(0, 0, 1000, p.h); };
-/** Canvas is 1000 wide (tail to nose) and p.h high. */
+/** Canvas is 1000 wide (tail to nose) and p.h high. The shop refers to places in this list, so new ones go at the end; the first is never sold under its own place (0 = as delivered). */
 export const BOARD_GRAPHICS: BoardGraphic[] = [
   { id: 'ember', name: 'Ember', color: '#ff5a1f', draw(p) {
     const { c, h } = p; bg(p, '#14151a'); for (let l = 0; l < 4; l++) { c.fillStyle = [p.dark, p.a, '#ffb02e', '#fff3c4'][l]; c.beginPath(); c.moveTo(0, 0); const r = 640 - l * 150; for (let i = 0; i <= 9; i++) { const y = (i / 9) * h, tip = r * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3 + l))); c.bezierCurveTo(tip * 0.4, y - h * 0.05, tip * 0.6, y + h * 0.03, tip, y - h * 0.02); c.bezierCurveTo(tip * 0.7, y + h * 0.05, tip * 0.45, y + h * 0.02, tip * 0.36, y + h * 0.055); } c.lineTo(0, h); c.fill(); } p.word('EMBER', 790, h / 2, h * 0.3, p.top ? '#f4f0e8' : p.a);
   } },
   { id: 'tidal', name: 'Tidal', color: '#1f8fb8', draw(p) {
-    const { c, h } = p; bg(p, '#f0e8d4'); for (let r = 0; r < 11; r++) for (let i = -1; i < 30; i++) { const s = h * 0.17, x = i * s * 2 + (r % 2) * s - s, y = h - (10 - r) * s * 0.62 + s; for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f0e8d4' : k ? p.a : p.dark; c.beginPath(); c.arc(x, y, s * (1 - k * 0.24), 0, 7); c.fill(); } } c.fillStyle = '#e2452e'; c.beginPath(); c.arc(720, h * 0.42, h * 0.3, 0, 7); c.fill(); if (!p.top) p.word('TIDAL', 300, h / 2, h * 0.4, '#f0e8d4');
+    const { c, h } = p; bg(p, '#f0e8d4'); for (let r = 0; r < 11; r++) for (let i = -1; i < 30; i++) { const s = h * 0.17, x = i * s * 2 + (r % 2) * s - s, y = h - (10 - r) * s * 0.62 + s; for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f0e8d4' : k ? p.a : p.dark; c.beginPath(); c.arc(x, y, s * (1 - k * 0.24), 0, 7); c.fill(); } } c.fillStyle = '#e2452e'; c.beginPath(); c.arc(720, h * 0.42, h * 0.3, 0, 7); c.fill(); if (!p.top) { c.fillStyle = p.dark; c.beginPath(); c.roundRect(110, h * 0.24, 380, h * 0.52, h * 0.1); c.fill(); p.word('TIDAL', 300, h * 0.52, h * 0.4, '#f0e8d4'); }
   } },
   { id: 'camo', name: 'Marsh Camo', color: '#6f8f4a', draw(p) {
     const { c, h } = p; bg(p, p.a); for (const k of [p.dark, '#22261c', p.light]) for (let i = 0; i < 26; i++) { c.fillStyle = k; c.beginPath(); const x = p.rnd() * 1000, y = p.rnd() * h, r = 30 + p.rnd() * 50; for (let a = 0; a < 9; a++) { const q = (a / 9) * 6.28, m = r * (0.5 + p.rnd() * 0.8); c.lineTo(x + Math.cos(q) * m * 1.7, y + Math.sin(q) * m * 0.7); } c.fill(); } p.word('MUDLARK', 500, h / 2, h * 0.3, '#ff6a1a', 'italic 900');
@@ -52,32 +52,46 @@ export const BOARD_GRAPHICS: BoardGraphic[] = [
   { id: 'fade', name: 'Sundown', color: '#ff7a3c', draw(p) {
     const { c, h } = p; bg(p, grad(c, 0, 0, 1000, 0, '#2a1a4a', '#8a2f6b', p.a, '#ffd9a0')); c.fillStyle = '#1c1230'; for (let k = 0; k < 3; k++) { c.globalAlpha = 0.35 + k * 0.3; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= 1000; x += 12) c.lineTo(x, h * (0.5 + k * 0.16) + Math.sin(x * 0.011 + k * 2) * h * 0.09 + Math.sin(x * 0.031 + k) * h * 0.05); c.lineTo(1000, h); c.fill(); } c.globalAlpha = 1; c.fillStyle = '#fff2d6'; c.beginPath(); c.arc(760, h * 0.34, h * 0.13, 0, 7); c.fill();
   } },
+  ...MORE_GRAPHICS,
 ];
+BOARD_GRAPHICS.push(BOARD_GRAPHICS[0]); // Ember, sold from the last place
 const DEFAULT: Partial<Record<RideId, string>> = { slalom: 'racer', trickskis: 'flannel', kneeboard: 'fade', beginnerboard: 'tidal', wakeskate: 'lake', proboard: 'ember', hydrofoil: 'topo', racefoil: 'bolt', jetfoil: 'camo', hoverboard: 'arcade' };
 /** length / width of the printed deck */
 const ASPECT: Partial<Record<RideId, number>> = { slalom: 10, trickskis: 4.5, kneeboard: 2.3, beginnerboard: 3.2, wakeskate: 2.6, proboard: 3.3, hydrofoil: 2.7, racefoil: 3, jetfoil: 2.8, hoverboard: 3.1 };
-const prints = new Map<string, THREE.CanvasTexture>();
+/** Rides without a printed deck wear the picture on their painted parts, and the wakeskate on its grip: [picture length / width, surfaces, only parts in this colour]. */
+const WRAPS: Partial<Record<RideId, [number, Surface[], number?]>> = { woodskis: [7, ['wood']], wakeskate: [2.6, ['poly'], -1], barefoot: [2.2, ['poly']], couch: [2.1, ['fabric'], -1], shark: [4, ['gel']], piano: [1.7, ['gel'], -1], bathtub: [2.2, ['gel'], -2], trolley: [2.2, ['gel'], -1], saucer: [1.6, ['gel']] };
+const prints = new Map<string, { t: THREE.CanvasTexture; used: number }>();
+/** Keeps the last few unused pictures: looking through the whole shop must not fill the graphics memory. */
+function letGo(t?: THREE.Texture) { for (const v of prints.values()) if (v.t === t) v.used--; const idle = [...prints].filter(([, v]) => v.used <= 0); for (const [k, v] of idle.slice(0, Math.max(0, idle.length - 6))) { v.t.dispose(); prints.delete(k); } }
 /** Printed top (upper half) and base (lower half). Cached per design, colour and shape. */
 export function graphicTexture(id: string, color?: string, aspect = 3.3): THREE.CanvasTexture {
-  const g = BOARD_GRAPHICS.find((x) => x.id === id) ?? BOARD_GRAPHICS[0], a = color ?? g.color, key = `${g.id}|${a}|${aspect}`; let t = prints.get(key); if (t) return t;
+  const g = BOARD_GRAPHICS.find((x) => x.id === id) ?? BOARD_GRAPHICS[0], a = color ?? g.color, key = `${g.id}|${a}|${aspect}`, old = prints.get(key); if (old) { old.used++; prints.delete(key); prints.set(key, old); return old.t; }
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 640; const c = cv.getContext('2d')!, h = 1000 / aspect, k = new THREE.Color(a), mixc = (o: number, m: number) => '#' + k.clone().lerp(new THREE.Color(o), m).getHexString();
   for (const top of [true, false]) {
     let s = 77 + g.id.length * 13 + (top ? 0 : 5); const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     c.save(); c.beginPath(); c.rect(0, top ? 0 : 320, 1024, 320); c.clip(); c.translate(0, top ? 0 : 320); c.scale(1.024, 320 / h);
     g.draw({ c, h, a, dark: mixc(0x05060a, 0.55), light: mixc(0xffffff, 0.45), rnd, top, word: (w, x, y, size, fill, style = '900') => { c.save(); c.translate(x, y); c.font = `${style} ${size}px "Helvetica Neue", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = fill; c.fillText(w, 0, 0); c.restore(); } }); c.restore();
   }
-  t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; prints.set(key, t); return t;
+  const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; prints.set(key, { t, used: 1 }); return t;
 }
 
-export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation }
+export interface RideOptions { /** id from BOARD_GRAPHICS */ graphic?: string; color?: THREE.ColorRepresentation; /** without boots: the rider brings fitted ones (rider/boots.ts) */ bare?: boolean }
 const WEAR: Partial<Record<RideId, number>> = { woodskis: 0.75, trolley: 0.45, shark: 0.3, bathtub: 0.12, couch: 0.2, barefoot: 0.6 };
 const TINT: Partial<Record<RideId, number>> = { couch: 0xa8402c, shark: 0x5b7f92, bathtub: 0xb01f3c, trolley: 0xe0342a, saucer: 0x9aa7b4, piano: 0x7a1424 };
 /** A fresh group each call. Geometry comes from one cached file; call userData.dispose() when done. */
 export async function loadRide(id: RideId, o: RideOptions = {}): Promise<THREE.Group> {
   const src = await loadKit(`rides/${id}`), col = o.color === undefined ? undefined : new THREE.Color(o.color);
-  const mats = materialSet({ tint: col ?? new THREE.Color(TINT[id] ?? 0xff5a1f), wear: WEAR[id] ?? 0.06, graphic: ASPECT[id] ? graphicTexture(o.graphic ?? DEFAULT[id] ?? 'ember', col ? '#' + col.getHexString() : undefined, ASPECT[id]) : undefined });
-  const a = assemble(src, mats), keys = id === 'piano' ? pianoKeys(a.group) : null;
-  a.group.name = `ride-${id}`; Object.assign(a.group.userData, { rideId: id, /** flip-flops for the garage: hide them on the water */ displayOnly: id === 'barefoot', dispose() { keys?.(); a.dispose(); mats.dispose(); } }); return a.group;
+  const w = o.graphic ? WRAPS[id] : undefined, print = ASPECT[id] ? o.graphic ?? DEFAULT[id] ?? 'ember' : w && o.graphic, aspect = ASPECT[id] ?? w?.[0], art = print && aspect ? graphicTexture(print, col ? '#' + col.getHexString() : undefined, aspect) : undefined;
+  const mats = materialSet({ tint: col ?? new THREE.Color(TINT[id] ?? 0xff5a1f), wear: WEAR[id] ?? 0.06, graphic: art, aspect, fx: BOARD_GRAPHICS.find((g) => g.id === print)?.fx, wrap: w && art ? wrapFor(src, w) : undefined });
+  const a = assemble(src, mats, o.bare ? (n) => !n.startsWith('boot') : undefined), keys = id === 'piano' ? pianoKeys(a.group) : null;
+  a.group.name = `ride-${id}`; Object.assign(a.group.userData, { rideId: id, /** flip-flops for the garage: hide them on the water */ displayOnly: id === 'barefoot', dispose() { keys?.(); a.dispose(); mats.dispose(); letGo(art); } }); return a.group;
+}
+/** Measures the parts that take the picture. */
+function wrapFor(src: THREE.Group, [, on, only]: [number, Surface[], number?]): Wrap {
+  const box = new THREE.Box3(), v = new THREE.Vector3(), of: Record<string, string[]> = { gel: ['gel', 'tint'], poly: ['plast', 'rubber'] }, names = on.flatMap((s) => of[s] ?? [s]), seen = new Map<string, number>();
+  src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.Mesh, k = (m.material as THREE.Material | undefined)?.name ?? ''; if (!m.isMesh || !names.includes(k) || (only === undefined && on[0] === 'gel' && k === 'gel') || /__\d/.test((o.parent?.name ?? '') + o.name) || o.name.startsWith('boot')) return; const P = m.geometry.attributes.position, C = m.geometry.attributes.color, ix = m.geometry.index!; for (let i = 0; i < P.count; i++) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)); if (only !== undefined && k !== 'tint') for (let i = 0; i < ix.count; i += 3) { const [a, b, c] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], ar = new THREE.Vector3().fromBufferAttribute(P, b).sub(v.fromBufferAttribute(P, a)).cross(new THREE.Vector3().fromBufferAttribute(P, c).sub(v)).length(), key = [C.getX(a), C.getY(a), C.getZ(a)].map((x) => x.toFixed(2)).join(); seen.set(key, (seen.get(key) ?? 0) + ar); } });
+  const main = [...seen].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number); // the colour most of it is painted in; the model stores square roots
+  return { lo: box.min, hi: box.max, on, only: only === undefined ? (on.includes('gel') ? new THREE.Color(9, 9, 9) : undefined) : main && only === -1 ? new THREE.Color(main[0] ** 2, main[1] ** 2, main[2] ** 2) : new THREE.Color(9, 9, 9) };
 }
 /** 24 key objects stay free to move, but draw as one mesh: each vertex knows its key and follows that key's rotation.x. */
 function pianoKeys(group: THREE.Group): () => void {
