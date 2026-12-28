@@ -319,5 +319,6 @@ const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((
 const sprayB = new THREE.Color();
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
-function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }
+function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (!gl && (navigator as any).brave) return 'high'; // Brave makes both numbers up to protect its users. Too heavy? Automatic steps down before the next run.
+  if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }
 void QUALITY;
