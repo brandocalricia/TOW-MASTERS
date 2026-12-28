@@ -27,7 +27,7 @@ const lensDrops = Fn(([at, aspect, wet]: N[]) => {
   const out = vec3(0).toVar(), h2 = (p: N) => fract((sin as N)(vec2(p.dot(vec2(127.1, 311.7)), p.dot(vec2(269.5, 183.3)))).mul(43758.5453));
   for (const [n, run, amt] of [[9, 0, 0.75], [19, 0, 0.6], [6, 1, 0.5]] as const) {
     const p: N = vec2(at.x.mul(aspect), at.y).mul(n), col = p.x.floor(), fall = run ? G.time.mul(h2(vec2(col, 7)).x.mul(0.35).add(0.12)) : float(0), q: N = vec2(p.x, p.y.sub(fall)).toVar(), id = q.floor(), r: N = (h2(id.add(n)) as N).toVar(), k: N = (h2(id.add(n * 3.7)) as N).toVar();
-    const life = run ? float(1) : (sin as N)(G.time.mul(0.45).add(r.x.mul(6.28))).mul(0.5).add(0.5), size = k.x.mul(0.16).add(0.1).mul(smoothstep(k.y.mul(amt), k.y.mul(amt).add(0.25), wet)).mul(life.mul(0.35).add(0.65)), c = r.sub(0.5).mul(0.5).add(0.5), d: N = q.fract().sub(c).mul(vec2(1, run ? 0.7 : 0.88)).toVar(), l: N = d.length().div(size.max(1e-4)).toVar();
+    const life = run ? float(1) : (sin as N)(G.time.mul(0.45).add(r.x.mul(6.28))).mul(0.5).add(0.5), size = k.x.mul(0.13).add(0.08).mul(smoothstep(k.y.mul(amt), k.y.mul(amt).add(0.25), wet)).mul(life.mul(0.35).add(0.65)), c = r.sub(0.5).mul(0.5).add(0.5), d: N = q.fract().sub(c).mul(vec2(1, run ? 0.7 : 0.88)).toVar(), l: N = d.length().div(size.max(1e-4)).toVar();
     If(l.lessThan(1), () => { const bulge = l.mul(l).oneMinus().sqrt(); out.assign(vec3(d.div(size.max(1e-4)).mul(-0.045).mul(bulge.oneMinus().add(0.35)), smoothstep(1, 0.8, l))); });
   }
   return out;
@@ -68,7 +68,7 @@ export class Post {
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
     this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
     this.pipeline.outputNode = Fn(() => {
-      const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { drop.assign((lensDrops as N)(at, this.aspect, G.lensWet)); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
+      const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { /* the middle stays clear: drops never hide a hazard */ drop.assign((lensDrops as N)(at, this.aspect, G.lensWet.mul(smoothstep(0.16, 0.6, at.sub(0.5).mul(vec2(1.1, 1)).length()).mul(0.8)))); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
       const px = vec2(1).div(vec2(img.size())), e = ev().toVar();
       const mid = img.sample(at).rgb.toVar(), col = mid.toVar();
       // sharpen: only as much as the neighbours allow, so edges never ring
@@ -94,12 +94,12 @@ export class Post {
       const noise = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(7.13))).sub(0.5).div(255);
       return vec4((sRGBTransferOETF as N)(mapped).add(noise), 1);
     })();
-    this.pipeline.needsUpdate = true; this.snap = 3;
+    this.pipeline.needsUpdate = true; this.snap = 12;
   }
   render(ctx: Ctx, d: DayNight, dt: number) {
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
-    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 5 : 1.6)); if (this.snap > 0) this.snap--;
+    this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 16 : 1.6)); if (this.snap > 0) this.snap--;
     this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.litNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
     G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
