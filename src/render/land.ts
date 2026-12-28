@@ -7,6 +7,7 @@ export class LandModule implements RenderModule {
   update(v: View, ctx: Ctx) { for (const p of this.parts) p.update(v, ctx); }
   onEvent(e: SimEvent, v: View) { this.dressing.onEvent(e, v); }
   setQuality(q: Quality, ctx: Ctx) { for (const p of this.parts) p.setQuality?.(q, ctx); }
+  get sounds() { return this.dressing.sounds; }
   reset(ctx: Ctx) { for (const p of this.parts) (p as any).reset?.(ctx); }
   bakeList() { return this.parts.map((p) => (p as any).bakeList?.()).filter(Boolean); }
   dispose() { for (const p of this.parts) p.dispose(); this.host.close(); }

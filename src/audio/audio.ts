@@ -18,7 +18,7 @@ export type UiSound = 'move' | 'ok' | 'back' | 'buy' | 'deny' | 'unlock' | 'tick
 export type DriverId = 'earl' | 'roxy' | 'nigel';
 export type RiderVoice = 'chill' | 'gruff' | 'bright' | 'bold';
 export const RIDER_VOICE_NAMES: Record<RiderVoice, string> = { chill: 'Laid-back', gruff: 'Gruff', bright: 'Bright', bold: 'Bold' };
-export interface Track { id: string; genre: string; file: string; artist: string; title: string; licence: string; source: string; on?: boolean }
+export type { Track } from './playlist.ts';
 /** sim is optional; with it the driver can warn about hazards ahead and the engine knows the boat's real top speed. */
 export interface RunSound { map: string; boat: string; ride: string; driver: DriverId; riderVoice: string; best: number; sim?: Sim }
 
@@ -31,7 +31,7 @@ const CHORDS = [[48, 55, 64, 67, 71], [45, 52, 60, 64, 67], [41, 53, 57, 60, 64]
 
 let core: Core | null = null, loops: Loops | null = null, starting: Promise<void> | null = null, run: RunSound | null = null, paused = false, voicePack: Record<string, Promise<Pack | null>> = {}, riderBufs: Record<string, Record<string, AudioBuffer>> = {};
 const music = new Music(), dir = new Director(); let subtitles = true;
-let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number } | null = null, token = 0, talkEnd = 0;
+let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; at: number; end: number } | null = null, token = 0, talkEnd = 0;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
 let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, kickT = -9, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
@@ -62,7 +62,7 @@ function talk(tag: LineTag, delay = 0, sure = false) {
   if (!c.live('driver')) { const sec = Math.min(4.5, 1 + p.text.length / 15); dir.playing(t + delay, sec); if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, sec); }, delay * 1000); return; }
   void getPack(dir.driver).then(async (pack) => {
     const b = pack && (await c.clip(pack, p.id)); if (mine !== token) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
-    const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
+    const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, at, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
 }
@@ -112,7 +112,7 @@ export const audio = {
       if (!splashed && f >= fallFly) { splashed = true; play(GAME.splash, 1); if (crowd && t - crowd.at < 2) play(GAME.ooh, 0.5, crowd.pan, 1, 1 - crowd.m / 90, 0.6); }
       const d = f - fallFly; under = d > 0.06 && d < 1.25 ? Math.min(1, under + dt * 9) : Math.max(0, under - dt * 2.6);
     } else { fallAt = -1; under = Math.max(0, under - dt * 4); }
-    k.muffle(Math.max(under, slowmo ? 0.4 : 0)); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
+    k.muffle(Math.max(under, slowmo ? 0.4 : 0), t < talkEnd && !!speech && speech.at <= t); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
     // turning in the air: one swish per half turn
     const turn = Math.floor(Math.abs(r.yaw) / Math.PI + 0.25) + Math.floor((Math.abs(r.flip) / Math.PI) * 0.5 + 0.35);
     if (r.mode === 'air') { if (turn > lastSpin) { play(GAME.turn, Math.min(1, turn / 6), rnd() * 0.6 - 0.3, 1 + Math.min(0.5, turn * 0.07)); if (run.ride === 'piano') key(SCALE[note++ % SCALE.length], 0.5); }
@@ -204,7 +204,7 @@ export const audio = {
     else if (b === 'effects') { hold(0.7); k.shot(pick(['slapA', 'slapD', 'slapE']), { ...o, bus: b, gain: 0.7 }); k.shot(pick(['splashMid1', 'splashMid2']), { ...o, bus: b, gain: 0.8 }); } else if (b === 'reward') { hold(0.6); [0, 4, 7].forEach((n, i) => k.shot('marimba', { ...o, bus: b, gain: 0.45, rate: HALF ** (n + 7), delay: i * 0.08 })); k.shot('coinBright', { ...o, bus: b, gain: 0.4 }); }
     else if (b === 'menu') { hold(0.25); play(UI.ok); } else if (b === 'rider') { hold(1); const v = run?.riderVoice ?? 'chill'; void loadRider(v).then(() => { const set = riderBufs[v]; if (set?.['cheer-1'] ?? Object.values(set ?? {})[0]) k.shot(set['cheer-1'] ?? Object.values(set)[0], { ...o, bus: b, gain: 1 }); }); }
     else if (b === 'driver') { if (speech && t < talkEnd) return; hold(4); const l = LINES.find((x) => x.driver === dir.driver && x.tag === 'perfect')!, id = l.clean ? l.id + 'c' : l.id; void getPack(dir.driver).then(async (p) => { const x = p && (await k.clip(p, id)); if (x) { hold(x.duration); k.shot(x, { ...o, bus: b, gain: 1 }); } }); }
-    else if (b === 'music') { if (music.current) return; const id = music.tracks[0]?.id; if (!id) { void music.load(); return; } hold(4); music.preview(id); setTimeout(() => music.preview(null), 4000); } else { hold(1); play(UI.unlock); }
+    else if (b === 'music') { if (music.playing) return; hold(4); music.play(); setTimeout(() => music.pause(), 4000); /* already playing: the slider is heard at once */ } else { hold(1); play(UI.unlock); }
   },
   setPaused(p: boolean): void { paused = p; if (core) { core.hush(p); music.mix(0, false, 0, false, p); } },
   /** frequency 0 (big moments only) to 1 (chatterbox); 0.5 is normal. */
@@ -212,9 +212,6 @@ export const audio = {
   onSubtitle: (_text: string, _who: string, _seconds: number): void => {},
   /** For checks: a tap on the final mix. watch: called for every one-shot. */
   tap(watch: Core['watch'] = null): { ctx: AudioContext; node: AudioNode; bus: Record<Bus, GainNode>; trial: Record<Bus, GainNode> } | null { if (core) core.watch = watch; return core ? { ctx: core.c, node: core.out, bus: core.bus, trial: core.trial } : null; },
-  music: {
-    get tracks(): Track[] { return music.tracks; }, get current(): Track | null { return music.current; },
-    load: (): Promise<Track[]> => music.load(), setEnabled: (ids: string[]): void => music.setEnabled(ids), next: (): void => music.next(), preview: (id: string | null): void => music.preview(id), setShuffle: (v: boolean): void => music.setShuffle(v), play: (): void => music.play(), stop: (): void => music.stop(),
-    set onTrack(f: (t: Track) => void) { music.onTrack = f; }, get onTrack() { return music.onTrack; },
-  },
+  /** The music player: see music.ts for what the menus may call. */
+  music,
 };

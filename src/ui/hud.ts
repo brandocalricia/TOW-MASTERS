@@ -42,7 +42,7 @@ export class Hud {
   reset() { this.shown = this.target = this.seen = 0; this.score.set('0'); this.lastMult = 0; this.hintKey = ''; for (const q of [this.trick, this.toast, this.subs]) { q.left = 0; q.el.style.opacity = '0'; } this.queue.length = 0; this.drawPins(new Set()); this.lastFlow = -1; }
   pop(name: string, grade: string, sub: string) { this.name.set(name); this.grade.set(grade === 'perfect' ? 'Perfect' : grade === 'sketchy' ? 'Sketchy' : 'Clean'); this.grade.el.className = 'grade ' + grade; this.sub.set(sub); this.trick.left = this.trick.len; }
   say(who: string, text: string, sec: number) { fill(this.subs.el, h('span', null, h('em', null, who + ' '), text)); this.subs.left = this.subs.len = Math.max(1.5, sec); }
-  nowPlaying(title: string, artist: string) { fill(this.song.el, h('span', { html: ICON.note }), ' ', title, h('br'), h('span', { style: 'font-weight:600' }, artist)); this.song.left = this.song.len; }
+  nowPlaying(title: string, artist: string, art = '') { fill(this.song.el, art ? h('img', { src: art, alt: '' }) : h('span', { html: ICON.note }), h('span', null, title, h('br'), h('span', { style: 'font-weight:600' }, artist))); this.song.left = this.song.len; }
   message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }
   goal(g: Goal) { this.message(`Goal: ${g.name}`, `+${num(g.pay)} Tow Bucks`); }
   teach(...k: Kid[]) { this.teachEl.style.display = k.length ? '' : 'none'; fill(this.teachEl, ...k); }

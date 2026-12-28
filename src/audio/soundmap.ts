@@ -22,10 +22,10 @@ const BIG = 'splashBig1 splashBig2 splashBig3', MID = 'splashMid1 splashMid2 spl
 
 /** Everything the simulation reports. */
 export const EVENTS: Record<SimEvent['t'], Moment> = {
-  pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.45, { k: 0.5, r: 0.85, j: 0.1, rk: 0.12 }), L(THUD, 0.15, { k: 0.35, r: 1.1, j: 0.1 }), L(SMALL, 0.4, { k: 0.3, j: 0.12, d: 0.02 }), L(MID, 0, { k: 0.65, j: 0.12, r: 1.15, min: 0.3 })),
+  pop: M('Rider pops off the wake', 'board slaps off the water, a spray of drops, air', L(SLAP, 0.6, { k: 0.5, r: 0.85, j: 0.1, rk: 0.12 }), L(THUD, 0.15, { k: 0.35, r: 1.1, j: 0.1 }), L(SMALL, 0.4, { k: 0.3, j: 0.12, d: 0.02 }), L(MID, 0, { k: 0.65, j: 0.12, r: 1.15, min: 0.3 })),
   takeoff: M('Rider leaves the water without a jump, or off a ramp', 'soft air', L('whAir1 whAir2', 0.3, { k: 0.6, j: 0.1 })),
   land: M('Rider comes down', 'depends on the ride, see "Rides"; the grade adds its own layer', L(SLAP, 0.35, { k: 0.65, r: 0.95, rk: 0.2, j: 0.08 }), L(BIG, 0, { k: 0.85, j: 0.1, min: 0.5 })),
-  surface: M('A press or butter ends', 'small splash', L(SMALL, 0.75, { j: 0.15 })),
+  surface: M('A press or butter ends', 'small splash', L(SMALL, 0.9, { j: 0.15 }), L(SLAP, 0.4, { r: 1.15, j: 0.1 })),
   railon: M('Rider gets onto a rail', 'depends on the material, see "Rails"', ...[]),
   railoff: M('Rider leaves a rail', 'a lighter knock of the same material', ...[]),
   grab: M('A hand grabs the board', 'glove on board', L('grab1 grab2 grab3', 0.6, { r: 1.1, j: 0.12, echo: 0.1 })),
@@ -36,12 +36,12 @@ export const EVENTS: Record<SimEvent['t'], Moment> = {
   item: M('A collectible is picked up', 'spray can rattle and a spray', L('shake', 0.6), L('spray', 0.7, { d: 0.25 })),
   secret: M('A hidden area is found', 'harp notes opening up, then the driver', L('harpC', 0.6, { echo: 0.6 }), L('harpC', 0.55, { r: 1.26, d: 0.12, echo: 0.6 }), L('harpC', 0.5, { r: 1.498, d: 0.24, echo: 0.6 }), L('harpC', 0.55, { r: 2, d: 0.38, echo: 0.7 }), L('riseAir', 0.35, { r: 0.8 })),
   show: M('A showpiece begins', 'depends on the showpiece, see "Showpieces"', ...[]),
-  near: M('An obstacle passes within an arm', 'a hard, low whoosh past the ear', L('flyby1 flyby2', 0.7, { k: 0.4, j: 0.08 }), L('whoosh2 wh3', 0.35, { r: 0.65, j: 0.05 })),
+  near: M('An obstacle passes within an arm', 'a hard, low whoosh past the ear', L('flyby1 flyby2', 1, { k: 0.4, j: 0.08 }), L('whoosh2 wh3', 0.35, { r: 0.65, j: 0.05 })),
   shield: M('The shield saves the rider', 'the bubble bursts, a knock behind it', L('balloon', 0.7, { r: 0.85 }), L(THUD, 0.5, { d: 0.02 }), L(MID, 0.4, { d: 0.05 })),
   fall: M('The rider falls', 'depends on what was hit; then flight, a big splash and water over the ears', ...[]),
   respawn: M('Free ride: the rider is back up', 'water running off', L('plunge1 plunge2', 0.5, { r: 1.1 }), L(SMALL, 0.4, { d: 0.18 })),
   switch: M('The rider turns the board around on the water', 'short scrub of the board', L('grab2 cloth1', 0.35, { r: 0.8, j: 0.1 }), L('splashSmall1 plop2', 0.25, { d: 0.05 })),
-  saved: M('A wobble is saved', 'the rope snaps tight; rider and driver react', L('creak3 creak1', 0.6, { r: 1.35, dur: 0.5 }), L('grab1 grab3', 0.4, { d: 0.04 }), L(SMALL, 0.3, { d: 0.05 })),
+  saved: M('A wobble is saved', 'the rope snaps tight; rider and driver react', L('creak3 creak1', 1, { r: 1.35, dur: 0.5 }), L('grab1 grab3', 0.7, { d: 0.04 }), L(SMALL, 0.3, { d: 0.05 })),
   smash: M('The mechanical shark eats an obstacle', 'jaws, splinters, splash', L('clip', 0.9, { r: 0.7 }), L('crate', 0.9, { r: 0.9, j: 0.1, d: 0.04 }), L(MID, 0.6, { d: 0.08 })),
   monster: M('The sea monster appears, attacks, leaves', 'depends on the phase, see "Rare events"', ...[]),
 };
@@ -110,8 +110,8 @@ export const GAME = {
   wake: M('* The board crosses the wake', 'a small slap and spray', L(SMALL, 0.28, { r: 0.9, j: 0.15 }), L('slapC', 0.14, { r: 1.2, j: 0.1 })),
   turn: M('* Half a turn in the air', 'one swish per half turn, faster turns are higher', L(WH, 0.2, { k: 0.3, j: 0.06, r: 0.85 })),
   kick: M('* Wide-angle kick on a big pop', 'a deep push of air under the pop', L('whLow2', 0.6, { r: 0.85, j: 0.05, dur: 0.9 })),
-  slowin: M('* Live slow motion begins at the top of a big trick', 'the world is sucked in and goes dull', L('suck', 0.6, { r: 0.8 })),
-  slowout: M('* Slow motion snaps back', 'a hard whoosh back to full speed', L('whoosh3 wh2', 0.6, { r: 0.8 }), L('whLow1', 0.4)),
+  slowin: M('* Live slow motion begins at the top of a big trick', 'the world is sucked in and goes dull', L('suck', 0.42, { r: 0.8, j: 0.12 })),
+  slowout: M('* Slow motion snaps back', 'a hard whoosh back to full speed', L('whoosh3 wh2 wh4', 0.45, { r: 0.8, j: 0.08 }), L('whLow1 whLow2', 0.35, { j: 0.08 })),
   siglanded: M('* A signature trick is landed', 'orchestra drum, crowd if one is near', L('bigdrum1 bigdrum2', 0.75, { echo: 0.4 }), L('gong', 0.25, { d: 0.02, dur: 2.5 })),
   splash: M('* The rider hits the water after a fall', 'the biggest splash in the game, then water over the ears', L(BIG, 1, { r: 0.9, j: 0.06 }), L('heavy1 heavy2', 0.5), L('slapA', 0.6, { r: 0.75 }), L(MID, 0.45, { d: 0.35, r: 0.8 }), L(SMALL, 0.35, { d: 0.9 })),
   replayin: M('Replay starts', 'a tape deck: button, whirr', L('deckButton', 0.8), L('tapeRoll', 0.5, { d: 0.08, dur: 0.9, r: 1.2 })), replayout: M('Replay ends', 'tape stops', L('tapeStop', 0.7), L('deckButton', 0.6, { d: 0.25 })),

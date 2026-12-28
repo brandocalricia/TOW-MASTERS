@@ -1,7 +1,7 @@
 import type { Input } from '../sim/rider.ts';
 import type { Action } from '../data/tricks.ts';
 export type Bindings = Record<Action, string>;
-export const DEFAULT_KEYS: Bindings = { left: 'KeyA', right: 'KeyD', fwd: 'KeyW', back: 'KeyS', jump: 'Space', gUp: 'ArrowUp', gDown: 'ArrowDown', gLeft: 'ArrowLeft', gRight: 'ArrowRight', alt: 'KeyE', sig: 'ShiftLeft', restart: 'KeyR', pause: 'Escape', music: 'KeyM', mute: 'KeyN', camera: 'KeyC' };
+export const DEFAULT_KEYS: Bindings = { left: 'KeyA', right: 'KeyD', fwd: 'KeyW', back: 'KeyS', jump: 'Space', gUp: 'ArrowUp', gDown: 'ArrowDown', gLeft: 'ArrowLeft', gRight: 'ArrowRight', alt: 'KeyE', sig: 'ShiftLeft', restart: 'KeyR', pause: 'Escape', music: 'KeyM', nextSong: 'KeyN', pauseSong: 'KeyP', mute: 'KeyU', camera: 'KeyC' };
 const HELD: (keyof Input)[] = ['left', 'right', 'fwd', 'back', 'jump', 'gUp', 'gDown', 'gLeft', 'gRight', 'alt', 'sig'];
 export function keyLabel(code: string): string {
   const m: Record<string, string> = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', ControlLeft: 'Ctrl', AltLeft: 'Option', Enter: 'Enter', Tab: 'Tab' };

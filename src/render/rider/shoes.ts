@@ -1,0 +1,58 @@
+// Footwear as a shape of its own, so no toes show through: one closed outline that shrinks from the sole up to the collar or the shaft.
+// Points follow the foot of any body; the picture is painted into a free corner of the clothes texture. Both feet share it.
+import type { Tex } from './garments.ts';
+import { A, CLOTH, type Stamp } from './paint.ts';
+import type { GearCtx } from './gear.ts';
+type RGB = [number, number, number];
+export type ShoeKind = 'wake' | 'neo' | 'skate' | 'sock' | 'plain' | 'moon' | 'knight' | 'lobster' | 'disco' | 'ring';
+const RECT = { x: CLOTH.x + 865, y: CLOTH.y + 298, w: 158, h: 348 }, ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** [height, front, back, half width, middle] in base-mesh decimetres, from under the sole up. */
+type Row = [number, number, number, number, number];
+const SOLE: Row[] = [[-8.2, 1.6, -0.3, 0.2, 2.2], [-8.23, 2.02, -0.58, 0.48, 2.2], [-8.2, 2.1, -0.66, 0.55, 2.2], [-8.0, 2.12, -0.68, 0.57, 2.2], [-7.98, 2.07, -0.65, 0.545, 2.2]];
+const UPPER: Row[] = [[-7.97, 2.05, -0.62, 0.53, 2.2], [-7.86, 2.0, -0.63, 0.53, 2.2], [-7.73, 1.82, -0.63, 0.51, 2.2], [-7.62, 1.55, -0.62, 0.49, 2.21], [-7.5, 1.27, -0.6, 0.47, 2.22], [-7.36, 1.03, -0.57, 0.445, 2.22]], ANKLE: Row[] = [[-7.2, 0.82, -0.54, 0.42, 2.21], [-7.0, 0.66, -0.52, 0.4, 2.19], [-6.75, 0.56, -0.52, 0.385, 2.17]], SHAFT: Row[] = [[-6.4, 0.5, -0.55, 0.4, 2.13], [-6.1, 0.5, -0.62, 0.43, 2.1], [-5.9, 0.52, -0.66, 0.45, 2.08]];
+const rows = (k: ShoeKind): Row[] => {
+  const top = k === 'skate' || k === 'ring' ? [] : k === 'wake' || k === 'sock' ? [...ANKLE, ...SHAFT] : k === 'neo' ? [...ANKLE, SHAFT[0]] : ANKLE; let r = [...SOLE, ...UPPER, ...top];
+  if (k === 'sock') r = r.map(([y, f, b, w, c], i) => [i < 5 ? Math.max(y, -8.19) : y, f - 0.09, b + 0.09, w - 0.075, c]); if (k === 'moon' || k === 'disco') r = r.map(([y, f, b, w, c], i) => [i < 3 ? y - (k === 'disco' ? 0.12 : 0.04) : i < 5 ? y + 0.06 : y, f + 0.05, b - 0.05, w + (i > 4 && k === 'moon' ? 0.05 : 0.03), c]);
+  const e = r[r.length - 1]; return [...r, [e[0] + 0.05, e[1] - 0.02, e[2] + 0.02, e[3] - 0.015, e[4]], [e[0] + 0.03, e[1] - 0.09, e[2] + 0.08, e[3] - 0.08, e[4]], [e[0] - 0.22, e[1] - 0.12, e[2] + 0.1, e[3] - 0.1, e[4]]]; // rolled edge, then down inside
+};
+/** One point: a = 0 at the toe, + on the outer side; f counts rows. */
+function at(R: Row[], a: number, f: number): [number, number, number] {
+  const i = Math.min(R.length - 2, Math.floor(f)), t = f - i, g = (k: number) => R[i][k] + (R[i + 1][k] - R[i][k]) * t, zf = g(1), zb = g(2), zc = zb + (zf - zb) * 0.42, C = Math.cos(a), S = Math.sin(a), z = zc + (C > 0 ? (zf - zc) * C ** 1.05 : (zb - zc) * (-C) ** 0.85), long = ss(1.3, 2.4, zf - zb), q = 1 - long * 0.27 * ss(0.95, -0.3, z) - 0.05 * long * ss(1.3, 2.1, z), w = Math.sign(S) * Math.abs(S) ** 0.86;
+  return [g(4) + w * g(3) * q - long * 0.1 * ss(1.1, 2.0, z) + long * 0.03 * ss(0.3, -0.4, z), g(0) + (i > 2 && f < R.length - 4 ? 0.05 * long * ss(1.5, 2.1, z) * (f < 5 ? 0.7 : 1) : 0), z];
+}
+const mix = (o: Tex, c: RGB, t: number) => { o.r += (c[0] - o.r) * t; o.g += (c[1] - o.g) * t; o.b += (c[2] - o.b) * t; }, set = (o: Tex, c: RGB, k = 1) => { o.r = c[0] * k; o.g = c[1] * k; o.b = c[2] * k; }, line = (d: number, w: number, e = 0.012) => 1 - ss(w - e, w + e, Math.abs(d));
+function painter(kind: ShoeKind, c: RGB[], R: Row[]): (u: number, v: number, o: Tex) => void {
+  const DARK: RGB = [0.07, 0.072, 0.08], N = R.length, top = R[N - 4][0], cc = c[1] ?? c[0];
+  return (u, v, o) => {
+    const f = v * (N - 1), a = (u - 0.5) * Math.PI * 2, [x, y, z] = at(R, a, f), sole = f < 5, side = Math.abs(x - 2.2 + 0.1 * ss(1.1, 2, z)), seam = (d: number, k: number) => { o.h -= 0.5 * line(d, 0.012); const t = line(Math.abs(d) - 0.03, 0.007, 0.006) * (Math.sin(k * 60) > -0.2 ? 1 : 0); mix(o, cc, 0.7 * t); o.h += 0.3 * t; };
+    set(o, c[0]); o.h = 0; o.ro = 0.6; o.me = 0; const cap = z - 1.38 - 0.28 * (1 - (side / 0.5) ** 2) * -1 - 0.3 * ss(-7.9, -7.6, y);
+    if (kind === 'sock') { o.ro = 0.92; o.h = 0.45 * Math.sin(a * 46); if (z > 1.42 || (z < -0.12 && y < -7.5)) mix(o, cc, 0.9); mix(o, cc, Math.max(line(y - top + 0.32, 0.07), line(y - top + 0.55, 0.07))); return; }
+    if (sole) { const white = kind === 'skate' || kind === 'disco' || kind === 'ring'; set(o, white ? (kind === 'skate' ? cc : [0.93, 0.92, 0.88]) : kind === 'knight' || kind === 'lobster' ? c[0] : DARK, kind === 'lobster' ? 0.6 : 1); o.ro = 0.75; if (kind === 'knight') { o.me = 1; o.ro = 0.35; } const e = f - 2.5; if (kind === 'skate') mix(o, c[0], line(e, 0.1, 0.04)); if (kind === 'wake') mix(o, cc, line(f - 3.6, 0.16, 0.05)); if (kind === 'moon') { o.h = 2.5 * (Math.sin(z * 24) > 0 ? 1 : 0); set(o, [0.16, 0.165, 0.18]); } else if (f < 2.4) o.h = 1.2 * (Math.sin(z * 30) > 0 ? 1 : 0); return; }
+    o.h -= 0.9 * line(f - 5.05, 0.1, 0.06); mix(o, DARK, 0.45 * line(f - 5.0, 0.07, 0.05));
+    if (kind === 'knight') { o.me = 1; const t = (((z * 3.4 + y * 0.8) % 1) + 1) % 1; o.h = 2 * t; o.ro = 0.26; mix(o, [c[0][0] * 0.35, c[0][1] * 0.35, c[0][2] * 0.35], line(t - 0.03, 0.05, 0.03)); if (y > top - 0.12) { set(o, c[2] ?? cc); o.h = 1; } return; }
+    if (kind === 'lobster') { o.ro = 0.3; const t = (((z * 2.3 + y) % 1) + 1) % 1; o.h = 2.2 * t; mix(o, [c[0][0] * 0.45, c[0][1] * 0.45, c[0][2] * 0.45], line(t - 0.03, 0.05, 0.03)); return; }
+    if (kind === 'skate') { mix(o, cc, ss(-0.01, 0.01, cap)); seam(cap + 0.05, x); if (z < -0.35) { set(o, c[0], 0.75); } seam(z + 0.33, y); if (side > 0.2 && z > -0.3 && z < 1.1) { const w = y + 7.72 - 0.1 * Math.sin(z * 6); mix(o, cc, line(w, 0.045)); } if (y > top - 0.07) { set(o, c[0], 0.7); o.h += 1; } }
+    if (kind === 'wake') { mix(o, [c[0][0] * 1.5 + 0.03, c[0][1] * 1.5 + 0.03, c[0][2] * 1.5 + 0.035], ss(-0.01, 0.01, cap)); seam(cap + 0.05, x); const heel = z + 0.18 + (y + 7.4) * 0.12; if (heel < 0 && y < -6.55) { set(o, c[0], 0.6); o.h += 1; } if (y < -6.5) seam(heel, y); if (y > top - 0.26) { set(o, cc); o.h += 1.2 + 0.3 * Math.sin(a * 50); } if (z < 0 && Math.abs(x - 2.12) < 0.09 && y > -6.7) mix(o, cc, 0.9); const strap = y + 6.85 + 0.12 * Math.cos(a); if (Math.abs(strap) < 0.1) { set(o, DARK); o.h += 1.6; } }
+    if (kind === 'neo') { const w = y + 7.45 - 0.22 * Math.sin(Math.min(1.6, Math.max(-0.6, z)) * 1.9); mix(o, cc, line(w, 0.055)); seam(w - 0.2, z); if (z > 1.2 && y < -7.6) { o.h += 0.8; set(o, c[0], 1.5); } if (y > top - 0.12) { set(o, cc); o.h += 0.8; } if (z < -0.2) o.h += 0.6 * line(x - 2.2, 0.05); }
+    if (kind === 'moon') { if (cap > -0.1) { set(o, [0.5, 0.51, 0.54]); o.h = 0.8; } if (Math.abs(y + 7.32) < 0.08) { set(o, cc); o.h = 1.4; } if (Math.abs(z - 0.75 - (y + 7.5) * 0.4) < 0.1 && y < -7.3) { set(o, [0.3, 0.31, 0.34]); o.h = 1.4; } if (y > top - 0.12) { set(o, cc); o.h = 1; } }
+    if (kind === 'disco' || kind === 'ring') { o.ro = kind === 'disco' ? 0.18 : 0.35; seam(cap + 0.02, x); if (kind === 'ring') mix(o, cc, line(cap + 0.12, 0.05)); }
+    if (kind === 'plain') { o.h += 0.5 * line(cap, 0.03); if (y > top - 0.1) o.h += 1; }
+  };
+}
+/** Puts a pair on the rider: hides the bare foot, adds the shape to the clothed body, and orders the picture. */
+export function shoes(c: GearCtx, col: string[], kind: ShoeKind) {
+  const hex = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }, V = c.base.v, T = c.base.armT, m = c.body, R = rows(kind), NU = 36, NV = (R.length - 1) * 2, top = R[R.length - 4][0], near: number[] = [];
+  for (let i = 0; i < 13380; i++) if (T[i] < 0) { if (V[i * 3 + 1] < top - 0.06) c.hidden[i] = 1; if (V[i * 3] > 0.5 && V[i * 3 + 1] < top + 0.5) near.push(i); }
+  const twin = new Map<number, number>(), left: number[] = []; for (let i = 0; i < 13380; i++) if (T[i] < 0 && V[i * 3] < -0.5 && V[i * 3 + 1] < top + 0.5) left.push(i);
+  const other = (i: number) => { let q = twin.get(i); if (q === undefined) { let bd = 9; q = i; for (const j of left) { const d = Math.abs(V[j * 3] + V[i * 3]) + Math.abs(V[j * 3 + 1] - V[i * 3 + 1]) + Math.abs(V[j * 3 + 2] - V[i * 3 + 2]); if (d < bd) { bd = d; q = j; } } twin.set(i, q); } return q; };
+  // how each point hangs on the foot: a soft average of near skin points, so toes of different length do not dent the shape
+  const hang = (p: [number, number, number]) => { const b: [number, number][] = []; for (const i of near) { const d = Math.hypot(V[i * 3] - p[0], V[i * 3 + 1] - p[1], V[i * 3 + 2] - p[2]); if (b.length < 3 || d < b[2][0]) { b.push([d, i]); b.sort((x, y) => x[0] - y[0]); if (b.length > 3) b.pop(); } } return b.map((x) => x[1]); };
+  const add = (g: number, p: [number, number, number], h: number[], u: number, v: number, weld = -1) => { const q = g > 0 ? h : h.map(other), mid = [0, 1, 2].map((k) => (V[q[0] * 3 + k] + V[q[1] * 3 + k] + V[q[2] * 3 + k]) / 3), leg = p[1] > -7.0, S = g > 0 ? '.L' : '.R', i = m.add(q[0], q[1], q[2], 1 / 3, 1 / 3, 1 / 3, (RECT.x + 1 + v * (RECT.w - 2)) / A, (RECT.y + 1 + u * (RECT.h - 2)) / A, 0, -(g * p[0] - mid[0]) * 0.1, (p[1] - mid[1]) * 0.1, -(p[2] - mid[2]) * 0.1, 0, leg ? -1 : c.id['foot' + S], 0, weld, 0); if (!leg) { const toe = 0.85 * ss(1.0, 1.6, p[2]), shin = 0.55 * ss(-7.35, -7.0, p[1]); m.bone2[i] = c.id[(toe > 0 ? 'toe2-1' : 'lowerleg02') + S]; m.mix2[i] = toe || shin; } return i; };
+  const grid: { p: [number, number, number]; h: number[] }[] = []; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const p = at(R, (i / NU - 0.5) * Math.PI * 2, (j / NV) * (R.length - 1)); grid.push({ p, h: hang(p) }); }
+  for (const g of [1, -1]) {
+    const id: number[] = []; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const q = grid[j * (NU + 1) + i]; id.push(add(g, q.p, q.h, i / NU, j / NV, i === NU ? id[j * (NU + 1)] : -1)); }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = id[j * (NU + 1) + i], b = id[j * (NU + 1) + i + 1], d = id[(j + 1) * (NU + 1) + i], e = id[(j + 1) * (NU + 1) + i + 1]; if (g < 0) { m.tri(a, d, b); m.tri(b, d, e); } else { m.tri(a, b, d); m.tri(b, e, d); } }
+    const laces = kind === 'skate' ? [6.6, 7.4, 8.2, 9.0, 9.8] : kind === 'wake' ? [8.2, 9.0, 9.9, 10.8, 12.2] : []; for (const [n, f] of laces.entries()) { const SEG = 8, ring = 6, ids: number[] = []; for (let s = 0; s <= SEG; s++) for (let k = 0; k <= ring; k++) { const t = (s / SEG) * 2 - 1, zc = at(R, 0, f)[2], wide = zc > 1 ? 0.42 : 0.62, P = at(R, t * wide, f + (n & 1 ? 0.12 : -0.12) * t), Q = at(R, t * wide, f + 0.4), al = [Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]], l = Math.hypot(al[0], al[1], al[2]) || 1, th = (k / ring) * Math.PI * 2, r = 0.034, up: number[] = [0, -al[2] / l, al[1] / l]; if (up[1] < 0) { up[1] = -up[1]; up[2] = -up[2]; } const p: [number, number, number] = [P[0] + (al[0] / l) * Math.cos(th) * r * 1.5, P[1] + (al[1] / l) * Math.cos(th) * r * 1.5 + up[1] * (Math.sin(th) * r + 0.012), P[2] + (al[2] / l) * Math.cos(th) * r * 1.5 + up[2] * (Math.sin(th) * r + 0.012)]; ids.push(add(g, p, hang(p), 1.0, 0.0)); } for (let s = 0; s < SEG; s++) for (let k = 0; k < ring; k++) { const a = ids[s * (ring + 1) + k], b = ids[s * (ring + 1) + k + 1], d = ids[(s + 1) * (ring + 1) + k], e = ids[(s + 1) * (ring + 1) + k + 1]; m.tri(a, b, d); m.tri(b, e, d); } }
+  }
+  const paint = painter(kind, col.map(hex), R), lace = hex(col[1] ?? col[0]); c.stamps.push({ tex: '', rect: RECT, rough: 0.6, draw: (x, y, o) => { if (y > 0.985 && x < 0.06) { set(o, lace); o.h = 0; o.ro = 0.85; o.me = 0; return; } paint(y, x, o); } } satisfies Stamp);
+}

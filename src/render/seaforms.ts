@@ -43,6 +43,6 @@ export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
   const an: N = u.x.mul(Math.PI * 2).add(t.mul(mix(float(5), float(8), shell.mul(0.5)))).add(y.mul(0.55)), n = mx_fractal_noise_float(vec4(sin(an).mul(1.6), sin(an.add(1.57)).mul(1.6), y.mul(0.35).sub(t.mul(2.2)), shell.mul(7)).xyz as N, 4) as N;
   const dens = n.mul(0.9).add(0.5).clamp(0, 1), edge = abs(dot(normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)), normalize((cameraPosition as N).sub(positionWorld)))).pow(0.8), rim = smoothstep(-0.4, 0.5, y);
   const spray = float(1).sub(smoothstep(0.4, 4, y)).mul(smoothstep(1.5, 2, shell));
-  m.opacityNode = dens.mul(edge).mul(mix(float(0.75), float(0.55), smoothstep(2, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
-  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.2), float(0.62), dens)).add((G.sunColor as N).mul(0.03)).add(vec3(0.02, 0.05, 0.055)) as N; return m;
+  m.opacityNode = dens.mul(0.3).add(0.7).mul((edge as N).pow(0.6)).mul(mix(float(0.98), float(0.8), smoothstep(6, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
+  m.colorNode = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.02), float(0.5), smoothstep(0.62, 0.9, dens))).add((G.sunColor as N).mul(smoothstep(0.62, 0.9, dens).mul(0.03).add(0.002))).add(vec3(0.004, 0.012, 0.014)) as N; return m;
 }

@@ -9,6 +9,8 @@ export class Nav {
   trap: ((e: KeyboardEvent) => boolean) | null = null;
   /** Every key press, before anything can swallow it. Sound may only start from one. */
   wake: () => void = () => {};
+  /** A key no page wanted, such as the ones for the music. */
+  extra: (code: string) => void = () => {};
   constructor() {
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
@@ -36,7 +38,7 @@ export class Nav {
     }
     if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
     if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
-    if (!typing) e.stopImmediatePropagation();
+    if (!typing) { if (!e.repeat) this.extra(e.code); e.stopImmediatePropagation(); }
   }
   /** Controls with an `adjust` event listener use left and right themselves. */
   private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 10 : 1) })); this.onMove(); return true; }

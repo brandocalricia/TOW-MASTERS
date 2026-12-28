@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, bumpMap, dot, float, floor, fract, fwidth, length, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, sin, smoothstep, uv, varying, vec2, vec3 } from 'three/tsl';
 import type { Ctx, RenderModule, View } from './types.ts';
+import { Land } from './landHeight.ts';
 import type { Feature } from '../sim/world.ts';
 import { damp, smoothstep as ss } from '../core/rng.ts';
 import { G, skyIrradiance } from './shared.ts';
@@ -67,12 +68,14 @@ export class SeaMonster implements RenderModule {
   g = new THREE.Group(); private mat!: THREE.MeshStandardNodeMaterial; private pool: Coil[] = []; private gate!: Coil; private neck!: Coil; private head = new THREE.Group(); private jaw!: THREE.Mesh; private shadow!: THREE.Mesh; private spray = new Puffs(260, { density: 0.9 });
   private seen: unknown = null; private todo: Feature[] = []; private t = 0; private k = 0; private open = 0; private warm = 0; private leap = -1; private gateUp = 0; private hp = new THREE.Vector3(); private look = new THREE.Vector3(); private base = new THREE.Vector3(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion();
   /** 0..1, how loud and close it is. For sound, camera shake and the driver's lines. */
-  menace = 0; roaring = false;
+  menace = 0; roaring = false; private land!: Land;
+  /** metres of water beside the boat's line, so the neck and arch rise from the river and not from a hillside */
+  private room(d: number, side: number) { return Math.min(27, this.land.shore(d, side) - 1.5); }
   async init(ctx: Ctx) {
-    const w = await pack('monster.bin'); this.mat = hide(); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
+    this.land = new Land(ctx.map.id, ctx.seed); const w = await pack('monster.bin'); this.mat = hide(); for (let i = 0; i < 14; i++) { const c = new Coil(this.mat, 110); this.pool.push(c); this.g.add(c.mesh); } this.gate = new Coil(this.mat, 110); this.neck = new Coil(this.mat, 44); this.neck.flat = 0.12; this.gate.flat = 0.2; this.g.add(this.gate.mesh, this.neck.mesh);
     const h = new THREE.Mesh(w.get('head')!.lods[0], this.mat); this.jaw = new THREE.Mesh(w.get('jaw')!.lods[0], this.mat); h.castShadow = this.jaw.castShadow = true; this.jaw.position.set(0, -0.25, 0.7); this.head.add(h, this.jaw); this.head.scale.setScalar(1.55); this.head.visible = false; this.shadow = shadowMesh(); this.g.add(this.head, this.shadow, this.spray.mesh); ctx.scene.add(this.g);
   }
-  reset() { this.seen = null; this.todo.length = 0; for (const c of this.pool) { c.f = null; c.mesh.visible = false; } this.gate.mesh.visible = this.neck.mesh.visible = this.head.visible = this.shadow.visible = false; this.menace = 0; }
+  reset(ctx?: Ctx) { if (ctx && ctx.seed !== this.land.seed) this.land = new Land(ctx.map.id, ctx.seed); this.seen = null; this.todo.length = 0; for (const c of this.pool) { c.f = null; c.mesh.visible = false; } this.gate.mesh.visible = this.neck.mesh.visible = this.head.visible = this.shadow.visible = false; this.menace = 0; }
 
   private shape(c: Coil, f: Feature, ctx: Ctx) {
     c.f = f; c.rise = 0; c.wet = false; c.d = f.d; const S_ = c.seg, X = (d: number) => ctx.sim.path.centre(d) + f.u;
@@ -90,7 +93,7 @@ export class SeaMonster implements RenderModule {
     if (this.warm < 10) { this.warm++; const on = this.warm < 10; this.pool[0].mesh.visible = this.head.visible = this.shadow.visible = on; if (on) { this.head.position.set(0, -60, -v.rider.d - 40); this.pool[0].mesh.position.set(0, -80, -v.rider.d); } }
     const M = ctx.sim.monster; if (!M || M.phase === 'waiting') { this.menace = 0; if (this.spray.live) this.spray.update(v.dt, 8, 1); return; }
     this.t += v.dt; const rd = v.rider.d;
-    if (this.seen !== M) { this.reset(); this.seen = M; this.t = 0; this.k = 0; this.leap = -1; this.gateUp = 0; for (const f of M.parts) this.todo.push(f); const c = this.gate, sp = 27; for (let j = 0; j <= c.seg; j++) { const s = (j / c.seg) * 2 - 1, y = 27 * Math.max(0, 1 - s * s) ** 0.62 - 4 - (Math.abs(s) > 0.98 ? 3 : 0); c.pts[j].set(ctx.sim.path.centre(M.gate) + s * sp, y, Math.sin(s * 2.4) * 3); c.ups[j].set(s * 1.1, 1, 0).normalize(); c.rad[j] = 2.5; } c.fin = 1.7; c.skin(); }
+    if (this.seen !== M) { this.reset(); this.seen = M; this.t = 0; this.k = 0; this.leap = -1; this.gateUp = 0; for (const f of M.parts) this.todo.push(f); const c = this.gate, sp = Math.min(this.room(M.gate, -1), this.room(M.gate, 1)); for (let j = 0; j <= c.seg; j++) { const s = (j / c.seg) * 2 - 1, y = 27 * Math.max(0, 1 - s * s) ** 0.62 - 4 - (Math.abs(s) > 0.98 ? 3 : 0); c.pts[j].set(ctx.sim.path.centre(M.gate) + s * sp, y, Math.sin(s * 2.4) * 3); c.ups[j].set(s * 1.1, 1, 0).normalize(); c.rad[j] = 2.5; } c.fin = 1.7; c.skin(); }
     if (this.todo.length) { const c = this.pool.find((q) => !q.f); if (c) this.shape(c, this.todo.shift()!, ctx); } // one per frame
     const chase = M.phase === 'chase', done = M.phase === 'done'; if (chase) this.k += v.dt;
     // the shadow slides under the boat before anything breaks the surface
@@ -105,10 +108,10 @@ export class SeaMonster implements RenderModule {
   }
   /** The head: rears up on one side, crosses under, strikes from the other, and finally leaps the river. */
   private hunt(v: View, ctx: Ctx, to: number) {
-    const k = this.k, rd = v.rider.d, C = (d: number) => ctx.sim.path.centre(d), nk = this.neck; const left = (to - rd) / Math.max(8, v.speed); if (this.leap < 0 && k > 6 && left < 4.2) { this.leap = 0; this.splash(C(rd + 48) + 24, 0.4, -(rd + 48), 40, 13, 8); }
+    const k = this.k, rd = v.rider.d, C = (d: number) => ctx.sim.path.centre(d), nk = this.neck; const left = (to - rd) / Math.max(8, v.speed); if (this.leap < 0 && k > 6 && left < 4.2) { this.leap = 0; this.splash(C(rd + 26 + v.speed * 3.5) + 24, 0.4, -(rd + 26 + v.speed * 3.5), 40, 13, 8); }
     if (this.leap >= 0) { // the farewell leap
-      this.leap += v.dt; const t = this.leap / 3.6, d = this.leap < 0.05 ? (this.base.z = -(rd + 30 + v.speed * 1.9)) : this.base.z, at = (s: number, o: THREE.Vector3) => { const x = 27 - 54 * s; o.set(C(-this.base.z) + x, 25 * (1 - (2 * s - 1) ** 2) - 3 - (s < 0 || s > 1 ? 4 : 0), this.base.z + Math.sin(s * 3) * -5); return o; }; void d;
-      const on = t < 1.75; this.neck.mesh.visible = on; this.head.visible = t < 1.05; if (!on) return; for (let j = 0; j <= nk.seg; j++) { const s = t - 0.72 + (0.72 * j) / nk.seg; at(s, nk.pts[j]); nk.pts[j].y += 1.9; nk.ups[j].set(0.0, 1, 0); if (s > 1) nk.pts[j].y = Math.min(nk.pts[j].y, -4 - (s - 1) * 30); if (s < 0) nk.pts[j].y = Math.min(nk.pts[j].y, -4 + s * 30); nk.rad[j] = 1.95 * Math.min(1, 0.25 + (j / nk.seg) * 2.2); } nk.fin = 1.6; nk.skin();
+      this.leap += v.dt; const t = this.leap / 3.6, d = this.leap < 0.05 ? (this.base.z = -(rd + 26 + v.speed * 3.5)) : this.base.z, at = (s: number, o: THREE.Vector3) => { const x = 27 - 54 * s; o.set(C(-this.base.z) + x, 20 * (1 - (2 * s - 1) ** 2) - 3 - (s < 0 || s > 1 ? 4 : 0), this.base.z + Math.sin(s * 3) * -5); return o; }; void d;
+      const on = t < 1.75; this.neck.mesh.visible = on; this.head.visible = t < 1.05; if (!on) return; for (let j = 0; j <= nk.seg; j++) { const s = t - 0.72 + (0.72 * j) / nk.seg; at(s, nk.pts[j]); nk.pts[j].y += 1.9; nk.ups[j].set(0.0, 1, 0); if (s > 1) nk.pts[j].y = Math.min(nk.pts[j].y, -4 - (s - 1) * 30); if (s < 0) nk.pts[j].y = Math.min(nk.pts[j].y, -4 + s * 30); nk.rad[j] = 1.95 * Math.min(1, 0.03 + (j / nk.seg) * 2.4); } nk.fin = 1.6; nk.skin();
       at(t, this.hp); at(t + 0.03, this.look); this.m.lookAt(this.hp, this.look, U.set(0, 1, 0)); this.head.quaternion.setFromRotationMatrix(this.m); this.head.position.copy(this.hp); this.open = damp(this.open, t < 0.8 ? 0.75 : 0.1, 6, v.dt); this.jaw.rotation.x = -this.open; this.roaring = t < 0.5; this.menace = 1 - ss(1, 1.7, t);
       if (t > 0.93 && t < 1.0) this.splash(C(-this.base.z) - 26, 0.5, this.base.z, 5, 15, 9); return;
     }
@@ -117,7 +120,7 @@ export class SeaMonster implements RenderModule {
     this.hp.set(C(d) + u, y, -d); this.look.set(v.rider.pos.x * 0.8 + C(rd) * 0.2 + a * (3 + strike * 9), 1.5 + strike * 0.5 + (roar ? 3.5 : 0), -(rd + 5 + strike * 7)); this.m.lookAt(this.hp, this.look, U.set(Math.sin(k * 1.1) * 0.12, 1, 0)); this.q.setFromRotationMatrix(this.m); this.head.quaternion.slerp(this.q, 1 - Math.exp(-7 * v.dt)); this.head.position.copy(this.hp);
     this.open = damp(this.open, strike > 0.2 ? 0.95 * (1 - ss(0.75, 1, strike)) + 0.05 : roar ? 0.72 + 0.08 * Math.sin(k * 31) : 0.12 + 0.06 * Math.sin(k * 2), 10, v.dt); this.jaw.rotation.x = -this.open;
     // neck: a smooth S from under the water to the back of the skull
-    T.set(0, 0, 1).applyQuaternion(this.head.quaternion); const h0 = p0.copy(this.hp).addScaledVector(T, 4.2), bx = C(d + 9) + a * 25 + Math.sin(k * 0.5) * 1.5, bz = -(d + 10); const c1x = bx, c1y = Math.max(1, y + 3.5), c1z = bz + 1.5, c2x = h0.x + T.x * 5, c2y = h0.y + T.y * 5 + 1.6, c2z = h0.z + T.z * 5;
+    T.set(0, 0, 1).applyQuaternion(this.head.quaternion); const h0 = p0.copy(this.hp).addScaledVector(T, 4.2), bx = C(d + 9) + a * Math.min(25, this.room(d + 9, a) - 1) + Math.sin(k * 0.5) * 1.5, bz = -(d + 10); const c1x = bx, c1y = Math.max(1, y + 3.5), c1z = bz + 1.5, c2x = h0.x + T.x * 5, c2y = h0.y + T.y * 5 + 1.6, c2z = h0.z + T.z * 5;
     for (let j = 0; j <= nk.seg; j++) { const s = j / nk.seg, i = 1 - s, A0 = i * i * i, A1 = 3 * i * i * s, A2 = 3 * i * s * s, A3 = s * s * s, R = 1.75 + 0.55 * i, p = nk.pts[j]; p.set(bx * A0 + c1x * A1 + c2x * A2 + h0.x * A3, -7 * A0 + c1y * A1 + c2y * A2 + h0.y * A3, bz * A0 + c1z * A1 + c2z * A2 + h0.z * A3); const U2 = nk.ups[j].set(-a * 0.25, 1, -0.9).normalize(); if (s > 0.6) U2.lerp(n.set(0, 1, 0).applyQuaternion(this.head.quaternion), (s - 0.6) / 0.4).normalize(); nk.rad[j] = R; }
     for (let j = 0; j <= nk.seg; j++) { const q = Math.min(1, j / nk.seg); nk.pts[j].addScaledVector(nk.ups[j], nk.rad[j] * (0.4 + 0.6 * q)); } nk.fin = 1.25; nk.skin();
     if (hash(this.t * 37) < 0.55) { const q = hash(this.t * 11); this.spray.spawn(bx + (q - 0.5) * 6, 0.3, bz + (hash(this.t * 29) - 0.5) * 6, (q - 0.5) * 3, 2.5 + 2 * q, -2, 3 + 2 * q, 1.4, 0.65); this.spray.spawn(this.hp.x + (q - 0.5) * 3, y - 1, this.hp.z, 0, -1, 0, 1.2, 1.2, 0.3); }
