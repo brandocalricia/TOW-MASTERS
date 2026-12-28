@@ -13,7 +13,7 @@ import { GEAR, type GearCtx } from './gear.ts';
 
 /** Extra bones after the 68 body bones: two for swinging hair, three for tails and other dangling costume parts. */
 export const EXTRA = ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3'] as const;
-export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; dispose(): void }
+export interface RiderParts { look: RiderLook; base: Base; shaped: Shaped; group: THREE.Group; body: THREE.SkinnedMesh; hair: THREE.SkinnedMesh; gear: THREE.SkinnedMesh | null; skeleton: THREE.Skeleton; bones: THREE.Bone[]; rest: Float32Array; parent: Int16Array; boneId: Record<string, number>; atlas: Atlas; uni: RiderUniforms; tris: number; ms: number; headgear: boolean; /** gear may fly off in a wipeout */ loose: boolean; dispose(): void }
 export interface BuildOptions { /** 0 = full detail, 1 = distant or background rider */ lod?: 0 | 1; reuse?: RiderParts | null; hash?: boolean; rawHair?: string; /** only the shape changed: keep the baked textures */ keepAtlas?: boolean }
 
 export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promise<RiderParts> {
@@ -26,8 +26,8 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx);
   eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); relax(m, pos, s);
-  const geo = m.geometry(s, pos), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, look, shells, stamps, opt.reuse?.atlas);
-  const hm = new Mesher(base); if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.45 : 1); else buildHair(base, hm, { ...look, hair: { ...look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
+  const geo = m.geometry(s, pos), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, shells, stamps, opt.reuse?.atlas);
+  const hm = new Mesher(base); if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.45 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
   // skeleton: every rest rotation is the identity, so bones are just positions
@@ -39,7 +39,7 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.SkinnedMesh(g, mat); o.bindMode = 'detached'; o.bind(skeleton, I); o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; group.add(o); return o; };
   const keep = opt.reuse, bodyM = mk(geo, keep && keep.atlas === atlas || keep?.atlas.col === atlas.col ? (keep!.body.material as THREE.Material) : bodyMaterial(atlas, uni)), hairM = mk(hgeo, keep ? (keep.hair.material as THREE.Material) : hairMaterial(hairTex, uni, !!opt.hash)), gearM = ggeo ? mk(ggeo, keep?.gear ? (keep.gear.material as THREE.Material) : gearMaterial(uni)) : null;
   const tris = (geo.index!.count + hgeo.index!.count + (ggeo?.index!.count ?? 0)) / 3;
-  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
+  return { look, base, shaped: s, group, body: bodyM, hair: hairM, gear: gearM, skeleton, bones, rest, parent, boneId: id, atlas, uni, tris, ms: performance.now() - t0, headgear: !!ctx.hat, loose: !ctx.fixed, dispose() { geo.dispose(); hgeo.dispose(); ggeo?.dispose(); skeleton.dispose(); group.removeFromParent(); } };
 }
 
 /** Skin with the covered parts removed, then every garment cut out of the body surface along its own edge line. */

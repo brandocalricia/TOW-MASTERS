@@ -57,6 +57,9 @@ function pushOut(h: Hull, p: V3, m: number): V3 | null {
   return out;
 }
 
+/** Distance from the head's middle to the skin (or face) in a direction, canonical dm. Hats and hoods use it to sit right. */
+export const HEAD_C = C;
+export function headRadius(b: Base, x: number, y: number, z: number): number { const h = getHull(b), l = Math.hypot(x, y, z) || 1; return bil(h.head, NA, NE, ((Math.atan2(x, z) / 6.28318 + 1) % 1) * NA, (Math.acos(Math.max(-1, Math.min(1, y / l))) / Math.PI) * NE); }
 export interface Style {
   n: number; /** strand length, dm */ len: (x: number, y: number, z: number, r: number) => number; /** where hair is combed */ comb: 'down' | 'back' | 'fwd' | 'side' | 'up' | 'out' | V3; /** how much it stands up from the skin 0..1 */ lift: number | ((x: number, y: number, z: number) => number);
   grav: number; hold: number; width: number; segs?: number; cols: number[]; wave?: number; freq?: number; curl?: number; messy?: number; layer?: [number, number]; part?: number; mask?: (x: number, y: number, z: number) => boolean; tube?: number; /** thin scalp layers with stippled hair, for very short or very dense hair (offsets in dm) */ cap?: number[]; gather?: { to: V3; from: number; tail: number; dir: V3 }; clump?: number;

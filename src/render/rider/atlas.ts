@@ -77,7 +77,7 @@ function brow(x: number, y: number, z: number, id: string): number {
 }
 
 function paintFace(id: string, x: number, y: number, z: number): [number, number] { // [coverage colour 1, coverage colour 2]
-  if (z < 0.5 && id !== 'split') return [0, 0]; const ax = Math.abs(x), e = 0.012, rough = (noise(x * 14, y * 14, z * 9) - 0.5) * 0.05, B = (d: number, w: number) => 1 - ss(w - e, w + e, Math.abs(d + rough));
+  if (z < 0.5 && id !== 'split' && id !== 'lucha') return [0, 0]; const ax = Math.abs(x), e = 0.012, rough = (noise(x * 14, y * 14, z * 9) - 0.5) * 0.05, B = (d: number, w: number) => 1 - ss(w - e, w + e, Math.abs(d + rough));
   switch (id) {
     case 'zinc': return [Math.max(1 - ss(0.85, 1, Math.hypot(x / 0.17, (y - 7.08) / 0.24) + rough * 3), ax > 0.3 ? B(y - 6.98 - (ax - 0.5) * 0.25, 0.05) * (1 - ss(0.62, 0.68, ax)) * ss(0.34, 0.38, ax) : 0) * 0.93, 0];
     case 'eyeblack': return [ax > 0.17 && ax < 0.52 ? B(y - 7.05 + Math.abs(ax - 0.34) * 0.12, 0.052) * 0.95 : 0, 0];
@@ -88,6 +88,7 @@ function paintFace(id: string, x: number, y: number, z: number): [number, number
     case 'bolt': { const u = x - 0.34, v = y - 7.2; if (x < 0 || Math.abs(v) > 0.62) return [0, 0]; const c = v > 0.12 ? -0.05 + v * 0.28 : v > -0.1 ? 0.13 - v * 0.9 : 0.02 + v * 0.3, w = 0.1 * (1 - Math.abs(v) / 0.68) + 0.02; return [B(u - c, w + 0.02), B(u - c, w + 0.02) - B(u - c, w - 0.012)]; }
     case 'shark': { const mY = y - 6.68 + ax * ax * -0.45, o = Math.abs(mY) < 0.15 && ax < 0.72 ? 1 : 0, tooth = Math.abs(mY) > 0.13 - 0.12 * Math.abs(((ax / 0.13) % 1) * 2 - 1) ? 1 : 0; return [o * tooth, o * (1 - tooth)]; }
     case 'star': { const u = x + 0.31, v = y - 7.29, r = Math.hypot(u, v), t = Math.atan2(v, u) - Math.PI / 2, k = Math.cos((((t / (Math.PI * 2 / 5)) % 1 + 1.5) % 1 - 0.5) * Math.PI * 2 / 5); const m = r - 0.2 / (1.55 - k * 0.98); return [1 - ss(-0.012, 0.012, m), 0]; }
+    case 'lucha': { const eye = 1 - ss(0.95, 1.05, Math.hypot((ax - 0.33) / 0.2, (y - 7.28 - ax * 0.12) / 0.15)), rim = 1 - ss(0.95, 1.05, Math.hypot((ax - 0.35) / 0.31, (y - 7.3 - ax * 0.18) / 0.27)), mo = 1 - ss(0.95, 1.05, Math.hypot(ax / 0.34, (y - 6.67) / 0.17)), mr2 = 1 - ss(0.95, 1.05, Math.hypot(ax / 0.45, (y - 6.67) / 0.27)), fl = Math.abs(ax - 0.12 - 0.25 * ss(7.6, 8.3, y)) < 0.05 && y > 7.6 ? 1 : 0; return [(1 - Math.max(eye, mo)) * ss(5.98, 6.02, y), Math.max(rim - eye, mr2 - mo, fl, 0)]; }
     case 'split': return [x > 0.0 + rough && y > 6.1 ? 0.92 * ss(6.1, 6.25, y) * (1 - ss(8.0, 8.1, y)) * (z > 0.35 ? 1 : 0) : 0, 0];
     case 'camo': { const n = fbm(x * 2.6 + 4, y * 3.4, z * 2), k = ss(6.05, 6.2, y) * (1 - ss(8.0, 8.1, y)) * (z > 0.4 ? 0.9 : 0); return [k * ss(0.5, 0.52, n), k * (1 - ss(0.43, 0.45, n))]; }
   } return [0, 0];

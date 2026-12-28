@@ -39,13 +39,13 @@ export class Animator {
   /** Feet in ride space for the stance. For goofy riders the other foot leads. */
   private foot(side: 'L' | 'R', out: THREE.Vector3) {
     const f = this.ride.feet, s = this.ride.stance, src = s === 'side' && this.goofy !== (side === 'R') ? f.r : s === 'side' ? f.l : side === 'L' ? f.l : f.r; out.set(src[0], src[1], src[2]);
-    if (s === 'sit') { const y = src[1], wide = Math.abs(src[0]) > 0.24; out.set((side === 'L' ? -1 : 1) * (wide ? 0.4 : 0.13), Math.max(0.03, y - 0.44), wide ? src[2] - 0.12 : src[2] - (y < 0.35 ? 0.62 : 0.5)); } return out;
+    if (s === 'sit') { const y = src[1], wide = Math.abs(src[0]) > 0.24; out.set((side === 'L' ? -1 : 1) * (wide ? 0.4 : 0.13), y < 0.35 ? y - 0.02 : Math.max(0.03, y - 0.44), wide ? src[2] - 0.12 : src[2] - (y < 0.35 ? 0.62 : 0.5)); } return out;
   }
   /** Stance on the water, before any trick. */
   private stance(P: Pose, s: AnimState) {
     const st = this.ride.stance, r = s.r, pull = 0.35 + 0.65 * r.tension, carve = Math.abs(r.edge); set(P, ZERO); const boatSide = this.goofy ? -1 : 1;
     if (st === 'side') { P.h = 0.8 - 0.07 * carve; P.hz = 0.05 + 0.2 * pull * (0.35 + 0.65 * carve); P.hf = -0.06 - 0.03 * carve; P.open = 0.28; P.st = 0.42; P.pp = 0.2; P.sb = 0.12; P.pr = -0.1 * pull * boatSide * -1; P.ss = (0.06 + 0.2 * pull * (0.4 + 0.6 * carve)) * boatSide; P.reach = 0.45 + 0.27 * pull; P.hu = 0.12; P.k = 0.28; }
-    else if (st === 'front') { P.h = 0.78 - 0.08 * carve; P.hz = 0.17 + 0.1 * pull; P.open = 0; P.st = 0; P.pp = 0.1; P.sb = 0.02; P.reach = 0.48 + 0.12 * pull; P.hu = 0.2; P.k = 0.06; }
+    else if (st === 'front') { P.h = 0.78 - 0.08 * carve; P.hz = 0.17 + 0.1 * pull; P.open = 0; P.st = 0; P.pp = 0.1; P.sb = 0.02; P.reach = 0.48 + 0.12 * pull; P.hu = 0.2; P.k = 0.06; if (this.ride.id === 'barefoot') { P.hz += 0.16; P.h -= 0.05; P.pp = 0.02; } }
     else if (st === 'slalom') { P.h = 0.76 - 0.06 * carve; P.hz = 0.2 + 0.12 * pull; P.open = 0; P.st = 0.05; P.pp = 0.08; P.sb = 0.03; P.reach = 0.5 + 0.12 * pull; P.hu = 0.16; P.k = 0; }
     else if (st === 'stand') { P.h = 0.88; P.hz = 0.08 + 0.12 * pull; P.open = 0; P.st = 0; P.pp = 0.1; P.sb = 0.05; P.reach = 0.46 + 0.1 * pull; P.hu = 0.2; P.k = 0.15; }
     else if (st === 'sit') { P.h = 0; P.open = 0; P.st = 0; P.pp = -0.12; P.sb = 0.1; P.reach = 0.45 + 0.08 * pull; P.hu = 0.28; P.k = this.ride.feet.l[0] < -0.24 ? 0.7 : 0.16; P.lp = 0.02; }
