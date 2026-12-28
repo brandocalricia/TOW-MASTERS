@@ -5,14 +5,14 @@ All seven maps, boats, rides, rider, menus and showpieces run together on `main`
 
 | Branch | State |
 |---|---|
-| water | both rounds merged, with flow mapping |
-| sky | both rounds merged, with god rays; now cutting GPU cost |
-| machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
-| land | three rounds joined on `integ`: a scene every 128 m, night fires and lamps, pine from 1.69M to 0.48M triangles |
-| props | first round merged; second round in progress |
-| rider | first round merged; faces, hair and clothing in progress |
-| ui | first round merged; second round in progress |
-| audio | sounds, music, voices and the listening pass in progress, nothing merged yet |
+| water, land, audio, player | finished and joined |
+| ui | round 3 joined: 28 h pacing, honest loading bar, graphics change only between runs |
+| rider | round 3 joined; now boots that bend with the leg |
+| motion | weight in presses, butters, rails and grabs joined; now flips, handle passes, other rides, drivers |
+| sky | mirror, light edges, fog, ACES, soft shadows joined; now the on/off sheet and GPU cost |
+| props | monster leaps along the river, events random, joined; now the model audit |
+| machines | model audit of 18 rides and 7 boats in progress |
+| songs | 35 or more real songs per genre in progress |
 
 The lead owns `src/sim/`, `src/game/game.ts`, `src/render/camera.ts`, replay, merging, performance and the release check.
 After each merge: type check, tests, browser check, screenshots, push, live check.
