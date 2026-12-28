@@ -52,7 +52,7 @@ const k = this.biome.land, d = this.plot(cell, side); if (d < 0) return null; co
   x(d: number, side: number, s: number) { return this.path.centre(d) + side * (this.shore(d, side) + s); }
   /** Column q to a place. For most land q is s; walls (canyon, ice, quay) use q as a length along the profile. */
   place(d: number, side: number, q: number, o: Spot, shore = this.shore(d, side)): Spot {
-    const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 || q < 0 || this.biome.land === 'islets' ? 31 : 77); o.s = q; // the river bed must match where both sides meet o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
+    const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 || q < 0 || this.biome.land === 'islets' ? 31 : 77); /* one seed for the bed, so both halves meet */ o.s = q; o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
     const X = side * (shore + q);
     switch (this.biome.land) {
       case 'mountain': {

@@ -13,8 +13,8 @@ const SETS: Record<string, Spec[]> = {
   coral: [['bar', 1200, 14], ['hammock', 420, 18], ['parasol', 700, 50], ['boards', 520, 16], ['sail', 2200, 20, true], ['tiki', 600, 60], ['stilt', 1600, 16], ['crabpots', 340, 16], ['drift', 400, 20], ['rowboat', 700, 16, true]],
   redrock: [['mine', 1200, 10], ['cart', 480, 14], ['bridge', 2200, 8], ['slab', 620, 14], ['tent', 600, 16], ['fire', 400, 12], ['flame', 500, 12], ['balanced', 1200, 18], ['raft', 520, 12], ['bunting', 800, 16], ['table', 380, 10], ['tiki', 500, 40]],
   neon: [['stall', 620, 60], ['board', 1600, 26], ['car', 560, 90], ['van', 620, 40], ['scaffold', 900, 20], ['vending', 420, 40], ['laundry', 380, 16], ['bunting', 420, 12]],
-  glacier: [['station', 1800, 12], ['flag', 700, 40], ['sledge', 380, 20], ['snowcat', 700, 12], ['antenna', 1600, 12], ['fishrack', 700, 14], ['floe', 900, 26, true], ['tent', 700, 16]],
-  sunken: [['bus', 900, 14], ['roadsign', 480, 22], ['balcony', 1000, 16], ['statue', 1000, 18], ['drape', 800, 16], ['furniture', 420, 24, true], ['market', 640, 14], ['roofgarden', 1200, 14]],
+  glacier: [['station', 1800, 12], ['flag', 700, 40], ['sledge', 380, 20], ['snowcat', 700, 12], ['antenna', 1600, 12], ['fishrack', 700, 14], ['floe', 900, 26, true], ['tent', 700, 16], ['lantern', 420, 30]],
+  sunken: [['bus', 900, 14], ['roadsign', 480, 22], ['balcony', 1000, 16], ['statue', 1000, 18], ['drape', 800, 16], ['furniture', 420, 24, true], ['market', 640, 14], ['roofgarden', 1200, 14], ['lantern', 420, 70]],
   storm: [['adrift', 1100, 40, true], ['navbuoy', 1800, 24, true], ['mastdown', 1200, 16, true], ['lighthouse', 6500, 6], ['freighter', 7000, 8, true], ['nets', 620, 20, true]],
 };
 /** Height of the sea's big waves at a floating thing: the same swells the boat rides. */
@@ -66,11 +66,11 @@ export class Dressing extends Structures {
         if (side > 0 && key % 9 === 1) this.ropeBridge(c, key * 128 + 64, r);
       } else if (this.kind === 'glacier') {
         if (k < 0.4) { g('station', 0, 5.2); lit(0, 2.8, 3.9, 9); g('antenna', 9, 5.6); lit(9, 5.6, 17.3, 9, 2, 1); g('snowcat', -9, 3.4, 1.4); for (let i = 0; i < 4; i++) g('flag', -6 + i * 4, 1.2, 0, 0.7); who(2.6, 2.4); who(3.6, 2.2); puff(-2.6, 6.2, 5.3, 1, 1); }
-        else if (k < 0.7) { g('fishrack', 0, 4.4, 0.1); g('sledge', 5, 2.4, 1.2); g('tent', -7, 4.6, 0.3); g('flag', 7.4, 3.4); who(3.4, 3); who(-3.6, 2.2); }
-        else { g('tent', -3, 4.4, 0.2); g('tent', 2.6, 5, -0.3); g('sledge', 0, 1.8, 1.5); g('flag', 6, 3); g('snowcat', 9.5, 4.4, 0.4); who(0.8, 2.6); }
+        else if (k < 0.7) { g('fishrack', 0, 4.4, 0.1); g('sledge', 5, 2.4, 1.2); g('tent', -7, 4.6, 0.3); g('flag', 7.4, 3.4); g('lantern', 1.5, 2.6); lit(1.5, 2.6, 1.55, 5); who(3.4, 3); who(-3.6, 2.2); }
+        else { g('lantern', -0.4, 3); lit(-0.4, 3, 1.55, 6); g('tent', -3, 4.4, 0.2); g('tent', 2.6, 5, -0.3); g('sledge', 0, 1.8, 1.5); g('flag', 6, 3); g('snowcat', 9.5, 4.4, 0.4); who(0.8, 2.6); }
         w('floe', -14, -6 - r() * 4, r() * 6, 0.9);
       } else if (this.kind === 'sunken') {
-        const s = L.shore(t.d, side) > 30 ? -7 : -3; const wade = (n: string, dd: number, q: number, rot: number, y: number, sc = 1) => this.wet(c, n, t.d + dd, side, q, rot, sc, r(), true, y);
+        for (const [q, u] of [[-6, 2.5], [-1.5, 5], [5, 3]]) { g('lantern', q, u); lit(q, u, 1.55, 4.2, q < 0 ? 4 : 0); } const s = L.shore(t.d, side) > 30 ? -7 : -3; const wade = (n: string, dd: number, q: number, rot: number, y: number, sc = 1) => this.wet(c, n, t.d + dd, side, q, rot, sc, r(), true, y);
         if (k < 0.26) { wade('bus', 0, s, 0.3, -0.35); g('roadsign', 7, 1.2, 0.2); w('furniture', -7.5, s, 1); wade('roadsign', -6, s - 1, -0.5, -1.2); }
         else if (k < 0.48) { g('market', 0, 3.4, 0, 1.1); w('furniture', 4, -2.6, 2); g('drape', -8.6, 2.6, 0.05); wade('statue', 9, s, 0, -0.6); who(3, 2.2); who(-2.4, 1.8); }
         else if (k < 0.7) { wade('balcony', 0, s + 2, 0.06, -1.2, 1.15); wade('drape', 8.6, s + 1, -0.1, -0.6, 1.1); w('furniture', -6, s, 0.6); }
