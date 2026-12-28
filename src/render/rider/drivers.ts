@@ -7,7 +7,7 @@ import type { SimEvent } from '../../sim/rider.ts';
 import { clamp, damp } from '../../core/rng.ts';
 import type { Ctx, RenderModule, View } from '../types.ts';
 import { buildRider, type RiderParts } from './create.ts';
-import { Rig } from './rig.ts';
+import { SIDES, Rig } from './rig.ts';
 import { Chain } from './rider.ts';
 
 const LOADOUT = Object.values(import.meta.glob('../../game/loadout.ts', { eager: true }) as Record<string, any>)[0]?.loadout as { driver?: DriverId } | undefined;
@@ -21,8 +21,8 @@ const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), X = new T
 
 /** The seated body on its own, for menus too. Coordinates are the boat's own space. */
 export class DriverBody {
-  readonly parts: RiderParts; readonly rig: Rig; readonly id: DriverId; private kind: Reaction | null = null; private left = 0; private w = 0; private lookW = 0; private steer = 0; private hair: Chain; private at = V(); private t = V(); private p = V(); private o = V(); private f = V(); private q = Q(); private qs = Q(); private qh = Q(); private q1 = Q(); private wm = new THREE.Matrix4(); private wL = V(); private wR = V(); private lean = 0; talk = 0;
-  constructor(id: DriverId, parts: RiderParts) { this.id = id; this.parts = parts; this.rig = new Rig(parts); const R = this.rig, h2 = R.id.hair2; this.hair = new Chain(R, [R.id.hair1, h2], R.rest[h2].clone().add(this.t.set(0, -0.16, 0.05)), 130); }
+  readonly parts: RiderParts; readonly rig: Rig; readonly id: DriverId; private kind: Reaction | null = null; private left = 0; private w = 0; private lookW = 0; private steer = 0; private hair: Chain; private at = V(); private t = V(); private p = V(); private o = V(); private f = V(); private q = Q(); private qs = Q(); private qh = Q(); private q1 = Q(); private wm = new THREE.Matrix4(); private wL = V(); private wR = V(); private lean = 0; talk = 0; private faces: THREE.SkinnedMesh[];
+  constructor(id: DriverId, parts: RiderParts) { this.id = id; this.parts = parts; this.rig = new Rig(parts); this.faces = [parts.body, parts.hair]; const R = this.rig, h2 = R.id.hair2; this.hair = new Chain(R, [R.id.hair1, h2], R.rest[h2].clone().add(this.t.set(0, -0.16, 0.05)), 130); }
   static async create(id: DriverId, hash = true) { return new DriverBody(id, await buildRider(DRIVER_LOOKS[id], { hash, lod: 1 })); }
   react(k: Reaction, sec = 1.8) { if (this.kind === 'cheer' && k === 'look') return; this.kind = k; this.left = sec; }
   /** seat = top of the cushion; wheel = its node or nothing. riderDir = where the rider is in boat space (for looking back). */
@@ -30,7 +30,7 @@ export class DriverBody {
     const g = this.rig, s = Math.sin, a = time * 9; this.left = Math.max(0, this.left - dt); this.steer = damp(this.steer, steer, 5, dt); this.lean = damp(this.lean, clamp(bump, -0.2, 0.2), 9, dt); const k = this.left > 0 ? this.kind : null, on = k && k !== 'look' && k !== 'talk' ? 1 : 0; this.w = damp(this.w, on, 9, dt); this.lookW = damp(this.lookW, k === 'look' || k === 'cheer' || k === 'point' ? 1 : !k && Math.sin(time * 0.43) > 0.86 ? 0.8 : 0, 6, dt); const w = this.w, act = this.kind, lk = this.lookW;
     const reach = wheel ? clamp(seat.z - wheel.position.z - g.armLen * 0.86, 0, 0.3) : 0; this.at.set(seat.x, seat.y + 0.1 + this.lean * 0.12, seat.z + 0.02 - reach * 0.35); this.q.setFromAxisAngle(X, 0.1 - reach * 0.55 + (act === 'facepalm' ? -0.25 * w : 0)); this.qs.setFromAxisAngle(Y, 0.32 * lk + this.steer * 0.1).multiply(this.q1.setFromAxisAngle(X, -0.1 - reach * 0.7 + this.lean - (act === 'facepalm' ? 0.35 * w : 0) + (act === 'cheer' ? 0.08 * s(a) * w : 0))).multiply(this.q1.setFromAxisAngle(Z, -this.steer * 0.12)); this.qh.setFromAxisAngle(Y, 1.95 * lk + 0.12 * s(time * 0.8)).multiply(this.q1.setFromAxisAngle(X, -0.04 + 0.05 * s(time * 1.3) - (act === 'facepalm' ? 0.55 * w : 0) + (this.talk > 0 ? 0.06 * s(time * 13) : 0))); g.trunk(this.at, this.q, this.qs, this.qh);
     if (wheel) { this.wm.compose(wheel.position, wheel.quaternion, wheel.scale); this.q1.copy(wheel.quaternion); }
-    for (const S of ['L', 'R'] as const) {
+    for (const S of SIDES) {
       const sg = S === 'L' ? -1 : 1, L = g.leg[S], A = g.arm[S], hip = g.pos[L.up1]; this.t.set(seat.x + sg * 0.16, Math.max(0.16, seat.y - 0.3), hip.z - g.legLen * 0.72); this.p.set(sg * 0.35, 1, -0.4).normalize(); g.solve(L, this.t, this.p); this.q1.setFromAxisAngle(Y, -sg * 0.15).multiply(this.qh.setFromAxisAngle(X, 0.25)); g.endRot(L, this.q1); g.q[g.id[S === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(this.q1);
       const sh = g.pos[A.up1], T = S === 'L' ? this.wL : this.wR; if (wheel) { const an = S === 'L' ? -1.25 : 1.25; T.set(s(an) * wheelR, 0, -Math.cos(an) * wheelR).applyMatrix4(this.wm); } else T.set(seat.x + sg * 0.17, seat.y + 0.33, seat.z - 0.45); this.t.copy(T); let curl = 1; this.f.set(-sg * 0.5, -0.8, 0.1); this.o.copy(T).sub(sh).normalize().addScaledVector(Y, 0.2);
       if (S === 'L' && lk > 0.01) { this.t.lerp(this.p.set(seat.x - 0.2, seat.y + 0.17, seat.z - 0.3), lk); this.o.lerp(this.q1v.set(0.15, -0.2, -1), lk); this.f.lerp(this.q1v.set(0, -1, 0), lk); curl = 1 - 0.75 * lk; }
@@ -38,7 +38,7 @@ export class DriverBody {
       g.handRot(S, this.o.normalize(), this.f, this.q1); this.p.copy(g.hand[S].grip).applyQuaternion(this.q1); this.t.addScaledVector(this.p, -1); g.clavicle(S, this.t); this.p.set(sg * 0.8, -0.8, 0.45).normalize(); g.solve(A, this.t, this.p); g.endRot(A, this.q1); g.fingers(S, curl, 0, act === 'point' && S === 'R' ? w : 0);
     }
     g.extras(); this.hair.update(g, world, dt, speed * speed * 0.03, time); g.write();
-    const bl = (time * 0.27 + 0.3) % 1, m1 = bl > 0.96 ? s(((bl - 0.96) / 0.04) * Math.PI) : 0; this.talk = Math.max(0, this.talk - dt); const chat = this.talk > 0 || k === 'talk' ? 0.3 + 0.3 * s(time * 17) * s(time * 7.3) : 0; for (const o of [this.parts.body, this.parts.hair]) { const f = o.morphTargetInfluences; if (!f) continue; f[0] = act === 'facepalm' ? Math.max(m1, w) : m1; f[1] = 0; f[2] = Math.max(act === 'cheer' ? w : 0, 0); f[3] = chat; f[4] = 0.4 * (1 - w); }
+    const bl = (time * 0.27 + 0.3) % 1, m1 = bl > 0.96 ? s(((bl - 0.96) / 0.04) * Math.PI) : 0; this.talk = Math.max(0, this.talk - dt); const chat = this.talk > 0 || k === 'talk' ? 0.3 + 0.3 * s(time * 17) * s(time * 7.3) : 0; for (const o of this.faces) { const f = o.morphTargetInfluences; if (!f) continue; f[0] = act === 'facepalm' ? Math.max(m1, w) : m1; f[1] = 0; f[2] = Math.max(act === 'cheer' ? w : 0, 0); f[3] = chat; f[4] = 0.4 * (1 - w); }
   }
   private q1v = V();
 }
