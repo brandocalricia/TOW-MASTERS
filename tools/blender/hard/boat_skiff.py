@@ -49,7 +49,7 @@ m.add('base', gauge(.045).rot(x=52).move(.24, -1.395, .672), gauge(.032, '#e9e4d
 m.add('base', tube([(.38, -1.4, .56), (.38, -1.56, .66)], .018, 10, mat='rust', col='#777777'), tube(fillet([(.64, -1.36, .55), (.64, -1.36, .7), (.64, -1.46, .78)], .03), .01, 7, mat='chrome', col='#c9ced2'), ball(.024, 12, 8, 'plast', '#a02a20', (.64, -1.46, .785)))
 # small scratched windscreen
 m.add('base', ext([(-.24, 0), (.24, 0), (.2, .24), (-.2, .24)], .008, .002, 1, 'xz', 'glass', '#b9c9b4').rot(x=-20).move(.38, -1.2, .64), tube(fillet([(-.245, 0, 0), (-.205, 0, .245), (.205, 0, .245), (.245, 0, 0)], .03), .009, 7, mat='rust', col='#8a8f92').rot(x=-20).move(.38, -1.2, .64))
-m.add('wheel', wheel(.165, '#2a201a', '#c9ced2', 3).rot(x=58).move(.38, -1.585, .675), pivot=(.38, -1.56, .66)); m.empty('driverSeat', (.38, -2.05, .43), 0, 0, {'wheelR': .165})
+m.add('wheel', wheel(.165, '#2a201a', '#c9ced2', 3).rot(x=58).move(.38, -1.585, .675), pivot=(.38, -1.585, .675), tilt=58); m.empty('driverSeat', (.38, -2.05, .43), 0, 0, {'wheelR': .165})
 # ---------- outboard
 def outboard(node, s, cowl, band, name, dent=True, y=-3.22):
     q = []

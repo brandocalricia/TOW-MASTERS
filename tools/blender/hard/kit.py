@@ -432,10 +432,11 @@ def inset_line(line, dx, dz=0, y0=None, y1=None):
 
 # ---------- export
 class Model:
-    def __init__(s): s.nodes = {}; s.piv = {}; s.empties = []; s.parent = {}
-    def add(s, node, *parts, pivot=None):
+    def __init__(s): s.nodes = {}; s.piv = {}; s.tilt = {}; s.empties = []; s.parent = {}
+    def add(s, node, *parts, pivot=None, tilt=None):
         s.nodes.setdefault(node, []).extend(flat(parts))
         if pivot is not None: s.piv[node] = V(pivot)
+        if tilt is not None: s.tilt[node] = tilt  # degrees about x: the node's own z is then the part's axle
         return s
     def empty(s, name, at, yaw=0, pitch=0, extras=None): s.empties.append((name, V(at), yaw, pitch, extras or {})); return s
     def export(s, path, ao_dist=.55, rays=28, seed=1):
@@ -474,15 +475,15 @@ class Model:
             J['accessors'].append(a); return len(J['accessors']) - 1
         for name, (co, nr, uv, cl, mi) in data.items():
             for i in range(len(co)): cl[i, 3] = ao(co[i], nr[i])
-            pv = s.piv.get(name, V()); prims = []
+            pv = s.piv.get(name, V()); prims = []; tl = math.radians(s.tilt.get(name, 0)); RT = np.array(Matrix.Rotation(tl, 3, 'X'), 'f')
             for m in np.unique(mi):
-                idx = np.nonzero(np.repeat(mi == m, 3))[0]; c = co[idx] - np.array(pv, 'f'); r = np.concatenate([np.round(np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1), 5), np.round(np.stack([nr[idx, 0], nr[idx, 2], -nr[idx, 1]], 1), 2), np.round(uv[idx], 4), np.round(np.clip(cl[idx], 0, 1), 3)], 1).astype('f') + 0.
+                idx = np.nonzero(np.repeat(mi == m, 3))[0]; c = (co[idx] - np.array(pv, 'f')) @ RT; nq = nr[idx] @ RT; r = np.concatenate([np.round(np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1), 5), np.round(np.stack([nq[:, 0], nq[:, 2], -nq[:, 1]], 1), 2), np.round(uv[idx], 4), np.round(np.clip(cl[idx], 0, 1), 3)], 1).astype('f') + 0.
                 u, inv = np.unique(r, axis=0, return_inverse=True); inv = inv.reshape(-1); sn = SURF[m]; tot += len(idx) // 3; report[sn] = report.get(sn, 0) + len(idx) // 3
                 if sn not in mats: mats[sn] = len(J['materials']); J['materials'].append({'name': sn})
                 nn = u[:, 3:6]; nn = nn / np.maximum(1e-6, np.linalg.norm(nn, axis=1, keepdims=True))
                 cu = np.round(np.concatenate([np.sqrt(u[:, 8:11]), u[:, 11:12]], 1) * 255).astype('u1')  # colour stored as sqrt, decoded in the shader
                 prims.append({'attributes': {'POSITION': acc(u[:, :3], 'VEC3', 5126, 34962, True), 'NORMAL': acc(nn.astype('f'), 'VEC3', 5126, 34962), 'TEXCOORD_0': acc(u[:, 6:8], 'VEC2', 5126, 34962), 'COLOR_0': acc(cu, 'VEC4', 5121, 34962, False, True)}, 'indices': acc(inv.astype('u4'), 'SCALAR', 5125, 34963), 'material': mats[sn]})
-            J['meshes'].append({'name': name, 'primitives': prims}); J['nodes'].append({'name': name, 'mesh': len(J['meshes']) - 1, 'translation': [pv.x, pv.z, -pv.y]})
+            J['meshes'].append({'name': name, 'primitives': prims}); J['nodes'].append({'name': name, 'mesh': len(J['meshes']) - 1, 'translation': [pv.x, pv.z, -pv.y], 'rotation': [sin(tl / 2), 0, 0, cos(tl / 2)]})
         for name, at, yaw, pitch, ex in s.empties:
             q = Matrix.Rotation(math.radians(yaw), 4, 'Y') @ Matrix.Rotation(math.radians(pitch), 4, 'X'); q = q.to_quaternion(); J['nodes'].append({'name': name, 'translation': [at.x, at.z, -at.y], 'rotation': [q.x, q.y, q.z, q.w], 'extras': ex})
         J['scenes'][0]['nodes'] = list(range(len(J['nodes']))); J['buffers'] = [{'byteLength': len(B)}]
