@@ -305,6 +305,64 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 | Positive Space | Cosmic Analog Ensemble | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_07_Positive_Space |
 | New Hamra | Cosmic Analog Ensemble | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_05_New_Hamra |
 | Recycle Bin | LoFi Theory | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1847346 |
+| Cinnamon Man | We Is Shore Dedicated | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/We_Is_Shore_Dedicated/Smiley/11_Cinnamon_Man |
+| Two Men from New Jersey | We Is Shore Dedicated | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/We_Is_Shore_Dedicated/Smiley/5_Two_Men_From_New_Jersey |
+| Gumanoid | Sitro | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/520054 |
+| Heat Of Time | Iltarusko | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1247098 |
+| Pontyish | Scott McLean | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/393188 |
+| Снова ветер осенний | Dust Harvesting | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/441459 |
+| Йинн | Dust Harvesting | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/441452 |
+| Sento che stai cedendo | Black Orange | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1322228 |
+| Whiskey and Blues | Howserg | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1888875 |
+| 1993 | Steve Combs | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Steve_Combs/Theme_Songs__Atom_Bombs/03_1993 |
+| Бегу по жизни босыми ногами | Al Ryden | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1372656 |
+| The Time is Now | Squire Tuck | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Squire_Tuck/2015021152908025/The_Time_is_Now |
+| All Thats Written | adcBicycle | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1201401 |
+| El guardian | Ralpi54 | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/644180 |
+| Malachite | Andy G. Cohen | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Andy_G_Cohen/Through_The_Lens/Andy_G_Cohen_-_Malachite |
+| The Take Off Song | Silver Aeroplane | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1208413 |
+| Money Problem | My Teenage Stride | 2010 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/myteenagestride/ |
+| That's The Way | Zack Borer | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/366785 |
+| Who Are You | Silver Aeroplane | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1334266 |
+| Social | 100PydOFF | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/781470 |
+| Aint No Ring on This Finger (Baby) | Miyazaki! | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1346072 |
+| Shlif | Anavrin | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/614315 |
+| I Get What I Want | Monkey Warhol | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Monkey_Warhol/The_Darwin_LP/Monkey_Warhol_-_07_-_I__Get_What_I_Want |
+| To The Sky | VITNE | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1225968 |
+| Astrosmash | Chamomile | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Chamomile/20101207154519941/Astrosmash |
+| Mos Eisley | Miyazaki! | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1346075 |
+| Краковяк | Свои в Городе | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1177215 |
+| Looking Back | Mind Out! | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1057058 |
+| Lo-Fi Hero | The Zombie Dandies | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_03_Lo-Fi_Hero |
+| Press release | Léo Lago | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1215445 |
+| Control Cointreau | Nonvedocome | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/543015 |
+| Opus II | Sueño De Dahlia | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1175053 |
+| Get Up! | The Maugleez | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1366579 |
+| Lovers & Liars | The Fourth Horseman | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1366519 |
+| Рага Мести | Чокнутый Пропеллер | 2014 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Mad_Screw/___1684/10_-_Raga_Mesti |
+| Bottom Of The Bottle | The New Valleys | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_New_Valleys/Middle_of_Nowhere/12_Bottom_Of_The_Bottle |
+| Alter | Backer | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1238864 |
+| Royal Nights | VITNE | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1225965 |
+| Happy | Lamprey | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Lamprey/The_Greener_Grass/Happy |
+| Unforgettable | Neon NiteClub | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1331974 |
+| Frequency | Neon NiteClub | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1331971 |
+| Gettin' Food | Jupiter Skydive | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/803419 |
+| Fashion | William | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1413455 |
+| Rude World | Glitch | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1178438 |
+| Bring Back Tha Funk | Oilboy's Aftersun | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1540296 |
+| Deep Soul | Sevennotes | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1885404 |
+| Hippiemusik | A. Esposito | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1235550 |
+| Smooth Funk | Nick Gordy | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1274974 |
+| Aircraft | Savasamarin | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1494925 |
+| Don't Lock Me Out | Square a Saw | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1618400 |
+| Runnin' | Square a Saw | 2020 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1761747 |
+| Back to Music | Felixjd | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/935075 |
+| Don't Sleep | Edo the one | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1540313 |
+| You Saved My Life | Misha Bezushko | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1221117 |
+| Sittin Alone | Valdisriff | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1595664 |
+| Look in the Sky | DJ Mircomix | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1233327 |
+| Easy To Love | Hoslo | 2020 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1781189 |
+| Mister (Original Mix) | Mast | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1379413 |
 
 ## Sound effects and ambience
 

@@ -3701,5 +3701,866 @@
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/1847346",
   "seconds": 193
+ },
+ "surf/we-is-shore-dedicated-cinnamon-man.m4a": {
+  "title": "Cinnamon Man",
+  "artist": "We Is Shore Dedicated",
+  "album": "Smiley",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/We_Is_Shore_Dedicated/Smiley/11_Cinnamon_Man",
+  "seconds": 165
+ },
+ "surf/we-is-shore-dedicated-two-men-from-new-jersey.m4a": {
+  "title": "Two Men from New Jersey",
+  "artist": "We Is Shore Dedicated",
+  "album": "Smiley",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/We_Is_Shore_Dedicated/Smiley/5_Two_Men_From_New_Jersey",
+  "seconds": 190
+ },
+ "surf/sitro-gumanoid.m4a": {
+  "title": "Gumanoid",
+  "artist": "Sitro",
+  "album": "Nealbom",
+  "year": 2010,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/520054",
+  "seconds": 197
+ },
+ "surf/iltarusko-heat-of-time.m4a": {
+  "title": "Heat Of Time",
+  "artist": "Iltarusko",
+  "year": 2015,
+  "mood": [
+   "chill",
+   "sunny",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1247098",
+  "seconds": 242
+ },
+ "surf/scott-mclean-pontyish.m4a": {
+  "title": "Pontyish",
+  "artist": "Scott McLean",
+  "album": "ROCK AND ROLL KARMA",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/393188",
+  "seconds": 135
+ },
+ "surf/dust-harvesting-snova-veter-osenniy.m4a": {
+  "title": "Снова ветер осенний",
+  "artist": "Dust Harvesting",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "chill",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/441459",
+  "seconds": 210
+ },
+ "surf/dust-harvesting-yinn.m4a": {
+  "title": "Йинн",
+  "artist": "Dust Harvesting",
+  "year": 2009,
+  "mood": [
+   "funny",
+   "sunny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/441452",
+  "seconds": 147
+ },
+ "surf/black-orange-sento-che-stai-cedendo.m4a": {
+  "title": "Sento che stai cedendo",
+  "artist": "Black Orange",
+  "album": "Magari 10 sono pazzo",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1322228",
+  "seconds": 161
+ },
+ "surf/howserg-whiskey-and-blues.m4a": {
+  "title": "Whiskey and Blues",
+  "artist": "Howserg",
+  "year": 2021,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1888875",
+  "seconds": 142
+ },
+ "surf/steve-combs-1993.m4a": {
+  "title": "1993",
+  "artist": "Steve Combs",
+  "album": "Theme Songs & Atom Bombs",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Steve_Combs/Theme_Songs__Atom_Bombs/03_1993",
+  "seconds": 163
+ },
+ "surf/al-ryden-begu-po-zhizni.m4a": {
+  "title": "Бегу по жизни босыми ногами",
+  "artist": "Al Ryden",
+  "year": 2016,
+  "mood": [
+   "funny",
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1372656",
+  "seconds": 179
+ },
+ "surf/squire-tuck-the-time-is-now.m4a": {
+  "title": "The Time is Now",
+  "artist": "Squire Tuck",
+  "album": "Collection",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Squire_Tuck/2015021152908025/The_Time_is_Now",
+  "seconds": 192
+ },
+ "surf/adcbicycle-all-thats-written.m4a": {
+  "title": "All Thats Written",
+  "artist": "adcBicycle",
+  "album": "Malignant Cove",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "sunny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1201401",
+  "seconds": 161
+ },
+ "surf/ralpi54-el-guardian.m4a": {
+  "title": "El guardian",
+  "artist": "Ralpi54",
+  "album": "el elegido",
+  "year": 2010,
+  "mood": [
+   "heavy",
+   "epic",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/644180",
+  "seconds": 167
+ },
+ "surf/andy-g-cohen-malachite.m4a": {
+  "title": "Malachite",
+  "artist": "Andy G. Cohen",
+  "album": "Through The Lens",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Andy_G_Cohen/Through_The_Lens/Andy_G_Cohen_-_Malachite",
+  "seconds": 265
+ },
+ "surf/silver-aeroplane-the-take-off-song.m4a": {
+  "title": "The Take Off Song",
+  "artist": "Silver Aeroplane",
+  "album": "DESERT SNOWSTORM",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1208413",
+  "seconds": 183
+ },
+ "surf/my-teenage-stride-money-problem.m4a": {
+  "title": "Money Problem",
+  "artist": "My Teenage Stride",
+  "year": 2010,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/myteenagestride/",
+  "seconds": 148
+ },
+ "surf/zack-borer-that-s-the-way.m4a": {
+  "title": "That's The Way",
+  "artist": "Zack Borer",
+  "album": "Home",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/366785",
+  "seconds": 266
+ },
+ "surf/silver-aeroplane-who-are-you.m4a": {
+  "title": "Who Are You",
+  "artist": "Silver Aeroplane",
+  "album": "THIS IS THE COLOR",
+  "year": 2016,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1334266",
+  "seconds": 224
+ },
+ "punk/100pydoff-social.m4a": {
+  "title": "Social",
+  "artist": "100PydOFF",
+  "album": "Powerful",
+  "year": 2011,
+  "mood": [
+   "funny",
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/781470",
+  "seconds": 178
+ },
+ "punk/miyazaki-aint-no-ring-on-this-finger-baby.m4a": {
+  "title": "Aint No Ring on This Finger (Baby)",
+  "artist": "Miyazaki!",
+  "year": 2014,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1346072",
+  "seconds": 226
+ },
+ "punk/anavrin-shlif.m4a": {
+  "title": "Shlif",
+  "artist": "Anavrin",
+  "album": "Okroshka",
+  "year": 2010,
+  "mood": [
+   "funny",
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/614315",
+  "seconds": 154
+ },
+ "punk/monkey-warhol-i-get-what-i-want.m4a": {
+  "title": "I Get What I Want",
+  "artist": "Monkey Warhol",
+  "album": "The Darwin LP",
+  "year": 2016,
+  "mood": [
+   "fast",
+   "funny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Monkey_Warhol/The_Darwin_LP/Monkey_Warhol_-_07_-_I__Get_What_I_Want",
+  "seconds": 136
+ },
+ "punk/vitne-to-the-sky.m4a": {
+  "title": "To The Sky",
+  "artist": "VITNE",
+  "album": "Neon",
+  "year": 2013,
+  "mood": [
+   "heavy",
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1225968",
+  "seconds": 226
+ },
+ "punk/chamomile-astrosmash.m4a": {
+  "title": "Astrosmash",
+  "artist": "Chamomile",
+  "album": "A Womb With A View",
+  "year": 2009,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/Chamomile/20101207154519941/Astrosmash",
+  "seconds": 125
+ },
+ "punk/miyazaki-mos-eisley.m4a": {
+  "title": "Mos Eisley",
+  "artist": "Miyazaki!",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1346075",
+  "seconds": 208
+ },
+ "punk/svoi-v-gorode-krakovyak.m4a": {
+  "title": "Краковяк",
+  "artist": "Свои в Городе",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1177215",
+  "seconds": 242
+ },
+ "punk/mind-out-looking-back.m4a": {
+  "title": "Looking Back",
+  "artist": "Mind Out!",
+  "album": "EP",
+  "year": 2013,
+  "mood": [
+   "fast",
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1057058",
+  "seconds": 224
+ },
+ "punk/the-zombie-dandies-lo-fi-hero.m4a": {
+  "title": "Lo-Fi Hero",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_03_Lo-Fi_Hero",
+  "seconds": 153
+ },
+ "punk/leo-lago-press-release.m4a": {
+  "title": "Press release",
+  "artist": "Léo Lago",
+  "album": "Reino em minha mente",
+  "year": 2014,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1215445",
+  "seconds": 182
+ },
+ "punk/nonvedocome-control-cointreau.m4a": {
+  "title": "Control Cointreau",
+  "artist": "Nonvedocome",
+  "album": "Precario",
+  "year": 2010,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/543015",
+  "seconds": 190
+ },
+ "punk/sueno-de-dahlia-opus-ii.m4a": {
+  "title": "Opus II",
+  "artist": "Sueño De Dahlia",
+  "album": "Opus Ep",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "epic",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1175053",
+  "seconds": 195
+ },
+ "punk/the-maugleez-get-up.m4a": {
+  "title": "Get Up!",
+  "artist": "The Maugleez",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1366579",
+  "seconds": 230
+ },
+ "punk/the-fourth-horseman-lovers-liars.m4a": {
+  "title": "Lovers & Liars",
+  "artist": "The Fourth Horseman",
+  "year": 2016,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1366519",
+  "seconds": 177
+ },
+ "punk/mad-screw-raga-mesti.m4a": {
+  "title": "Рага Мести",
+  "artist": "Чокнутый Пропеллер",
+  "year": 2014,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Mad_Screw/___1684/10_-_Raga_Mesti",
+  "seconds": 224
+ },
+ "punk/the-new-valleys-bottom-of-the-bottle.m4a": {
+  "title": "Bottom Of The Bottle",
+  "artist": "The New Valleys",
+  "album": "Middle of Nowhere",
+  "year": 2016,
+  "mood": [
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_New_Valleys/Middle_of_Nowhere/12_Bottom_Of_The_Bottle",
+  "seconds": 217
+ },
+ "punk/backer-alter.m4a": {
+  "title": "Alter",
+  "artist": "Backer",
+  "album": "Backer - EP",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1238864",
+  "seconds": 267
+ },
+ "punk/vitne-royal-nights.m4a": {
+  "title": "Royal Nights",
+  "artist": "VITNE",
+  "album": "Neon",
+  "year": 2013,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1225965",
+  "seconds": 198
+ },
+ "punk/lamprey-happy.m4a": {
+  "title": "Happy",
+  "artist": "Lamprey",
+  "album": "The Greener Grass",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Lamprey/The_Greener_Grass/Happy",
+  "seconds": 209
+ },
+ "house/neon-niteclub-unforgettable.m4a": {
+  "title": "Unforgettable",
+  "artist": "Neon NiteClub",
+  "album": "Her",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331974",
+  "seconds": 254
+ },
+ "house/neon-niteclub-frequency.m4a": {
+  "title": "Frequency",
+  "artist": "Neon NiteClub",
+  "album": "Her",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331971",
+  "seconds": 215
+ },
+ "house/jupiter-skydive-gettin-food.m4a": {
+  "title": "Gettin' Food",
+  "artist": "Jupiter Skydive",
+  "album": "Half 'n' Half",
+  "year": 2011,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/803419",
+  "seconds": 226
+ },
+ "house/william-fashion.m4a": {
+  "title": "Fashion",
+  "artist": "William",
+  "year": 2017,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1413455",
+  "seconds": 144
+ },
+ "house/glitch-rude-world.m4a": {
+  "title": "Rude World",
+  "artist": "Glitch",
+  "year": 2014,
+  "mood": [
+   "night",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1178438",
+  "seconds": 249
+ },
+ "house/oilboy-s-aftersun-bring-back-tha-funk.m4a": {
+  "title": "Bring Back Tha Funk",
+  "artist": "Oilboy's Aftersun",
+  "album": "Nothing to lose",
+  "year": 2018,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1540296",
+  "seconds": 274
+ },
+ "house/sevennotes-deep-soul.m4a": {
+  "title": "Deep Soul",
+  "artist": "Sevennotes",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1885404",
+  "seconds": 106
+ },
+ "house/a-esposito-hippiemusik.m4a": {
+  "title": "Hippiemusik",
+  "artist": "A. Esposito",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1235550",
+  "seconds": 271
+ },
+ "house/nick-gordy-smooth-funk.m4a": {
+  "title": "Smooth Funk",
+  "artist": "Nick Gordy",
+  "year": 2015,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1274974",
+  "seconds": 184
+ },
+ "house/savasamarin-aircraft.m4a": {
+  "title": "Aircraft",
+  "artist": "Savasamarin",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1494925",
+  "seconds": 205
+ },
+ "house/square-a-saw-don-t-lock-me-out.m4a": {
+  "title": "Don't Lock Me Out",
+  "artist": "Square a Saw",
+  "year": 2018,
+  "mood": [
+   "fast",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1618400",
+  "seconds": 237
+ },
+ "house/square-a-saw-runnin.m4a": {
+  "title": "Runnin'",
+  "artist": "Square a Saw",
+  "year": 2020,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1761747",
+  "seconds": 167
+ },
+ "house/felixjd-back-to-music.m4a": {
+  "title": "Back to Music",
+  "artist": "Felixjd",
+  "year": 2012,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/935075",
+  "seconds": 233
+ },
+ "house/edo-the-one-don-t-sleep.m4a": {
+  "title": "Don't Sleep",
+  "artist": "Edo the one",
+  "album": "Dance with nature",
+  "year": 2018,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1540313",
+  "seconds": 241
+ },
+ "house/misha-bezushko-you-saved-my-life.m4a": {
+  "title": "You Saved My Life",
+  "artist": "Misha Bezushko",
+  "year": 2015,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1221117",
+  "seconds": 235
+ },
+ "house/valdisriff-sittin-alone.m4a": {
+  "title": "Sittin Alone",
+  "artist": "Valdisriff",
+  "year": 2018,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1595664",
+  "seconds": 221
+ },
+ "house/dj-mircomix-look-in-the-sky.m4a": {
+  "title": "Look in the Sky",
+  "artist": "DJ Mircomix",
+  "album": "Eletronic vol.1",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1233327",
+  "seconds": 234
+ },
+ "house/hoslo-easy-to-love.m4a": {
+  "title": "Easy To Love",
+  "artist": "Hoslo",
+  "album": "Hoslo EP",
+  "year": 2020,
+  "mood": [
+   "chill",
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1781189",
+  "seconds": 209
+ },
+ "house/mast-mister-original-mix.m4a": {
+  "title": "Mister (Original Mix)",
+  "artist": "Mast",
+  "year": 2016,
+  "mood": [
+   "night",
+   "sunny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1379413",
+  "seconds": 186
  }
 }
