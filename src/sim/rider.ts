@@ -43,6 +43,10 @@ export type SimEvent =
   | { t: 'bump'; skin: string; v: number; side: number }
   | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
   | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
+/** The highest edge a ride slips up onto, metres. */
+const STEP = 0.25;
+/** How far each kind of ramp sticks out past its deck: beams, rubble, ice. A breaking wave falls away softly instead. */
+const WAVE_SIDE = 2.4, SKIRT: Record<string, number> = { rockramp: 0.75, ice: 0.35, stairs: 0.5, wave: WAVE_SIDE };
 /** Things a hoverboard glides over. */
 const lowThing = (f: Feature) => (SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE]?.h ?? 9) <= 0.5;
 /** Soft ceiling on take-off speed: huge, never silly. */
@@ -112,14 +116,22 @@ export class Sim {
     return this.ws.y + wakeHeight(u, r, this.wakeH());
   }
   wakeH() { return this.tun.wakeH * (0.86 + 0.14 * smoothstep(9, 18, this.speed)); }
-  /** Water plus any ramp under this point. */
+  /** The ramp the rider is on or above, and the one whose side he is against. */
+  over: Feature | null = null; private beside: Feature | null = null;
+  /** Water plus any ramp under this point. A ramp only carries what comes over its foot, a low edge or from above; everything else meets its side. */
   private surfaceAt(u: number, r: number, d: number): number {
     const w = this.waterAt(u, r, d);
-    this.waterY = w;
-    const rp = this.rampUnder(u, d);
-    if (rp) return Math.max(w, this.rampTop(rp, d));
-    return w;
+    this.waterY = w; this.beside = null;
+    const f = this.rampUnder(u, d);
+    if (!f) { this.over = null; return w; }
+    const top = this.rampTop(f, d), side = Math.abs(u - f.u) - f.w / 2;
+    if (f.skin === 'wave') { this.over = f; return side <= 0 ? Math.max(w, top) : Math.max(w, w + (top - w) * (0.5 + 0.5 * Math.cos(Math.min(1, side / WAVE_SIDE) * PI))); }
+    if (this.over !== f && top > w + STEP && this.y - this.under() < top - STEP) { this.beside = f; return w; }
+    if (side > 0.12) { this.over = null; return w; }
+    this.over = f; return Math.max(w, top);
   }
+  /** What hangs below the board right now. */
+  private under() { return this.cls === 'foil' ? 0.6 : this.cls === 'hover' ? 0.3 : 0; }
   /** Where the sea is big, ramps and rails float: they rise and tip with the swell under their centre. Slope is left in liftSlope. */
   liftSlope = 0;
   liftOf(f: Feature, d: number): number {
@@ -131,7 +143,7 @@ export class Sim {
   private rampUnder(u: number, d: number): Feature | null {
     for (const f of this.world.features) {
       if (f.d - 12 > d) break;
-      if (f.kind === 'ramp' && Math.abs(u - f.u) < f.w / 2 + 0.25 && d > f.d - f.len / 2 && d < f.d + f.len / 2) return f;
+      if (f.kind === 'ramp' && Math.abs(u - f.u) < f.w / 2 + (SKIRT[f.skin] ?? 0.2) && d > f.d - f.len / 2 && d < f.d + f.len / 2) return f;
     }
     return null;
   }
@@ -209,7 +221,12 @@ export class Sim {
     if (inp.alt && !this.wasAlt) { this.switched = !this.switched; this.emit({ t: 'switch' }); }
 
     // Height
-    const surf = this.surfaceAt(this.u, this.r, this.d);
+    const was = this.over, feet = this.y - (this.foil ? this.rampLift : 0);
+    let surf = this.surfaceAt(this.u, this.r, this.d);
+    if (this.beside) { if (this.hitSide(this.beside)) return; surf = this.surfaceAt(this.u, this.r, this.d); }
+    // over the side of a ramp, or past its end within a single step: a fall, never a snap to the water
+    if (was && this.over !== was && feet > surf + 0.25) { this.y = Math.max(this.y, surf + 0.01); this.launch(Math.max(this.surfV, 0), 0, true, was.spot, true); return; }
+    if (this.over && !was) this.prevSurf = Math.max(this.prevSurf, surf - this.speed * dt * 0.4); // slipping up a low edge is no jump
     const v = (surf - this.prevSurf) / dt; this.prevSurf = surf;
     const prevV = this.surfV;
     this.surfV = damp(this.surfV, clamp(v, -14, 14), 45, dt);
@@ -217,8 +234,12 @@ export class Sim {
       this.foilH = clamp(this.foilH + ((inp.fwd ? -1 : 0) + (inp.back ? 1 : 0)) * dt * 1.4 + (0.45 - this.foilH) * dt * (inp.fwd || inp.back ? 0 : 0.8), 0.05, 1);
       let lift = this.cls === 'hover' ? 0.35 + this.foilH * 0.4 : 0.25 + this.foilH * 0.75;
       if (this.cls === 'hover') for (const f of this.world.features) { if (f.d - 12 > this.d) break; if (f.kind !== 'solid' || !lowThing(f)) continue; const dd = this.d - f.d, half = f.len / 2; if (dd > -half - this.speed * 0.4 && dd < half + 0.3 && Math.abs(this.u + this.vu * 0.2 - World.offsetAt(f, this.bd)) < f.r + 0.6) lift = Math.max(lift, f.h + 0.15); }
-      this.y = damp(this.y, surf + lift, 7, dt); // glides over the chop
-    } else { this.y = surf; }
+      const on = this.over && surf > this.waterY + 0.02;
+      // the mast stands on a ramp: rise to its length just before the foot, then follow the deck exactly
+      const foot = !on && this.rampUnder(this.u, this.d + this.speed * 0.35); if ((on || foot) && this.cls === 'foil') lift = Math.max(lift, 0.75);
+      if (on) { if (!was) this.rampLift = Math.max(0.05, this.y - surf); this.rampLift = damp(this.rampLift, lift, 9, dt); this.y = surf + this.rampLift; }
+      else { this.y = damp(this.y, surf + lift, 7, dt); this.rampLift = this.y - surf; } // glides over the chop
+    } else { const edge = this.over && !was ? surf - this.y : 0; if (edge > 0.03) this.edgeUp = edge; this.edgeUp = damp(this.edgeUp, 0, 22, dt); this.y = surf - (this.edgeUp > 0.01 ? this.edgeUp : 0); }
     this.vy = this.surfV;
 
     // Wobble: steer against it to save it. It grows slowly and any correct input wins.
@@ -246,14 +267,35 @@ export class Sim {
     if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp && this.loading && this.load > 0.3) this.launch(prevV, 0, false, '');
   }
 
+  /** The board hangs this far over the deck (foils), or still has this far to rise after a low edge. */
+  rampLift = 0; private edgeUp = 0;
+  /** Against the side of a ramp: pushed off with a stumble, or down when the hit is hard. True when it ended the ride. */
+  private hitSide(f: Feature): boolean {
+    const side = Math.sign(this.u - f.u) || 1, vn = -this.vu * side, out = f.u + side * (f.w / 2 + (SKIRT[f.skin] ?? 0.2) + 0.01);
+    if (vn > (KNOCK[this.cls] ?? 3.2) * 2 && this.invuln <= 0) {
+      if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); }
+      else { this.fall('solid', f.skin); return true; }
+    }
+    this.u += clamp(out - this.u, -0.08, 0.08); if (Math.abs(this.u - out) < 0.02) this.u = out;
+    if (vn > 0) this.vu = side * (0.6 + 0.35 * vn);
+    this.knock(f.skin, vn, side); return false;
+  }
+  /** A glancing touch: balance suffers with the strength of it. */
+  private knock(skin: string, v: number, side: number) {
+    this.edge *= 0.4; if (this.t - this.knockT < 0.4) { this.knockT = this.t; return; } this.knockT = this.t;
+    if (this.mode === 'water') { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, 0.2 + 0.08 * Math.max(0, v)); this.wobbleDir = side; }
+    this.emit({ t: 'bump', skin, v, side: -side });
+  }
+  private knockT = -9;
+
   private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
 
-  private launch(surfV: number, pop: number, ramp: boolean, spot: string) {
+  private launch(surfV: number, pop: number, ramp: boolean, spot: string, drop = false) {
     this.endSurface(null);
     const raw = surfV * this.tun.launchGain + pop + (this.foil ? this.foilH * 1.6 : 0);
-    const v = softCap(raw);
+    const v = softCap(raw); this.edgeUp = 0;
     this.launchRaw = raw;
-    if (v < 1.2) { this.popBuf = 0; this.load = 0; return; }
+    if (v < 1.2 && !drop) { this.popBuf = 0; this.load = 0; return; }
     this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
     this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
     this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
@@ -315,9 +357,12 @@ export class Sim {
       const top = f.h + this.liftOf(f, this.d); if (this.y < top + 0.4 && this.y > top - 0.75) { this.mountRail(f); return; }
     }
     this.place();
-    const surf = this.surfaceAt(this.u, this.r, this.d);
+    const from = this.prevSurf, had = this.over; let surf = this.surfaceAt(this.u, this.r, this.d);
+    if (this.beside) { if (this.hitSide(this.beside)) return; this.place(); surf = this.surfaceAt(this.u, this.r, this.d); }
+    if (this.over && had === this.over && this.y < surf) { const up = (surf - from) / dt; if (this.vy < up && this.vy >= 1) { this.y = surf; this.vy = up; } } // still in touch with the deck while it rises
     this.prevSurf = surf; this.surfV = 0;
-    if (this.y <= surf && this.vy < 1) this.land(surf);
+    const mast = this.over && this.foil ? this.under() : 0;
+    if (this.y <= surf + mast && this.vy < 1) { if (mast) this.rampLift = Math.max(0.05, this.y - surf); this.land(surf); if (mast && (this.mode as string) === 'water') this.y = surf + this.rampLift; }
   }
 
   private rotate(sy: number, sf: number, ttl: number, dt: number) {
@@ -452,7 +497,7 @@ export class Sim {
     const across = this.vu - f.rate * this.speed, vn = -(across * touch.nu + this.speed * touch.nd), knock = KNOCK[this.cls] ?? 3.2;
     if (vn < knock && Math.abs(touch.nu) > 0.5) {
       const out = Math.sign(touch.nu); this.u += out * Math.min(0.08, -g / Math.abs(touch.nu));
-      if (vn > 0.2) { this.vu = f.rate * this.speed + out * (0.8 + 0.4 * vn); this.edge *= 0.4; if (f.gap !== -1) { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, 0.2 + 0.1 * Math.max(0, vn)); this.wobbleDir = out; this.emit({ t: 'bump', skin: f.skin, v: vn, side: -out }); } }
+      if (vn > 0.2) { this.vu = f.rate * this.speed + out * (0.8 + 0.4 * vn); this.knock(f.skin, vn, out); }
       f.gap = -1; this.place(); return false;
     }
     f.done = true; const shape = SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE] ?? f;
