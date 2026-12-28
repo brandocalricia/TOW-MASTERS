@@ -8,7 +8,7 @@ import { Core, type Pack } from './core.ts';
 import { Loops, FOILS } from './loops.ts';
 import { Music } from './music.ts';
 import { Director, RULES } from './director.ts';
-import { pianoNote, PIANO_ROOTS } from './synth.ts';
+import { PIANO_ROOTS } from './synth.ts';
 import { ALL, EVENTS, FALLS, GAME, GRADES, NEAR, POWERS, RAILS, RAMPS, RIDES, RIDE_EXTRA, SHOWS, SOLIDS, UI, WEATHER, mapRail, type Layer, type Moment } from './soundmap.ts';
 import { ride as rideDef, type RideId } from '../data/gear.ts';
 import type { MapId } from '../data/maps.ts';
@@ -35,7 +35,7 @@ let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; end: number
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
 let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
-const warned = new Set<number>(); const pianoBufs: AudioBuffer[] = [];
+const warned = new Set<number>();
 const now = () => core?.c.currentTime ?? 0, rnd = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 const getPack = (who: string) => (voicePack[who] ??= core!.pack('voice/' + who).catch(() => { delete voicePack[who]; return null; }));
@@ -64,7 +64,7 @@ function talk(tag: LineTag, delay = 0, sure = false) {
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
 }
-function key(midi: number, gain = 0.5, delay = 0) { if (!core || !pianoBufs.length) return; let r = 0; for (let i = 1; i < PIANO_ROOTS.length; i++) if (Math.abs(PIANO_ROOTS[i] - midi) < Math.abs(PIANO_ROOTS[r] - midi)) r = i; const b = pianoBufs[r]; if (b) core.shot(b, { gain, rate: 2 ** ((midi - PIANO_ROOTS[r]) / 12), delay, pan: (midi - 64) / 60, echo: 0.5 }); }
+function key(midi: number, gain = 0.5, delay = 0) { if (!core) return; let r = 0; for (let i = 1; i < PIANO_ROOTS.length; i++) if (Math.abs(PIANO_ROOTS[i] - midi) < Math.abs(PIANO_ROOTS[r] - midi)) r = i; core.shot('piano' + PIANO_ROOTS[r], { gain, rate: 2 ** ((midi - PIANO_ROOTS[r]) / 12), delay, pan: (midi - 64) / 60, echo: 0.5 }); }
 const strum = (g: number, step = 0.022) => CHORDS[chord].forEach((m, i) => key(m, g * (i ? 0.8 : 1), i * step));
 const COIN = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21], MENU = new Set(['countdown', 'go', 'goal', 'tutorialstep', 'tutorialdone', 'tally', 'stamp', 'payout', 'mapopen', 'photo', 'replayin', 'replayout'].map((x) => 'game:' + x)), cls = () => { try { return rideDef(run!.ride as RideId).cls; } catch { return 'board' as const; } };
 const lastTake = new Map<Layer, number>(), HALF = 2 ** (1 / 12), STEP = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
@@ -90,7 +90,6 @@ export const audio = {
   startRun(r: RunSound): void {
     run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; if (!core) { void this.unlock(); } const k = core!; if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void getPack(r.driver); if (!riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
-    if (r.ride === 'piano' && !pianoBufs.length) PIANO_ROOTS.forEach((m, i) => setTimeout(() => { pianoBufs[i] = pianoNote(k, m); }, 30 * i));
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;
   },
