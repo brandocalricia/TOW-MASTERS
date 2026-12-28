@@ -109,3 +109,7 @@ input.tm-slider { appearance: none; background: none; } input[type='text'], inpu
 .stepper i { width: 2rem; height: 2rem; }
 #ui .first .row { width: 26rem; }
 .results .facts { gap: 1.5rem 1.4rem; margin-top: 1.6rem; font-size: 1.25rem; } .results .facts b { font-size: 2.1rem; } .results .line { font-size: 1.22rem; padding: .5rem .2rem; }
+.hudedit .foot { bottom: auto; top: 52%; left: 0; right: 0; justify-content: center; z-index: 3; }
+[data-contrast] .purse .tm-panel { border-width: .2rem; padding: .7rem 1.1rem; }
+[data-big] .results .score { font-size: 3.6rem; margin: .1rem 0 .2rem; } [data-big] .results .facts { gap: .5rem 1rem; margin-top: .5rem; font-size: 1.05rem; } [data-big] .results .facts b { font-size: 1.4rem; } [data-big] .results .line { padding: .3rem .2rem; }
+#ui .scroll:focus { box-shadow: 0 0 0 .26rem var(--pink); border-radius: .3rem; }

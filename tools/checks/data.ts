@@ -30,7 +30,7 @@ for (const t of TRICK_BOOK) need(!!findDemo(t.id), `no demo could be performed f
 /** Section 10 of the spec, item by item. */
 const SPEC: Record<string, string[]> = {
   graphics: ['preset', 'g.scale', 'fullscreen', 'fov', 'brightness', 'fps', 'g.water', 'g.ssr', 'g.caustics', 'g.clouds', 'g.shadows', 'g.ao', 'g.foliage', 'g.particles', 'g.viewDist', 'g.bloom', 'g.motionBlur', 'g.taa', 'g.aerial', 'g.lensDrops'],
-  gameplay: ['camDist', 'camHeight', 'shake', 'landHelp', 'units', 'hints', 'replay', 'day', 'nextBuy'], controls: ['toggleGrabs'], audio: ['v.master', 'v.music', 'v.effects', 'v.ambience', 'v.driver', 'v.rider', 'v.menu', 'muteBlur', 'driverOn', 'clean', 'talk'],
+  gameplay: ['camDist', 'camHeight', 'shake', 'motion', 'ramp', 'landHelp', 'units', 'hints', 'replay', 'day', 'nextBuy'], controls: ['toggleGrabs'], audio: ['v.master', 'v.music', 'v.effects', 'v.ambience', 'v.driver', 'v.rider', 'v.menu', 'muteBlur', 'driverOn', 'clean', 'talk'],
   hud: ['hudAll', 'hudSize', 'hudOpacity', 'h.score', 'h.combo', 'h.flow', 'h.speed', 'h.trick'], access: ['markers', 'text', 'contrast', 'subtitles', 'calm', 'noFlash', 'speed', 'palette'], data: [],
 };
 for (const s of SECTIONS) { need(s.id in SPEC, `unknown settings page ${s.id}`); for (const id of SPEC[s.id] ?? []) need(SETTINGS.some((x) => x.id === id && x.section === s.id), `settings: ${s.id} is missing "${id}"`); }

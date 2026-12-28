@@ -42,6 +42,8 @@ export const SETTINGS: Setting[] = [
   R('gameplay', 'camDist', 'Camera distance', 1, 0.7, 1.5, 0.05, 'How far the camera stays behind you.'),
   R('gameplay', 'camHeight', 'Camera height', 1, 0.7, 1.6, 0.05, 'Higher shows more of the water ahead.'),
   R('gameplay', 'shake', 'Camera shake', 1, 0, 1.5, 0.1, 'How much big landings rattle the camera.', (v) => (v === 0 ? 'Off' : pct(v))),
+  R('gameplay', 'motion', 'Camera drama', 1, 0, 1, 0.1, 'How much the camera swoops, leans and stretches with your speed.', (v) => (v === 0 ? 'Off' : pct(v))),
+  T('gameplay', 'ramp', 'Slow motion on big tricks', true, 'Time slows for a moment at the top of a huge jump.'),
   P('gameplay', 'landHelp', 'Landing help', '1', [['0', 'Off'], ['1', 'Normal'], ['1.5', 'Strong']], 'Gently finishes your turn when you are nearly straight. Strong also forgives rough landings.'),
   P('gameplay', 'units', 'Speed units', 'kmh', [['kmh', 'km/h'], ['mph', 'mph'], ['kn', 'Knots']], 'How speed and distance are shown.'),
   T('gameplay', 'hints', 'Key hints', true, 'Shows which keys work right now, at the bottom of the screen.'),
@@ -82,7 +84,7 @@ export const SETTINGS: Setting[] = [
   P('access', 'markers', 'Hazard markers', 'shape', [['off', 'Off'], ['shape', 'Shapes'], ['high', 'Bold shapes']], 'Striped shapes above hazards that do not depend on colour.'),
   P('access', 'palette', 'Colour set', 'normal', [['normal', 'Standard'], ['rg', 'Red-green safe'], ['by', 'Blue-yellow safe']], 'Changes the display’s signal colours so they stay easy to tell apart.'),
   T('access', 'subtitles', 'Subtitles', true, 'Writes out what the driver says.'),
-  T('access', 'calm', 'Reduced motion', false, 'No camera shake, no tilting, and menus fade instead of slapping in.'),
+  T('access', 'calm', 'Reduced motion', false, 'No camera shake, swooping or slow motion, and menus fade instead of slapping in.'),
   T('access', 'noFlash', 'Reduced flashing', false, 'Softens lightning, white flashes and blinking lights.'),
   P('access', 'speed', 'Game speed', '1', [['0.6', '60%'], ['0.75', '75%'], ['0.9', '90%'], ['1', '100%']], 'Slows the whole game down. Payouts stay the same.'),
 ];
