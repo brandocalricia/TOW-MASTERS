@@ -38,6 +38,8 @@ export class Land {
   private reach(d: number, side: number): number {
     const c = Math.floor(d / 128), m = this.spit[side > 0 ? 1 : 0]; let k = 0; for (let i = c - 1; i <= c + 1; i++) { let p = m.get(i); if (p === undefined) { p = this.plot(i, side); m.set(i, p); } if (p >= 0) { const q = (d - p) / 30; k = Math.max(k, Math.exp(-q * q)); } } return k;
   }
+  /** Distance of the built place of a cell on one side, under 0 if there is none. */
+  built(cell: number, side: number): number { const m = this.spit[side > 0 ? 1 : 0]; let p = m.get(cell); if (p === undefined) { p = this.plot(cell, side); m.set(cell, p); } return p; }
   /** Cabin in this 128 m cell on this side, if there is one: distance and metres inland of its middle. */
   site(cell: number, side: number): { d: number; s: number } | null {
     if (this.map !== 'pine' || this.sceneKind(cell, SCENES.pine) !== 0) return null; const d = this.plot(cell, side); return d < 0 ? null : { d, s: 11.5 };
