@@ -1,6 +1,7 @@
 // Collects bound vertices (three base vertices + weights + offset), then places them on any shaped body.
 import * as THREE from 'three/webgpu';
 import { normalizeAll, type Base, type Shaped } from './body.ts';
+const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Growable vertex list. Everything here moves with the body it is bound to, so any part fits any shape. */
 export class Mesher {
@@ -28,10 +29,13 @@ export class Mesher {
     return out;
   }
   /** Everything over the hips moves as one piece, clothes and the skin between them: all take the same evened bone weights. */
-  private drape(si: Uint16Array, sw: Float32Array) {
+  private drape(si: Uint16Array, sw: Float32Array, s: Shaped, pos: Float32Array) {
     if (!this.smooth.length) return; const { bones, slot, A, pure } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
+    // Over the seat cloth spans hollows, so two layers that touch there come from different points of the skin. What counts is where they are: the same place bends the same way.
+    const V = this.base.v, rgn = (q: number) => (this.base.armT[q] >= 0 ? 0 : ss(0.3, -0.2, V[q * 3 + 2]) * ss(-1.2, -0.5, V[q * 3 + 1]) * ss(2.7, 2.1, V[q * 3 + 1]) * ss(1.7, 1.2, Math.abs(V[q * 3]))), G = 26, C = 0.014, R: number[] = []; let y0 = 9; for (let q = 0; q < 13380; q++) if (slot[q] >= 0 && this.base.armT[q] < 0 && V[q * 3 + 2] < 0.3 && V[q * 3 + 1] > -1.3 && V[q * 3 + 1] < 2.8 && Math.abs(V[q * 3]) < 1.8) { R.push(q); y0 = Math.min(y0, s.p[q * 3 + 1]); }
+    const W = new Float32Array(G * G * K); for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { const o = (y * G + x) * K, X = (x - G / 2) * C, Y = y0 + y * C; let t = 0; for (const q of R) { const d = (s.p[q * 3] - X) ** 2 + (s.p[q * 3 + 1] - Y) ** 2, w = 1 / (d * d + 2e-8); t += w; const k = slot[q] * K; for (let b = 0; b < K; b++) W[o + b] += A[k + b] * w; } for (let b = 0; b < K; b++) W[o + b] /= t || 1; }
     for (let i = 0; i < this.n; i++) { // cloth, and the skin that shows above a waistband or below a hem
-      let t = Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0, own = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; own += w * pure[k]; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue; t *= Math.min(1, Math.max(0, own * 4 - 3));
+      let t = Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0, own = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; own += w * pure[k]; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue; const g = rgn(this.b[i * 3]); if (g) { const X = Math.min(G - 1.01, Math.max(0, pos[i * 3] / C + G / 2)), Y = Math.min(G - 1.01, Math.max(0, (pos[i * 3 + 1] - y0) / C)), a = Math.floor(X), c = Math.floor(Y), f = X - a, h = Y - c; for (let b = 0; b < K; b++) { const at = (y: number, x: number) => W[(y * G + x) * K + b], w = (at(c, a) * (1 - f) + at(c, a + 1) * f) * (1 - h) + (at(c + 1, a) * (1 - f) + at(c + 1, a + 1) * f) * h; acc[b] += (w * tot - acc[b]) * g; } } t *= Math.min(1, Math.max(0, own * 4 - 3));
       tmp.clear(); for (let q = 0; q < 4; q++) if (sw[i * 4 + q]) tmp.set(si[i * 4 + q], sw[i * 4 + q] * (1 - t)); for (let b = 0; b < K; b++) if (acc[b] > 1e-4) tmp.set(bones[b], (tmp.get(bones[b]) ?? 0) + (acc[b] / tot) * t);
       const top = [...tmp].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((x, y) => x + y[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / sum; }
     }
@@ -50,7 +54,7 @@ export class Mesher {
       tmp.clear(); for (let t = 0; t < 3; t++) { const w = Math.max(0, this.w[i * 3 + t]), v = this.b[i * 3 + t] * 4; if (w > 0) for (let q = 0; q < 4; q++) { const x = B.skinW[v + q] * w; if (x) tmp.set(B.skinI[v + q], (tmp.get(B.skinI[v + q]) ?? 0) + x); } }
       let tot = 0; for (let q = 0; q < 4; q++) { let bi = -1, bw = 0; for (const [k, x] of tmp) if (x > bw) { bw = x; bi = k; } if (bi < 0) break; tmp.delete(bi); si[i * 4 + q] = bi; sw[i * 4 + q] = bw; tot += bw; } for (let q = 0; q < 4; q++) sw[i * 4 + q] /= tot || 1;
     }
-    this.drape(si, sw);
+    this.drape(si, sw, s, pos);
     const morph = s.expr.map((e) => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = this.expr[i]; if (k) for (let q = 0; q < 3; q++) { let x = 0; for (let t = 0; t < 3; t++) x += e[this.b[i * 3 + t] * 3 + q] * this.w[i * 3 + t]; o[i * 3 + q] = x * k; } } return new THREE.BufferAttribute(o, 3); });
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1)); if (this.expr.some((x) => x)) { g.morphAttributes.position = morph; g.morphTargetsRelative = true; }
