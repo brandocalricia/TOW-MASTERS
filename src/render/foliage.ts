@@ -72,11 +72,13 @@ export class Foliage implements RenderModule {
       const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), { c, a } = this.leafColour(), info: N = at('info', 'vec4'), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5); m.maskNode = isB.or(a.greaterThan(0.3)); m.toneMapped = false; m.fog = false;
       const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15); m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(1.0).add(0.12)), 1); return m;
     };
+    const depth = new THREE.DepthTexture(VIEWS * cell, rows * cell, THREE.UnsignedIntType); // only for the baking: 42 MB that no ride needs
     for (const nrm of [false, true]) {
-      const rt = new THREE.RenderTarget(VIEWS * cell, rows * cell, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: nrm ? THREE.NoColorSpace : THREE.SRGBColorSpace }); rt.texture.anisotropy = 4; this.targets.push(rt);
+      const rt = new THREE.RenderTarget(VIEWS * cell, rows * cell, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: nrm ? THREE.NoColorSpace : THREE.SRGBColorSpace }); rt.texture.anisotropy = 4; rt.depthTexture = depth; this.targets.push(rt);
       sc.clear(); this.pools.forEach((p, k) => { const m = mk(p.shape.near, p.shape.bark, nrm); this.keep(m); for (let e = 0; e < 2; e++) for (let v = 0; v < VIEWS; v++) { const o = new THREE.Mesh(p.shape.near, m), s = 0.94 / this.span(p.shape), g = new THREE.Group(); o.position.y = -p.shape.height / 2; const y = new THREE.Group(); y.add(o); y.rotation.y = -(v / VIEWS) * Math.PI * 2; g.add(y); g.rotation.x = ELEV[e]; g.scale.setScalar(s); g.position.set(v + 0.5, -(k * 2 + e + 0.5), 0); o.frustumCulled = false; sc.add(g); meshes.push(o); } });
       const r = ctx.renderer, oc = r.getClearColor(new THREE.Color() as any).clone(), oa = r.getClearAlpha(), f = this.host.biome.forest; r.setClearColor(nrm ? new THREE.Color(0.5, 1, 0.5) : new THREE.Color(f[0] * 1.5, f[1] * 1.5, f[2] * 1.5), 0); r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(null); r.setClearColor(oc, oa);
     }
+    for (const t of this.targets) { t.depthTexture = null; t.depthBuffer = false; } depth.dispose();
     this.farBase = new THREE.BufferGeometry(); this.farBase.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0]), 3)); this.farBase.setIndex([0, 1, 2, 1, 3, 2]); this.farMat = this.farMaterial(rows);
   }
   private span(s: TreeShape) { return Math.max(s.height, s.radius * 2) * 1.04; }
