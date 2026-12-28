@@ -26,7 +26,7 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 ## Extra wishes from the owner (all must be in the finished game)
 - **Playtest by the owner (28 Dec, about 22:05, on the live version 2fbd0b3), first in line.** Their words: "im still going straighnt through the side of rails and also everytime i load up a new run the scenery is all glitchy for a few secs then it becomes normal fixx that. also its probalby becuase ur doing a bunch of stuff here but still, it feels laggy when i js playtested and the menu is not responding fast the whole game should be super ressponseive as well and not laggy. also when i click shift in the air while trying to the the signature tricks it only triggers like 1 in 10 times which is annotying make sure each trick triggers when intended and the trickbook says exaclty what to do as well." Then: "oh i forgot flow was a thing thats prob why fix the other stuff tho and still make sure".
   - [x] Rails are solid from the side (motion; the live version did not have the collision fixes yet).
-  - [ ] The scenery is right from the first picture of every run (sky).
+  - [x] The scenery is right from the first picture of every run (sky).
   - [ ] No lag: frame time measured on a quiet Mac, High well under 16.7 ms (sky).
   - [ ] Only what the run needs is loaded and drawn (sky). Their words: "also tyou sghould only load what you need to during the players run so it lags less . shouldnt affect gameplay or ghow the game looks at all".
   - [x] Menus answer at once: every click and key shows a result within 100 ms (ui).
