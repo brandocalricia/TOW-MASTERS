@@ -9,9 +9,9 @@ import { WAKE } from '../sim/wake.ts';
 import { STERN } from '../sim/rider.ts';
 
 type N = any;
-const { uniform, uniformArray, float, vec2, vec3, vec4, exp, abs, smoothstep, Fn, viewportSharedTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
-/** The picture and its depth as they were before the water went on. One node each: every extra one costs a copy. */
-export const behindColor = viewportSharedTexture(), behindDepth = viewportDepthTexture();
+const { uniform, uniformArray, float, vec2, vec3, vec4, exp, abs, smoothstep, Fn, viewportTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
+/** The picture and its depth as they were before the water went on. One node each: every extra one costs a copy. Not three's viewportSharedTexture: that one copies again for every place it is read. */
+export const behindColor = viewportTexture(), behindDepth = viewportDepthTexture();
 const SWELLS = 4; // makeWaves lists the long swells first, then the chop
 export const SEA = {
   origin: uniform(new THREE.Vector2()), originD: 0,
