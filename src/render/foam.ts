@@ -10,7 +10,7 @@ import { FLOW, FLOW_RES, FlowMap, ROCKS, forward } from './flow.ts';
 import type { View, Ctx } from './types.ts';
 
 type N = any;
-const { uniform, uniformArray, texture, uv, float, vec2, vec4, exp, abs, smoothstep, max, min, step, Fn } = TSL as N; // three's shader types change between releases; this side stays loose
+const { uniform, uniformArray, texture, uv, float, vec2, vec4, mix, exp, abs, smoothstep, max, min, step, Fn } = TSL as N; // three's shader types change between releases; this side stays loose
 export const FOAM_SIZE = 116; // metres
 const RINGS = 12, SPLATS = 6;
 
@@ -35,13 +35,19 @@ export class FoamMap {
   /** uv in the foam map for a point given as an offset from SEA.origin */
   uvOf(X: N): N { return X.sub(this.centre).div(FOAM_SIZE).add(0.5); }
 
+  /** Cubic read in 5 samples. Plain linear reads would blur drifting foam away within a second. */
+  private crisp(q: N): N {
+    const p = q.mul(this.res).toVar(), c = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(c).toVar(), w0 = f.mul(f.mul(float(1).sub(f.mul(0.5))).sub(0.5)).toVar(), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toVar(), w2 = f.mul(f.mul(float(2).sub(f.mul(1.5))).add(0.5)).toVar(), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)).toVar();
+    const m = w1.add(w2).toVar(), a = c.sub(1).div(this.res).toVar(), b = c.add(w2.div(m)).div(this.res).toVar(), d = c.add(2).div(this.res).toVar(), s = (x: N, y: N, w: N) => this.prev.sample(vec2(x, y)).rg.mul(w), k = [m.x.mul(w0.y), w0.x.mul(m.y), m.x.mul(m.y), w3.x.mul(m.y), m.x.mul(w3.y)].map((q2) => q2.toVar());
+    return s(b.x, a.y, k[0]).add(s(a.x, b.y, k[1])).add(s(b.x, b.y, k[2])).add(s(d.x, b.y, k[3])).add(s(b.x, d.y, k[4])).div(k[0].add(k[1]).add(k[2]).add(k[3]).add(k[4])).clamp(0, 1);
+  }
   private build(pattern: N, whitecaps: number): N {
     const q = uv() as N, L = q.sub(0.5).mul(FOAM_SIZE).toVar(), X = L.add(this.fromOrigin).toVar(), dt = this.dt as N, P = L.add(this.patOff).toVar();
     // The current carries the foam, and it tears a little as it ages.
     const vel = (this.flow ? this.flow.vel.sample(q) : vec4(0)).toVar();
     const w1 = pattern.sample(P.div(17).add(vec2((G.time as N).mul(0.013), 0))).rg.sub(0.5), old = q.add(this.shift).add(w1.mul(0.5).sub(vel.xy).mul(dt).div(FOAM_SIZE)).toVar();
     const inside = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1));
-    const was = this.prev.sample(old).rg.mul(inside).toVar();
+    const was = (this.flow ? mix(this.prev.sample(old).rg, this.crisp(old), 0.7) : this.prev.sample(old).rg).mul(inside).toVar();
     const c = wakeCoords(X), u = c.u.toVar(), r = c.r.toVar(), au = (abs as N)(u).toVar(), wall = wakeWallN(r).toVar(), e = au.sub(wall).toVar(), sp = smoothstep(2, 9, G.boatSpeed).toVar();
     const na = pattern.sample(P.div(3.1)).b.toVar(), nb = pattern.sample(P.div(7.3).add(0.37)).a.toVar(), streak = pattern.sample(vec2(u.mul(0.42), P.y.mul(0.035)).add(vec2(0.2, 0))).a.toVar();
     // Lingering foam goes slowly, thin parts first; churn goes quickly. Inside the lane everything calms sooner.
@@ -68,7 +74,7 @@ export class FoamMap {
       // White water where the river breaks: V arms and cushions round rocks, rapids. The current then carries it off.
       const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(na.mul(0.55).add(0.5)), smoothstep(0.3, 0.8, boil.add(nb.sub(0.5).mul(0.5))).mul(0.8));
       // Thin lines of old foam drift down the river; the source moves with the water, so they do not crawl
-      const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.8, 0.98, sl.r).mul(sl.g.mul(0.6).add(0.4)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(0.55), 0);
+      const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.055, 0.012, (abs as N)(sl.r.sub(0.5))).mul(smoothstep(0.3, 0.75, sl.g)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(na.mul(0.5).add(1)), 0);
     }
     if (whitecaps > 0.3) {
       const S0 = sumWaves(X, false, { geom: true }), ps = X.sub(S0.D).toVar(), S = sumWaves(ps, false, { slope: true }), C = sumWaves(ps, true, { slope: true });

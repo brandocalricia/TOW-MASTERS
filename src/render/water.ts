@@ -99,7 +99,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
       const a = get(vP.sub(fl.o1).add(fl.j1)), b = get(vP.sub(fl.o2).add(fl.j2)); return vec3(a.xy.mul(fl.w1).add(b.xy.mul(fl.w2)).mul(fl.gain), a.z.mul(fl.w1).add(b.z.mul(fl.w2)));
     };
     const fA = field(nA, TILE[0].size, U.offA, false).toVar(), kA = amp.mul(U.ripple.x).toVar();
-    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.00018).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.mul(kA).mul(kA)).toVar();
+    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.0005).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.mul(kA).mul(kA)).toVar();
     if (level > 0) {
       const fB = vec3(0, 0, 1).toVar(); If(foot.lessThan(1.1), () => { fB.assign(field(nB, TILE[1].size, U.offB, true)); }); // farther out they are pure roughness
       const kB = amp.mul(U.ripple.y).toVar(), b = fB.xy;
