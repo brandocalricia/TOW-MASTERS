@@ -1,0 +1,102 @@
+{
+ "all": [
+  "models/rider/base.bin",
+  "models/rides/proboard.glb",
+  "models/rider/teeth.bin",
+  "textures/rider/lashes.webp",
+  "models/rider/overalls.bin",
+  "models/rider/shoes.bin",
+  "models/props/pine.bin",
+  "models/props/pickups.bin",
+  "models/props/tex/plain_c.webp",
+  "models/props/tex/steel_c.webp",
+  "models/props/tex/wood_c.webp",
+  "models/props/tex/paintrust_c.webp",
+  "models/props/tex/rust_c.webp",
+  "models/props/tex/bark_c.webp",
+  "models/props/tex/lichen_c.webp",
+  "models/props/tex/rock_c.webp",
+  "models/props/tex/plain_n.webp",
+  "models/props/tex/paintrust_n.webp",
+  "models/props/tex/rock_n.webp",
+  "models/props/tex/bark_n.webp",
+  "models/props/tex/wood_n.webp",
+  "models/props/tex/lichen_n.webp",
+  "models/props/wild.bin",
+  "models/props/tex/barnacle_c.webp",
+  "models/props/tex/barnacle_n.webp",
+  "models/props/monster.bin",
+  "models/boats/skiff.glb",
+  "textures/rider/overalls.webp",
+  "textures/rider/shoes.webp"
+ ],
+ "pine": [
+  "textures/land/leaves.webp",
+  "textures/land/pine_bark_c.webp",
+  "models/props/show_pine.bin",
+  "models/props/areas_pine.bin"
+ ],
+ "coral": [
+  "textures/land/leaves.webp",
+  "textures/land/palm_tree_bark_c.webp",
+  "models/props/coral.bin",
+  "models/props/neon.bin",
+  "models/props/tex/stone_c.webp",
+  "models/props/tex/sand_c.webp",
+  "models/props/tex/tread_c.webp",
+  "models/props/tex/wreck_c.webp",
+  "models/props/tex/tread_n.webp",
+  "models/props/tex/sand_n.webp",
+  "models/props/tex/stone_n.webp",
+  "models/props/tex/wreck_n.webp",
+  "models/props/areas_coral.bin"
+ ],
+ "redrock": [
+  "textures/land/leaves.webp",
+  "textures/land/pine_bark_c.webp",
+  "models/props/redrock.bin",
+  "models/props/tex/redrock_c.webp",
+  "models/props/tex/redrock_n.webp",
+  "models/props/show_redrock.bin",
+  "models/props/areas_redrock.bin"
+ ],
+ "neon": [
+  "textures/land/signs.webp",
+  "models/props/neon.bin",
+  "models/props/tex/tread_c.webp",
+  "models/props/tex/wreck_c.webp",
+  "models/props/tex/tread_n.webp",
+  "models/props/tex/wreck_n.webp",
+  "models/props/show_neon.bin",
+  "models/props/tex/stone_c.webp",
+  "models/props/tex/stone_n.webp",
+  "models/props/areas_neon.bin"
+ ],
+ "glacier": [
+  "models/props/glacier.bin",
+  "models/props/tex/snow_c.webp",
+  "models/props/tex/snow_n.webp",
+  "models/props/show_glacier.bin",
+  "models/props/areas_glacier.bin"
+ ],
+ "sunken": [
+  "textures/land/leaves.webp",
+  "textures/land/pine_bark_c.webp",
+  "models/props/sunken.bin",
+  "models/props/tex/stone_c.webp",
+  "models/props/tex/stone_n.webp",
+  "models/props/show_sunken.bin",
+  "models/props/areas_sunken.bin"
+ ],
+ "storm": [
+  "models/props/storm.bin",
+  "models/props/neon.bin",
+  "models/props/tex/wreck_c.webp",
+  "models/props/tex/tread_c.webp",
+  "models/props/tex/wreck_n.webp",
+  "models/props/tex/tread_n.webp",
+  "models/props/areas_storm.bin",
+  "models/props/tex/stone_c.webp",
+  "models/props/tex/stone_n.webp"
+ ]
+}
