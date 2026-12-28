@@ -8,14 +8,14 @@ Moments marked `*` are found by the audio code itself. "nothing" is a decision, 
 
 | Name | When | Heard | Samples |
 |---|---|---|---|
-| `pop` | Rider pops off the wake | board slaps off the water, a spray of drops, air | slapA, slapB, slapC, drop1, drop2, drop3, splashSmall1, splashSmall2, plop1, plop2, plop3, whLow1, whLow2 |
+| `pop` | Rider pops off the wake | board slaps off the water, a spray of drops, air | slapA, slapB, slapC, slapD, slapE, drop1, drop2, drop3, splashSmall1, splashSmall2, plop1, plop2, plop3, splashMid1, splashMid2, splashMid3 |
 | `takeoff` | Rider leaves the water without a jump, or off a ramp | soft air | whAir1, whAir2 |
-| `land` | Rider comes down | depends on the ride, see "Rides"; the grade adds its own layer | slapA, slapB, slapC |
+| `land` | Rider comes down | depends on the ride, see "Rides"; the grade adds its own layer | slapA, slapB, slapC, slapD, slapE, splashBig1, splashBig2, splashBig3 |
 | `surface` | A press or butter ends | small splash | splashSmall1, splashSmall2, plop1, plop2, plop3 |
 | `railon` | Rider gets onto a rail | depends on the material, see "Rails" | see the section named |
 | `railoff` | Rider leaves a rail | a lighter knock of the same material | see the section named |
 | `grab` | A hand grabs the board | glove on board | grab1, grab2, grab3 |
-| `pass` | The handle goes behind the back | rope swish and a grip | whoosh1, whSpin, grab1, grab2, grab3 |
+| `pass` | The handle goes behind the back | rope swish and a grip | whoosh1, whoosh2, wh2, grab1, grab2, grab3 |
 | `sig` | A signature trick starts | a rush of air building | riseAir, whSpin |
 | `coin` | A coin is picked up | a coin; each one in a row is a note higher | coinBright |
 | `power` | A power-up is picked up | depends on the power-up, see "Power-ups" | see the section named |
@@ -27,7 +27,7 @@ Moments marked `*` are found by the audio code itself. "nothing" is a decision, 
 | `fall` | The rider falls | depends on what was hit; then flight, a big splash and water over the ears | see the section named |
 | `respawn` | Free ride: the rider is back up | water running off | plunge1, plunge2, splashSmall1, splashSmall2, plop1, plop2, plop3 |
 | `switch` | The rider turns the board around on the water | short scrub of the board | grab2, cloth1, splashSmall1, plop2 |
-| `saved` | A wobble is saved | the rope snaps tight; rider and driver react | bow, splashSmall1, splashSmall2, plop1, plop2, plop3 |
+| `saved` | A wobble is saved | the rope snaps tight; rider and driver react | creak3, creak1, grab1, grab3, splashSmall1, splashSmall2, plop1, plop2, plop3 |
 | `smash` | The mechanical shark eats an obstacle | jaws, splinters, splash | clip, crate, splashMid1, splashMid2, splashMid3 |
 | `monster` | The sea monster appears, attacks, leaves | depends on the phase, see "Rare events" | see the section named |
 
@@ -45,11 +45,11 @@ Played on every landing; the height of the jump is the strength.
 
 | Name | When | Heard | Samples |
 |---|---|---|---|
-| `ski` | Skis land | two hard slaps, one after the other | slapA, slapB, slapC, splashMid1, splashMid2, splashMid3 |
+| `ski` | Skis land | two hard slaps, one after the other | slapA, slapB, slapC, slapD, slapE, splashMid1, splashMid2, splashMid3 |
 | `board` | Wakeboard lands | flat slap and a sheet of spray | splashMid1, splashMid2, splashMid3, drop1, drop2, drop3 |
 | `knee` | Kneeboard lands | low, padded thump | drop1, drop2, drop3, splashMid1, splashMid2, splashMid3 |
 | `skate` | Wakeskate lands | shoes on a wooden deck | landWood1, landWood2, splashMid1, splashMid2, splashMid3 |
-| `foot` | Bare feet land | wet slaps | slapA, slapB, slapC, splashSmall1, splashSmall2 |
+| `foot` | Bare feet land | wet slaps | slapA, slapB, slapC, slapD, slapE, splashSmall1, splashSmall2 |
 | `foil` | Hydrofoil lands | almost nothing: the wing slices in | splashSmall1, plop1, plop3 |
 | `hover` | Hoverboard or saucer lands | a cushion of air, no contact | whLow1, whLow2 |
 | `heavy` | Couch, piano or bathtub lands | something that should not be out here hits the water | splashBig1, splashBig2, splashBig3, heavy1, heavy2 |
@@ -156,7 +156,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `wobble` | * The rider starts to wobble | the board chatters | landWood1, hollow2, splashSmall2, plop1 |
 | `wake` | * The board crosses the wake | a small slap and spray | splashSmall1, splashSmall2, plop1, plop2, plop3, slapC |
 | `turn` | * Half a turn in the air | one swish per half turn, faster turns are higher | whoosh1, whoosh2, whoosh3, wh1, wh2, wh3, wh4 |
-| `kick` | * Wide-angle kick on a big pop | a deep push of air under the pop | whLow1, whLow2 |
+| `kick` | * Wide-angle kick on a big pop | a deep push of air under the pop | whLow2 |
 | `slowin` | * Live slow motion begins at the top of a big trick | the world is sucked in and goes dull | suck |
 | `slowout` | * Slow motion snaps back | a hard whoosh back to full speed | whoosh3, wh2, whLow1 |
 | `siglanded` | * A signature trick is landed | orchestra drum, crowd if one is near | bigdrum1, bigdrum2, gong |
@@ -165,13 +165,13 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `replayout` | Replay ends | tape stops | tapeStop, deckButton |
 | `countdown` | Countdown: 3, 2, 1 | drum sticks | stickHit |
 | `go` | Countdown: go | both sticks and a crash of air | stickHit, riseCymbal |
-| `runstart` | A run begins | the rope comes tight, then the driver | bow, creak1, creak2, plunge1 |
+| `runstart` | A run begins | the rope comes tight, then the driver | creak1, creak2, creak3, grab1, grab2, plunge1 |
 | `record` | Personal best passed during a run | big drum and a cheer, then the driver | bigdrum1, cheer2 |
 | `goal` | A goal is finished | sticker slap, spray, two notes | stampA, spray, marimba |
 | `tutorialstep` | A tutorial step works | marker tick and two notes | tickWood, marimba |
-| `tutorialdone` | The tutorial is finished | crowd, popper | popper, cheer1 |
+| `tutorialdone` | The tutorial is finished | crowd, popper | balloon, mouthPop, cheer1 |
 | `tally` | Results: numbers count up | one mechanical counter tick per line, not per digit | tickKey |
-| `stamp` | Results: the stamp | rubber stamp on paper | stampA, stampB, drop2 |
+| `stamp` | Results: the stamp | rubber stamp on paper | stampA, stampB, stampC, drop2 |
 | `payout` | Results: Tow Bucks paid out | cash register | register |
 | `mapopen` | A new map opens | big paper rip, cheer | paperRip, cheer3 |
 | `cheer` | People on shore see a big trick | cheer and clapping, by distance | cheer1, cheer2, cheer3, applause1, applause2 |
@@ -187,7 +187,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `slot` | Redrock Run: The Slot | wind squeezed between the walls; every sound echoes harder (loop) | whLow2 |
 | `bridge` | Neon Harbor: Bridge Cable | the cable sings, traffic overhead | gate, horn2 |
 | `calving` | Glacier Fjord: The Calving | cracks, a long roar, the wave | iceA, ice, explodeFar, splashBig3, thunderFar |
-| `cathedral` | Sunken City: Drowned Cathedral | one old bell under the vault | bellG |
+| `cathedral` | Sunken City: Drowned Cathedral | one old bell under the vault | churchBell |
 | `rogue` | Storm Front: Rogue Wave | a wall of water, thunder behind it | whLow1, splashBig1, splashBig3, thunder3 |
 
 ## Rare events and the sea monster
@@ -199,7 +199,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `meteors` | Falling Stars | far, soft whooshes overhead | flyby1, flyby2, explodeFar |
 | `breach` | The Big Splash | whale song, then tons of water | whale, splashBig3, bigdrum2, splashBig1 |
 | `saucer` | Unregistered Vehicle | an engine from somewhere else | ufo |
-| `ghostship` | The Pale Lady | timbers, a bell nobody rings | shipCreak, bellG, swingCreak1, wolf |
+| `ghostship` | The Pale Lady | timbers, a bell nobody rings | shipCreak, churchBell, swingCreak1, wolf |
 | `glowtide` | Living Light | high soft harp notes in the spray | harpC |
 | `lanterns` | Festival of Wishes | a crowd far off, small fires lifting | fireWhoosh, cheer1, applause1 |
 | `drones` | Swarm Theatre | hundreds of small rotors | drones |
@@ -269,7 +269,7 @@ Played with `audio.cue(name, strength 0..1, pan -1..1)`.
 | `deny` | Not possible: too expensive, locked | two dull knocks | knock |
 | `unlock` | Something new is unlocked | spray and three rising notes | spray, marimba |
 | `tick` | A slider or a number moves | counter tick | tickKey |
-| `stamp` | Screen wipe, a stamp lands | rubber stamp | stampA, stampB |
+| `stamp` | Screen wipe, a stamp lands | rubber stamp | stampA, stampB, stampC |
 | `toggle` | A switch is flipped | light switch | switchSmall, switchWall |
 | `slider` | A slider is dragged | one dial click per step | dial |
 | `tab` | Another tab | a page turns | page |

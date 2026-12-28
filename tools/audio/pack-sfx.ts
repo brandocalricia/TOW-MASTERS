@@ -25,13 +25,13 @@ for (const [m, n] of [[36, 'C1'], [43, 'G1'], [48, 'C2'], [53, 'F2'], [57, 'A2']
 /** Ambience: seamless stereo beds. mode lively = pick the busiest stretch, calm = the steadiest. */
 export const BEDS: Record<string, { src: string; len: number; mode?: 'calm' | 'lively'; at?: number; f?: string }> = {
   birds: { src: 'fs:202025', len: 22, mode: 'lively' }, meadow: { src: 'fs:135472', len: 20 }, crickets: { src: 'fs:175020', len: 20 }, frogs: { src: 'fs:32655', len: 22 }, gulls: { src: 'fs:155747', len: 24, mode: 'lively' }, jungle: { src: 'fs:423711', len: 22 }, city: { src: 'fs:237329', len: 24 }, harbor: { src: 'fs:443019', len: 20 },
-  desert: { src: 'fs:402710', len: 20 }, arctic: { src: 'fs:117136', len: 22 }, lapping: { src: 'fs:352356', len: 22 }, sea: { src: 'fs:544119', len: 24 }, cave: { src: 'fs:177958', len: 24, mode: 'lively' }, rain: { src: 'fs:157487', len: 18 }, rainHeavy: { src: 'fs:507902', len: 18 }, creek: { src: 'fs:231536', len: 18 }, bedFire: { src: 'foley:bedFire', len: 14 }, bedBar: { src: 'foley:bedBar', len: 14 },
+  desert: { src: 'fs:697217', len: 20 }, arctic: { src: 'fs:675701', len: 22 }, lapping: { src: 'fs:352356', len: 22 }, sea: { src: 'fs:544119', len: 24 }, cave: { src: 'fs:177958', len: 24, mode: 'lively' }, rain: { src: 'fs:157487', len: 18 }, rainHeavy: { src: 'fs:507902', len: 18 }, creek: { src: 'fs:231536', len: 18 }, bedFire: { src: 'foley:bedFire', len: 14 }, bedBar: { src: 'foley:bedBar', len: 14 },
 };
 /** Loops that follow the game: mono, the seam placed where the sound repeats itself best. */
 export const RUNS: Record<string, { src: string; len: number; at?: number; f?: string }> = {
   engSkiff: { src: 'fs:637742', at: 12.8, len: 4 }, engBow: { src: 'fs:454201', at: 22.8, len: 4 }, engV8: { src: 'fs:535038', at: 0, len: 1.8 }, engWake: { src: 'fs:394287', at: 0.2, len: 4 }, engOff: { src: 'fs:232437', at: 48, len: 4 }, engJet: { src: 'fs:547050', at: 8.4, len: 5 }, engDuck: { src: 'fs:35499', at: 13.8, len: 4 },
   railWood: { src: 'fs:845524', at: 4.4, len: 3 }, railMetal: { src: 'fs:348326', at: 7, len: 2.4 }, railStone: { src: 'fs:578488', at: 0.7, len: 3 }, railIce: { src: 'foley:skateGlide', at: 1.5, len: 2.6 }, railPlastic: { src: 'fs:150238', at: 0.3, len: 2.6 }, cartRun: { src: 'fs:101691', at: 0.6, len: 3 },
-  bedGale: { src: 'foley:bedGale', len: 9 }, bedWind: { src: 'foley:bedWind', len: 9 }, bedFall: { src: 'foley:bedFall', len: 9 }, bedHose: { src: 'foley:bedHose', len: 3 },
+  bedGale: { src: 'fs:167684', at: 30, len: 9 }, bedWind: { src: 'fs:382591', at: 2, len: 9 }, bedFall: { src: 'fs:383732', at: 5, len: 9 }, bedRush: { src: 'fs:570926', at: 20, len: 9 },
 };
 export const path = (src: string) => (src.startsWith('fs:') ? SRC + src.slice(3) + '.mp3' : src.startsWith('vcsl:') ? SRC + 'vcsl/' + src.slice(5) + '.wav' : `.scratch/foley/${src.slice(6)}.wav`);
 const pcm = (f: string, ch: number, af = 'anull') => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-af', af, '-ac', String(ch), '-ar', String(R), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3))); };

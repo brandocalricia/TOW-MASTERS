@@ -42,7 +42,7 @@ export class Loops {
   }
   private build() {
     this.built = true;
-    this.bed('wind', 'bedGale', 'lowpass', 900, 0.4, ['highpass', 120]); this.bed('gust', 'bedWind', 'bandpass', 1500, 0.8); this.bed('rush', 'bedFall', 'lowpass', 2400, 0.4, ['highpass', 220]); this.bed('hiss', 'bedHose', 'highpass', 1800, 0.4, ['lowpass', 9000]);
+    this.bed('wind', 'bedGale', 'lowpass', 900, 0.4, ['highpass', 120]); this.bed('gust', 'bedWind', 'bandpass', 1500, 0.8); this.bed('rush', 'bedRush', 'lowpass', 2400, 0.4, ['highpass', 220]); this.bed('hiss', 'bedFall', 'highpass', 1800, 0.4, ['lowpass', 9000]);
     this.bed('wash', 'bedFall', 'lowpass', 520, 0.6, ['highpass', 80], 0.6); this.bed('press', 'bedFall', 'bandpass', 420, 0.8, undefined, 0.8); this.bed('jet', 'engJet', 'highpass', 900, 0.5, undefined, 1.5);
   }
   private file(name: string): Promise<AudioBuffer | null> {
