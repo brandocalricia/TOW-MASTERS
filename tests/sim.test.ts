@@ -1,0 +1,111 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim, DT, noInput, type AirTrick, type Input, type SimEvent } from '../src/sim/rider.ts';
+import { Scorer, trickName, trickPoints } from '../src/sim/score.ts';
+import { World, pathExists } from '../src/sim/world.ts';
+import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
+import { makeWaves, sampleWaves } from '../src/sim/waves.ts';
+import { wakeHeight, laneFactor, wakeWall } from '../src/sim/wake.ts';
+import { TRICK_BOOK, SIGNATURES, type Action } from '../src/data/tricks.ts';
+import { RIDE1, BOAT1, RIDE10, BOAT10 } from '../tools/bots/harness.ts';
+
+const mk = (o: object = {}) => new Sim({ map: MAPS.pine, seed: 5, ride: RIDE1, boat: BOAT1, cls: 'board', hazards: false, ...o });
+const air = (o: Partial<AirTrick> = {}): AirTrick => ({ spin: 0, flip: 0, grabs: [], passes: 0, sig: null, air: 1, height: 2, switched: false, grade: 'clean', wakeToWake: false, fromRail: false, fromRamp: false, spot: '', dist: 10, ...o });
+
+test('trick names combine stance, spin, flip and grab', () => {
+  assert.equal(trickName(air({ spin: 540, switched: true, grabs: [{ id: 'indy', t: 0.5 }] })), 'Switch Frontside 540 Indy');
+  assert.equal(trickName(air({ spin: -540, switched: true, grabs: [{ id: 'indy', t: 0.5 }] })), 'Switch Backside 540 Indy');
+  assert.equal(trickName(air({ spin: -180 })), 'Frontside 180');
+  assert.equal(trickName(air({ flip: -1 })), 'Back Flip');
+  assert.equal(trickName(air({ flip: -2, spin: 720 })), 'Double Cork 720');
+  assert.equal(trickName(air({ air: 0.4 })), '');
+});
+test('bigger spins always pay more, repeats pay 100/75/50/25', () => {
+  let last = 0; for (let d = 180; d <= 1440; d += 180) { const p = trickPoints(air({ spin: d })); assert.ok(p > last); last = p; }
+  const sim = mk(), sc = new Scorer(); sim.speed = 10; const got: number[] = [];
+  for (let i = 0; i < 5; i++) { sc.handle({ t: 'land', trick: air({ spin: 360 }) }, sim); got.push(sc.lastPts); }
+  assert.deepEqual(got.map((v) => Math.round((v / got[0]) * 100)), [100, 75, 50, 25, 25]);
+});
+test('combo multiplies, banks after clean riding, and is lost in a fall', () => {
+  const sim = mk(), sc = new Scorer(); sim.speed = 10;
+  sc.handle({ t: 'land', trick: air({ spin: 180 }) }, sim); sc.handle({ t: 'land', trick: air({ flip: 1 }) }, sim);
+  assert.equal(sc.mult, 2); const worth = sc.combo * 2;
+  for (let i = 0; i < 1.4 * 120; i++) sc.tick(sim, DT); assert.equal(sc.s.score, 0);
+  for (let i = 0; i < 0.2 * 120; i++) sc.tick(sim, DT); assert.equal(sc.s.score, worth);
+  sc.handle({ t: 'land', trick: air({ spin: 180 }) }, sim); sc.handle({ t: 'fall', why: 'solid', skin: 'log' }, sim); sc.finish(); assert.equal(sc.s.score, worth);
+});
+test('every map always leaves a survivable path, checked by a separate search', () => {
+  for (const id of MAP_ORDER) for (let seed = 1; seed <= 12; seed++) {
+    const w = new World(MAPS[id], seed); const all = w.ensure(6000, 420);
+    assert.ok(pathExists(all, 0, 6000), `${id} seed ${seed}`);
+    for (const f of all) if (f.kind === 'solid') { assert.ok(f.d >= 150, 'no hazards in the first 10 seconds'); if (!f.rate) assert.ok(Math.abs(f.u) - f.r > 2, 'boat line stays clear'); else assert.ok(Math.abs(World.offsetAt(f, f.d)) - f.r > 1.2, `mover clears the boat ${f.skin} ${World.offsetAt(f, f.d)}`); }
+  }
+});
+test('same seed and same keys give exactly the same run', () => {
+  const run = () => { const s = mk({ hazards: true }); const i = noInput(); for (let n = 0; n < 4000; n++) { i.right = n % 700 < 300; i.left = !i.right; i.jump = n % 300 > 200 && n % 300 < 250; s.step(i); } return [s.x, s.y, s.d, s.yaw]; };
+  assert.deepEqual(run(), run());
+});
+test('waves never fold over, even in the storm', () => {
+  for (const id of MAP_ORDER) { const ws = makeWaves(MAPS[id].sea, 3); let q = 0; for (const w of ws) q += w.q * w.a * w.k * 1.25; assert.ok(q < 1.05, id); }
+  const ws = makeWaves(MAPS.storm.sea, 3); let prev = sampleWaves(ws, 0, 0, 4, 1, 1).y; for (let d = 0.1; d < 200; d += 0.1) { const y = sampleWaves(ws, 0, d, 4, 1, 1).y; assert.ok(Math.abs(y - prev) < 0.25); prev = y; }
+});
+test('the lane behind the boat is calm and the wake is a smooth V', () => {
+  assert.ok(laneFactor(0, 18) > 0.95); assert.ok(laneFactor(12, 18) < 0.01); assert.ok(wakeWall(30) > wakeWall(10));
+  const top = wakeHeight(wakeWall(18), 18, 1); assert.ok(top > 0.65 && top > wakeHeight(0, 18, 1) + 0.5);
+});
+test('steering responds on the very first step', () => { const s = mk(), i = noInput(); for (let n = 0; n < 200; n++) s.step(i); const u = s.vu; i.right = true; s.step(i); assert.ok(s.edge >= 0.3); assert.ok(s.vu > u + 0.03); });
+
+// ---- Trick Book: every listed trick must be possible with exactly the keys shown.
+const key: Record<string, keyof Input> = { left: 'left', right: 'right', fwd: 'fwd', back: 'back', jump: 'jump', gUp: 'gUp', gDown: 'gDown', gLeft: 'gLeft', gRight: 'gRight', alt: 'alt', sig: 'sig' };
+export function perform(id: string): boolean {
+  const t = TRICK_BOOK.find((b) => b.id === id)!; const m = t.match;
+  for (let seed = 1; seed <= 6; seed++) {
+    const s = mk({ ride: RIDE10, boat: BOAT10, seed });
+    const i = noInput(); let side = 1, ok = false, passes = 0, railId = -1;
+    const ev = (e: SimEvent) => {
+      if (e.t === 'land') { const a = e.trick; const good = a.grade !== 'sketchy';
+        if (m.spin && !m.flip && !t.id.startsWith('cork') && good && a.spin === m.spin && !a.flip) ok = true;
+        if (m.flip && good && a.flip === m.flip && (m.spin ? Math.abs(a.spin) === m.spin : a.spin === 0)) ok = true;
+        if (m.grab && good && a.grabs.some((g) => g.id === m.grab)) ok = true;
+        if (m.pass && good && a.passes === m.pass) ok = true;
+        if (m.sig && good && a.sig?.id === m.sig) ok = true;
+        if (m.railspin && good && a.fromRail && Math.abs(a.spin) >= 180) ok = true; }
+      if (e.t === 'surface' && e.id === m.surface) ok = true;
+      if (e.t === 'railoff' && m.rail && !e.fell && e.time > 0.2) ok = true;
+    };
+    for (let n = 0; n < 120 * 90 && !ok; n++) {
+      for (const k of Object.keys(i) as (keyof Input)[]) i[k] = false;
+      const acts = t.keys.flat(); s.flow = 1;
+      if (m.surface) { if (n % 200 > 60) i[key[acts[0]]] = true; }
+      else if (m.rail || m.railspin) {
+        const f = s.world.features.find((q) => q.kind === 'rail' && q.d > s.d + (q.id === railId ? -40 : 14));
+        if (s.mode === 'rail') { const lead = s.railB + s.railBV * 0.15; i.left = lead > 0.1; i.right = lead < -0.1; if (m.railspin) i.jump = s.railT > 0.1 && s.railT < 0.7; }
+        else if (s.mode === 'air') { if (m.railspin && s.airRail) i.left = Math.abs(s.yaw) < 2.2; }
+        else if (f) { railId = f.id; const du = f.u - s.u; i.right = du > 0.3; i.left = du < -0.3; const tt = (f.d - f.len / 2 - s.speed * 0.2 - s.d) / s.speed; i.jump = tt < 0.1 && tt > 0.02; }
+      } else if (s.mode === 'air') {
+        const air: Action[] = t.keys.slice(1).flat(); const sp = m.spin ? Math.abs(m.spin) * Math.PI / 180 : m.pass ? Math.PI * 2 : 0;
+        for (const a of air) {
+          if (a === 'sig') { i.sig = s.airT > 0.05; continue; }
+          if (m.sig) { i[key[a]] = !s.sig; continue; }
+          if (a === 'alt') { if (passes < (m.pass ?? 0) && Math.abs(s.yaw) > 1 + passes * 3.2) { i.alt = !s.wasAlt; if (i.alt) passes++; } continue; }
+          if (a === 'left' || a === 'right') { i[a] = sp - Math.abs(s.yaw) > 1.9; continue; }
+          if (a === 'fwd' || a === 'back') { i[a] = Math.abs(m.flip!) * Math.PI * 2 - Math.abs(s.flip) > 3.4; continue; }
+          i[key[a]] = s.airT > 0.1 && s.timeToLand() > 0.25;
+        }
+      } else if (s.mode === 'water') {
+        passes = 0; const wall = wakeWall(s.r);
+        if (s.wobble) { i.left = s.wobbleDir > 0; i.right = !i.left; }
+        else if (s.u * side < 9.5 && s.lastAirSince > 0 && s.vu * side >= -1) i[side > 0 ? 'right' : 'left'] = true;
+        else { i[side > 0 ? 'left' : 'right'] = true; const tt = (Math.abs(s.u) - wall) / Math.max(1, Math.abs(s.vu)); i.jump = tt < 0.5 && tt > 0.02; if (s.u * side < 0) side = -side; }
+      }
+      s.step(i); for (const e of s.events) { ev(e); if (e.t === 'fall') s.respawn(); if (e.t === 'land') side = s.u >= 0 ? 1 : -1; } s.events.length = 0;
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+test('the Trick Book lists every grab, signature and spin, with unique ids', () => {
+  assert.equal(new Set(TRICK_BOOK.map((t) => t.id)).size, TRICK_BOOK.length);
+  for (const s of SIGNATURES) assert.ok(TRICK_BOOK.some((t) => t.id === s.id)); assert.ok(SIGNATURES.length >= 8);
+});
+for (const t of TRICK_BOOK) test(`can do "${t.name}" with the keys shown`, () => assert.ok(perform(t.id), t.name));

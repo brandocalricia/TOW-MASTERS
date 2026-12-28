@@ -1,0 +1,45 @@
+// Every stat runs 1-10 and drives exactly one obvious thing. Conversions to physics live here only.
+export type RideStat = 'edge' | 'pop' | 'spin' | 'stability' | 'glide';
+export type BoatStat = 'engine' | 'ballast' | 'tower' | 'hull';
+export type RideStats = Record<RideStat, number>;
+export type BoatStats = Record<BoatStat, number>;
+
+export const RIDE_STAT_INFO: Record<RideStat, { name: string; what: string }> = {
+  edge: { name: 'Edge', what: 'How hard and fast you cut across the water.' },
+  pop: { name: 'Pop', what: 'How high you launch.' },
+  spin: { name: 'Spin', what: 'How fast you rotate in the air.' },
+  stability: { name: 'Stability', what: 'How forgiving your landings are.' },
+  glide: { name: 'Glide', what: 'How well you hold speed and float.' },
+};
+export const BOAT_STAT_INFO: Record<BoatStat, { name: string; what: string }> = {
+  engine: { name: 'Engine', what: 'Top speed. Faster runs pay more.' },
+  ballast: { name: 'Ballast', what: 'Wake size. Bigger wake, bigger jumps.' },
+  tower: { name: 'Tower', what: 'Higher rope point. You hang in the air longer.' },
+  hull: { name: 'Hull', what: 'Smoother water behind the boat, even in storms.' },
+};
+
+const n = (v: number) => (v - 1) / 9;
+export interface Tuning {
+  cutMax: number; cutRate: number; popV: number; spinRate: number; flipRate: number;
+  landClean: number; landSketchy: number; glideG: number; launchGain: number;
+  vStart: number; vTop: number; wakeH: number; ropeG: number; laneSmooth: number;
+}
+
+export function tune(r: RideStats, b: BoatStats): Tuning {
+  return {
+    cutMax: 7.4 + 5.2 * n(r.edge),
+    cutRate: 3.6 + 3.2 * n(r.edge),
+    popV: 2.9 + 4.3 * n(r.pop),
+    spinRate: (390 + 350 * n(r.spin)) * (Math.PI / 180),
+    flipRate: (375 + 260 * n(r.spin)) * (Math.PI / 180),
+    landClean: (24 + 14 * n(r.stability)) * (Math.PI / 180),
+    landSketchy: (52 + 24 * n(r.stability)) * (Math.PI / 180),
+    glideG: 1 - 0.2 * n(r.glide),
+    launchGain: 0.92 + 0.12 * n(r.glide),
+    vStart: 9.5 + 2.5 * n(b.engine),
+    vTop: 13.5 + 9.5 * n(b.engine),
+    wakeH: 0.5 + 0.85 * n(b.ballast),
+    ropeG: 1 - 0.24 * n(b.tower),
+    laneSmooth: 0.72 + 0.25 * n(b.hull),
+  };
+}

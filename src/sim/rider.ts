@@ -1,0 +1,438 @@
+// The rider, rope and boat. Pure maths at a fixed 120 Hz: no three.js, no DOM, no Math.random.
+import { clamp, damp, smoothstep, mulberry32, type Rng } from '../core/rng.ts';
+import { tune, type BoatStats, type RideStats, type Tuning } from '../data/stats.ts';
+import type { MapDef } from '../data/maps.ts';
+import { GRABS, SIGNATURES, type GrabId, type Signature, type SurfaceId } from '../data/tricks.ts';
+import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
+import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
+import { Path } from './path.ts';
+import { World, type Feature, type PowerId, intensity } from './world.ts';
+
+export const DT = 1 / 120;
+const PI = Math.PI, DEG = PI / 180;
+export const ROPE = 18;
+export const STERN = 3.2;
+const G = 10.6;
+export const U_MAX = 14.2;
+
+export type RideClass = 'ski' | 'board' | 'knee' | 'skate' | 'foot' | 'foil' | 'hover' | 'heavy' | 'shark';
+export interface Input {
+  left: boolean; right: boolean; fwd: boolean; back: boolean; jump: boolean;
+  gUp: boolean; gDown: boolean; gLeft: boolean; gRight: boolean; alt: boolean; sig: boolean;
+}
+export const noInput = (): Input => ({ left: false, right: false, fwd: false, back: false, jump: false, gUp: false, gDown: false, gLeft: false, gRight: false, alt: false, sig: false });
+
+export type Grade = 'perfect' | 'clean' | 'sketchy';
+export interface AirTrick {
+  spin: number; flip: number; grabs: { id: GrabId; t: number }[]; passes: number; sig: Signature | null;
+  air: number; height: number; switched: boolean; grade: Grade; wakeToWake: boolean; fromRail: boolean; fromRamp: boolean; spot: string; dist: number;
+}
+export type SimEvent =
+  | { t: 'pop'; v: number; perfect: boolean } | { t: 'takeoff'; v: number } | { t: 'land'; trick: AirTrick }
+  | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
+  | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
+  | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
+  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string };
+export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
+
+export interface SimOptions {
+  map: MapDef; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass;
+  freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; safeUntil?: number; speedScale?: number;
+}
+
+export class Sim {
+  readonly map: MapDef; readonly path: Path; readonly world: World; readonly waves: Wave[]; readonly tun: Tuning;
+  readonly cls: RideClass; readonly free: boolean; readonly rng: Rng; readonly landHelp: number;
+  events: SimEvent[] = [];
+  fresh: Feature[] = [];
+  t = 0;
+  // boat
+  bd = 0; by = 0; bvy = 0; speed: number; bpitch = 0; broll = 0;
+  // rider: u = sideways from the boat's line, r = distance behind the stern
+  u = 0; vu = 0; y = 0; vy = 0; r = ROPE + 1; d = 0; x = 0;
+  mode: 'water' | 'air' | 'rail' | 'fall' = 'water';
+  edge = 0; tension = 0; load = 0; loading = false;
+  yaw = 0; yawV = 0; flip = 0; flipV = 0; switched = false;
+  airT = 0; airY0 = 0; airU0 = 0; airD0 = 0; airTop = 0; airRail = false; airRamp = false; airSpot = '';
+  grab: GrabId | null = null; grabT = 0; grabs: { id: GrabId; t: number }[] = []; passes = 0; passCool = 0; passAnim = 0;
+  sig: Signature | null = null; sigT = 0;
+  surface: SurfaceId | null = null; surfaceT = 0; surfaceSpot = '';
+  wobble = 0; wobbleDir = 1; wobbleT = 0;
+  rail: Feature | null = null; railB = 0; railBV = 0; railT = 0;
+  flow = 0; power: PowerId | null = null; powerT = 0; shield = false; invuln = 0; slow = 0;
+  foilH = 0.45; fallT = 0; fallV = { x: 0, y: 0, d: 0 }; crouch = 0; landImpact = 0;
+  latePop = 0; popBuf = 0; spunAt = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
+  distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
+  private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
+  private predicted = 1;
+
+  constructor(o: SimOptions) {
+    this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;
+    this.tun = tune(o.ride, o.boat);
+    this.path = new Path(o.seed, o.map.path.amp, o.map.path.len);
+    this.waves = makeWaves(o.map.sea, o.seed);
+    this.world = new World(o.map, o.seed, o.hazards ?? true, o.safeUntil ?? 150);
+    this.rng = mulberry32(o.seed ^ 0x77);
+    this.speed = this.tun.vStart;
+    if (o.weather === 'swell' || o.weather === 'squall') { this.swellAmt = 1.25; this.chopAmt = 1.15; }
+    if (o.weather === 'eye') { this.swellAmt = 0.7; this.chopAmt = 0.5; }
+    this.fresh = this.world.ensure(0);
+    this.place();
+    this.y = this.waterY = this.surfaceAt(this.u, this.r, this.d);
+    this.by = this.surfaceBoat();
+  }
+
+  get foil() { return this.cls === 'foil' || this.cls === 'hover'; }
+  get airborne() { return this.mode === 'air'; }
+  heading(d: number) { return Math.atan(this.path.slope(d)); }
+
+  /** Water height with the wake and calm lane, matching the GPU. */
+  waterAt(u: number, r: number, d: number): number {
+    const x = this.path.centre(d) + u;
+    const lane = laneFactor(u, r) * this.tun.laneSmooth;
+    sampleWaves(this.waves, x, d, this.t, this.swellAmt, this.chopAmt * (1 - lane), this.ws);
+    return this.ws.y + wakeHeight(u, r, this.wakeH());
+  }
+  wakeH() { return this.tun.wakeH * (0.86 + 0.14 * smoothstep(9, 18, this.speed)); }
+  /** Water plus any ramp under this point. */
+  private surfaceAt(u: number, r: number, d: number): number {
+    const w = this.waterAt(u, r, d);
+    this.waterY = w;
+    const rp = this.rampUnder(u, d);
+    if (rp) return Math.max(w, this.rampTop(rp, d));
+    return w;
+  }
+  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t); }
+  private rampUnder(u: number, d: number): Feature | null {
+    for (const f of this.world.features) {
+      if (f.d - 12 > d) break;
+      if (f.kind === 'ramp' && Math.abs(u - f.u) < f.w / 2 + 0.25 && d > f.d - f.len / 2 && d < f.d + f.len / 2) return f;
+    }
+    return null;
+  }
+  private surfaceBoat() { sampleWaves(this.waves, this.path.centre(this.bd), this.bd, this.t, this.swellAmt * 0.85, 0.35, this.ws); return this.ws.y; }
+
+  /** Taut rope: the rider sits on an arc behind the boat. */
+  private place() {
+    const dy = Math.max(0, this.y - this.by - 1.5);
+    const reach = Math.sqrt(Math.max(4, (ROPE + this.stretch) ** 2 - this.u * this.u * 0.82 - dy * dy * 0.7));
+    this.r = reach; this.d = this.bd - STERN - reach;
+    this.x = this.path.centre(this.d) + this.u;
+  }
+  private emit(e: SimEvent) { if (this.eventsOn) this.events.push(e); }
+
+  step(inp: Input): void {
+    const dt = DT;
+    this.t += dt;
+    this.stepBoat(dt);
+    this.crouch = damp(this.crouch, this.loading ? 1 : 0, 14, dt);
+    this.landImpact = damp(this.landImpact, 0, 5, dt);
+    this.passCool = Math.max(0, this.passCool - dt); this.passAnim = Math.max(0, this.passAnim - dt * 2.4);
+    this.invuln = Math.max(0, this.invuln - dt);
+    if (this.power) { this.powerT -= dt; if (this.powerT <= 0) this.power = null; }
+    this.lastAirSince += dt;
+    if (this.mode === 'water') this.stepWater(inp, dt);
+    else if (this.mode === 'air') this.stepAir(inp, dt);
+    else if (this.mode === 'rail') this.stepRail(inp, dt);
+    else this.stepFall(dt);
+    if (this.mode !== 'fall') { this.place(); this.collide(); }
+    this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
+    const f = this.world.ensure(this.bd); for (const x of f) this.fresh.push(x);
+  }
+
+  private stepBoat(dt: number) {
+    const ramp = smoothstep(0, 2600, this.bd);
+    const target = this.mode === 'fall' && this.fallT > 0.3 ? 2.5 : this.tun.vStart + (this.tun.vTop - this.tun.vStart) * (0.75 * ramp + 0.25 * clamp(intensity(this.bd), 0, 1) * smoothstep(100, 900, this.bd));
+    this.speed = damp(this.speed, target, this.mode === 'fall' ? 1.6 : 0.6, dt);
+    this.topSpeed = Math.max(this.topSpeed, this.speed);
+    this.bd += this.speed * dt * Math.cos(this.heading(this.bd));
+    if (this.mode !== 'fall') this.distance = this.bd;
+    const h = this.surfaceBoat();
+    this.bvy = damp(this.bvy, (h - this.by) * 7, 9, dt);
+    this.by += this.bvy * dt;
+    this.bpitch = damp(this.bpitch, clamp(this.ws.sd, -0.3, 0.3) * 0.6 + 0.05, 4, dt);
+    this.broll = damp(this.broll, clamp(-this.ws.sx, -0.3, 0.3) * 0.6 - this.path.slope(this.bd) * 0.5, 4, dt);
+  }
+
+  private stepWater(inp: Input, dt: number) {
+    const T = this.tun, heavy = this.cls === 'heavy' ? 0.72 : 1;
+    const steer = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    // Edge: jumps a third of the way on the very first step so the response is visible on the next frame.
+    if (steer !== 0 && Math.sign(this.edge) !== steer) this.edge = steer * 0.3;
+    this.edge = damp(this.edge, steer * (this.surface ? 0.35 : 1), steer ? 10 : 7, dt);
+    const out = this.edge * Math.sign(this.u || this.edge) > 0;
+    const lim = out ? 1 - (Math.abs(this.u) / U_MAX) ** 4 : 1 + 0.42 * this.tension;
+    const lean = inp.fwd ? 1.12 : inp.back ? 0.5 : 1;
+    const target = this.edge * T.cutMax * clamp(lim, -0.4, 1.5) * lean * heavy * (0.8 + 0.2 * clamp(this.speed / 14, 0, 1.3));
+    const rate = T.cutRate * (this.cls === 'heavy' ? 0.6 : this.foil ? 0.8 : 1) * (steer ? 1 : 0.62);
+    this.vu = damp(this.vu, steer ? target : -this.u * 0.2, rate, dt);
+    if (Math.abs(this.u) > U_MAX) this.vu -= Math.sign(this.u) * (Math.abs(this.u) - U_MAX) * 60 * dt;
+    // Tension builds while cutting away from the boat and stays for a moment on the way back in.
+    const cutting = Math.abs(this.edge) * clamp(Math.abs(this.vu) / T.cutMax, 0, 1);
+    this.tension = clamp(this.tension + (out && cutting > 0.3 ? cutting * 1.15 : steer ? -0.16 : -0.75) * dt * (inp.fwd ? 1.3 : 1), 0, 1);
+    this.stretch = damp(this.stretch, this.tension * 0.45 * cutting - (inp.back ? 0.5 : 0), 6, dt);
+    this.u += this.vu * dt;
+    this.place();
+
+    // Surface tricks
+    const s: SurfaceId | null = inp.gUp ? 'nosepress' : inp.gDown ? 'tailpress' : inp.gLeft ? 'butterL' : inp.gRight ? 'butterR' : null;
+    if (s !== this.surface) this.endSurface(s);
+    if (this.surface) this.surfaceT += dt;
+    const yawT = this.surface === 'butterL' ? -1.25 : this.surface === 'butterR' ? 1.25 : 0;
+    this.yaw = damp(this.yaw, yawT, 9, dt); this.yawV = 0; this.flip = damp(this.flip, 0, 12, dt);
+    if (inp.alt && !this.wasAlt) { this.switched = !this.switched; this.emit({ t: 'switch' }); }
+
+    // Height
+    const surf = this.surfaceAt(this.u, this.r, this.d);
+    const v = (surf - this.prevSurf) / dt; this.prevSurf = surf;
+    const prevV = this.surfV;
+    this.surfV = damp(this.surfV, clamp(v, -14, 14), 45, dt);
+    if (this.foil) {
+      this.foilH = clamp(this.foilH + ((inp.fwd ? -1 : 0) + (inp.back ? 1 : 0)) * dt * 1.4 + (0.45 - this.foilH) * dt * (inp.fwd || inp.back ? 0 : 0.8), 0.05, 1);
+      const lift = this.cls === 'hover' ? 0.35 + this.foilH * 0.4 : 0.25 + this.foilH * 0.75;
+      this.y = damp(this.y, surf + lift, 7, dt); // glides over the chop
+    } else { this.y = surf; }
+    this.vy = this.surfV;
+
+    // Wobble: steer against it to save it. It grows slowly and any correct input wins.
+    if (this.wobble > 0) {
+      this.wobbleT += dt;
+      const fix = steer === -this.wobbleDir;
+      this.wobble += (fix ? -1.9 : steer === this.wobbleDir ? 1.1 : 0.42) * dt;
+      if (this.wobble <= 0) { this.wobble = 0; this.emit({ t: 'saved' }); }
+      else if (this.wobble >= 1) { this.fall('wobble', ''); return; }
+    }
+
+    // Pop. Release fires it; a release a little early waits for the top of the wake, a little late still counts.
+    if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
+    if (!inp.jump && this.wasJump && this.loading) { this.popBuf = 0.13; this.loading = false; }
+    const rp = this.rampUnder(this.u, this.d);
+    if (this.popBuf > 0) {
+      this.popBuf -= dt;
+      const rising = this.surfV > 0.9 && this.surfV >= prevV - 0.02;
+      if (!rising || this.popBuf <= 0) { this.launch(Math.max(this.surfV, 0), this.popPower(), !!rp, rp?.spot ?? ''); return; }
+    } else if (!inp.jump) this.load = 0;
+    // Riding off the end of a ramp, or fast over the wake crest, throws you even with no pop.
+    const nextRamp = this.rampUnder(this.u, this.d + this.speed * dt * 1.5);
+    if (rp && !nextRamp && this.d > rp.d) { this.launch(Math.max(this.surfV, this.speed * rp.h / rp.len * 0.95), 0, true, rp.spot); return; }
+    if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp) this.launch(prevV, 0, false, '');
+  }
+
+  private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
+
+  private launch(surfV: number, pop: number, ramp: boolean, spot: string) {
+    this.endSurface(null);
+    const raw = surfV * this.tun.launchGain + pop + (this.foil ? this.foilH * 1.6 : 0);
+    const v = raw > 9 ? 9 + (raw - 9) * 0.32 : raw; // soft ceiling: huge, never silly
+    if (v < 1.2) { this.popBuf = 0; this.load = 0; return; }
+    this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
+    this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
+    this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
+    this.yaw = 0; this.yawV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabs = []; this.passes = 0; this.sig = null; this.sigT = 0;
+    this.stretch = 0; this.spunAt = 0;
+    if (pop > 0) { this.emit({ t: 'pop', v, perfect: surfV > 2 && this.load > 0.8 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
+  }
+
+  gravity() { return G * this.tun.glideG * this.tun.ropeG * (this.power === 'slowmo' ? 0.86 : 1); }
+
+  /** Seconds until the water, ignoring waves. Used for landing help and the camera. */
+  timeToLand(): number {
+    const g = this.gravity(), h = Math.max(0, this.y - this.waterY);
+    return (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * g * h))) / g;
+  }
+
+  private stepAir(inp: Input, dt: number) {
+    this.airT += dt;
+    this.vy -= this.gravity() * dt;
+    if (this.latePop > 0) {
+      this.latePop -= dt;
+      if (this.wasJump && !inp.jump) { const p = this.popPower(); this.vy += p; this.latePop = 0; this.load = 0; this.loading = false; this.emit({ t: 'pop', v: this.vy, perfect: false }); }
+      else if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
+    } else { this.loading = false; this.load = 0; }
+    this.y += this.vy * dt;
+    this.airTop = Math.max(this.airTop, this.y);
+    this.vu = damp(this.vu, 0, 0.22, dt);
+    if (Math.abs(this.u) > U_MAX - 1.5) this.vu -= Math.sign(this.u) * 14 * dt;
+    this.u += this.vu * dt;
+    this.edge = damp(this.edge, 0, 4, dt);
+    const ttl = this.timeToLand(); this.predicted = ttl;
+
+    // Signature
+    if (inp.sig && !this.wasSig && !this.sig && this.flow >= 1 && this.signatureOK) {
+      const s = SIGNATURES.find((q) => q.key && q.key !== 'left' && q.key !== 'right' && inp[q.key as keyof Input]) ?? SIGNATURES.find((q) => q.key && inp[q.key as keyof Input]) ?? SIGNATURES[0];
+      this.sig = s; this.sigT = 0; this.flow = 0; this.emit({ t: 'sig', id: s.id });
+      const need = s.time + 0.3; // always gives enough air to finish it
+      if (ttl < need) this.vy = Math.max(this.vy, this.gravity() * need / 2 - Math.max(0, this.y - this.waterY) / need);
+    }
+    if (this.sig) this.sigT += dt;
+    const free = !this.sig || this.sigT > this.sig.time;
+
+    // Spin and flip: immediate, constant speed while held. On release the turn finishes itself to the nearest clean angle.
+    this.rotate(free ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0, free ? (inp.fwd ? 1 : 0) - (inp.back ? 1 : 0) : 0, ttl, dt);
+
+    const g: GrabId | null = !free ? null : inp.gUp ? 'nose' : inp.gDown ? 'tail' : inp.gLeft ? 'melon' : inp.gRight ? 'indy' : null;
+    if (g !== this.grab) { this.grab = g; this.grabT = 0; if (g) { this.emit({ t: 'grab', id: g }); } }
+    if (g) {
+      this.grabT += dt;
+      if (this.grabT > 0.1) { const e = this.grabs.find((q) => q.id === g); if (e) e.t += dt; else this.grabs.push({ id: g, t: 0.1 }); }
+    }
+    if (inp.alt && !this.wasAlt && this.passCool <= 0 && Math.abs(this.yawV) > 2) { this.passes++; this.passCool = 0.2; this.passAnim = 1; this.emit({ t: 'pass' }); }
+
+    // Rail catch: generous sideways and vertical window, only on the way down or level.
+    if (this.vy < 2.2) for (const f of this.world.features) {
+      if (f.d - 20 > this.d) break;
+      if (f.kind !== 'rail' || this.d < f.d - f.len / 2 - 0.3 || this.d > f.d + f.len / 2 - 2) continue;
+      if (Math.abs(this.u - f.u) < 1.15 && this.y < f.h + 0.4 && this.y > f.h - 0.75) { this.mountRail(f); return; }
+    }
+    this.place();
+    const surf = this.surfaceAt(this.u, this.r, this.d);
+    this.prevSurf = surf; this.surfV = 0;
+    if (this.y <= surf && this.vy < 1) this.land(surf);
+  }
+
+  private rotate(sy: number, sf: number, ttl: number, dt: number) {
+    const T = this.tun, help = this.landHelp;
+    const auto = (angle: number, vel: number, step: number, rate: number) => {
+      // Finish to the next multiple in the direction of travel, unless barely past the last one.
+      const q = angle / step; let goal = Math.round(q) * step;
+      const ahead = (vel >= 0 ? Math.ceil(q) : Math.floor(q)) * step;
+      const togo = Math.abs(ahead - angle);
+      if (Math.abs(vel) > 0.5 && togo < step * 0.72 && togo / rate < ttl + 0.05) goal = ahead;
+      const err = goal - angle;
+      const need = Math.abs(err) / Math.max(0.06, ttl * 0.8);
+      const v = clamp(err * 11, -1, 1) * clamp(Math.max(rate * 0.8, need), 0, rate * (1 + 0.45 * help));
+      return Math.abs(err) < 0.004 ? 0 : v;
+    };
+    if (Math.abs(this.yawV) > 1.5 || Math.abs(this.flipV) > 1.5) this.spunAt = this.airT;
+    if (sy) this.yawV = damp(this.yawV, sy * T.spinRate, 26, dt); else this.yawV = damp(this.yawV, auto(this.yaw, this.yawV, PI, T.spinRate), 30, dt);
+    if (sf) this.flipV = damp(this.flipV, sf * T.flipRate, 20, dt); else this.flipV = damp(this.flipV, auto(this.flip, this.flipV, PI * 2, T.flipRate), 30, dt);
+    this.yaw += this.yawV * dt; this.flip += this.flipV * dt;
+  }
+
+  private land(surf: number) {
+    const T = this.tun;
+    const ny = Math.round(this.yaw / PI), nf = Math.round(this.flip / (PI * 2));
+    const ey = Math.abs(this.yaw - ny * PI), ef = Math.abs(this.flip - nf * PI * 2);
+    let err = Math.max(ey, ef * 0.85);
+    if (this.airT < 0.25) err = Math.min(err, 0.1);
+    const sigShort = this.sig && this.sigT < this.sig.time * 0.8;
+    const canFall = this.invuln <= 0;
+    const limit = this.landHelp > 1.2 ? T.landSketchy * 1.25 : T.landSketchy;
+    this.landImpact = clamp(-this.vy / 12, 0, 1);
+    if ((err > limit || sigShort) && canFall && this.airT > 0.25) { this.y = surf; this.fall(sigShort ? 'signature' : 'landing', ''); return; }
+    // Perfect has to be earned: finish the turn late, or land on the back slope of the wake like a real transition.
+    const timed = (ny !== 0 || nf !== 0) && this.airT - this.spunAt < 0.32;
+    const over = Math.abs(this.u) - wakeWall(this.r);
+    const slope = over > -0.3 && over < 1.9 && this.vu * this.u > 0;
+    let grade: Grade = err < 9 * DEG && (timed || slope) ? 'perfect' : err < T.landClean ? 'clean' : 'sketchy';
+    if (this.grab && grade !== 'sketchy' && this.grabT > 0.1 && this.airT > 0.5) grade = grade === 'perfect' ? 'clean' : 'sketchy';
+    const trick: AirTrick = {
+      spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: sigShort ? null : this.sig,
+      air: this.airT, height: this.airTop - Math.min(this.airY0, surf), switched: this.switched, grade,
+      wakeToWake: Math.sign(this.airU0) !== Math.sign(this.u) && Math.abs(this.airU0) > 2 && Math.abs(this.u) > 2, fromRail: this.airRail, fromRamp: this.airRamp, spot: this.airSpot, dist: this.d - this.airD0,
+    };
+    if (Math.abs(ny) % 2 === 1) this.switched = !this.switched;
+    const slip = this.yaw - ny * PI;
+    this.mode = 'water'; this.y = surf; this.prevSurf = surf; this.surfV = 0; this.vy = 0; this.lastAirSince = 0;
+    this.yaw = slip; this.yawV = 0; this.flip = this.flip - nf * PI * 2; this.grab = null; this.sig = null; this.load = 0; this.loading = false; this.popBuf = 0;
+    this.edge *= 0.5;
+    if (this.airT > 0.3) {
+      if (grade === 'sketchy') { this.wobble = 0.42; this.wobbleDir = slip >= 0 ? 1 : -1; this.wobbleT = 0; this.vu *= 0.6; }
+      const big = Math.min(1, this.airT / 2);
+      if (grade !== 'sketchy') this.addFlow((grade === 'perfect' ? 0.13 : 0.075) * (0.7 + big));
+      this.emit({ t: 'land', trick });
+    }
+  }
+  addFlow(v: number) { this.flow = clamp(this.flow + v, 0, 1); }
+
+  private mountRail(f: Feature) {
+    if (this.airT > 0.3) {
+      // A trick onto the rail is scored as a landing without touching the water.
+      const ny = Math.round(this.yaw / PI), nf = Math.round(this.flip / (PI * 2));
+      if (ny || nf || this.grabs.length || this.sig) this.emit({ t: 'land', trick: { spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: this.sig, air: this.airT, height: this.airTop - this.airY0, switched: this.switched, grade: 'clean', wakeToWake: false, fromRail: false, fromRamp: this.airRamp, spot: f.spot, dist: this.d - this.airD0 } });
+      if (Math.abs(ny) % 2 === 1) this.switched = !this.switched;
+    }
+    this.mode = 'rail'; this.rail = f; this.railT = 0; this.railB = clamp((this.u - f.u) * 0.3, -0.3, 0.3); this.railBV = 0;
+    this.vy = 0; this.vu = 0; this.grab = null; this.sig = null; this.load = 0; this.flip = 0; this.yaw = 0; this.yawV = 0; this.flipV = 0;
+    this.emit({ t: 'railon', spot: f.spot });
+  }
+  private stepRail(inp: Input, dt: number) {
+    const f = this.rail!;
+    this.railT += dt;
+    const steer = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    const lean = Math.sin(this.t * 2.1 + f.id) * 0.5 + Math.sin(this.t * 3.7) * 0.25;
+    const ease = 1 - 0.45 * clamp((this.tun.landClean / DEG - 24) / 14, 0, 1);
+    this.railBV += (this.railB * 3.6 * ease + lean * 1.3 * ease + steer * 6.5 - this.railBV * 2.2) * dt;
+    this.railB += this.railBV * dt;
+    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + (this.foil ? 0.3 : 0.02), 22, dt);
+    this.yaw = damp(this.yaw, (inp.gLeft ? -1 : inp.gRight ? 1 : 0.9) * PI / 2, 8, dt);
+    if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
+    const done = this.d > f.d + f.len / 2 - 0.1;
+    if ((!inp.jump && this.wasJump) || done || Math.abs(this.railB) > 1) {
+      const fell = Math.abs(this.railB) > 1;
+      const pop = !fell && !inp.jump && this.wasJump ? this.popPower() * 0.95 : !fell ? 2.4 : 1.4;
+      this.emit({ t: 'railoff', time: this.railT, fell, spot: f.spot });
+      if (!fell) this.addFlow(0.06 + 0.04 * this.railT);
+      this.rail = null; this.mode = 'water'; this.surfV = 0; this.popBuf = 0;
+      this.launch(0, Math.max(pop, 1.3), false, f.spot); this.airRail = !fell;
+      if (fell) { this.vu = Math.sign(this.railB) * 3; }
+      this.latePop = 0;
+    }
+  }
+
+  private endSurface(next: SurfaceId | null) {
+    if (this.surface && this.surfaceT > 0.25) this.emit({ t: 'surface', id: this.surface, time: this.surfaceT, spot: this.surfaceSpot });
+    this.surface = next; this.surfaceT = 0;
+  }
+
+  private collide() {
+    const magnet = this.power === 'magnet' ? 4.2 : 0;
+    const midY = this.y + 0.8;
+    for (const f of this.world.features) {
+      if (f.d - 12 > this.d) break;
+      if (f.done || f.d < this.d - 12) continue;
+      const fu = World.offsetAt(f, this.bd);
+      const du = this.u - fu, dd = this.d - f.d;
+      if (f.kind === 'coin' || f.kind === 'power' || f.kind === 'item' || f.kind === 'secret') {
+        const rr = f.r + 0.75 + (f.kind === 'coin' ? magnet : f.kind === 'secret' ? 0.6 : 0.3);
+        if (du * du + dd * dd < rr * rr && Math.abs(midY - f.y - this.waterY * 0.5) < rr + 0.7) {
+          f.done = true;
+          if (f.kind === 'coin') this.emit({ t: 'coin', n: 1 });
+          else if (f.kind === 'item') this.emit({ t: 'item', variant: f.variant });
+          else if (f.kind === 'secret') { this.emit({ t: 'secret', area: f.skin }); this.addFlow(0.5); }
+          else { const id = f.skin as PowerId; if (id === 'shield') this.shield = true; else { this.power = id; this.powerT = id === 'slowmo' ? 6 : 10; } this.emit({ t: 'power', id }); }
+        }
+      } else if (f.kind === 'solid') {
+        const gap = Math.sqrt(du * du + dd * dd) - f.r - 0.32;
+        const over = this.y > f.h + this.waterY - 0.12;
+        const hover = this.cls === 'hover' && f.h <= 0.5;
+        if (gap < 0 && !over && !hover) {
+          if (this.invuln > 0 || this.mode === 'rail') continue;
+          f.done = true;
+          if (this.cls === 'shark' && f.r < 1.2) { this.emit({ t: 'smash', skin: f.skin }); continue; }
+          if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); continue; }
+          this.fall('solid', f.skin); return;
+        }
+        if (dd > f.r + 0.5) { f.done = true; const side = Math.abs(du) - f.r - 0.32; if (side < 1.35 && this.mode !== 'rail') { this.emit({ t: 'near', skin: f.skin, gap: side }); this.addFlow(0.05); } }
+      } else if (f.kind === 'show' && !f.done && this.d > f.d - 80) { f.done = true; this.emit({ t: 'show', id: f.skin }); }
+    }
+  }
+
+  fall(why: FallWhy, skin: string) {
+    if (this.mode === 'fall') return;
+    this.endSurface(null);
+    const h = this.heading(this.d);
+    this.fallV = { x: this.vu * 0.7 + Math.sin(h) * this.speed, y: why === 'solid' ? 4.6 : 3.2 + Math.min(3, Math.abs(this.vy) * 0.25), d: this.speed * (why === 'solid' ? 0.55 : 0.95) };
+    this.mode = 'fall'; this.fallT = 0; this.wobble = 0; this.rail = null; this.loading = false; this.sig = null; this.grab = null;
+    this.emit({ t: 'fall', why, skin });
+  }
+  private stepFall(dt: number) {
+    this.fallT += dt;
+    if (this.free && this.fallT > 1.7) this.respawn();
+  }
+  respawn() {
+    this.mode = 'water'; this.u = 0; this.vu = 0; this.edge = 0; this.yaw = 0; this.flip = 0; this.yawV = 0; this.flipV = 0; this.tension = 0; this.load = 0; this.popBuf = 0; this.wobble = 0;
+    this.invuln = 3; this.place(); this.y = this.prevSurf = this.surfaceAt(0, this.r, this.d); this.surfV = 0; this.vy = 0; this.speed = Math.max(this.speed, this.tun.vStart * 0.8);
+    this.emit({ t: 'respawn' });
+  }
+}
