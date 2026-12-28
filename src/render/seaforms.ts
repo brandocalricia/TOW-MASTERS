@@ -39,8 +39,8 @@ export function spoutModel(): PropModel {
 }
 export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), shell = varying(attribute('shell', 'float') as N) as N, u = uv() as N, t = G.time as N, y = positionGeometry.y as N;
-  const bend = sin(y.mul(0.16).add(t.mul(0.7))).mul(y.mul(0.05)); m.positionNode = (positionLocal as N).add(vec3(bend, 0, bend.mul(0.6))) as N;
-  const an = u.x.mul(Math.PI * 2).add(t.mul(mix(float(5), float(8), shell.mul(0.5)))).add(y.mul(0.55)), n = mx_fractal_noise_float(vec4(sin(an).mul(1.6), sin(an.add(1.57)).mul(1.6), y.mul(0.35).sub(t.mul(2.2)), shell.mul(7)).xyz as N, 4) as N;
+  const bend: N = (sin as N)(y.mul(0.16).add(t.mul(0.7))).mul(y.mul(0.05)); m.positionNode = (positionLocal as N).add(vec3(bend, 0, bend.mul(0.6))) as N;
+  const an: N = u.x.mul(Math.PI * 2).add(t.mul(mix(float(5), float(8), shell.mul(0.5)))).add(y.mul(0.55)), n = mx_fractal_noise_float(vec4(sin(an).mul(1.6), sin(an.add(1.57)).mul(1.6), y.mul(0.35).sub(t.mul(2.2)), shell.mul(7)).xyz as N, 4) as N;
   const dens = n.mul(0.9).add(0.5).clamp(0, 1), edge = abs(dot(normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)), normalize((cameraPosition as N).sub(positionWorld)))).pow(0.8), rim = smoothstep(-0.4, 0.5, y);
   const spray = float(1).sub(smoothstep(0.4, 4, y)).mul(smoothstep(1.5, 2, shell));
   m.opacityNode = dens.mul(edge).mul(mix(float(0.75), float(0.55), smoothstep(2, 30, y))).mul(rim).mul(float(1).sub(smoothstep(20, 33, y))).mul(mix(float(1), spray, smoothstep(1.5, 2, shell)) as N) as N;
