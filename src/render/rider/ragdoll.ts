@@ -50,7 +50,7 @@ export class Ragdoll {
     const t = this.t, S = Math.sin, K = Math.cos, A = this.arm, L = this.leg, f = this.first, st = this.style, sh = this.dist(SL, SR) / 2, hw = this.dist(HL, HR) / 2, torso = -this.dist(NK, HL) * 0.93; void h;
     const awake = this.hits ? smoothstep(0.25, 0.9, this.since) * 0.55 : 1, start = 1 - smoothstep(0.08, 0.36, t), play = smoothstep(0.1, 0.38, t) * awake * (1 - smoothstep(0.2, 0.7, this.settled)), near = this.V.y < 0.5 ? smoothstep(1.15, 0.35, high) * (this.hits < 2 ? 1 : 0.6) : 0, bold = st === 'starfish' || st === 'superhero' || st === 'plank' ? 0.25 : 1, guard = near * bold * play, tread = smoothstep(0.35, 1, this.settled), a = t * 11 + this.phase;
     for (let s = -1; s <= 1; s += 2) { const R = s > 0 ? 1 : 0, w = R ? WR : WL, e = R ? ER : EL, ft = R ? FR : FL, kn = R ? KR : KL, ph = R ? 2.4 : 0;
-      if (start > 0.01) { for (const i of [w, e, ft, kn]) this.pull(i, f[i * 3], f[i * 3 + 1] + (i === w ? 0.25 * smoothstep(0, 0.2, t) : 0), f[i * 3 + 2], 330 * start); }
+      if (start > 0.01) { for (let q = 0; q < 4; q++) { const i = q === 0 ? w : q === 1 ? e : q === 2 ? ft : kn; this.pull(i, f[i * 3], f[i * 3 + 1] + (i === w ? 0.25 * smoothstep(0, 0.2, t) : 0), f[i * 3 + 2], 330 * start); } }
       const act = play * (1 - guard); if (act > 0.02) {
         if (st === 'flail') { this.pull(w, s * (sh + A * (0.55 + 0.25 * K(a * 0.5 + ph))), A * 0.85 * S(a + ph), -A * 0.8 * K(a + ph), 430 * act); this.pull(ft, s * (hw + L * 0.16), torso - L * (0.74 + 0.1 * S(a * 0.62 + ph)), -L * 0.46 * K(a * 0.62 + ph * 1.3), 230 * act); }
         else if (st === 'starfish') { this.pull(w, s * (sh + A * 0.8), A * (0.62 + 0.06 * S(a)), 0, 240 * act); this.pull(ft, s * (hw + L * 0.55), torso - L * 0.8, 0.02, 200 * act); }

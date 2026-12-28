@@ -59,18 +59,25 @@ const parentOf = (g: Rig, name: string, i: number) => name === 'hips' ? -1 : nam
 /** Joint angles over time: speed of each joint against its parent (deg/s). */
 export class Speeds { j: [string, number][]; pa: number[]; last: THREE.Quaternion[]; v: number[]; q = new THREE.Quaternion(); fresh = true; constructor(g: Rig) { this.j = JOINTS(g); this.pa = this.j.map(([n, i]) => parentOf(g, n, i)); this.last = this.j.map(() => new THREE.Quaternion()); this.v = this.j.map(() => 0); }
   step(g: Rig, dt: number) { this.j.forEach(([, i], k) => { if (this.pa[k] >= 0) this.q.copy(g.q[this.pa[k]]).invert().multiply(g.q[i]); else this.q.copy(g.q[i]); const d = Math.min(1, Math.abs(this.q.dot(this.last[k]))); this.v[k] = this.fresh ? 0 : (2 * Math.acos(d) * 180) / Math.PI / dt; this.last[k].copy(this.q); }); this.fresh = false; return this.v; } }
+/** How far each joint is bent away from rest (degrees): total turn of spine and neck, bend without twist at hip, shoulder, wrist and ankle. */
+const relQ = new THREE.Quaternion(), relV = new THREE.Vector3();
+export function bends(g: Rig, out: Record<string, number>) {
+  const turn = (a: number, b: number) => (2 * Math.acos(Math.min(1, Math.abs(relQ.copy(g.q[a]).invert().multiply(g.q[b]).w))) * 180) / Math.PI, bend = (a: number, b: number, d: THREE.Vector3) => { relQ.copy(g.q[a]).invert().multiply(g.q[b]); relV.copy(d).applyQuaternion(relQ); return (Math.acos(Math.max(-1, Math.min(1, relV.dot(d)))) * 180) / Math.PI; }, chest = g.spine[4]; const put = (k: string, x: number) => { out[k] = Math.max(out[k] ?? 0, x); };
+  put('spine', turn(g.id.root, chest)); put('neck', turn(chest, g.id.head)); for (const k of ['L', 'R'] as const) { const A = g.arm[k], L = g.leg[k]; put('shoulder', bend(chest, A.up2, A.d1)); put('wrist', bend(A.lo2, A.end, g.hand[k].out)); put('hip', bend(g.id.root, L.up2, L.d1)); put('ankle', bend(L.lo2, L.end, FWD)); }
+}
+const FWD = new THREE.Vector3(0, 0, -1);
 export interface Air { t: number; dur: number; peak: number[]; still: number[]; /** how much the joints speed up and slow down together, 1 = one block */ step: number }
 export async function measure(o: RunOpt & { seconds?: number; still?: number }) {
   let sp: Speeds | null = null, airs: Air[] = [], cur: { v: number[][]; t0: number } | null = null, top: number[] = [], topAt: string[] = [], n = 0, knee = [180, 0], elbow = [180, 0], bad = 0, ms = 0; const hz = o.hz ?? 60, dt = 1 / hz, lim = o.still ?? 3, a = new THREE.Vector3(), b = new THREE.Vector3();
-  const footErr = { max: 0 }, handErr = { max: 0 }; let sinceReset = 0;
+  const bent: Record<string, number> = {}; let sinceReset = 0;
   for await (const f of run(o)) {
-    if (f.t > (o.seconds ?? 60)) break; const g = f.rig; if (!sp) { sp = new Speeds(g); top = sp.j.map(() => 0); topAt = sp.j.map(() => ''); } if (f.sim.mode === 'fall') { cur = null; sp.fresh = true; sinceReset = 0; continue; } const v = sp.step(g, dt); n++; sinceReset++; for (const p of g.pos) if (!Number.isFinite(p.x)) bad++; for (const q of g.q) if (!Number.isFinite(q.x)) bad++;
+    if (f.t > (o.seconds ?? 60)) break; const g = f.rig; if (!sp) { sp = new Speeds(g); top = sp.j.map(() => 0); topAt = sp.j.map(() => ''); } if (f.sim.mode === 'fall') { cur = null; sp.fresh = true; sinceReset = 0; continue; } const v = sp.step(g, dt); n++; sinceReset++; bends(g, bent); for (const p of g.pos) if (!Number.isFinite(p.x)) bad++; for (const q of g.q) if (!Number.isFinite(q.x)) bad++;
     if (sinceReset > 20) v.forEach((x, k) => { if (x > top[k]) { top[k] = x; topAt[k] = `${f.t.toFixed(2)} ${f.sim.mode}${f.sim.sig ? ' ' + f.sim.sig.id : ''}${f.sim.grab ? ' ' + f.sim.grab : ''} air ${f.sim.airT.toFixed(2)}`; } });
     for (const k of ['L', 'R'] as const) { for (const [L, r] of [[g.leg[k], knee], [g.arm[k], elbow]] as const) { a.copy(g.pos[L.up1]).sub(g.pos[L.lo1]).normalize(); b.copy(g.pos[L.end]).sub(g.pos[L.lo1]).normalize(); const d = (Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180) / Math.PI; r[0] = Math.min(r[0], d); r[1] = Math.max(r[1], d); } }
     if (f.sim.mode === 'air') { cur ??= { v: [], t0: f.t }; cur.v.push(v.slice()); }
     else if (cur) { const c = cur; cur = null; const dur = c.v.length * dt; if (dur > 0.5) { const J = sp.j.length, peak: number[] = [], still: number[] = []; for (let k = 0; k < J; k++) { let m = 0, at = 0, run = 0, best = 0; c.v.forEach((row, i) => { if (row[k] > m) { m = row[k]; at = i; } if (row[k] < lim) best = Math.max(best, ++run); else run = 0; }); peak.push(at / c.v.length); still.push(best * dt); } airs.push({ t: c.t0, dur, peak, still, step: together(c.v) }); } }
   }
-  void ms; void footErr; void handErr; return { joints: sp!.j.map((x) => x[0]), airs, top, topAt, frames: n, knee, elbow, bad };
+  void ms; return { bent, joints: sp!.j.map((x) => x[0]), airs, top, topAt, frames: n, knee, elbow, bad };
 }
 /** Mean correlation between the speed curves of all pairs of joints (hips left out: they carry the spin itself). */
 function together(v: number[][]) { const J = v[0].length, m: number[] = [], d: number[] = []; for (let k = 1; k < J; k++) { const a = v.reduce((s, r) => s + Math.min(r[k], 2000), 0) / v.length; m[k] = a; d[k] = Math.sqrt(v.reduce((s, r) => s + (Math.min(r[k], 2000) - a) ** 2, 0)) || 1; } let sum = 0, n = 0; for (let i = 1; i < J; i++) for (let j = i + 1; j < J; j++) { sum += v.reduce((s, r) => s + (Math.min(r[i], 2000) - m[i]) * (Math.min(r[j], 2000) - m[j]), 0) / (d[i] * d[j]); n++; } return sum / n; }
@@ -100,6 +107,6 @@ async function film(out: string, q: URLSearchParams) {
 if (process.argv[1]?.endsWith('lab.ts')) {
   const [, , cmd, a, b] = process.argv; if (cmd === 'film') await film(a, new URLSearchParams(b));
   else { const q = new URLSearchParams(a), m = await measure({ ride: q.get('ride') ?? undefined, gear: q.get('gear') ?? undefined, bot: q.get('bot') ?? 'strong', seconds: Number(q.get('seconds') ?? 60), preset: Number(q.get('preset') ?? 0), seed: Number(q.get('seed') ?? 5), hz: Number(q.get('hz') ?? 60) }), avg = (x: number[]) => x.reduce((s, y) => s + y, 0) / Math.max(1, x.length);
-    console.log(`${m.frames} frames, ${m.airs.length} jumps, air ${avg(m.airs.map((x) => x.dur)).toFixed(2)} s, peak spread ${avg(m.airs.map(spread)).toFixed(2)} (worst ${Math.min(...m.airs.map(spread)).toFixed(2)}), in step ${avg(m.airs.map((x) => x.step)).toFixed(2)}, knee ${m.knee.map((x) => x.toFixed(0))}, elbow ${m.elbow.map((x) => x.toFixed(0))}, bad ${m.bad}`);
+    console.log(`${m.frames} frames, ${m.airs.length} jumps, air ${avg(m.airs.map((x) => x.dur)).toFixed(2)} s, peak spread ${avg(m.airs.map(spread)).toFixed(2)} (worst ${Math.min(...m.airs.map(spread)).toFixed(2)}), in step ${avg(m.airs.map((x) => x.step)).toFixed(2)}, knee ${m.knee.map((x) => x.toFixed(0))}, elbow ${m.elbow.map((x) => x.toFixed(0))}, bad ${m.bad}\nmost bent: ${Object.entries(m.bent).map(([k, x]) => k + ' ' + x.toFixed(0)).join(', ')}`);
     m.joints.forEach((j, k) => console.log(j.padEnd(11), 'longest still in air', Math.max(...m.airs.map((x) => x.still[k])).toFixed(2), 'mean', avg(m.airs.map((x) => x.still[k])).toFixed(2), ' fastest', m.top[k].toFixed(0).padStart(5), 'deg/s at', m.topAt[k])); }
 }
