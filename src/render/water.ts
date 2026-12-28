@@ -34,7 +34,8 @@ const U = {
   murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1), chopLost: uniform(0),
   board: uniform(new THREE.Vector3()) as N,
   /** sun shadows: ground shift per metre of height, ship centre + heading (cos, sin), ship half width, half length, height; rider and board as lines */
-  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, pix: uniform(0.001), 
+  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, pix: uniform(0.001),
+  /** dark floor: metres of water that swallow the view, deepest trough */ floor: uniform(new THREE.Vector2(20, 0.3)) as N,
 };
 const mixMat = new THREE.NodeMaterial(); mixMat.depthTest = mixMat.depthWrite = false; { const q = (TSL as N).uv(); mixMat.fragmentNode = mrt({ big: mix(nA[0].sample(q).level(0), nA[1].sample(q).level(0), U.blend), small: mix(nB[0].sample(q).level(0), nB[1].sample(q).level(0), U.blend) }); }
 const mixQuad = new THREE.QuadMesh(mixMat);
@@ -57,17 +58,30 @@ function buildGrid(rad: number, front: number, back: number): THREE.BufferGeomet
   const na = front + back, R = 8, FAR = 7200, k = Math.log(FAR / R + 1) / rad, pos = new Float32Array((rad + 1) * (na + 1) * 3), idx = new Uint32Array(rad * na * 6), half = 1.02;
   let p = 0, q = 0;
   for (let j = 0; j <= rad; j++) { const r = j === 0 ? 0 : R * (Math.exp(k * j) - 1); for (let i = 0; i <= na; i++) { const a = i <= front ? -half + (2 * half * i) / front : half + ((2 * Math.PI - 2 * half) * (i - front)) / back; pos[p++] = Math.sin(a) * r; pos[p++] = k * (r + R); pos[p++] = -Math.cos(a) * r; } }
-  for (let j = 0; j < rad; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, b = a + na + 1; idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; idx[q++] = a + 1; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+  // what lies in front of the camera comes first in the list, so the rest can be left out when it is out of sight
+  for (const [i0, i1] of [[0, front], [front, na]]) for (let j = 0; j < rad; j++) for (let i = i0; i < i1; i++) { const a = j * (na + 1) + i, b = a + na + 1; idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; idx[q++] = a + 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.userData.front = rad * front * 6; return g;
+}
+
+/** A dark floor under the water where the view is so flat that no light from the bed gets back up. It hides the river bed there before that is shaded, and nobody can see it through the water. */
+function buildFloor(): THREE.Mesh {
+  const RINGS = 28, SEG = 72, pos = new Float32Array((RINGS + 1) * (SEG + 1) * 3), idx: number[] = [];
+  for (let j = 0, p = 0; j <= RINGS; j++) for (let i = 0; i <= SEG; i++) { const a = (i / SEG) * Math.PI * 2, d = 30 * Math.pow(7000 / 30, j / RINGS); pos[p++] = Math.sin(a) * d; pos[p++] = d; pos[p++] = Math.cos(a) * d; }
+  for (let j = 0; j < RINGS; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + SEG + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.name = 'deep'; m.userData.worldStatic = true;
+  m.vertexNode = Fn(() => { const q = attribute('position', 'vec3'), y = U.camY.negate().sub(U.floor.x.mul(U.camY.max(0.3)).div(q.y).max(0.8)).sub(U.floor.y); return cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(q.x, y, q.z, 0)).xyz, 1)); })();
+  m.colorNode = (U.scatter as N).mul((skyIrradiance as N)(vec3(0, 1, 0))); (m as N).mrtNode = mrt({ velocity: vec4(0, 0, 0, 1) });
+  const o = new THREE.Mesh(g, m); o.name = 'deep'; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = -5; return o;
 }
 
 function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: boolean): THREE.MeshBasicNodeMaterial {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.blending = THREE.NoBlending; m.name = `water${level}`; (m as N).userData.worldStatic = true;
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.blending = THREE.NoBlending; m.forceSinglePass = true; /* two sides in one go: otherwise three draws the whole grid twice */ m.name = `water${level}`; (m as N).userData.worldStatic = true;
   // ---- vertex: x,z offset from the camera, y holds the local grid spacing
-  const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld');
+  const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld'), vSw = varyingProperty('vec4', 'wSwell'), vSx = varyingProperty('float', 'wSwellX');
   m.vertexNode = Fn(() => {
     const g = attribute('position', 'vec3'), p = vec2(g.x.mul(U.yaw.x).sub(g.z.mul(U.yaw.y)), g.x.mul(U.yaw.y).add(g.z.mul(U.yaw.x))).toVar();
-    const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))));
+    const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))), true); vSw.assign(vec4(S.S.slope, S.S.jxx, S.S.jzz)); vSx.assign(S.S.jxz); // the long swell is smooth enough to be worked out per corner
     // Under the hull the water is pressed down so it never shows inside the boat.
     const hull = float(1).sub(smoothstep(0.72, 1.0, abs(S.u))).mul(smoothstep(-6.1, -5.2, S.r)).mul(float(1).sub(smoothstep(-0.5, -0.05, S.r)));
     // and a hand's breadth under the board, which planes on the surface instead of cutting through it
@@ -84,7 +98,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const dist = length(vRel).toVar(), V = vRel.div(dist).negate().toVar(), wpos = vRel.add(cameraPosition).toVar(), X = vRel.xz, u = vW.x, r = vW.y, bend = vW.z, lane = vW.w.clamp(0, 1).toVar();
     // How much water one pixel covers along the view; waves shorter than that become roughness instead of noise.
     const foot = dist.mul(U.pix).div(V.y.max(0.03)).toVar(), keep = (len: N) => float(1).sub(smoothstep(0.12, 0.5, foot.div(len)));
-    const s = sumWaves(vP, false, { slope: true }, keep), c = { slope: vec2(0).toVar(), jxx: float(0).toVar(), jzz: float(0).toVar(), jxz: float(0).toVar(), lost: float(U.chopLost).toVar() }, ck = float(1).sub(lane);
+    const s = { slope: vSw.xy, jxx: vSw.z, jzz: vSw.w, jxz: vSx, lost: float(0) }, c = { slope: vec2(0).toVar(), jxx: float(0).toVar(), jzz: float(0).toVar(), jxz: float(0).toVar(), lost: float(U.chopLost).toVar() }, ck = float(1).sub(lane);
     If(foot.lessThan(3.6), () => { const w = sumWaves(vP, true, { slope: true }, keep); c.slope.assign(w.slope); c.jxx.assign(w.jxx); c.jzz.assign(w.jzz); c.jxz.assign(w.jxz); c.lost.assign(w.lost); }); // farther out the chop is only sparkle
     const jx = float(1).sub(s.jxx).sub(c.jxx.mul(ck)).toVar(), jz = float(1).sub(s.jzz).sub(c.jzz.mul(ck)).toVar(), jd = s.jxz.add(c.jxz.mul(ck)).negate().toVar(), det = jx.mul(jz).sub(jd.mul(jd)).toVar(), ds = s.slope.add(c.slope.mul(ck)).toVar();
     const slope = vec2(jz.mul(ds.x).sub(jd.mul(ds.y)), jx.mul(ds.y).sub(jd.mul(ds.x))).div(det.max(0.25)).toVar();
@@ -207,7 +221,7 @@ const ssrMarch = (rel: N, R: N, z0: N, zAt: (uv: N) => N): N => Fn(() => {
   const a = toUv(clip(rel, 1)).toVar(), b = toUv(clip(end, 1)).toVar(), dir = b.sub(a).toVar();
   // stop at the picture's edge so no step is wasted
   const lim = min(dir.x.greaterThan(0).select(float(1).sub(a.x), a.x).div(abs(dir.x).max(1e-5)), dir.y.greaterThan(0).select(float(1).sub(a.y), a.y).div(abs(dir.y).max(1e-5))).min(1).toVar();
-  const i0 = float(1).div(z0), i1 = float(1).div(z0.add(dz.mul(len)).max(0.05)), STEPS = 12, jit = fract(fract(dot(screenCoordinate.xy.add((G.time as N).mul(60).floor().mod(16).mul(5.588)), vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
+  const i0 = float(1).div(z0), i1 = float(1).div(z0.add(dz.mul(len)).max(0.05)), STEPS = 8, jit = fract(fract(dot(screenCoordinate.xy.add((G.time as N).mul(60).floor().mod(16).mul(5.588)), vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
   const hit = float(0).toVar(), t0 = float(0).toVar(), t1 = float(0).toVar(), prev = z0.toVar();
   Loop(STEPS, ({ i }: N) => {
     const q = float(i).add(jit).add(0.15).div(STEPS), t = q.mul(q.mul(0.55).add(0.45)).mul(lim).toVar(), rz = float(1).div(mix(i0, i1, t)).toVar(), sz = zAt(a.add(dir.mul(t))).toVar();
@@ -221,7 +235,7 @@ const ssrMarch = (rel: N, R: N, z0: N, zAt: (uv: N) => N): N => Fn(() => {
 })();
 
 export class Water implements RenderModule {
-  mesh!: THREE.Mesh; foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0 };
+  mesh!: THREE.Mesh; floor = buildFloor(); private corner = new THREE.Vector3(); foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0 };
   private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private tip = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
   private ready!: Promise<void>;
 
@@ -250,7 +264,7 @@ export class Water implements RenderModule {
     const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
     const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr && q.water === 2, this.foam, this.look.flow.rapids > 0);
     if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
-    else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh); }
+    else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh, this.floor); }
   }
   setQuality(q: Quality, ctx: Ctx) { ctx.quality = q; this.make(ctx); this.spray.setQuality(q, this.foam); }
   reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; }
@@ -260,13 +274,20 @@ export class Water implements RenderModule {
   update(v: View, ctx: Ctx) {
     const cam = ctx.camera, c = cam.position, ox = c.x, oz = c.z; updateSea(ox, oz, v.boat.d); U.camY.value = c.y;
     cam.getWorldDirection(this.dir); const l = Math.hypot(this.dir.x, this.dir.z) || 1; U.yaw.value.set(-this.dir.z / l, this.dir.x / l);
-    U.offA.value.set((ox / TILE[0].size) % 1, (oz / TILE[0].size) % 1); U.offB.value.set(((ox * ROT[0] - oz * ROT[1]) / TILE[1].size) % 1, ((ox * ROT[1] + oz * ROT[0]) / TILE[1].size) % 1); U.offP.value.set(ox, oz);
+    this.sight(ctx, l); U.offA.value.set((ox / TILE[0].size) % 1, (oz / TILE[0].size) % 1); U.offB.value.set(((ox * ROT[0] - oz * ROT[1]) / TILE[1].size) % 1, ((ox * ROT[1] + oz * ROT[0]) / TILE[1].size) % 1); U.offP.value.set(ox, oz);
     U.pix.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(400, ctx.renderer.domElement.height * ctx.quality.scale);
     // motion vectors, measured from the camera so they stay exact far down the river
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); MOTION.old.value.copy(this.hasLast ? MOTION.now.value : this.vp); MOTION.now.value.copy(this.vp);
     MOTION.cam.value.copy(c); if (this.hasLast) MOTION.cam.value.sub(this.lastCam); else MOTION.cam.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
     setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz);
     U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); this.foam.update(v, ctx); this.spray.update(v, ctx);
+  }
+  /** Leaves out the part of the grid behind the camera when no corner of the picture looks there, and sets the dark floor. */
+  private sight(ctx: Ctx, l: number) {
+    const cam = ctx.camera, g = this.mesh.geometry, c = this.corner; let all = false;
+    for (let i = 0; i < 4; i++) { c.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0.5).applyMatrix4(cam.projectionMatrixInverse).transformDirection(cam.matrixWorld); const f = (c.x * this.dir.x + c.z * this.dir.z) / l, s = Math.abs(c.x * this.dir.z - c.z * this.dir.x) / l; if (f <= 0 || s > f * 1.45) all = true; }
+    g.setDrawRange(0, all ? Infinity : g.userData.front);
+    const a = this.look.absorb, b = SEA.b.array; let t = 0.15 + (G.wakeH.value as number) * 0.3; for (let i = 0; i < b.length; i++) t += b[i].x; U.floor.value.set(3.4 / (0.8 * Math.max(0.01, Math.min(a[0], a[1], a[2]))), t); this.floor.visible = cam.position.y > t;
   }
   private shadows(v: View, ox: number, oz: number) {
     const L = G.sunDir.value as THREE.Vector3, r = v.rider, k = -1 / Math.max(L.y, 0.14), sx = L.x * k, sz = L.z * k, p = this.tip, w = r.waterY; U.throwBy.value.set(sx, sz);
@@ -292,7 +313,7 @@ export class Water implements RenderModule {
     U.blend.value = this.latest ? k : 1 - k;
   }
   onEvent(e: SimEvent, v: View, ctx: Ctx) { this.spray.onEvent(e, v, ctx); }
-  dispose() { this.worker.terminate(); this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.foam.dispose(); this.spray.dispose(); }
+  dispose() { this.worker.terminate(); this.floor.removeFromParent(); this.floor.geometry.dispose(); (this.floor.material as THREE.Material).dispose(); this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.foam.dispose(); this.spray.dispose(); }
 
   /** Draws the shader's own height at random points into a small target and compares with the simulation. Largest error in metres. */
   async checkSea(ctx: Ctx, n = 256): Promise<{ max: number; mean: number; n: number }> {

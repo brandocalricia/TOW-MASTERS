@@ -46,7 +46,7 @@ export class Spray {
   clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; this.cr.t = 0; }
 
   private build() {
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false;
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false; m.forceSinglePass = true;
     const q = (attribute('position', 'vec3') as N).xy, A = attribute('sA', 'vec4') as N, B = attribute('sB', 'vec4') as N, C = attribute('sC', 'vec4') as N; // A: offset from camera, size. B: velocity, alpha. C: kind, turn, height above water, stretch
     const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
     // Sheets and beads point where they fly; mist tumbles freely.
