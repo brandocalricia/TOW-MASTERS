@@ -36,7 +36,7 @@ export class LandHost {
 
 export class Terrain implements RenderModule {
   group = new THREE.Group(); private host: LandHost; private pools: Slot[][] = [[], [], [], [], []]; private mats: THREE.MeshStandardNodeMaterial[] = []; private index: THREE.BufferAttribute[] = [];
-  private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; caustics?: (p: any) => any;
+  private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; private rush = 0; caustics?: (p: any) => any;
   constructor(host: LandHost) { this.host = host; }
   async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return;
@@ -84,9 +84,9 @@ export class Terrain implements RenderModule {
   }
   update(_v: View, ctx: Ctx) {
     if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
-    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } this.take(1);
+    const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.rush > 0 ? 8 : 1);
   }
-  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); } this.lastKey = NaN; }
+  reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; for (const m of [this.near, this.outer]) { for (const c of m.values()) this.free(c.cur); m.clear(); } this.host.reseed(ctx.seed); this.rush = 90; } this.lastKey = NaN; }
   /** Triangles and draws right now. */
   bakeList() { let tris = 0, draws = 0; for (const p of this.pools) for (const s of p) if (s.mesh.visible) { draws++; tris += s.mesh.geometry.index!.count / 3; } return { name: 'terrain', tris, draws }; }
   dispose() { this.group.removeFromParent(); for (const p of this.pools) for (const s of p) s.mesh.geometry.dispose(); for (const m of this.mats) m.dispose(); }

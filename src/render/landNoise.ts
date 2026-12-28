@@ -35,4 +35,5 @@ export function eroded(x: number, y: number, seed: number, oct: number, damp = 1
   return s / n;
 }
 export const ridge = (v: number) => 1 - Math.abs(v);
-export const sstep = (a: number, b: number, v: number) => { const k = v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a); return k * k * (3 - 2 * k); };
+/** Smoothstep, either way round. */
+export const sstep = (a: number, b: number, v: number) => { const q = (v - a) / (b - a), k = q <= 0 ? 0 : q >= 1 ? 1 : q; return k * k * (3 - 2 * k); };

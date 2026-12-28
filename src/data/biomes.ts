@@ -33,8 +33,8 @@ export const BIOMES: Record<MapId, Biome> = {
     land: 'islets', lat: 17,
     layers: [['leafy_grass', 3.5, [0.12, 0.15, 0.04], 0.8], ['aerial_beach_01', 7, [0.66, 0.58, 0.44], 0.5], ['coast_sand_01', 4, [0.68, 0.6, 0.46], 0.35], ['rock_face_04', 6, [0.2, 0.17, 0.13], 0.5], ['coral_ground_02', 5, [0.3, 0.23, 0.14], 0.9]],
     rock: [0.42, 0.62], cap: [1e6, 1, 0], beach: [1.5, 2.3], bedTint: [1, 1, 1], forest: [0.045, 0.075, 0.018], wetDark: 0.72,
-    trees: [{ kind: 'palm', share: 3, size: [0.7, 1.25] }, { kind: 'palm2', share: 2, size: [0.6, 1.1] }, { kind: 'jungle2', share: 0.22, size: [0.35, 0.55] }], treeStep: 5.6, farTreeStep: 13, treeLine: 300,
-    small: [{ cell: 12, per: 0.3, s: [0, 60], h: [0.4, 0.9], clump: 0.25 }, { cell: 6, per: 0.05, s: [0, 60], h: [0.9, 2.0], clump: 0.2 }, { cell: 7, per: 0.05, s: [0, 60], h: [0.8, 1.6], clump: 0.2 }],
+    trees: [{ kind: 'palm', share: 3, size: [0.55, 1.4] }, { kind: 'palm2', share: 2.4, size: [0.5, 1.25] }, { kind: 'jungle2', share: 0.22, size: [0.35, 0.55] }], treeStep: 7.4, farTreeStep: 13, treeLine: 300,
+    small: [{ cell: 12, per: 0.3, s: [0, 60], h: [0.4, 0.9], clump: 0.25 }, { cell: 6, per: 0.13, s: [0, 60], h: [0.9, 2.4], clump: 0.05 }, { cell: 7, per: 0.05, s: [0, 60], h: [0.8, 1.6], clump: 0.2 }],
     rocks: [{ per: 0.0022, s: [-30, 60], r: [0.5, 2.4] }], rockTint: [0.2, 0.17, 0.13], moss: 0.15,
   },
   redrock: {

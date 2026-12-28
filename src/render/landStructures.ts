@@ -73,14 +73,18 @@ export class Structures implements RenderModule {
     for (let i = 0; i < 2; i++) { const d = d0 + r() * 128, s = 2 + r() * 18; this.put(c, 'shaft', x(d, s), 0.5, -d, 0, 5 + r() * 7, 34 + r() * 16, 1, r()); }
   }
   // ---- drawing lists
-  private refresh(d: number) {
-    const k0 = Math.floor((d - 260) / 128), k1 = Math.floor((d + this.ahead) / 128); for (const k of this.cells.keys()) if (k < k0 || k > k1) this.cells.delete(k); for (let k = k0; k <= k1; k++) if (!this.cells.has(k)) this.cells.set(k, this.fill(k));
-    for (const m of this.models.values()) {
-      const A = m.a.array as Float32Array, B = m.b.array as Float32Array; let n = 0; for (let k = k0; k <= k1 && n < m.cap; k++) { if (k * 128 - d > m.reach) break; const l = this.cells.get(k)!.items.get(m.name); if (l) for (let i = 0; i < l.length && n < m.cap; i += 8, n++) { const o = n * 4; A[o] = l[i]; A[o + 1] = l[i + 1]; A[o + 2] = l[i + 2]; A[o + 3] = l[i + 3]; B[o] = l[i + 4]; B[o + 1] = l[i + 5]; B[o + 2] = l[i + 6]; B[o + 3] = l[i + 7]; } }
-      m.g.instanceCount = n; m.mesh.visible = n > 0; if (n) for (const a of [m.a, m.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
-    }
+  private todoCells: number[] = []; private todoModels: Model[] = []; private k0 = 0; private k1 = 0; private from = 0;
+  /** Works out which cells and lists are out of date. now = do it all (loading), otherwise one step per frame. */
+  private refresh(d: number, now = true) {
+    this.from = d; this.k0 = Math.floor((d - 260) / 128); this.k1 = Math.floor((d + this.ahead) / 128); this.todoCells.length = 0; for (let k = this.k0; k <= this.k1; k++) if (!this.cells.has(k)) this.todoCells.push(k); this.todoModels.length = 0; for (const m of this.models.values()) this.todoModels.push(m);
+    if (now) while (this.step()); }
+  private step(): boolean {
+    const k = this.todoCells.shift(); if (k !== undefined) { this.cells.set(k, this.fill(k)); return true; }
+    const m = this.todoModels.pop(); if (!m) return false; if (!this.todoModels.length) for (const c of this.cells.keys()) if (c < this.k0 || c > this.k1) this.cells.delete(c);
+    const A = m.a.array as Float32Array, B = m.b.array as Float32Array; let n = 0; for (let c = this.k0; c <= this.k1 && n < m.cap; c++) { if (c * 128 - this.from > m.reach) break; const l = this.cells.get(c)?.items.get(m.name); if (l) for (let i = 0; i < l.length && n < m.cap; i += 8, n++) { const o = n * 4; A[o] = l[i]; A[o + 1] = l[i + 1]; A[o + 2] = l[i + 2]; A[o + 3] = l[i + 3]; B[o] = l[i + 4]; B[o + 1] = l[i + 5]; B[o + 2] = l[i + 6]; B[o + 3] = l[i + 7]; } }
+    m.g.instanceCount = n; m.mesh.visible = n > 0; if (n) for (const a of [m.a, m.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } return true;
   }
-  update(_v: View, ctx: Ctx) { const d = -ctx.camera.position.z, k = Math.floor(d / 128); if (k !== this.at0) { this.at0 = k; this.refresh(d); } }
+  update(_v: View, ctx: Ctx) { const d = -ctx.camera.position.z, k = Math.floor(d / 128); if (k !== this.at0) { const jump = !(Math.abs(k - this.at0) < 4); this.at0 = k; this.refresh(d, jump); } else this.step(); }
   reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.cells.clear(); } this.at0 = NaN; }
   bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const m of this.models.values()) if (m.mesh.visible) { const t = (m.g.index!.count / 3) * m.g.instanceCount; tris += t; draws++; parts[m.name] = t; } return { name: 'structures', tris, draws, parts }; }
   dispose() { this.group.removeFromParent(); for (const m of this.models.values()) m.g.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.tex) t.dispose(); }
