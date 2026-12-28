@@ -38,16 +38,18 @@ export class Hud {
   apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {
     this.bind = bind; this.units = String(v.units); this.size = Number(v.hudSize); this.calm = !!v.calm; this.root.style.opacity = String(v.hudOpacity);
     for (const [id, , origin] of HUD_PARTS) { const e = this.p[id], on = !!v[SHOW[id]] && (!!v.hudAll || id === 'subs'); this.on[id] = on; e.style.display = on ? '' : 'none'; e.style.transformOrigin = origin; const q = pos[id]; e.style.translate = q ? `${q[0]}vw ${q[1]}vh` : ''; }
-    this.fit(); this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.pinIds = pins; this.drawPins(new Set());
+    this.pinIds = pins; this.fit(); this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.drawPins(new Set());
   }
   /** Sizes and places follow the window, the text size and the chosen display size. */
-  private fit() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, high = innerHeight / rem, s = hudFit(this.size, innerWidth / rem, high); for (const [id] of HUD_PARTS) this.p[id].style.scale = s.toFixed(3); this.root.style.setProperty('--hs', s.toFixed(3)); this.tight = high * 0.17 < 1.2 + 8 * s; }
+  private fit() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, high = innerHeight / rem, s = hudFit(this.size, innerWidth / rem, high); for (const [id] of HUD_PARTS) this.p[id].style.scale = s.toFixed(3); this.root.style.setProperty('--hs', s.toFixed(3)); this.tight = high * 0.17 < 1.2 + 8 * s; this.long = (innerWidth / rem - 2 * (2.2 + (this.on.pins && this.pinIds.length ? 14.8 * s : 0))) / (2 * s); }
+  /** Letters of a trick name that fit between the pinned tricks. Longer names get smaller letters. */
+  private long = 30;
   /** Goal signs reach down to the trick names: they make room while one shows. */
   private tight = false; private hid = false;
   private drawPins(got: Set<string>) { this.pinEls = this.pinIds.map((id) => { const t = TRICK_BOOK.find((b) => b.id === id)!; return h('div', { class: got.has(id) ? 'got' : '' }, t.name, ' ', ...t.keys.flat().map((a) => keyEl(keyLabel(this.bind[a])))); }); fill(this.p.pins, this.pinEls); }
   landed(ids: string[]) { ids.forEach((id) => { const i = this.pinIds.indexOf(id); if (i >= 0) this.pinEls[i].className = 'got'; }); }
   reset() { this.shown = this.target = this.seen = 0; this.score.set('0'); this.lastMult = 0; this.hintKey = ''; for (const q of [this.trick, this.toast, this.subs]) { q.left = 0; q.el.style.opacity = '0'; } this.queue.length = 0; this.drawPins(new Set()); this.lastFlow = -1; }
-  pop(name: string, grade: string, sub: string) { this.name.set(name); this.grade.set(grade === 'perfect' ? 'Perfect' : grade === 'sketchy' ? 'Sketchy' : 'Clean'); this.grade.el.className = 'grade ' + grade; this.sub.set(sub); this.trick.left = this.trick.len; }
+  pop(name: string, grade: string, sub: string) { this.name.set(name); this.name.el.style.setProperty('--fit', Math.max(0.5, Math.min(1, this.long / name.length)).toFixed(2)); this.grade.set(grade === 'perfect' ? 'Perfect' : grade === 'sketchy' ? 'Sketchy' : 'Clean'); this.grade.el.className = 'grade ' + grade; this.sub.set(sub); this.trick.left = this.trick.len; }
   say(who: string, text: string, sec: number) { fill(this.subs.el, h('span', null, h('em', null, who + ' '), text)); this.subs.left = this.subs.len = Math.max(1.5, sec); }
   nowPlaying(title: string, artist: string, art = '') { fill(this.song.el, art ? h('img', { src: art, alt: '' }) : h('span', { html: ICON.note }), h('span', null, title, h('br'), h('span', { style: 'font-weight:600' }, artist))); this.song.left = this.song.len; }
   message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }

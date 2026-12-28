@@ -89,11 +89,11 @@ export const ridePower = (r: RideDef) => { const t = r.stats; return t.edge + t.
 export const bestNextBuy = (s: Save): Offer | null => bestOf(s, (o) => o.price <= Math.max(s.bucks, 600) * 1.6);
 /** What to tell the player: the best thing the money is there for right now, and the next ride or boat worth saving for. */
 export function advice(s: Save): { now: Offer | null; save: Offer | null } {
-  const dear = (o: Offer) => o.price > s.bucks; return { now: bestOf(s, (o) => !dear(o)), save: bestOf(s, (o) => dear(o) && o.kind !== 'upgrade') ?? bestOf(s, dear) };
+  const dear = (o: Offer) => o.price > s.bucks; return { now: bestOf(s, (o) => !dear(o), s.bucks / 4000) /* the more money there is, the less a small price counts */, save: bestOf(s, (o) => dear(o) && o.kind !== 'upgrade') ?? bestOf(s, dear) };
 }
 /** "Skiff, ballast level 2" instead of the short shop name. */
 export const offerName = (o: Offer) => o.name.replace(/ (engine|ballast|tower|hull) (\d)/, (_m, k, n) => `, ${k} level ${n}`);
-function bestOf(s: Save, want: (o: Offer) => boolean): Offer | null {
+function bestOf(s: Save, want: (o: Offer) => boolean, ease = 0): Offer | null {
   const best = Math.max(...s.rides.map((id) => ridePower(RIDES.find((r) => r.id === id)!)));
   const top = BOATS.filter((b) => s.boats[b.id]).reduce((a, b) => (b.tier > a.tier ? b : a));
   let pick: Offer | null = null, val = 0;
@@ -103,7 +103,7 @@ function bestOf(s: Save, want: (o: Offer) => boolean): Offer | null {
     if (o.kind === 'ride') gain = 3 + Math.max(0, ridePower(RIDES.find((r) => r.id === o.id)!) - best);
     else if (o.kind === 'boat') gain = (BOATS.find((b) => b.id === o.id)!.tier - top.tier) * 6;
     else if (o.kind === 'upgrade') gain = o.boat !== top.id ? 0.5 /* only its star */ : o.stat === 'ballast' || o.stat === 'tower' ? 2.2 : 1.6;
-    const v = (gain / (0.25 + o.price / 1000)) * (o.price <= s.bucks ? 1.5 : 1);
+    const v = (gain / (0.25 + ease + o.price / 1000)) * (o.price <= s.bucks ? 1.5 : 1);
     if (gain > 0 && v > val) { val = v; pick = o; }
   }
   return pick;

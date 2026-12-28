@@ -101,3 +101,4 @@ test('buying advice: the first line can be paid right now, the second is a ride 
   const s = newSave(); s.bucks = 260; const a = advice(s); assert.ok(a.now && a.now.price <= 260, 'something for 260'); assert.ok(a.save && a.save.price > 260 && a.save.kind !== 'upgrade');
   s.bucks = 0; const b = advice(s); assert.equal(b.now, null); assert.ok(b.save); assert.equal(offerName({ kind: 'upgrade', id: 'x', name: 'Skiff ballast 2', price: 1 }), 'Skiff, ballast level 2');
 });
+test('buying advice: a full purse is not sent to the cheapest upgrade', () => { const s = newSave(); s.bucks = 60000; const a = advice(s).now!; assert.ok(a.kind !== 'upgrade' && a.price > 5000, a.name); });
