@@ -68,11 +68,11 @@ export function beardMask(x: number, y: number, z: number, id: string): number {
   const jaw = ss(-0.09, 0.16, 6.62 + 0.5 * ss(0.45, 0.85, ax) + 0.3 * ss(0.8, 0.9, ax) - y) * ss(-0.14, 0.1, y - 6.2 - 0.45 * ss(1.25, 0.6, z)) * (lip > 0.15 ? 1 : 0), chin = z > 1.0 && lip > 0.1 ? ss(1.15, 0.72, Math.hypot(ax / 0.34, (y - 6.42) / 0.3)) * ss(6.62, 6.56, y) : 0, side = ax > 0.62 && y > 6.35 ? jaw : 0, ear = ss(0.5, 0.82, z);
   switch (id) { case 'none': return 0; case 'moustache': case 'handlebar': return mou; case 'goatee': return Math.max(mou, chin, z > 1.05 ? ss(0.26, 0.31, ax) * ss(0.42, 0.35, ax) * ss(6.86, 6.78, y) * ss(6.3, 6.42, y) : 0); case 'chops': return Math.max(side, ax > 0.4 ? jaw : 0) * ear; default: return Math.max(jaw, mou, chin) * ear; }
 }
-const BROW: Record<string, [number, number, number]> = { natural: [0.062, 0.05, 0.85], thin: [0.036, 0.07, 0.85], thick: [0.078, 0.05, 1], arched: [0.055, 0.11, 0.92], straight: [0.066, 0.01, 0.9], bushy: [0.095, 0.05, 1], slit: [0.066, 0.05, 0.95], none: [0, 0, 0] };
+const BROW: Record<string, [number, number, number]> = { natural: [0.045, 0.055, 0.8], thin: [0.028, 0.07, 0.8], thick: [0.059, 0.055, 0.95], arched: [0.041, 0.11, 0.86], straight: [0.047, 0.015, 0.84], bushy: [0.074, 0.05, 0.95], slit: [0.049, 0.05, 0.9], none: [0, 0, 0] };
 function brow(x: number, y: number, z: number, id: string): number {
   if (z < 0.85 || y < 7.3 || y > 7.85) return 0; const [th, arch, d] = BROW[id] ?? BROW.natural, ax = Math.abs(x), t = (ax - 0.12) / 0.5; if (!d || t < -0.08 || t > 1.08) return 0; if (id === 'slit' && x > 0 && Math.abs(t - 0.68 - (y - 7.5) * 0.6) < 0.045) return 0;
-  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.62 * ss(0.45, 1.05, t)) * (0.75 + 0.25 * ss(-0.08, 0.15, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
-  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.6, (y - cy) * 9 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.35, 1.5, Math.abs(e)); return Math.min(1, body * d * (0.78 + 0.3 * ss(0.2, 0.8, hair)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
+  const cy = 7.475 + arch * Math.sin(Math.min(1, t * 0.95) * Math.PI * 0.78) - 0.05 * t * t, w = th * (1 - 0.74 * ss(0.4, 1.05, t)) * (0.62 + 0.38 * ss(-0.08, 0.3, t)), e = (y - cy) / w; if (Math.abs(e) > 1.7) return 0;
+  const lean = 1.1 - 1.0 * t, u = ax * 60 - (y - cy) * 60 * lean, hair = noise(u * 2.6, (y - cy) * 9 + t * 3, x > 0 ? 3 : 8), body = 1 - ss(0.15, e > 0 ? 1.6 : 1.35, Math.abs(e)); return Math.min(1, body * d * (0.5 + 0.62 * ss(0.22, 0.72, hair)) * (0.55 + 0.45 * ss(0, 0.4, t)) * ss(-0.08, 0.1, t) * ss(1.08, 0.82, t));
 }
 
 function paintFace(id: string, x: number, y: number, z: number): [number, number] { // [coverage colour 1, coverage colour 2]
@@ -156,7 +156,7 @@ async function stamp(o: Buffers, name: string, r: Rect, ro: number, tint?: (px: 
   const im = await loadPixels(name), c: [number, number, number] = [0, 0, 0];
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const s = (Math.min(im.height - 1, Math.floor((y / r.h) * im.height)) * im.width + Math.min(im.width - 1, Math.floor((x / r.w) * im.width))) * 4, at = (y + r.y) * A + x + r.x, q = at * 4; c[0] = im.data[s]; c[1] = im.data[s + 1]; c[2] = im.data[s + 2]; const L = lum(c[0], c[1], c[2]) / 255; tint?.(im.data, s, c); o.col[q] = c[0]; o.col[q + 1] = c[1]; o.col[q + 2] = c[2]; o.orm[q] = 0; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = (L - 0.5) * 1.2; }
 }
-export interface Stamp { tex: string; rect: Rect; rough: number; tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void }
+export interface Stamp { /** drawn by code instead of a picture: x, y in 0..1 */ draw?: (x: number, y: number, o: Tex) => void; tex: string; rect: Rect; rough: number; tint?: (px: Uint8ClampedArray, i: number, out: [number, number, number]) => void }
 function bakeShell(b: Base, s: Shell, o: Buffers) {
   const M = restMaps(b).body, L = s.layer ?? 0, pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 }, t: Tex = { r: 0, g: 0, b: 0, h: 0, ro: 0.6, me: 0 }, W = L ? LAYER2.w : M.w, H = L ? LAYER2.h : M.h, R = L ? LAYER2 : CLOTH;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -188,4 +188,5 @@ export async function paint(b: Base, l: RiderLook, shells: Shell[]): Promise<Buf
   if (!same) { normals(o, HEAD, 0.42); normals(o, BODY, 1.35); normals(o, { x: 1400, y: 0, w: 648, h: 268 }, 1, 0.3); } normals(o, CLOTH, 1.35); normals(o, LAYER2, 1.4); lastSkin = sk; return o;
 }
 /** Ready-made pictures on top (suits, shoes), on whichever thread holds the buffers. */
-export async function stampAll(o: Buffers, stamps: Stamp[]) { for (const s of stamps) { await stamp(o, s.tex, s.rect, s.rough, s.tint); normals(o, s.rect, 1.35); } }
+export async function stampAll(o: Buffers, stamps: Stamp[]) { const t: Tex = { r: 0, g: 0, b: 0, h: 0, ro: 0.6, me: 0 };
+  for (const s of stamps) { if (s.draw) { const r = s.rect; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { let R = 0, G2 = 0, B = 0, H = 0; for (const [dx, dy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) { s.draw((x + dx) / r.w, (y + dy) / r.h, t); R += t.r; G2 += t.g; B += t.b; H += t.h; } const at = (y + r.y) * A + x + r.x, q = at * 4; o.col[q] = R * 63.75; o.col[q + 1] = G2 * 63.75; o.col[q + 2] = B * 63.75; o.orm[q] = 0; o.orm[q + 1] = t.ro * 255; o.orm[q + 2] = t.me * 255; o.hgt[at] = H / 4; } normals(o, r, 2); continue; } await stamp(o, s.tex, s.rect, s.rough, s.tint); normals(o, s.rect, 1.35); } }

@@ -7,7 +7,7 @@ import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 160 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 320 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -134,7 +134,7 @@ export class Clouds {
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
   render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 10 : 1; // redraws faster while the clock is gliding
+    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? n >> 4 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }
