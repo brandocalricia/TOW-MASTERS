@@ -5,12 +5,13 @@ import * as TSL from 'three/tsl';
 import * as shared from './shared.ts';
 import { MOTION, motionOf, SEA, behindColor, behindDepth, sumWaves, surfaceAt, updateSea, wakeSlope, wakeWallN } from './wakeNode.ts';
 import { FoamMap } from './foam.ts';
+import { FLOW, currentAt, forward, rapidsAt, setFlow } from './flow.ts';
 import { Spray } from './spray.ts';
 import { WATER, type WaterLook } from '../data/waterlooks.ts';
 import { hash2 } from '../core/rng.ts';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import type { SimEvent } from '../sim/rider.ts';
-import { CAUSTIC_N, CAUSTIC_TILE, FFT_N, PATTERN_N, TILE, type FromWorker, type ToWorker } from '../workers/fft.worker.ts';
+import { CAUSTIC_N, CAUSTIC_TILE, FFT_N, FIELD_BYTES, fieldViews, PATTERN_N, TILE, type FromWorker, type ToWorker } from '../workers/fft.worker.ts';
 
 type N = any;
 const { uniform, texture, attribute, varyingProperty, float, vec2, vec3, vec4, mix, exp, pow, abs, max, min, smoothstep, normalize, reflect, dot, length, Fn, If, Loop, Break, mrt, dFdx, dFdy, screenUV, screenCoordinate, cameraPosition, cameraNear, cameraFar, cameraProjectionMatrix, cameraViewMatrix, perspectiveDepthToViewZ, fract, floor } = TSL as N; // three's shader types change between releases; this side stays loose
@@ -20,18 +21,16 @@ const cloudShadow: (xz: N) => N = (shared as N)['cloudShadow'] ?? (() => float(1
 // ---- textures filled by the worker; they exist from the start so any material can already use caustics()
 function halfTex() { const t = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
 function byteTex(f: THREE.PixelFormat, n: number) { const t = new THREE.DataTexture(new Uint8Array(f === THREE.RedFormat ? 1 : 4), 1, 1, f, THREE.UnsignedByteType); void n; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
-function fill(t: THREE.DataTexture, mips: (Uint16Array | Uint8Array)[], n: number) {
-  if (t.mipmaps!.length !== mips.length) t.mipmaps = mips.map((_, l) => ({ data: null as N, width: n >> l, height: n >> l })) as N;
-  for (let l = 0; l < mips.length; l++) (t.mipmaps as N)[l].data = mips[l];
-  t.image = (t.mipmaps as N)[0]; t.needsUpdate = true;
-}
+function fill(t: THREE.DataTexture, mips: (Uint16Array | Uint8Array)[], n: number) { t.mipmaps = mips.map((data, l) => ({ data, width: n >> l, height: n >> l })) as N; t.image = (t.mipmaps as N)[0]; t.needsUpdate = true; }
 const T = { a: [halfTex(), halfTex()], b: [halfTex(), halfTex()], c: [byteTex(THREE.RedFormat, CAUSTIC_N), byteTex(THREE.RedFormat, CAUSTIC_N)], pattern: byteTex(THREE.RGBAFormat, PATTERN_N) };
 const nA = T.a.map((t) => texture(t) as N), nB = T.b.map((t) => texture(t) as N), nC = T.c.map((t) => texture(t) as N), nP = texture(T.pattern) as N;
 const U = {
   blend: uniform(0), offA: uniform(new THREE.Vector2()), offB: uniform(new THREE.Vector2()), offP: uniform(new THREE.Vector2()), camY: uniform(2), yaw: uniform(new THREE.Vector2(1, 0)),
   absorb: uniform(new THREE.Vector3(0.5, 0.2, 0.2)), scatter: uniform(new THREE.Vector3(0.01, 0.05, 0.05)), sss: uniform(new THREE.Vector3(0.1, 0.4, 0.3)), glow: uniform(new THREE.Vector3(0, 0.5, 1)), foamTint: uniform(new THREE.Vector3(1, 1, 1)),
   murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1),
-  board: uniform(new THREE.Vector3()) as N, pix: uniform(0.001), 
+  board: uniform(new THREE.Vector3()) as N,
+  /** sun shadows: ground shift per metre of height, ship centre + heading (cos, sin), ship half width, half length, height; rider and board as lines */
+  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, pix: uniform(0.001), 
 };
 const ROT = [Math.cos(0.41), Math.sin(0.41)], rot = (p: N): N => vec2(p.x.mul(ROT[0]).sub(p.y.mul(ROT[1])), p.x.mul(ROT[1]).add(p.y.mul(ROT[0])));
 
@@ -56,7 +55,7 @@ function buildGrid(rad: number, front: number, back: number): THREE.BufferGeomet
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
 
-function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.MeshBasicNodeMaterial {
+function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: boolean): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, side: THREE.DoubleSide, fog: false }); m.toneMapped = false; m.blending = THREE.NoBlending; m.name = `water${level}`; (m as N).userData.worldStatic = true;
   // ---- vertex: x,z offset from the camera, y holds the local grid spacing
   const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld');
@@ -88,24 +87,37 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const patch = smoothstep(0.18, 0.85, pat.r.mul(0.65).add(pat2.g.mul(0.35))), gust = mix(float(1), patch.mul(1.35).add(0.12), U.gusts).toVar();
     const wall = wakeWallN(r), e = abs(u).sub(wall).toVar(), behind = smoothstep(0, 4, r).toVar();
     const calm = float(1).sub(lane.mul(1.12).min(0.96)).toVar(), amp = gust.mul((G.chopAmt as N)).mul(calm).toVar();
-    const fa = vP.div(TILE[0].size).add(U.offA), fA = mix(nA[0].sample(fa), nA[1].sample(fa), U.blend).toVar(); const kA = amp.mul(U.ripple.x).toVar();
-    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.00018).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.sub(fA.x.mul(fA.x).add(fA.y.mul(fA.y))).max(0).mul(kA).mul(kA)).toVar();
+    // The current carries ripples and foam: two copies of each pattern, cross-faded (see flow.ts)
+    const fuv = foam.uvOf(X).toVar(), fIn = smoothstep(0, 0.04, fuv.x).mul(smoothstep(1, 0.96, fuv.x)).mul(smoothstep(0, 0.04, fuv.y)).mul(smoothstep(1, 0.96, fuv.y)).toVar();
+    const fl = foam.flow ? foam.flow.drift(fuv, fIn, wpos.xz, u, bend) : null, wild = fl ? fl.turb.mul(ck).toVar() : float(0);
+    if (fl) amp.mulAssign(wild.mul(1.1).add(1).mul(fl.calm.mul(-0.6).add(1)));
+    /** one tiling field, moved by the flow; xy = slope, z = slope energy lost to distance */
+    const gx = dFdx(vP).toVar(), gy = dFdy(vP).toVar();
+    const field = (tx: N[], size: number, off: N, turn: boolean): N => {
+      const way = (q: N) => (turn ? rot(q) : q).div(size), dx = way(gx).toVar(), dy = way(gy).toVar(), get = (p: N) => { const q = way(p).add(off).toVar(), t = mix(tx[0].sample(q).grad(dx, dy), tx[1].sample(q).grad(dx, dy), U.blend).toVar(); return vec3(t.xy, t.z.sub(dot(t.xy, t.xy)).max(0)).toVar(); };
+      if (!fl) return get(vP);
+      const a = get(vP.sub(fl.o1).add(fl.j1)), b = get(vP.sub(fl.o2).add(fl.j2)); return vec3(a.xy.mul(fl.w1).add(b.xy.mul(fl.w2)).mul(fl.gain), a.z.mul(fl.w1).add(b.z.mul(fl.w2)));
+    };
+    const fA = field(nA, TILE[0].size, U.offA, false).toVar(), kA = amp.mul(U.ripple.x).toVar();
+    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.00018).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.mul(kA).mul(kA)).toVar();
     if (level > 0) {
-      const fb = rot(vP).div(TILE[1].size).add(U.offB).toVar(), fB = vec4(0, 0, 1, 0).toVar(), gx = dFdx(fb).toVar(), gy = dFdy(fb).toVar();
-      If(foot.lessThan(1.1), () => { fB.assign(mix(nB[0].sample(fb).grad(gx, gy), nB[1].sample(fb).grad(gx, gy), U.blend)); }); // farther out they are pure roughness
+      const fB = vec3(0, 0, 1).toVar(); If(foot.lessThan(1.1), () => { fB.assign(field(nB, TILE[1].size, U.offB, true)); }); // farther out they are pure roughness
       const kB = amp.mul(U.ripple.y).toVar(), b = fB.xy;
-      slope.addAssign(vec2(b.x.mul(ROT[0]).add(b.y.mul(ROT[1])), b.y.mul(ROT[0]).sub(b.x.mul(ROT[1]))).mul(kB)); rough2.addAssign(fB.z.sub(dot(b, b)).max(0).mul(kB).mul(kB));
+      slope.addAssign(vec2(b.x.mul(ROT[0]).add(b.y.mul(ROT[1])), b.y.mul(ROT[0]).sub(b.x.mul(ROT[1]))).mul(kB)); rough2.addAssign(fB.z.mul(kB).mul(kB));
       // Fine feathered wavelets fan off the outside of the wake, as behind any real hull
       const fe = e.sub(1.3).max(0), fk = float(4.6).div(fe.mul(0.05).add(1)), th = fe.mul(fk).sub(r.mul(0.9)).add(pat2.r.mul(3)), fr = smoothstep(0, 0.8, fe).mul(exp(fe.mul(-0.34))).mul(behind).mul(exp(r.max(0).div(-40))).mul(G.wakeH).mul(0.16).mul(keep(float(1.4))), dv = th.cos().mul(fr).toVar();
       slope.addAssign(vec2(dv.mul(u.sign()), dv.mul(u.sign().mul(bend).sub(0.2))));
       If((G.rain as N).greaterThan(0.01), () => { slope.addAssign(rainRings(pw.mul(4.6), foot).mul(G.rain).mul(0.36)); rough2.addAssign((G.rain as N).mul(0.0022)); });
     }
     // ---- foam
-    const fuv = foam.uvOf(X).toVar(), fIn = smoothstep(0, 0.04, fuv.x).mul(smoothstep(1, 0.96, fuv.x)).mul(smoothstep(0, 0.04, fuv.y)).mul(smoothstep(1, 0.96, fuv.y)), fm = foam.tex.sample(fuv).level(0).rg.mul(fIn).toVar();
-    const lp = vP.add(U.offP).toVar(), lA = nP.sample(lp.div(3.3)).toVar(), lB = nP.sample(rot(lp).div(1.13)).toVar(), lC = nP.sample(lp.div(9.1)).b;
-    const lace = lA.b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18)).toVar();
-    const wc = smoothstep(0.9, 0.55, det.add(pat2.g.sub(0.5).mul(0.3))).mul(U.whitecaps).toVar();
+    const fm = foam.tex.sample(fuv).level(0).rg.mul(fIn).toVar(), wc = smoothstep(0.9, 0.55, det.add(pat2.g.sub(0.5).mul(0.3))).mul(U.whitecaps).toVar();
     const dens = max(fm.x, wc.mul(0.8)).toVar(), churn = max(fm.y, wc.mul(0.35)).toVar();
+    if (rapids) {
+      // Standing waves: the water runs through them, they stay where the river bed put them
+      const rk = rapidsAt(wpos.z.negate(), u, wpos.xz).mul(ck).toVar(), th = wpos.z.mul(-2.15).add(pat2.r.mul(8)).add(abs(u).mul(0.45)).toVar();
+      slope.addAssign(forward(bend).mul(th.cos()).mul(rk).mul(0.26).mul(keep(float(2.9)))); rough2.addAssign(rk.mul(0.004));
+      const top = smoothstep(-0.1, 0.95, th.sin().add(pat2.g.sub(0.5).mul(1.6))).mul(rk).toVar(); dens.assign(max(dens, top.mul(0.72))); churn.assign(max(churn, smoothstep(0.55, 1, top).mul(0.6)));
+    }
     // ---- what lies behind: refraction
     const nv0 = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar(), waterZ = (cameraViewMatrix as N).mul(vec4(vRel, 0)).z.negate().toVar();
     const zAt = (uv: N) => perspectiveDepthToViewZ(behindDepth.sample(uv).r, cameraNear, cameraFar).negate();
@@ -113,7 +125,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const bent = screenUV.add((cameraViewMatrix as N).mul(vec4(nv0.x, 0, nv0.z, 0)).xy.mul(vec2(1, -1)).mul(through.div(through.add(1.5)).mul(0.32).div(dist.mul(0.25).add(1)))).clamp(0.001, 0.999).toVar();
     const bz = zAt(bent).toVar(), ok = bz.greaterThan(waterZ), ruv = ok.select(bent, screenUV), rz = ok.select(bz, straight).toVar();
     const k = rz.div(waterZ).sub(1).max(0).toVar(), path = dist.mul(k).min(400).toVar(), depth = path.mul(V.y).toVar();
-    const shade = cloudShadow(wpos.xz).toVar(), sun = (G.sunColor as N).mul(shade).toVar(), L = G.sunDir as N;
+    const shade = cloudShadow(wpos.xz).mul(castShadow(X, U)).toVar(), sun = (G.sunColor as N).mul(shade).toVar(), L = G.sunDir as N;
     const seen = behindColor.sample(ruv).rgb.min(40).toVar();
     if (level > 0) { const floorPos = wpos.sub(V.mul(path)); const cw = exp(depth.mul(-0.22)).mul(smoothstep(0.02, 0.35, depth)).mul(U.caustics).mul(L.y.max(0).mul(1.6).min(1)).mul(shade).mul(smoothstep(60, 25, dist)).mul(float(1).sub((G.night as N).mul(0.7))).toVar();
       If(cw.greaterThan(0.01), () => { seen.mulAssign(mix(float(1), causticsAt(floorPos, level2(dist)).mul(0.75).add(0.35), cw)); }); }
@@ -133,21 +145,35 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const H = normalize(L.add(V)), nh = max(dot(Nf, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
     const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(28));
     const col = mix(below, refl, F).add(spec).toVar();
-    // ---- foam on top. Shallow edges get their own lapping line.
+    // ---- foam on top. Shallow edges get their own lapping line. The pattern is only read where there is foam to show.
+    const lA = float(0.5).toVar(), lB = float(0.5).toVar(), lC = pat2.b, lit0 = float(0.5).toVar(), sunny = L.xz.mul(0.05);
+    If(max(dens, churn).greaterThan(0.012).or(depth.lessThan(0.6)), () => {
+      const one = (p: N) => vec3(nP.sample(p.div(3.3)).grad(gx.div(3.3), gy.div(3.3)).b, nP.sample(rot(p).div(1.13)).grad(rot(gx).div(1.13), rot(gy).div(1.13)).a, nP.sample(p.add(sunny).div(3.3)).grad(gx.div(3.3), gy.div(3.3)).b).toVar(), lp = vP.add(U.offP).toVar();
+      const v = fl ? one(lp.sub(fl.o1).add(fl.j1)).mul(fl.w1).add(one(lp.sub(fl.o2).add(fl.j2)).mul(fl.w2)).sub(0.5).mul(fl.gain).add(0.5).clamp(0, 1).toVar() : one(lp);
+      lA.assign(v.x); lB.assign(v.y); lit0.assign(v.z);
+    });
+    const lace = lA.mul(0.55).add(lB.mul(0.27)).add(lC.mul(0.18)).toVar(), lit = lA.sub(lit0).mul(0.88).toVar();
     const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, depth.add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist));
     const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.3), smoothstep(8, 60, dist)).toVar();
-    const lit = lace.sub(nP.sample(lp.add(L.xz.mul(0.05)).div(3.3)).b.mul(0.55).add(lB.a.mul(0.27)).add(lC.mul(0.18))).mul(1.6).toVar();
-    const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.a.sub(0.5).mul(0.55)).add(lA.b.sub(0.5).mul(0.3))).toVar();
+    const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.sub(0.5).mul(0.55)).add(lA.sub(0.5).mul(0.3))).toVar();
     // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
-    const film = lacy.mul(lB.a.mul(0.45).add(0.3)).mul(mix(float(0.75), float(1.25), cover)), rim = smoothstep(0.35, 1, lacy).mul(0.42), fa2 = max(film.add(rim), solid.mul(lB.a.mul(0.22).add(0.76))).clamp(0, 0.97).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));
-    const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.5).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(1.5).add(0.95).max(0.3)))).mul(lB.a.mul(0.25).add(lace.mul(0.2)).add(0.66));
+    const film = lacy.mul(lB.mul(0.45).add(0.3)).mul(mix(float(0.75), float(1.25), cover)), rim = smoothstep(0.35, 1, lacy).mul(0.42), fa2 = max(film.add(rim), solid.mul(lB.mul(0.22).add(0.76))).clamp(0, 0.97).toVar(), wrap = dot(Nn, L).mul(0.7).add(0.3).max(0).add(toward.mul(0.35));
+    const foamCol = (U.foamTint as N).mul(0.84).mul(amb.mul(lit.mul(0.5).add(0.92)).add(sun.mul(0.318).mul(wrap).mul(lit.mul(1.5).add(0.95).max(0.3)))).mul(lB.mul(0.25).add(lace.mul(0.2)).add(0.66));
     col.assign(mix(col, foamCol, fa2));
+    if (level > 0) If((G.rain as N).greaterThan(0.01), () => { col.addAssign(light.mul(rainDots(pw.mul(4.6), foot)).mul((G.rain as N).min(1)).mul(0.55)); });
     // plankton lights up where the water is stirred
-    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(pow(churn, 1.4).mul(1.2), dens.mul(dens).mul(0.7)).mul(lB.a.mul(lB.a).mul(1.5).add(0.15))).mul(0.55));
+    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(pow(churn, 1.4).mul(1.2), dens.mul(dens).mul(0.7)).mul(lB.mul(lB).mul(1.5).add(0.15))).mul(0.55));
     return (aerial as N)(col, wpos);
   })();
   return m;
 }
+
+/** Shadow of the boat, the rider and the board on the water, worked out from their shapes: no texture reads. 1 = lit. X = xz offset from the camera. */
+const castShadow = (X: N, u: typeof U): N => {
+  const S = u.throwBy, b = X.sub(u.shipAt.xy).toVar(), t = dot(b, S).div(dot(S, S).max(1e-4)).clamp(0, u.shipSize.z), q = b.sub(S.mul(t)).toVar(), l = abs(vec2(q.x.mul(u.shipAt.z).sub(q.y.mul(u.shipAt.w)), q.x.mul(u.shipAt.w).add(q.y.mul(u.shipAt.z)))).sub(u.shipSize.xy.sub(0.35)), sd = length(l.max(0)).add(max(l.x, l.y).min(0)).sub(0.35);
+  const stick = (s: N, w: N, soft: N) => { const a = X.sub(s.xy).toVar(), d = s.zw.sub(s.xy).toVar(), k = dot(a, d).div(dot(d, d).max(1e-4)).clamp(0, 1); return smoothstep(w.sub(soft), w.add(soft), length(a.sub(d.mul(k)))); };
+  return smoothstep(-0.12, 0.2, sd).mul(stick(u.bodyShade, float(0.25), u.shadeSoft)).mul(stick(u.boardShade, float(0.2), u.shadeSoft)).mul(0.86).add(0.14);
+};
 
 /** Expanding rings from raindrops, as a slope. */
 const rainRings = (p: N, foot: N): N => {
@@ -158,6 +184,12 @@ const rainRings = (p: N, foot: N): N => {
     o.addAssign(d.div(l).mul(ring));
   }
   return o.mul(smoothstep(0.12, 0.02, foot));
+};
+
+/** The white speck each drop kicks up at the moment it hits, same cells as the rings. */
+const rainDots = (p: N, foot: N): N => {
+  const id = floor(p).toVar(), h = fract(vec3(id.x, id.y, id.x.add(id.y)).mul(vec3(0.1031, 0.103, 0.0973)).add(0.13)).toVar(); h.addAssign(dot(h, h.yzx.add(33.33))); const n = fract(h.xxy.add(h.yzz).mul(h.zyx)).toVar(), t = fract((G.time as N).mul(1.15).add(n.z)).toVar();
+  return smoothstep(0.1, 0.03, length(fract(p).sub(n.xy.mul(0.5).add(0.25)))).mul(smoothstep(0.16, 0.02, t)).mul(smoothstep(0.1, 0.03, foot));
 };
 
 /** Follow the mirrored ray across the picture. Even steps on screen with exact depth in between, so near boats and far peaks both land. Returns uv, strength. */
@@ -182,21 +214,24 @@ const ssrMarch = (rel: N, R: N, z0: N, zAt: (uv: N) => N): N => Fn(() => {
 })();
 
 export class Water implements RenderModule {
-  mesh!: THREE.Mesh; foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private fresh = false; private tNew = 0; private tOld = 0; private spare: Extract<ToWorker, { t: 'step' }>['back']; private inbox: Extract<FromWorker, { t: 'field' }> | null = null; private step: ToWorker = { t: 'step', time: 0 };
-  private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
+  mesh!: THREE.Mesh; foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0 };
+  private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private tip = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
   private ready!: Promise<void>;
 
   async init(ctx: Ctx) {
     this.look = WATER[ctx.map.id]; this.applyLook(ctx);
     this.worker = new Worker(new URL('../workers/fft.worker.ts', import.meta.url), { type: 'module' });
+    // Both sides look at the same two blocks of memory where the page allows it, so ripples cost no garbage; otherwise blocks are posted and copied.
+    this.fallback = !globalThis.crossOriginIsolated; const Mem = this.fallback ? ArrayBuffer : SharedArrayBuffer; this.slots = [new Mem(FIELD_BYTES), new Mem(FIELD_BYTES)];
     let done!: () => void; this.ready = new Promise((r) => { done = r; }); let got = 0;
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data; if (m.t === 'pattern') { fill(T.pattern, m.mips, PATTERN_N); return; }
-      if (got < 2) { fill(T.a[got], m.a, FFT_N); fill(T.b[got], m.b, FFT_N); fill(T.c[got], m.c, CAUSTIC_N); this.latest = got; this.tOld = this.tNew; this.tNew = m.time; if (++got === 2) done(); return; }
-      this.inbox = m; this.pending = false;
+      if (m.buf) { new Uint8Array(this.slots[m.slot]).set(new Uint8Array(m.buf)); this.back = m.buf; }
+      if (got < 2) { this.latest = m.slot; this.tOld = this.tNew; this.tNew = m.time; if (++got === 2) { for (let i = 0; i < 2; i++) { const f = fieldViews(this.slots[i]); fill(T.a[i], f.a, FFT_N); fill(T.b[i], f.b, FFT_N); fill(T.c[i], f.c, CAUSTIC_N); } done(); } return; }
+      this.arrived = m.time; this.pending = false;
     };
     const send = (m: ToWorker) => this.worker.postMessage(m);
-    send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), levels: 2 }); send({ t: 'step', time: 0 }); send({ t: 'step', time: 0.034 });
+    send({ t: 'init', seed: ctx.seed, wind: Math.atan2(-Math.cos(ctx.map.sea.dir), Math.sin(ctx.map.sea.dir)), shared: this.fallback ? null : this.slots as SharedArrayBuffer[] }); send({ t: 'step', time: 0, slot: 0 }); send({ t: 'step', time: 0.034, slot: 1 });
     await this.ready; this.fresh = true;
     this.make(ctx); this.spray = new Spray(ctx, this.foam, nP); ctx.scene.add(this.spray.mesh); this.reset(ctx);
   }
@@ -205,8 +240,8 @@ export class Water implements RenderModule {
     U.plankton.value = (hash2(ctx.seed, 91) % 1000) / 1000 < l.plankton ? 1 : 0;
   }
   private make(ctx: Ctx) {
-    const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps);
-    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(340, 270, 90), mat = buildMaterial(q.water, q.ssr && q.water === 2, this.foam);
+    const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
+    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(340, 270, 90), mat = buildMaterial(q.water, q.ssr && q.water === 2, this.foam, this.look.flow.rapids > 0);
     if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
     else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh); }
   }
@@ -223,16 +258,25 @@ export class Water implements RenderModule {
     // motion vectors, measured from the camera so they stay exact far down the river
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); MOTION.old.value.copy(this.hasLast ? MOTION.now.value : this.vp); MOTION.now.value.copy(this.vp);
     MOTION.cam.value.copy(c); if (this.hasLast) MOTION.cam.value.sub(this.lastCam); else MOTION.cam.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
+    setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz);
     U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.foam.update(v, ctx); this.spray.update(v, ctx);
   }
+  private shadows(v: View, ox: number, oz: number) {
+    const L = G.sunDir.value as THREE.Vector3, r = v.rider, k = -1 / Math.max(L.y, 0.14), sx = L.x * k, sz = L.z * k, p = this.tip, w = r.waterY; U.throwBy.value.set(sx, sz);
+    U.shipAt.value.set(v.boat.pos.x - ox, v.boat.pos.z - oz, Math.cos(v.boat.yaw), Math.sin(v.boat.yaw));
+    this.cast(r, 0, 0.1, 0, w, sx, sz, ox, oz); const ax = p.x, az = p.z; this.cast(r, 0, 1.7, 0, w, sx, sz, ox, oz); U.bodyShade.value.set(ax, az, p.x, p.z);
+    this.cast(r, 0, 0, 0.62, w, sx, sz, ox, oz); const bx = p.x, bz = p.z; this.cast(r, 0, 0, -0.62, w, sx, sz, ox, oz); U.boardShade.value.set(bx, bz, p.x, p.z); U.shadeSoft.value = 0.06 + Math.min(0.3, Math.max(0, r.pos.y - w) * 0.05);
+  }
+  /** Where a point of the rider throws its shadow. */
+  private cast(r: View['rider'], x: number, y: number, z: number, w: number, sx: number, sz: number, ox: number, oz: number) { const p = this.tip.set(x, y, z).applyQuaternion(r.quat).add(r.pos), q = Math.max(0, p.y - w); p.x += sx * q - ox; p.z += sz * q - oz; }
   private ripples(v: View) {
     const t = v.time;
     // Show the newest field fully before replacing the older one, so nothing ever jumps.
     let k = this.tNew > this.tOld ? (t - 0.05 - this.tOld) / (this.tNew - this.tOld) : 1; if (this.fresh) { k = 1; this.fresh = false; }
     if (k >= 1) {
-      k = 1; const m = this.inbox;
-      if (m) { const o = this.latest ^ 1, old = { a: (T.a[o].mipmaps as N).map((q: N) => q.data), b: (T.b[o].mipmaps as N).map((q: N) => q.data), c: (T.c[o].mipmaps as N).map((q: N) => q.data) }; fill(T.a[o], m.a, FFT_N); fill(T.b[o], m.b, FFT_N); fill(T.c[o], m.c, CAUSTIC_N); this.spare = old; this.latest = o; this.tOld = Math.max(this.tNew, t - 0.09); this.tNew = m.time; this.inbox = null; k = Math.min(1, Math.max(0, (t - 0.05 - this.tOld) / Math.max(0.001, this.tNew - this.tOld))); }
-      if (!this.pending && !this.inbox) { this.pending = true; const s = this.step as Extract<ToWorker, { t: 'step' }>; s.time = Math.max(t, this.tNew + 0.02); s.back = this.spare; this.spare = undefined; if (s.back) this.worker.postMessage(s, [...s.back.a, ...s.back.b, ...s.back.c].map((q) => q.buffer)); else this.worker.postMessage(s); }
+      k = 1;
+      if (this.arrived >= 0) { const o = this.latest ^ 1; T.a[o].needsUpdate = T.b[o].needsUpdate = T.c[o].needsUpdate = true; this.latest = o; this.tOld = Math.max(this.tNew, t - 0.09); this.tNew = this.arrived; this.arrived = -1; k = Math.min(1, Math.max(0, (t - 0.05 - this.tOld) / Math.max(0.001, this.tNew - this.tOld))); }
+      else if (!this.pending) { this.pending = true; const s = this.step; s.time = Math.max(t, this.tNew + 0.02); s.slot = this.latest ^ 1; if (this.back) { s.buf = this.back; this.back = undefined; this.worker.postMessage(s, [s.buf]); s.buf = undefined; } else this.worker.postMessage(s); }
     }
     U.blend.value = this.latest ? k : 1 - k;
   }

@@ -6,6 +6,7 @@ import * as TSL from 'three/tsl';
 import { World } from '../sim/world.ts';
 import { G } from './shared.ts';
 import { SEA, sumWaves, wakeCoords, wakeWallN } from './wakeNode.ts';
+import { FLOW, FLOW_RES, FlowMap, ROCKS, forward } from './flow.ts';
 import type { View, Ctx } from './types.ts';
 
 type N = any;
@@ -19,12 +20,13 @@ export class FoamMap {
   readonly tex: N; readonly centre = uniform(new THREE.Vector2()); private cx = 0; private cz = 0; private lx = NaN; private lz = 0;
   private shift = uniform(new THREE.Vector2()); private dt = uniform(0); private fromOrigin = uniform(new THREE.Vector2());
   private rings = uniformArray(Array.from({ length: RINGS }, () => new THREE.Vector4()), 'vec4') as N; private splats = uniformArray(Array.from({ length: SPLATS }, () => new THREE.Vector4()), 'vec4') as N;
-  private trail = uniform(new THREE.Vector4()); private trailW = uniform(new THREE.Vector4()); private patOff = uniform(new THREE.Vector2()); private fade = uniform(1);
+  private trail = uniform(new THREE.Vector4()); private trailW = uniform(new THREE.Vector4()); private patOff = uniform(new THREE.Vector2()); private fade = uniform(1); private drift = uniform(0) as N; private streaks = uniform(0) as N;
+  /** null on low quality */ readonly flow: FlowMap | null;
   private splat: { x: number; z: number; r: number; s: number; age: number }[] = Array.from({ length: SPLATS }, () => ({ x: 0, z: 0, r: 0, s: 0, age: 9 })); private nextSplat = 0; private tx = NaN; private tz = 0;
   readonly res: number;
 
-  constructor(res: number, pattern: N, whitecaps: number) {
-    this.res = res;
+  constructor(res: number, pattern: N, whitecaps: number, flow: boolean, streaks: number) {
+    this.res = res; this.streaks.value = streaks; this.flow = flow ? new FlowMap(FOAM_SIZE, pattern, this.splats) : null;
     const o = { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const;
     this.rt = [new THREE.RenderTarget(res, res, o), new THREE.RenderTarget(res, res, o)]; this.rt[0].texture.name = 'foamA'; this.rt[1].texture.name = 'foamB';
     this.prev = texture(this.rt[0].texture); this.tex = texture(this.rt[1].texture);
@@ -35,8 +37,9 @@ export class FoamMap {
 
   private build(pattern: N, whitecaps: number): N {
     const q = uv() as N, L = q.sub(0.5).mul(FOAM_SIZE).toVar(), X = L.add(this.fromOrigin).toVar(), dt = this.dt as N, P = L.add(this.patOff).toVar();
-    // Foam drifts and tears a little as it ages.
-    const w1 = pattern.sample(P.div(17).add(vec2((G.time as N).mul(0.013), 0))).rg.sub(0.5), old = q.add(this.shift).add(w1.mul(dt).mul(0.5 / FOAM_SIZE)).toVar();
+    // The current carries the foam, and it tears a little as it ages.
+    const vel = (this.flow ? this.flow.vel.sample(q) : vec4(0)).toVar();
+    const w1 = pattern.sample(P.div(17).add(vec2((G.time as N).mul(0.013), 0))).rg.sub(0.5), old = q.add(this.shift).add(w1.mul(0.5).sub(vel.xy).mul(dt).div(FOAM_SIZE)).toVar();
     const inside = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1));
     const was = this.prev.sample(old).rg.mul(inside).toVar();
     const c = wakeCoords(X), u = c.u.toVar(), r = c.r.toVar(), au = (abs as N)(u).toVar(), wall = wakeWallN(r).toVar(), e = au.sub(wall).toVar(), sp = smoothstep(2, 9, G.boatSpeed).toVar();
@@ -61,6 +64,12 @@ export class FoamMap {
     for (let i = 0; i < SPLATS; i++) { const s = this.splats.element(i), d = L.sub(s.xy).length().add(nb.sub(0.5).mul(s.z).mul(0.5)); const k = smoothstep(s.z, s.z.mul(0.45), d).mul(s.w).toVar(); put(k.mul(na.mul(0.5).add(0.45)), k); }
     // Collars around buoys, rocks, ramps
     for (let i = 0; i < RINGS; i++) { const s = this.rings.element(i), d = L.sub(s.xy).length().sub(s.z).toVar(), lap = (G.time as N).mul(1.7).add(i * 1.9).sin().mul(0.1); const k = smoothstep(lap.add(0.55), 0.02, d.add(nb.sub(0.5).mul(0.5))).mul(smoothstep(-0.6, -0.1, d)).mul(s.w).toVar(); put(k.mul(na.mul(0.6).add(0.2)), k.mul(0.35)); }
+    if (this.flow) {
+      // White water where the river breaks: V arms and cushions round rocks, rapids. The current then carries it off.
+      const boil = vel.z.mul(float(1).sub(lane)).toVar(); put(boil.mul(smoothstep(0.75, 0.2, boil.mul(-0.55).add(na.mul(0.5)).add(nb.mul(0.5)).add(0.05))).mul(0.85), smoothstep(0.35, 0.95, boil.add(nb.mul(0.5)).sub(0.3)).mul(boil).mul(0.75));
+      // Thin lines of old foam drift down the river; the source moves with the water, so they do not crawl
+      const along = P.sub(forward(c.bend).mul(this.drift)).toVar(), sl = pattern.sample(vec2(u.add(w1.x.mul(5)).mul(0.055), along.y.mul(0.0085))).toVar(), line = smoothstep(0.8, 0.98, sl.r).mul(sl.g.mul(0.6).add(0.4)).mul(float(1).sub(lane)); put(line.mul(this.streaks).mul(0.55), 0);
+    }
     if (whitecaps > 0.3) {
       const S0 = sumWaves(X, false, { geom: true }), ps = X.sub(S0.D).toVar(), S = sumWaves(ps, false, { slope: true }), C = sumWaves(ps, true, { slope: true });
       const J = float(1).sub(S.jxx).sub(C.jxx).mul(float(1).sub(S.jzz).sub(C.jzz)).sub(S.jxz.add(C.jxz).pow(2)); const w = smoothstep(0.86, 0.52, J.add(nb.sub(0.5).mul(0.3))).mul(float(1).sub(lane)).mul(whitecaps).toVar();
@@ -71,17 +80,17 @@ export class FoamMap {
 
   /** White burst on the water, radius in metres, strength 0..1. */
   burst(x: number, z: number, r: number, s: number) { const q = this.splat[this.nextSplat++ % SPLATS]; q.x = x; q.z = z; q.r = r; q.s = s; q.age = 0; }
-  clear() { this.lx = NaN; this.tx = NaN; for (const s of this.splat) s.age = 9; }
+  clear() { this.drift.value = 0; this.lx = NaN; this.tx = NaN; for (const s of this.splat) s.age = 9; }
 
   update(v: View, ctx: Ctx) {
-    const cell = FOAM_SIZE / this.res, r = v.rider, sim = ctx.sim;
+    const cell = FOAM_SIZE / FLOW_RES, r = v.rider, sim = ctx.sim;
     this.cx = Math.round(r.pos.x / cell) * cell; this.cz = Math.round((-r.d - 4) / cell) * cell;
     if (Number.isNaN(this.lx)) { this.lx = this.cx; this.lz = this.cz; this.fade.value = 0; }
     this.centre.value.set(this.cx - SEA.origin.value.x, this.cz - SEA.origin.value.y);
     this.shift.value.set((this.cx - this.lx) / FOAM_SIZE, (this.cz - this.lz) / FOAM_SIZE);
     if (v.dt <= 0 && this.fade.value === 1) return;
     this.lx = this.cx; this.lz = this.cz; this.dt.value = Math.min(v.dt, 0.05);
-    this.fromOrigin.value.copy(this.centre.value); this.patOff.value.set(this.cx % 384.71, this.cz % 384.71);
+    this.fromOrigin.value.copy(this.centre.value); this.patOff.value.set(this.cx % 384.71, this.cz % 384.71); this.drift.value = (this.drift.value + (FLOW.current.value.x as number) * 0.8 * v.dt) % 2000;
     // board trail: from where the sole was last frame to where it is now
     const px = r.pos.x - this.cx, pz = r.pos.z - this.cz, on = r.mode === 'water' && sim.cls !== 'hover', cut = Math.min(1, Math.abs(r.edge) * 0.8 + Math.abs(r.vu) * 0.05);
     if (!on || Number.isNaN(this.tx)) { this.trailW.value.set(0.1, 0, 0, 0); if (r.mode === 'fall') this.trailW.value.set(0.7, 0.5, 0.8 * Math.max(0, 1 - r.fallT), 0); }
@@ -89,16 +98,17 @@ export class FoamMap {
     if (!Number.isNaN(this.tx) && Math.abs(this.tx - r.pos.x) + Math.abs(this.tz - r.pos.z) < 4) this.trail.value.set(this.tx - this.cx, this.tz - this.cz, px, pz); else this.trail.value.set(px, pz, px, pz);
     this.tx = r.pos.x; this.tz = r.pos.z;
     for (let i = 0; i < SPLATS; i++) { const s = this.splat[i]; s.age += v.dt; const k = Math.max(0, 1 - s.age / 0.4); this.splats.array[i].set(s.x - this.cx, s.z - this.cz, s.r * (0.45 + 0.55 * Math.min(1, s.age / 0.35)) + 0.01, s.s * k); }
-    let n = 0; const fs = sim.world.features;
+    let n = 0, m = 0; const fs = sim.world.features, rocks = this.flow?.rocks.array;
     for (let i = 0; i < fs.length && n < RINGS; i++) {
-      const f = fs[i]; if (f.done || f.d < r.d - 30 || f.d > r.d + 52 || (f.kind !== 'solid' && f.kind !== 'ramp' && f.kind !== 'rail')) continue;
+      const f = fs[i]; if (f.done || f.d < r.d - 40 || f.d > r.d + 64 || (f.kind !== 'solid' && f.kind !== 'ramp' && f.kind !== 'rail')) continue;
       const fu = World.offsetAt(f, sim.bd);
+      if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.r, 1);
       if (f.kind === 'solid') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.r * 0.92, 0.75);
       else for (let e = -1; e <= 1 && n < RINGS; e += 2) { const d = f.d + e * f.len * 0.4; this.rings.array[n++].set(sim.path.centre(d) + fu - this.cx, -d - this.cz, f.kind === 'ramp' ? f.w * 0.3 : 0.3, 0.6); }
     }
-    for (; n < RINGS; n++) this.rings.array[n].w = 0;
+    for (; n < RINGS; n++) this.rings.array[n].w = 0; if (rocks) for (; m < ROCKS; m++) rocks[m].w = 0;
     const R = ctx.renderer, target = R.getRenderTarget(), mrt = R.getMRT(); this.flip ^= 1; this.prev.value = this.rt[this.flip ^ 1].texture;
-    R.setMRT(null); R.setRenderTarget(this.rt[this.flip]); this.quad.render(R); R.setRenderTarget(target); R.setMRT(mrt); this.tex.value = this.rt[this.flip].texture; this.fade.value = 1;
+    R.setMRT(null); this.flow?.update(R, this.cx, this.cz, SEA.origin.value.x, SEA.origin.value.y, this.shift.value.x, this.shift.value.y, this.dt.value as number, this.fade.value === 1); R.setRenderTarget(this.rt[this.flip]); this.quad.render(R); R.setRenderTarget(target); R.setMRT(mrt); this.tex.value = this.rt[this.flip].texture; this.fade.value = 1;
   }
-  dispose() { this.rt[0].dispose(); this.rt[1].dispose(); this.mat.dispose(); }
+  dispose() { this.flow?.dispose(); this.rt[0].dispose(); this.rt[1].dispose(); this.mat.dispose(); }
 }
