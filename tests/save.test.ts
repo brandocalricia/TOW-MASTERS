@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { NEUTRAL } from '../src/data/look.ts';
+import { TEST_LOOKS } from '../tools/rider/testLooks.ts';
 import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, type Store } from '../src/game/save.ts';
 
 const mem = (): Store & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
@@ -33,4 +35,12 @@ test('storage that refuses to work never crashes the game; wiping removes everyt
   const bad: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); }, removeItem: () => {} };
   assert.equal(loadSave(bad).note, 'new'); assert.equal(storeSave(bad, newSave()), false);
   const st = mem(); storeSave(st, rich()); wipeSave(st); assert.equal(st.m.size, 0);
+});
+test('a version 1 save with a found rider keeps everything and gets the suit instead', () => {
+  const old: any = { ...newSave(), v: 1, bucks: 777, riders: ['yeti'] }; old.pick = { ...old.pick, rider: 'yeti' }; old.look = { ...NEUTRAL, name: 'Mine' }; old.flags = { tutorial: true, intro: true };
+  const s = repair(migrate(old)); assert.equal(s.bucks, 777); assert.ok(s.cosmetics.includes('secret_yeti')); assert.equal((s.look as any).name, 'Mine'); assert.equal((s.look as any).outfit.full.id, 'secret_yeti'); assert.ok(!('riders' in s) && !('rider' in s.pick)); assert.ok(s.flags.intro);
+});
+test('whoever still rode a ready-made rider makes their own, and loses nothing else', () => {
+  const old: any = { ...newSave(), v: 1, bucks: 50, look: { ...TEST_LOOKS[3] }, slots: [{ look: { ...TEST_LOOKS[0] }, img: '' }] }; old.flags = { tutorial: true, intro: true };
+  const s = repair(migrate(old)); assert.equal(s.look, null); assert.ok(!s.flags.intro && s.flags.tutorial); assert.equal(s.bucks, 50); assert.equal((s.slots[0] as any).look.name, '');
 });

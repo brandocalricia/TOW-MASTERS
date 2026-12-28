@@ -2,7 +2,7 @@
 import { OUTFITS } from './outfits.ts';
 import type { SlotId } from './look.ts';
 export type Slot = 'rope' | 'spray' | 'graphic' | 'outfit';
-export interface ShopItem { id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId }
+export interface ShopItem { id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
 
 const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price, color, color2, blurb });
 const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price, color, color2, blurb });
@@ -33,9 +33,10 @@ export const GRAPHICS: ShopItem[] = [
   G(6, 'six', 'Bad Weather', 1620, 'Forecast: you.'), G(7, 'seven', 'Deep End', 2060, 'No lifeguard on duty.'), G(8, 'eight', 'Hot Sauce', 2560, 'Rinse eyes with water.'), G(9, 'nine', 'Signature Series', 2880, 'Signed by nobody famous.'),
 ];
 /** Clothes come straight from the wardrobe the character creator uses, so both always agree on names and prices. */
-export const CLOTHES: ShopItem[] = OUTFITS.filter((o) => !o.secret).map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot }));
+export const CLOTHES: ShopItem[] = OUTFITS.map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot, earn: o.earn, secret: o.secret }));
+export const forSale = (i: ShopItem) => !i.earn && !i.secret;
 export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...CLOTHES];
 const byId = new Map(SHOP.map((i) => [i.id, i]));
 export const shopItem = (id: string) => byId.get(id);
 /** Owned from the first minute. */
-export const FREE_ITEMS = SHOP.filter((i) => i.price === 0).map((i) => i.id);
+export const FREE_ITEMS = SHOP.filter((i) => i.price === 0 && forSale(i)).map((i) => i.id);
