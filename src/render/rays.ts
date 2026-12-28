@@ -25,37 +25,39 @@ export class GodRays {
           const f1 = float(i).add(1).div(n), t = end.mul(f1.mul(f1).mul(0.7).add(f1.mul(0.3))).toVar(), w = t.sub(prevN).toVar(), p = this.cam.add(dir.mul(prevN.add(w.mul(j)))).toVar(), s = this.toMap.mul(vec4(p, 1)).xyz.toVar(), q = vec2(s.x, s.y.oneMinus()), inside = s.x.sub(0.5).abs().max(s.y.sub(0.5).abs()).lessThan(0.495).and(s.z.lessThan(1));
           sum.addAssign(inside.select(this.map.sample(q).compare(s.z).r, float(1)).sub(0.9).mul(air(p.y)).mul(w).mul(smoothstep(260, 110, t))); prevN.assign(t); // the haze already holds the average light, so shaded air takes some away
         });
-        out.addAssign(sum.mul(4));
+        out.addAssign(sum.mul(5));
       });
-      out.mulAssign(phase);
+      out.assign(out.mul(phase)); out.divAssign(out.abs().mul(7).add(1)); // near shadows shape the air, they never black it out
       // far: walk from here to the light across the sky. Real clouds and, where they are in the picture, real outlines block it.
       const k = 18, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();
       Loop(k, ({ i }: N) => {
-        const g = float(i).add(j).div(k), d = normalize(dir.add(way.mul(g.mul(0.97)))).toVar(), up = normalize(vec3(d.x, d.y.max(0.012), d.z)), gap = this.sky.clouds.dome(up).a.oneMinus();
+        const g = float(i).add(j).div(k), d = normalize(dir.add(way.mul(g.mul(0.97)))).toVar(), up = normalize(vec3(d.x, d.y.max(0.012), d.z)), gap = this.sky.clouds.dome(up).a.oneMinus().max(0).pow(0.5); // thin cloud lets some light through
         const h = this.toScreen.mul(vec4(d, 0)).toVar(), s = vec2(h.x.div(h.w).mul(0.5).add(0.5), h.y.div(h.w).mul(-0.5).add(0.5)).toVar(), inner = smoothstep(0.5, 0.42, s.x.sub(0.5).abs().max(s.y.sub(0.5).abs())).mul(h.w.greaterThan(0.01).select(1, 0));
         const block = depth.sample(s.clamp(0.001, 0.999)).level(0).r.lessThan(0.999999).select(inner, float(0)), wt = g.mul(g).mul(0.9).add(0.1); // what stands close to the light decides, that is what makes the fan
         sum2.addAssign(gap.mul(block.oneMinus()).mul(wt)); wsum.addAssign(wt);
       });
-      const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-2.1)), reach = (open as N).select(float(1), float(1).sub(exp(dist.mul(air(float(5)).mul(2.5).add(0.0009)).negate())));
-      out.addAssign(seen.sub(mean).mul(wide).mul(reach).mul(0.2));
-      return vec4(out, dist.min(20000), 0, 1);
-    })(), null, null, { resolutionScale: scale * 0.4, type: THREE.HalfFloatType });
+      const seen = sum2.div(wsum).toVar(), mean = this.usual(), wide = exp(c.clamp(-1, 1).acos().mul(-1.7)), reach = (open as N).select(float(1), float(1).sub(exp(dist.mul(air(float(5)).mul(2.5).add(0.0009)).negate())));
+      const fan: N = (seen.sub(mean).div(mean.add(0.22)).mul(wide).mul(reach).mul(0.4)).toVar();
+      return vec4(out, dist.min(20000), fan, 1);
+    })(), null, null, { resolutionScale: scale * 0.4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   /** How open the sky around the light is on average, so shafts brighten and darken about evenly in any weather. */
   private usual(): N {
     const L = vec3(G.sunDir as N), a = normalize(vec3(0, 1, 0).cross(L)), b = L.cross(a); let s: N = float(0);
-    for (let i = 0; i < 8; i++) { const r = i & 1 ? 0.12 : 0.3, t = i * 0.7854, d = normalize(L.add(a.mul(Math.cos(t) * r)).add(b.mul(Math.sin(t) * r))); s = s.add(this.sky.clouds.dome(vec3(d.x, d.y.abs().max(0.02), d.z)).a.oneMinus()); }
+    for (let i = 0; i < 8; i++) { const r = i & 1 ? 0.12 : 0.3, t = i * 0.7854, d = normalize(L.add(a.mul(Math.cos(t) * r)).add(b.mul(Math.sin(t) * r))); s = s.add(this.sky.clouds.dome(vec3(d.x, d.y.abs().max(0.02), d.z)).a.oneMinus().max(0).pow(0.5)); }
     return s.div(8).mul(0.92).toVar();
   }
   /** Puts the shafts over a picture colour. The small picture is blended by distance, so shafts keep the outlines in front of them. */
   over(col: N, p: N, dist: N): N {
-    const px = vec2(1).div(vec2(this.node.size())).toVar(), sum = float(0).toVar(), w = float(0).toVar();
+    const px = vec2(1).div(vec2(this.node.size())).toVar(), sum = vec2(0).toVar(), w = float(0).toVar();
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { // four soft reads cover 4x4 small pixels, which cancels the march's dither
-      const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).rg.toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
-      sum.addAssign(s.r.mul(k)); w.addAssign(k);
+      const s = this.node.sample(p.add(px.mul(vec2(x, y)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
+      sum.addAssign(vec2(s.r, s.b).mul(k)); w.addAssign(k);
     }
-    const add = vec3(this.light).mul(G.fogTint).mul(sum.div(w)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
-    return col.add(add.min(0)).max(col.mul(0.5)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
+    sum.divAssign(w); const broad = this.node.sample(p).level(4.6).b, fan = sum.y.sub(broad.mul(0.8)).mul(2.5); // the wide glow is already in the sky: keep the shafts, drop the wash
+    const add = vec3(this.light).mul(G.fogTint).mul(sum.x.add(fan)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
+    const less = luminance(add.min(0).negate()).div(luminance(col).add(0.02).mul(1.3)).toVar(); // shaded air only gets darker, it keeps its colour
+    return col.mul(float(1).div(less.add(1)).max(0.62)).add(up.div(top.mul(1.3).add(1))); // soft ceiling and floor: shafts never bury a hazard
   }
   update(ctx: Ctx, sky: Sky) {
     const cam = ctx.camera, ring = sky.shadow.rings[2], sh = ring?.light.shadow, tex = (sh?.map as N)?.depthTexture; this.roll.value = (this.roll.value + 0.61803) % 1; this.cam.value.copy(cam.position); this.light.value.copy(G.sunColor.value).multiplyScalar(1 / Math.max(0.06, sky.dn.w.sun)); // shafts are the light that does get through

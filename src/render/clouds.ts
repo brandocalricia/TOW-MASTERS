@@ -72,7 +72,7 @@ export class Clouds {
       const ph0 = hg(0.82).mul(0.55).add(hg(-0.2).mul(0.45)).toVar(), ph1 = hg(0.45).mul(0.6).add(hg(-0.1).mul(0.4)).toVar(), ph2 = float(1 / (4 * Math.PI));
       const near = float(0).toVar(), small = dt.mul(0.28).min(0.09).max(dt.mul(0.12)).toVar(); // long strides through clear air, short ones inside a cloud
       Loop(Math.round(steps * 1.6), () => {
-        const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, float(1)).toVar();
+        const h = t.mul(dir.y).add(t.mul(t).mul(float(1).sub(dir.y.mul(dir.y))).div(2 * RG)), q = vec3(this.at.x.add(dir.x.mul(t)), h, this.at.z.add(dir.z.mul(t))).toVar(), m = (this.matter as N)(q, near.greaterThan(0.5).select(float(1), float(0))).toVar(); // strides test the plain shape, which never slips between two pixels
         If(m.greaterThan(0.01).and(near.lessThan(0.5)), () => { t.subAssign(dt.sub(small)); near.assign(5); }).ElseIf(m.greaterThan(0.01), () => {
           const od = float(0).toVar(), s = float(0.05).toVar(), along = float(0.03).toVar(), len = small.toVar(); near.assign(5);
           Loop(5, () => { along.addAssign(s); od.addAssign((this.matter as N)(q.add(vec3(this.dir).mul(along)), float(0)).mul(s)); s.mulAssign(1.75); });

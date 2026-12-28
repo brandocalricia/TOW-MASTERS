@@ -28,7 +28,7 @@ const W = (o: Partial<Weather>): Weather => ({ cover: 0.3, base: 1.55, thick: 1.
 export const WEATHER: Record<string, Weather> = {
   clear: W({}),
   mist: W({ rays: 1.5, cover: 0.52, base: 0.9, thick: 0.7, dense: 0.7, cirrus: 0.3, gloom: 0.25, sun: 0.75, fog: 8, haze: 2, wet: 0.35, wind: 0.4, tint: [1.02, 1.01, 1], sat: 0.94 }),
-  rain: W({ rays: 0.9, cover: 0.93, base: 0.85, thick: 1.8, dense: 1.2, cirrus: 0, gloom: 0.85, sun: 0.1, fog: 3.2, haze: 1.6, rain: 0.6, wet: 1, wind: 1.6, tint: [0.96, 0.99, 1.02], sat: 0.88 }),
+  rain: W({ rays: 1.2, cover: 0.86, base: 0.85, thick: 1.8, dense: 1.2, cirrus: 0, gloom: 0.85, sun: 0.1, fog: 3.2, haze: 1.6, rain: 0.6, wet: 1, wind: 1.6, tint: [0.96, 0.99, 1.02], sat: 0.88 }),
   sunshower: W({ rays: 1.5, cover: 0.56, base: 0.9, thick: 2.2, dense: 1.1, cirrus: 0.2, gloom: 0.12, sun: 0.85, fog: 2.2, rain: 0.4, wet: 0.8, wind: 1.4, bow: 1 }),
   swell: W({ cover: 0.34, base: 0.9, thick: 1.4, cirrus: 0.8, wind: 1.8 }),
   dust: W({ rays: 1.2, cover: 0.25, cirrus: 0.6, gloom: 0.3, sun: 0.6, fog: 11, haze: 6, wind: 2.4, tint: [1.12, 0.92, 0.7], sat: 0.95 }),
@@ -38,7 +38,7 @@ export const WEATHER: Record<string, Weather> = {
   whiteout: W({ rays: 0.5, cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 34, haze: 2, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
   haze: W({ rays: 1.4, cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
   downpour: W({ rays: 0.8, cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 4, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.85 }),
-  storm: W({ rays: 1.1, cover: 0.88, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
+  storm: W({ rays: 1.6, cover: 0.76, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
   squall: W({ rays: 0.8, cover: 0.95, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 6, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.82, bolts: 0.6 }),
   eye: W({ rays: 1.5, cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
 };
