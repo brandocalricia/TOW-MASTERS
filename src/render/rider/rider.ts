@@ -32,7 +32,7 @@ export class Chain {
   private onBack(rig: Rig, g: THREE.Object3D, P: THREE.Vector3) { const w = this.wall; this.b.copy(P).sub(g.position).applyQuaternion(this.qi).sub(rig.pos[w]).applyQuaternion(this.q.copy(rig.q[w]).invert()).add(rig.rest[w]); const z = this.back[Math.max(0, Math.min(47, Math.floor((this.b.y - this.y0) / 0.0125)))] + 0.03; if (this.b.z >= z) return; this.b.z = z; P.copy(this.b).sub(rig.rest[w]).applyQuaternion(rig.q[w]).add(rig.pos[w]).applyQuaternion(g.quaternion).add(g.position); }
   reset() { this.fresh = true; }
   update(rig: Rig, g: THREE.Object3D, dt: number, windZ: number, time: number) {
-    this.qi.copy(g.quaternion).invert(); if (this.wall >= 0) windZ *= 0.35;
+    this.qi.copy(g.quaternion).invert(); if (this.most > 0.7) windZ *= 0.35;
     for (let k = 0; k < this.ids.length; k++) {
       const i = this.ids[k], pa = rig.p.parent[i]; rig.follow(i); this.b.copy(this.dir[k]).applyQuaternion(rig.q[pa]); this.a.copy(this.b).multiplyScalar(this.len[k]).add(rig.pos[i]).applyQuaternion(g.quaternion).add(g.position); // where it would hang if stiff
       const P = this.p[k], v = this.v[k]; if (this.fresh || P.distanceToSquared(this.a) > 4) { P.copy(this.a); v.set(0, 0, 0); }
@@ -67,10 +67,10 @@ export class Rider implements RenderModule {
   constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? LOADOUT?.look ?? NEUTRAL; }
   async init(ctx: Ctx) {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
-    const [parts, ride] = await Promise.all([buildRider(this.look, { hash: ctx.quality.taa, run: true }), loadRide(id, { graphic: this.opts.graphic ?? BOARD_GRAPHICS[LOADOUT?.graphic ?? -1]?.id, bare: hasBoots(id) })]);
+    const [parts, ride] = await Promise.all([buildRider(this.look, { hash: ctx.quality.taa, run: true }), loadRide(id, { graphic: this.opts.graphic ?? (URLP.get('graphic') ?? undefined) ?? (LOADOUT?.graphic ? BOARD_GRAPHICS[LOADOUT.graphic]?.id : undefined), bare: hasBoots(id) })]);
     this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.anim.seed = ctx.seed; this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
     this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2); this.rope = new Rope(rope.color, rope.color2); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
-    const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130, 0.35, looseHair(this.look.hair.id))]; if (parts.look.outfit.full) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
+    const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130, 0.35, looseHair(this.look.hair.id))]; if (parts.swings.cape) { const k = R.id.cape1; this.chains.push(new Chain(R, [k, k + 1, k + 2], R.rest[k + 2].clone().multiplyScalar(2).sub(R.rest[k + 1]), 70, 0.4, 0.45)); } if (parts.swings.tail) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
     this.boots = hasBoots(id) ? await Boots.make(parts, R, this.def, this.look.goofy) : null; if (this.boots) this.board.add(this.boots.mesh); this.swap = new FarSwap(parts, ctx.camera); this.extra = (parts as any).tick ?? null;
     if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
   }
