@@ -1,7 +1,12 @@
 // Values every shader shares. One sun, one sky, one exposure, one sea.
 // Owner: sky helper (light, aerial, env). Others import from here and never copy values out.
+//
+// Velocity (temporal anti-aliasing and motion blur need it): the engine works it out for every material. Two hints exist:
+//   material.userData.worldStatic = true   the surface stands still in the world although its mesh moves (water grid, terrain
+//                                           chunks that are recycled, anything whose positionNode works in world space)
+//   nothing                                 rigid objects, skinned meshes, instances and positionNode wind are all handled
 import * as THREE from 'three/webgpu';
-import { uniform, uniformArray, texture, vec2, vec3, float, Fn, asin, atan, mix, clamp, exp, length, normalize, cameraPosition } from 'three/tsl';
+import { uniform, uniformArray, texture, vec2, vec3, float, Fn, asin, atan, mix, clamp, exp, length, normalize, cameraPosition, renderGroup } from 'three/tsl';
 import { MAX_WAVES } from '../sim/waves.ts';
 
 type N = any; // TSL node types change between three.js releases; keep the shader side loose, the game side strict.
@@ -13,7 +18,12 @@ function placeholderEnv(): THREE.DataTexture {
   t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-export const G = {
+// One upload per render for all of these, instead of one per object.
+const share = <T extends Record<string, any>>(o: T): T => { for (const k in o) { const n = o[k]; if (n.isUniformNode && !n.isTextureNode || n.isUniformArrayNode || n.isArrayBufferNode) n.setGroup(renderGroup); } return o; };
+
+function placeholderWhite(): THREE.DataTexture { const t = new THREE.DataTexture(new Uint8Array(4 * 4 * 4).fill(255), 4, 4); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+
+export const G = share({
   time: uniform(0), dt: uniform(1 / 60),
   /** Direction toward the sun or moon, whichever lights the scene. Colour already includes intensity and fades. */
   sunDir: uniform(new THREE.Vector3(0.3, 0.5, -0.6).normalize()), sunColor: uniform(new THREE.Color(3, 2.8, 2.5)),
@@ -22,6 +32,16 @@ export const G = {
   night: uniform(0), wet: uniform(0), rain: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
   fogDensity: uniform(0.00022), fogHeight: uniform(180), fogTint: uniform(new THREE.Color(1, 1, 1)),
   cloudCover: uniform(0.4),
+  /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
+  airScatter: uniform(new THREE.Vector3(9e-6, 20e-6, 46e-6)),
+  /** Sunlight that reaches the ground through the clouds, a square map around the rider. Use cloudShadow(). */
+  cloudShadowTex: texture(placeholderWhite()) as N, cloudShadowAt: uniform(new THREE.Vector4(0, 0, 1 / 10000, 0)),
+  /** 0..1 lightning flash, lights the clouds and the scene. Call Frame.sky.strike() to trigger one. */
+  flash: uniform(0),
+  /** Wet lens, 0 dry .. 1 soaked. Whoever splashes the camera raises it; it dries by itself. */
+  lensWet: uniform(0),
+  /** Exposure the camera aims for right now (about 0.8 at noon, 3 to 5 at night). */
+  exposure: uniform(0.8),
   /** Lat-long HDR sky including clouds, with mipmaps for rough reflections. */
   envTex: texture(placeholderEnv()) as N, envMips: uniform(0), irrTex: texture(placeholderEnv()) as N,
   // sea: same numbers the simulation uses
@@ -33,7 +53,7 @@ export const G = {
   /** Boat line: x = sum a*(sin(k*d+p)-sin(p)) * smoothstep(-20,160,d), d = -z. Same as sim/path.ts. */
   pathA: uniformArray(Array.from({ length: 4 }, () => new THREE.Vector4()), 'vec4') as N, // a, k, p, sin(p)
   rider: uniform(new THREE.Vector3()), focus: uniform(new THREE.Vector3()),
-};
+});
 
 export const pathCentre = Fn(([d]: N[]) => {
   let x: N = float(0);
@@ -42,14 +62,25 @@ export const pathCentre = Fn(([d]: N[]) => {
   return x.mul(t.mul(t).mul(float(3).sub(t.mul(2))));
 });
 export const dirToUv = Fn(([dir]: N[]) => vec2((atan as N)(dir.z, dir.x).mul(1 / (Math.PI * 2)).add(0.5), (asin as N)(clamp(dir.y, -1, 1)).mul(1 / Math.PI).add(0.5)));
-/** Sky colour in a direction. roughness 0 = mirror. Never returns ground black below the horizon. */
-export const skyRadiance = Fn(([dir, rough]: N[]) => G.envTex.sample(dirToUv(dir) as N).level((rough as N).mul(G.envMips)).rgb);
+/** Average radiance over the half sphere around a normal (already divided by pi: multiply by albedo to get the lit colour). */
 export const skyIrradiance = Fn(([nrm]: N[]) => G.irrTex.sample(dirToUv(nrm)).rgb);
+/** Sky colour in a direction. roughness 0 = mirror. Never returns ground black below the horizon. */
+export const skyRadiance = Fn(([dir, rough]: N[]) => {
+  const r = float(rough).clamp(0, 1), sharp = G.envTex.sample(dirToUv(dir) as N).level(r.sqrt().mul(G.envMips)).rgb;
+  return mix(sharp, (skyIrradiance as N)(dir), r.sub(0.45).mul(1.5).clamp(0, 0.75)); // coarse mips are blocky, so rough surfaces lean on the smooth map
+});
+/** 0..1 sunlight left after the clouds, at a world x, z. The sun light in the scene already includes it. */
+export const cloudShadow = Fn(([xz]: N[]) => {
+  const p = (xz as N).sub(G.cloudShadowAt.xy).mul(G.cloudShadowAt.z), edge = p.abs().x.max(p.abs().y).mul(2).smoothstep(0.8, 1).oneMinus();
+  return mix(float(1), G.cloudShadowTex.sample(vec2(p.x.add(0.5), p.y.add(0.5))).level(0).r, edge.mul(G.cloudShadowAt.w));
+});
 
 /** Aerial perspective. Every lit surface goes through this once (scene.fogNode does it for standard materials). */
 export const aerial = Fn(([col, wpos]: N[]) => {
   const v = (wpos as N).sub(cameraPosition), dist = length(v), dir = normalize(v);
-  const f = float(1).sub(exp(dist.mul(G.fogDensity).negate()));
-  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.max(0.02), (dir as N).z)), float(0.35)).mul(G.fogTint);
+  const dy: N = v.y.div(G.fogHeight), sdy: N = dy.abs().max(1e-3).mul(dy.lessThan(0).select(-1, 1)); // fog thins out with height
+  const layer = float(1).sub(exp(sdy.negate().clamp(-20, 20))).div(sdy).mul(exp(cameraPosition.y.max(0).div(G.fogHeight).negate()));
+  const f = vec3(1).sub(exp(vec3(G.airScatter).add(G.fogDensity.mul(layer)).mul(dist).negate()));
+  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint);
   return mix(col, inscatter, f);
 });
