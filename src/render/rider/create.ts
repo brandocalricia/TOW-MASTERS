@@ -28,7 +28,7 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); relax(m, pos, s);
   const geo = m.geometry(s, pos), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, shells, stamps, opt.reuse?.atlas);
-  const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.45 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
+  const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
   if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 

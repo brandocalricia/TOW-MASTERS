@@ -8,6 +8,8 @@ const ONE = new THREE.Vector3(1, 1, 1);
 export interface Limb { up1: number; up2: number; lo1: number; lo2: number; end: number; l1: number; l2: number; d1: THREE.Vector3; d2: THREE.Vector3; /** rest bend normal */ n: THREE.Vector3; n2: THREE.Vector3 }
 export interface Hand { fingers: number[][]; /** index to little finger */ knuckle: THREE.Vector3; out: THREE.Vector3; palm: THREE.Vector3; thumbAxis: THREE.Vector3; grip: THREE.Vector3 }
 
+export const SIDES = ['L', 'R'] as const; // shared, so loops in update() make no garbage
+const FOLLOW1 = ['eye.L', 'eye.R', 'clavicle.L', 'clavicle.R'], FOLLOW2 = ['shoulder01.L', 'shoulder01.R'], FOLLOW3 = ['toe2-1.L', 'toe2-1.R'];
 export class Rig {
   readonly p: RiderParts; readonly n: number; readonly q: THREE.Quaternion[]; readonly pos: THREE.Vector3[]; readonly rest: THREE.Vector3[]; readonly off: THREE.Vector3[];
   readonly arm: { L: Limb; R: Limb }; readonly leg: { L: Limb; R: Limb }; readonly hand: { L: Hand; R: Hand }; readonly spine: number[]; readonly neck: number[]; readonly id: Record<string, number>;
@@ -39,8 +41,8 @@ export class Rig {
     // head: from the chest to the wanted world rotation, shared over the neck
     this.q2.copy(this.q[pa]).invert().multiply(headQ); if (this.q2.w < 0) this.q2.set(-this.q2.x, -this.q2.y, -this.q2.z, -this.q2.w); const an = 2 * Math.acos(Math.min(1, this.q2.w)), mx = 1.35; this.q1.identity().slerp(this.q2, (an > mx ? mx / an : 1) * 0.25);
     for (const i of this.neck) { this.follow(i); this.q[i].copy(this.q[pa]).multiply(this.q1); pa = i; }
-    for (const k of ['eye.L', 'eye.R', 'clavicle.L', 'clavicle.R']) { const i = id[k]; this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); }
-    for (const k of ['shoulder01.L', 'shoulder01.R']) { const i = id[k]; this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); }
+    for (const k of FOLLOW1) { const i = id[k]; this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); }
+    for (const k of FOLLOW2) { const i = id[k]; this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); }
     this.follow(this.arm.L.up1); this.follow(this.arm.R.up1); this.follow(this.leg.L.up1); this.follow(this.leg.R.up1);
   }
   /** Shrug toward a hand target so raised arms look right. */
@@ -80,6 +82,6 @@ export class Rig {
     for (let f = 0; f < 5; f++) { const F = h.fingers[f], c = f === 1 ? curl * (1 - point) : curl; for (let k = 0; k < 3; k++) { const i = F[k], pa = k ? F[k - 1] : w; this.follow(i); if (f === 0) this.q1.setFromAxisAngle(h.thumbAxis, sg * c * [0.25, 0.5, 0.7][k]); else { this.q1.setFromAxisAngle(this.a, c * [1.15, 1.45, 0.8][k] - (k ? 0 : 0.12 * (1 - c))); if (!k && spread) { this.q2.setFromAxisAngle(h.palm, (f - 3) * 0.16 * spread * (side === 'L' ? 1 : -1)); this.q1.multiply(this.q2); } } this.q[i].copy(this.q[pa]).multiply(this.q1); } }
   }
   /** After everything: extra bones default to following their parent. */
-  extras() { for (let i = this.p.base.bones.length; i < this.n; i++) { this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); } for (const k of ['toe2-1.L', 'toe2-1.R']) { const i = this.id[k]; this.follow(i); } }
+  extras() { for (let i = this.p.base.bones.length; i < this.n; i++) { this.follow(i); this.q[i].copy(this.q[this.p.parent[i]]); } for (const k of FOLLOW3) { const i = this.id[k]; this.follow(i); } }
   write() { const B = this.p.bones; for (let i = 0; i < this.n; i++) B[i].matrixWorld.compose(this.pos[i], this.q[i], ONE); }
 }

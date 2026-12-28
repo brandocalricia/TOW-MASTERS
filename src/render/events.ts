@@ -60,7 +60,7 @@ function ghost(w: Map<string, PropModel>): Show {
   return { root, begin(v) { d = v.rider.d + 150; }, step(k, e, v, ctx, side) { d += v.dt * v.speed * 0.72; const u = side * (33 - 6 * ss(4, 20, k)), x = ctx.sim.path.centre(d) + u, w0 = ctx.waterY(x, -d); mesh.position.set(x, w0 - 0.2 - 5 * (1 - e), -d); mesh.rotation.set(Math.sin(k * 0.5) * 0.03, -ctx.sim.heading(d) - side * 0.1, Math.sin(k * 0.7) * 0.05); if (hash(k * 77) < 0.7) { const a = hash(k * 13), b = hash(k * 29); fog.spawn(x + (a - 0.5) * 16, w0 + 0.8, -d + (b - 0.5) * 34, -side * 0.6, 0.15, 0, 10 + 6 * a, 5, 0.55 * e); } fog.update(v.dt); } };
 }
 function glowtide(): Show {
-  const L = new Lights(260, 2, 2.6); let init = false; return { root: L.mesh, begin() { init = false; }, step(_k, e, v, ctx) {
+  const L = new Lights(260, 2, 0.2); let init = false; return { root: L.mesh, begin() { init = false; }, step(_k, e, v, ctx) {
     const A = L.a.array as Float32Array; for (let i = 0; i < L.n; i++) { const k = i * 4; let d = -A[k + 2]; if (!init || d < v.rider.d - 14 || d > v.rider.d + 130) { d = v.rider.d + (init ? 100 + hash(i + v.time) * 28 : -10 + hash(i) * 130); const u = (hash(i * 3.1 + v.time) - 0.5) * 52; A[k] = ctx.sim.path.centre(d) + u; A[k + 2] = -d; A[k + 3] = 2.4 + hash(i * 7) * 5; } if (((i + Math.floor(v.time * 60)) & 3) === 0 || !init) A[k + 1] = ctx.waterY(A[k], A[k + 2]); const near = Math.exp(-((A[k] - v.rider.pos.x) ** 2 + (d - v.rider.d) ** 2) / 90), p = (0.35 + 0.3 * Math.sin(v.time * 1.1 + i) + near * 1.8) * e; L.c.setXYZW(i, 0.06 * p, 0.62 * p, 0.95 * p, hash(i)); } init = true; L.flush(); L.mesh.visible = e > 0; } };
 }
 function lanterns(): Show {

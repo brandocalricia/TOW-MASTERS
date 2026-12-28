@@ -67,10 +67,10 @@ export class Props implements RenderModule {
     for (const f of fs) {
       if (f.skin === 'monster' || f.hidden) continue;
       if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; if (TURNED.has(f.skin)) i.yaw += f.skin === 'log' || f.skin === 'canoe' ? Math.sin(f.variant * 3.1) * 0.7 : f.variant * 1.7; else if (f.skin === 'duck') i.yaw += f.rate > 0 ? Math.PI / 2 : -Math.PI / 2; } }
-      else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) i.mark = 2; }
+      else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) { i.mark = 2; i.sz = 1 / Math.cos(i.yaw); i.sx = Math.cos(i.yaw); } } // the river runs at an angle, lengths are measured along it
       else if (f.kind === 'rail') {
         const n = Math.max(1, Math.round(f.len / 4)), l = f.len / n;
-        for (let k = 0; k < n; k++) { const i = this.add(f, `rail_${f.skin}_m${(f.variant + k * 2 + (k >> 1)) % 3}`, K.rail, f.d - f.len / 2 + (k + 0.5) * l, f.u, ctx); if (i) { i.y = f.h; i.sz = l / 4; if (!k) i.mark = 3; } }
+        for (let k = 0; k < n; k++) { const i = this.add(f, `rail_${f.skin}_m${(f.variant + k * 2 + (k >> 1)) % 3}`, K.rail, f.d - f.len / 2 + (k + 0.5) * l, f.u, ctx); if (i) { i.y = f.h; i.sz = l / 4 / Math.cos(i.yaw) + 0.004;  if (!k) i.mark = 3; } }
         for (const s of [-1, 1]) { const i = this.add(f, `rail_${f.skin}_e0`, K.rail, f.d + (s * f.len) / 2, f.u, ctx); if (i) { i.y = f.h; if (s < 0) i.yaw += Math.PI; } }
       } else if (f.kind === 'coin') this.add(f, 'coin', K.coin, f.d, f.u, ctx);
       else if (f.kind === 'power') this.add(f, 'power_' + f.skin, K.pick, f.d, f.u, ctx);

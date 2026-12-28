@@ -61,7 +61,7 @@ test('the sea monster is fair: it waits for free water, always leaves a way thro
   for (const id of MAP_ORDER) for (let seed = 1; seed <= 4; seed++) {
     const s = mk({ map: MAPS[id], hazards: true, seed }), bot = new Bot(SKILLS.strong, seed); let laid = false, ended = false, t0 = 0, t1 = 0;
     for (let n = 0; n < 120 * 150 && !ended; n++) {
-      if (n === 3000) s.summon(); s.step(bot.step(s)); s.fresh.length = 0; const m = s.monster;
+      const near = n === 3000 ? s.world.features.filter((f) => f.d > s.bd - 40 && f.d < s.bd + 60) : []; if (n === 3000) s.summon(); s.step(bot.step(s)); for (const f of near) assert.ok(s.world.features.includes(f), 'water close to the rider is left alone'); s.fresh.length = 0; const m = s.monster;
       if (m && m.phase === 'tease' && !laid) { laid = true; assert.ok(m.parts.length >= 6); assert.ok(!s.world.features.some((f) => f.kind === 'show' && f.d > m.from - 100 && f.d < m.to + 60)); assert.ok(pathExists(s.world.features, s.bd - 10, m.to + 40), `${id} ${seed}`); let last = -1e9; for (const f of s.world.features) { assert.ok(f.d >= last, 'features stay sorted'); last = f.d; } }
       for (const e of s.events) { if (e.t === 'fall') s.respawn(); if (e.t === 'monster' && e.phase === 'chase') t0 = s.t; if (e.t === 'monster' && e.phase === 'end') { ended = true; t1 = s.t; } } s.events.length = 0;
     }

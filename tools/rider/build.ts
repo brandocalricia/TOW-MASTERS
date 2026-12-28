@@ -149,7 +149,7 @@ const HAIRS = ['afro01', 'bob01', 'bob02', 'braid01', 'long01', 'ponytail01', 's
 async function parts() {
   await part('teeth', 'teeth/teeth_base', 'teeth_base', 1100); await part('lashes', 'eyelashes/eyelashes02', 'eyelashes02', 999);
   await part('tux', 'clothes/male_elegantsuit01', 'male_elegantsuit01', 8000); await part('overalls', 'clothes/male_worksuit01', 'male_worksuit01', 7000); await part('sneakers', 'clothes/shoes05', 'shoes05', 2600); await part('shoes', 'clothes/shoes01', 'shoes01', 2400);
-  for (const h of HAIRS) await part('mh_' + h, 'hair/' + h, h, 6000);
+  if (process.argv.includes('stockhair')) for (const h of HAIRS) await part('mh_' + h, 'hair/' + h, h, 6000);
 }
 
 // ---------- textures
@@ -164,7 +164,7 @@ async function skins() {
     await sharp(b).resize(BODY.w - 6, BODY.h - 6, { fit: 'fill' }).webp({ quality: 80 }).toFile(`${TEX}${n}_body.webp`);
   }
   const cp = (f: string, n: string, s: number) => sharp(SYS + f).resize(s, s, { fit: 'fill' }).webp({ quality: 84, alphaQuality: 92 }).toFile(`${TEX}${n}.webp`);
-  for (const h of HAIRS) await cp(`hair/${h}/${h === 'afro01' ? 'afro' : h}_diffuse.png`, 'mh_' + h, 1024);
+  if (process.argv.includes('stockhair')) for (const h of HAIRS) await cp(`hair/${h}/${h === 'afro01' ? 'afro' : h}_diffuse.png`, 'mh_' + h, 1024);
   await cp('eyelashes/eyelashes02/eyelashes02.png', 'lashes', 256); await cp('teeth/teeth_base/teeth.png', 'teeth', 256); await cp('clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png', 'tux', 1024); await cp('clothes/male_worksuit01/male_worksuit01_diffuse.png', 'overalls', 1024); await cp('clothes/shoes05/shoes05_diffuse.png', 'sneakers', 512); await cp('clothes/shoes01/shoes01_diffuse.png', 'shoes', 512);
 }
 if (what === 'mesh' || what === 'all') await mesh();

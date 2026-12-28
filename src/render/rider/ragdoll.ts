@@ -1,4 +1,5 @@
 // Floppy wipeouts: 14 verlet points, sticks between them, water that skips you like a stone. Seeded, so every fall differs but replays match.
+import { SIDES } from './rig.ts';
 import * as THREE from 'three/webgpu';
 import { mulberry32, type Rng } from '../../core/rng.ts';
 import type { Rig } from './rig.ts';
@@ -51,7 +52,7 @@ export class Ragdoll {
     this.at(HR, a).sub(this.at(HL, b)); x.copy(a).normalize(); this.at(SL, a).add(this.at(SR, b)).multiplyScalar(0.5); y.copy(a).normalize(); z.crossVectors(x, y).normalize(); x.crossVectors(y, z).normalize(); this.qr.setFromRotationMatrix(this.m.makeBasis(x, y, z)); c.copy(y);
     this.at(SR, a).sub(this.at(SL, b)); x.copy(a).normalize(); z.crossVectors(x, c).normalize(); y.crossVectors(z, x).normalize(); this.qc.setFromRotationMatrix(this.m.makeBasis(x, y, z));
     this.q0.copy(this.qr).invert().multiply(this.qc); this.at(HD, a).sub(this.at(NK, b)).normalize(); y.set(0, 1, 0).applyQuaternion(this.qc); this.q1.setFromUnitVectors(y, a).multiply(this.qc); rig.trunk(b.set(0, 0, 0), this.qr, this.q0, this.q1);
-    for (const s of ['L', 'R'] as const) {
+    for (const s of SIDES) {
       const A = rig.arm[s], L = rig.leg[s], e = s === 'L' ? EL : ER, w = s === 'L' ? WL : WR, k = s === 'L' ? KL : KR, f = s === 'L' ? FL : FR; this.at(w, this.vL); rig.clavicle(s, this.vL); this.at(e, a); a.sub(rig.pos[A.up1]).normalize().multiplyScalar(A.l1).add(rig.pos[A.up1]); this.at(w, b).sub(this.at(e, c)).normalize().multiplyScalar(A.l2).add(a); y.copy(a).sub(c.copy(rig.pos[A.up1]).add(b).multiplyScalar(0.5)); if (y.lengthSq() < 4e-4) y.set(0, -0.3, 1).applyQuaternion(this.qc); rig.points(A, a, b, y.normalize()); this.q2.copy(rig.q[A.lo1]); rig.endRot(A, this.q2); rig.fingers(s, 0.12, 0.8);
       this.at(k, a); a.sub(rig.pos[L.up1]).normalize().multiplyScalar(L.l1).add(rig.pos[L.up1]); this.at(f, b).sub(this.at(k, c)).normalize().multiplyScalar(L.l2).add(a); y.set(0, 0, -1).applyQuaternion(this.qr); this.vR.copy(a).sub(c.copy(rig.pos[L.up1]).add(b).multiplyScalar(0.5)); if (this.vR.lengthSq() > 9e-4 && this.vR.dot(y) > 0) y.lerp(this.vR.normalize(), 0.7); rig.points(L, a, b, y.normalize()); this.q2.setFromAxisAngle(x.set(1, 0, 0), -0.55); this.q2.premultiply(rig.q[L.lo1]); rig.endRot(L, this.q2); rig.q[rig.id[s === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(this.q2);
     }
