@@ -138,8 +138,8 @@ A knock when the rider gets on, a loop of the material while sliding, a lighter 
 |---|---|---|---|---|
 | `magnet on` | Coin magnet starts | a clank and a hum of small coins | clip, coinsFloor | reward |
 | `magnet off` | Coin magnet ends | one coin drops | coinCup | reward |
-| `boost on` | Super pop starts | something ignites | fireWhoosh, rocket | reward |
-| `boost off` | Super pop ends | it fizzles out | sizzle | reward |
+| `boost on` | Score boost starts | something ignites | fireWhoosh, rocket | reward |
+| `boost off` | Score boost ends | it fizzles out | sizzle | reward |
 | `slowmo on` | Slow motion pick-up starts | a tape machine slows; music and world go dull | tapeStop, suck | reward |
 | `slowmo off` | Slow motion pick-up ends | the tape comes back up to speed | scratch1, whoosh2 | reward |
 | `shield on` | Shield bubble appears | a big soft bubble | mouthPop, plop2 | reward |
