@@ -8,9 +8,9 @@ for size, (L, W, h) in RAMPS.items():
         R.seed(var); m = Model(f'ramp_steel_{size}{var}'); c1, c2 = ((CY, MA), (AM, CY))[var]
         def paint(c):
             if c.y / L > .44: return ((.85, .5, .02) if (c.x * 1.6 + c.y * 1.6) % 1 < .5 else (.03, .03, .03), 'paintrust')
-            if chevron(c, L, W): return ((.8, .78, .72), 'paintrust')
             return ((.2, .21, .23),)
         deck(m, L, W, h, 'tread', (.2, .21, .23), paint, 44, 88, .05, jit=0)
+        chevrons(m, L, W, h, 'plain', c2, emis=.35, rough=.5)
         for i in range(1, 3): m.add(tube([(-W / 2 + W * i / 3, y, z + .002) for _, y, z in edge(L, W, h, 1)], .012, 5), 'steel', (.3, .3, .32))
         for sx in (-1, 1):
             x = sx * (W / 2 + .02); e = edge(L, W, h, sx, .02, -.09, 30)

@@ -14,7 +14,7 @@ export function waveRampModel(L: number, W: number, h: number, variant: number):
     let y: number, d: number, foam = 0; const v = j / ny;
     if (v < 0.62) { const t = v / 0.62; d = -L / 2 + L * t; y = top(t) - 0.25 * Math.max(0, 1 - t * 14); foam = Math.max(0, t * 5.5 - 4.7); }
     else { const t = (v - 0.62) / 0.38, a = t * Math.PI * 1.15; d = L / 2 + Math.sin(a) * h * 0.42 * (1 - t * 0.35) + (wob + 0.1) * t * 2 * (1 - t); y = h * (0.5 + 0.5 * Math.cos(Math.min(t * 1.08, 1) * Math.PI)) - t * 0.35 + 0.1 * Math.sin(Math.min(1, t * 6) * Math.PI); foam = t < 0.42 ? 1 : Math.max(0.35, 1 - t * 0.8); }
-    pos.push(x + Math.sign(x) * side * 0.3, y * fall - 0.55 * side * side - (side > 0 ? 0.05 : 0), -(d - side * L * 0.1)); f.push(Math.min(1, foam * (0.4 + 0.6 * fall)), Math.max(0, y / h) * fall);
+    pos.push(x + Math.sign(x) * side * 0.3, y * fall - 0.55 * side * side - (side > 0.98 ? 2.5 : side > 0 ? 0.05 : 0) - (j === 0 ? 1.5 : 0), -(d - side * L * 0.1)); f.push(Math.min(1, foam * (0.4 + 0.6 * fall)), Math.max(0, y / h) * fall);
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f, 2)); g.setIndex(idx); g.computeVertexNormals(); return { name: 'wave', tri: false, lods: [g, g] };

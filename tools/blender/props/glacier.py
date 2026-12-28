@@ -24,9 +24,10 @@ for size, (L, W, h) in RAMPS.items():
     for var in (0, 1):
         m = Model(f'ramp_ice_{size}{var}'); sd = var * 3 + 1; col = (.02, .2, .5) if var == 0 else (.6, .06, .03)
         def top(c):
-            if chevron(c, L, W) or c.y / L > .46: return (col,)
+            if c.y / L > .46: return (col,)
             g = fbm(c, .9, 4, sd); return (tuple(a * (.5 + g) + b * (.5 - g) for a, b in zip((.55, .78, .88), (.2, .5, .64))),)
         m.add(surf(lambda u, v: ((u - .5) * W, (v - .5) * L, rampz((v - .5) * L, L, h) - .15 * max(0, abs(u - .5) * 2 - .95)), 44, 84), 'snow', ICE, paint=top, jit=0, rough=.32)
+        chevrons(m, L, W, h, 'plain', col, rough=.6)
         def flank(sx):
             def f(u, v): y = (v - .5) * L; z1 = rampz(y, L, h) - .01; z = z1 * (1 - u) - 1.5 * u; n = n3((y * 1.3, 0, sx), 1, sd); k = .3 * abs(((y * .8 + n * 1.2) % 1) - .5) + .12 * fbm((sx, y, z * .4), 1.6, 3, sd); return (sx * (W / 2 + (k + .1 * u if u > .02 else 0)), y, z)
             return surf(f if sx < 0 else (lambda u, v: f(u, 1 - v)), 14, 60)

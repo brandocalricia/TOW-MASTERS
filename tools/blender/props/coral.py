@@ -7,9 +7,9 @@ for size, (L, W, h) in RAMPS.items():
         R.seed(var + 3); m = Model(f'ramp_slider_{size}{var}'); a, b = ((AQUA, SUN), (CORAL, (.05, .3, .55)))[var]; n = 6
         def paint(c, a=a, b=b):
             if c.y / L > .44: return (WHITE if int((c.x + 9) / .37) % 2 else b,)
-            if chevron(c, L, W): return (WHITE,)
             return (a if int((c.x + W / 2) / (W / n)) % 2 else tuple(q * .8 + .06 for q in a),)
         deck(m, L, W, h, 'plain', a, paint, 44, 88, .05, .1, rough=.55, jit=0)
+        chevrons(m, L, W, h, 'plain', WHITE, rough=.6)
         for i in range(1, n): m.add(tube([(-W / 2 + W * i / n, y, z + .001) for _, y, z in edge(L, W, h, 1)], .008, 5), 'plain', WHITE, jit=0)
         for sx in (-1, 1):
             m.add(tube(edge(L, W, h, sx, .02, -.12, 36), .15, 14), 'plain', WHITE, jit=0, rough=.6); m.add(tube([(sx * (W / 2 + .02), y, .0) for y in [-L * .32 + L * .82 * i / 12 for i in range(13)]], .24, 14), 'plain', b, jit=0, rough=.6)
