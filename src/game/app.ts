@@ -84,11 +84,11 @@ export class App {
   /** The Trick Book's moving picture. */
   readonly demo: TrickDemo = new TrickDemo({ game: () => this.game, ride: () => this.save.pick.ride, swap: async (o) => { this.equip(); await this.swapGear(o); }, setHour: (h) => { this.game.hour = h; this.frame.setHour?.(h, true); } });
   private async loadMap(o: RunOptions, progress: (share: number, what: string) => void = IDLE) {
-    const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
+    const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; const none = !this.mapKey; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
     // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
-    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || !this.mapKey) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
+    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || none) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
     const t = progress === IDLE ? 0 : window.setInterval(step, 60);
-    try { const q = qualityFrom(this.v, this.auto); await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
+    try { const q = qualityFrom(this.v, this.auto); this.mapKey = ''; await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
   }
 
   // ---------- graphics on Automatic
@@ -120,7 +120,7 @@ export class App {
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
     if (this.testing || this.state !== 'menu') return null; this.testing = true; const g = this.game, look = { ...loadout }; let r: BenchResult | null = null;
     try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[3].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
-    Object.assign(loadout, look); this.quality = ''; g.bot = null; await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; return r;
+    Object.assign(loadout, look); this.quality = ''; g.bot = null; try { await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; } catch (e) { this.testing = false; await this.safely(() => Promise.reject(e), () => this.toMenu()); } return r;
   }
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
 
@@ -159,7 +159,7 @@ export class App {
   peek(r: DOMRect | null, mini = false) { const c = this.renderer.domElement.style; if (!r) { c.transform = ''; return; } c.transformOrigin = '0 0'; c.transform = mini ? `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})` : `translateX(${Math.round(r.left + r.width / 2 - innerWidth / 2)}px)`; }
 
   // ---------- runs
-  play(kind: RunKind = {}) { if (this.busy) return; this.cover(() => this.begin(kind)); }
+  play(kind: RunKind = {}) { if (this.busy) return; this.cover(() => this.safely(() => this.begin(kind), () => this.play(kind))); }
   /** The seed of the run after this one, known early so its land can be built ahead. */
   private seed = 1 + Math.floor(Math.random() * 1e6); private land() { return this.game.modules.find((m) => m.name === 'land')?.m as unknown as { whole: boolean; hurry: boolean; prepared(seed: number): boolean; prepare(seed: number): void } | undefined; }
   /** Whoever starts again within the first seconds rides the same course once more: its land still stands, the next one is not built yet. */
@@ -176,6 +176,17 @@ export class App {
     if (p.hour !== null) { s.clock = p.hour; p.hour = null; }
     return { map: p.map, seed: this.nextSeed(p.map), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock };
   }
+  /** Which change of the world is the newest. An older one that finishes late must not touch the state. */
+  private turnNo = 0; private moving: Promise<void> = Promise.resolve();
+  /** A part of the world did not arrive, for example because the connection broke. Nothing hangs: the player tries again or goes back. */
+  private async safely(change: () => Promise<void>, again: () => void) {
+    const n = ++this.turnNo; await this.moving; if (n !== this.turnNo) return;
+    try { await change(); this.failures = 0; } catch (e) {
+      console.warn('the world could not be loaded', e); this.failures++; this.ui.querySelectorAll('.load').forEach((x) => x.remove()); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.game.bot = null; this.game.paused = false; this.keys.enabled = false; this.hud.root.style.display = 'none'; audio.stopRun(); audio.setPaused(false);
+      this.show(S.failed(() => { if (this.failures > 2) location.reload(); else again(); }, () => this.toMenu()));
+    }
+  }
+  private failures = 0;
   private async begin(kind: RunKind) {
     this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
     this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.demo.close(); await this.settleQuality(); this.equip(); let o = this.options(); const g = this.game;
@@ -204,7 +215,7 @@ export class App {
     if (this.keeper.taken) { this.sleep(); return; } if (document.hidden || !document.hasFocus()) if (!(window as any).__tmNoFocus) this.pause();
   }
   /** From a ride or a crash this is always instant. A lighter or richer picture has to wait for the results page or the menu. */
-  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...DEMO_GEAR, cls: 'board' as const, rideBonus: 1 } : o); await this.whole(); this.startRun(); }); }
+  restart(quick = false) { if (this.state === 'loading' || this.busy) return; const calm = !quick && this.state === 'results'; if (this.state === 'run' || this.state === 'paused') this.settle(); this.cover(() => this.safely(async () => { this.clear(); this.equip(); this.game.replay = null; this.state = 'loading'; if (calm && this.want !== null) { this.wipeEl.className = 'wipe'; await this.settleQuality(); } const o = this.options(); await this.swapGear(this.run.trick ? { ...o, ...demoGear(this.save.pick.ride) } : o); await this.whole(); this.startRun(); }, () => this.play(this.run))); }
   /** Banks the run into the save exactly once. */
   private settle() {
     if (this.ending || !this.tracker) return; this.ending = true; const g = this.game; g.score.finish(); this.tracker.pull(); this.save.clock = g.hour; if (!this.run.trick && !this.run.tutorial) this.payout = finishRun(this.save, this.tracker.f, this.paid, this.openAt, this.extras, this.found); else for (const id in this.tracker.f.book) if (!this.save.book[id]) this.save.book[id] = { ...this.tracker.f.book[id], paid: false };
@@ -219,7 +230,7 @@ export class App {
   quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
   /** From the pause menu straight into practising a trick. */
   quitTo(kind: RunKind) { if (this.demo.on) { void this.demo.close().then(() => this.quitTo(kind)); return; } this.settle(); this.game.paused = false; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); this.play(kind); }
-  toMenu(to: Make = S.menu) { this.persist(); this.cover(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'loading'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); } await this.whole(); this.state = 'menu'; this.game.autopilot(true, 'strong'); this.show(to); }); }
+  toMenu(to: Make = S.menu) { this.persist(); this.cover(() => this.safely(async () => { this.clear(); await this.demo.close(); this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); this.state = 'loading'; this.keys.enabled = false; this.game.paused = false; this.game.timeScale = 1; this.equip(); { const o = this.attractOptions(); if (this.mapKey) await this.swapGear({ ...(this.mapKey === o.map ? o : this.game.opts), hour: this.game.hour }); else { const l = S.loading(this, o.map); this.ui.append(l.el); await this.loadMap(this.failures > 1 ? { ...o, map: 'pine', weather: MAPS.pine.weather[0] } : o, l.set); l.el.remove(); } } await this.whole(); this.state = 'menu'; this.game.autopilot(true, 'strong'); this.show(to); }, () => this.toMenu(to))); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
   private skipKey(e: KeyboardEvent) {
@@ -289,9 +300,11 @@ export class App {
     g.frame(raw); const v = g.view;
     if (this.state === 'run') { this.govern(raw); this.tut?.tick(g.sim, v.dt); const st = g.score.s; if (!this.run.free && Math.floor(st.time) !== Math.floor(st.time - v.dt)) { this.facts(); const best = this.save.records[g.opts.map]?.score ?? 0; if (!this.recordSaid && best > 3000 && st.score > best) { this.recordSaid = true; audio.say('record'); this.hud.message('New best score', `Old best ${num(best)}`); } } this.hud.tick(v, g.score, g.sim, true); this.links.tick(g, this.frame.sky?.dn, v.dt); this.guide.tick(g.sim, v.dt); audio.update(v, g.score.s.score ? { score: g.score.s.score, combo: g.score.combo, mult: g.score.mult } : ZERO); }
     else if (this.state === 'wipeout') { this.fallT += raw; g.timeScale = Number(this.v.speed) * (this.fallT > 0.15 && this.fallT < 1.1 && !this.v.calm ? 0.45 : 1); this.hud.tick(v, g.score, g.sim, true); audio.update(v, ZERO); if (this.fallT > 3.1) this.afterFall(); }
-    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.state = 'loading'; g.restart({ ...this.attractOptions(), hour: g.hour }); void this.whole().then(() => { this.state = 'menu'; g.autopilot(true, 'strong'); }); } }
+    if (this.demo.on) this.demo.tick(raw); else if (this.state === 'menu') { if (g.sim.mode === 'fall') this.attractT += raw; else this.attractT = 0; if (g.sim.distance > 9000) { this.newCourse(); } }
     this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v);
   }
+  /** The demo ride behind the menu came to its end and starts on a new course. Whoever presses Play meanwhile wins: that change waits for this one and then sets the state alone. */
+  private newCourse() { const n = ++this.turnNo; this.state = 'loading'; this.game.restart({ ...this.attractOptions(), hour: this.game.hour }); this.moving = this.whole(IDLE).then(() => { if (n === this.turnNo && this.state === 'loading') { this.state = 'menu'; this.game.autopilot(true, 'strong'); } }, (e) => { console.warn(e); if (n === this.turnNo) this.state = 'menu'; }); }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 
   // ---------- settings and save
