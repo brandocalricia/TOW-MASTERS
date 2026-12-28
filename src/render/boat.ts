@@ -39,7 +39,7 @@ export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
   // `_mast` nodes are modelled around the same pivot height as the tower
   const g = a.group, props: THREE.Object3D[] = [], wheel = a.node('wheel'), seat = a.node('driverSeat') ?? new THREE.Object3D(), stern = a.node('stern')?.position ?? new THREE.Vector3(0, 0, 3.2); 
   for (const c of g.children) if (/^prop/.test(c.name)) props.push(c); g.name = `boat-${o.id}`;
-  const lamp = new THREE.PointLight(0x35d8ff, 0, 7, 1.8), spot = new THREE.SpotLight(0xffeed2, 0, 60, 0.17, 0.75, 2), from = a.node('spot')?.position ?? new THREE.Vector3(0, 2.1, 0.5); // underwater wake lights, and one lamp on the tower
+  const lamp = new THREE.PointLight(o.id === 'duckboat' ? 0xffb765 /* blue light on a yellow tail turned it lime green */ : 0x35d8ff, 0, 7, 1.8), spot = new THREE.SpotLight(0xffeed2, 0, 60, 0.17, 0.75, 2), from = a.node('spot')?.position ?? new THREE.Vector3(0, 2.1, 0.5); // underwater wake lights, and one lamp on the tower
   lamp.position.copy(stern).add(new THREE.Vector3(0, 0.3, 1.9)); spot.position.copy(from); spot.castShadow = false; spot.target.position.set(from.x, 0, 14); g.add(lamp, spot, spot.target);
   const on = uniform(0), cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.9, 1, 72, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
   { const m = cone.material as THREE.MeshBasicNodeMaterial, edge = (normalView as any).dot(positionViewDirection).abs(); m.colorNode = vec3(1, 0.93, 0.8); m.opacityNode = (edge.pow(2.2) as any).mul((uv() as any).y.pow(2.4)).mul(on).mul(float(0.06)); cone.position.copy(from); cone.scale.z = 13; cone.userData.fx = true; cone.renderOrder = 6; g.add(cone); }
@@ -50,7 +50,7 @@ export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
     group: g, driverSeat: seat, wheel,
     animate(dt, speed, steer = 0) {
       const n = G.night.value as number; for (let i = 0; i < props.length; i++) props[i].rotation.z += dt * (6 + speed * 3.1) * (i & 1 ? -1 : 1); if (wheel) { w += (steer * 1.6 - w) * Math.min(1, dt * 5); wheel.quaternion.copy(q0!).multiply(qt.setFromAxisAngle(UP, -w)); }
-      lamp.intensity = n * 2.6; spot.intensity = n * SPOT; on.value = n; cone.visible = gm.visible = n > 0.01;
+      lamp.intensity = n * (o.id === 'duckboat' ? 1.3 : 2.6); spot.intensity = n * SPOT; on.value = n; cone.visible = gm.visible = n > 0.01;
     },
     setLod: a.setLod,
     aim(x, y, z) { g.worldToLocal(inv.set(x, y, z)); spot.target.position.copy(inv); cone.lookAt(x, y, z); cone.scale.z = Math.min(18, inv.distanceTo(from)); },
