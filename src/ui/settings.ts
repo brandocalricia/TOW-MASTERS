@@ -5,7 +5,9 @@ import { Hud, HUD_PARTS } from './hud.ts';
 import { ask, music } from './screens.ts';
 import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
-import { SECTIONS, SETTINGS, presetValues, setting, type SectionId, type Setting } from '../data/settings.ts';
+import { SECTIONS, SETTINGS, PRESET_SAYS, presetValues, setting, type SectionId, type Setting } from '../data/settings.ts';
+import { LADDER } from '../data/ladder.ts';
+import type { BenchResult } from '../game/benchmark.ts';
 import { audio, type Bus } from '../audio/audio.ts';
 import { DEFAULT_KEYS, keyLabel } from '../game/input.ts';
 import { exportCode, importCode } from '../game/save.ts';
@@ -29,6 +31,8 @@ const BOARD: [string, number][][] = [
   ['Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].map((k) => [k, 1]), [['Tab', 1.4], ...['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'].map((k): [string, number] => ['Key' + k, 1])],
   [['', 1.7], ...['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'].map((k): [string, number] => ['Key' + k, 1])], [['ShiftLeft', 2.2], ...['Z', 'X', 'C', 'V', 'B', 'N', 'M'].map((k): [string, number] => ['Key' + k, 1]), ['ArrowUp', 1]], [['', 2.6], ['Space', 4.4], ['ArrowLeft', 1], ['ArrowDown', 1], ['ArrowRight', 1]],
 ];
+/** Names that fit on a key cap. */
+const SHORT: Record<string, string> = { fwd: 'Fwd', restart: 'Again', alt: 'Swap', music: 'Next', camera: 'View', pause: 'Stop', gLeft: 'L hand', gRight: 'R hand' };
 /** What the window on the right shows: the running game, the whole screen in small, the keyboard, or nothing. */
 type Peek = 'live' | 'mini' | 'keys' | 'none';
 const PEEK: Record<SectionId, Peek> = { graphics: 'live', camera: 'live', gameplay: 'live', controls: 'keys', audio: 'live', hud: 'mini', access: 'mini', data: 'none' }, PEEK_AT: Record<string, Peek> = { hints: 'mini', units: 'mini', fps: 'mini', markers: 'live', calm: 'live', still: 'live', noFlash: 'live', speed: 'live', toggleGrabs: 'keys', subtitles: 'mini' };
@@ -46,11 +50,11 @@ export function settings(a: App): Screen {
   const put = (s: { id: string; name: string }, v: boolean | number | string) => { if (a.v[s.id] === v) return; remember(s.id, s.name); a.set(s.id, v); refresh(); };
   const one = (id: string, name: string) => { if (!a.changed(id)) return; remember(id, name); a.reset(id); a.sound('ok'); refresh(); show(id); };
   function takeBack() { const u = undo.pop(); if (!u) { a.sound('deny'); return; } if (u.id.startsWith('key.')) a.bind(u.id.slice(4) as Action, u.was as string); else if (u.id === 'preset' || u.id.startsWith('g.')) { Object.assign(a.v, JSON.parse(u.was as string)); a.applySettings(); a.persist(); } else a.set(u.id, u.was); a.sound('back'); const s = setting(u.id), at = rows.find((r) => r.id === u.id); if (!at && !find) go(s ? s.section : 'controls'); refresh(); const r = rows.find((x) => x.id === u.id); if (r) a.nav.focus(r.el); }
-  const refresh = () => { for (const r of rows) { r.draw(); r.el.classList.toggle('changed', a.changed(r.id)); } heads(); display(); back1.replaceChildren(undo.length ? `Undo ${undo.at(-1)!.name}` : 'Undo'); (back1 as HTMLButtonElement).disabled = !undo.length; };
+  const refresh = () => { if (cur === 'preset') show('preset'); for (const r of rows) { r.draw(); r.el.classList.toggle('changed', a.changed(r.id)); } heads(); display(); back1.replaceChildren(undo.length ? `Undo ${undo.at(-1)!.name}` : 'Undo'); (back1 as HTMLButtonElement).disabled = !undo.length; };
 
   // ---------- one line
   const line = (id: string, name: string, ctl: Kid[], main: () => void, adjust: ((n: number) => void) | null, draw: () => void, lead?: Kid): Row => {
-    const e = h('div', { class: 'row', tabindex: 0, role: 'button', 'aria-label': name, 'data-set': id, 'data-adjust': adjust ? 1 : undefined, onfocus: () => show(id), onclick: main }, lead, h('b', { class: 'nm' }, name), h('span', { class: 'ctl' }, ctl), h('span', { class: 'undo1', title: 'Back to normal', html: S('M4 5v5h5M4.500 10A8 8 0 1 1 5 16'), onclick: (ev: Event) => { ev.stopPropagation(); one(id, name); } }));
+    const e = h('div', { class: 'row', tabindex: 0, role: 'button', 'aria-label': name, 'data-set': id, 'data-adjust': adjust ? 1 : undefined, onfocus: () => show(id), onclick: main }, lead, h('b', { class: 'nm' }, name), h('span', { class: 'ctl' }, ctl), h('span', { class: 'undo1', title: 'Back to the usual value', html: S('M4 5v5h5M4.500 10A8 8 0 1 1 5 16'), onclick: (ev: Event) => { ev.stopPropagation(); one(id, name); } }));
     if (adjust) e.addEventListener('adjust', (ev) => adjust((ev as CustomEvent).detail)); return { id, name, el: e, draw };
   };
   const make = (s: Setting): Row => {
@@ -73,7 +77,7 @@ export function settings(a: App): Screen {
   const tell = (name: string, text: string, ...more: Kid[]) => card.replaceChildren(h('h2', null, name), h('p', null, text), ...(more.flat(3).filter(Boolean) as Node[]));
   function show(id: string) {
     const s = setting(id), k = id.startsWith('key.') ? KEYS.flatMap((x) => x[1]).find((x) => 'key.' + x[0] === id) : null; if (!s && !k) return; const c = k && clash(k[0]);
-    tell(s ? s.name : k![1], c ? `${keyLabel(a.binds[k![0]])} is also used for ${keyName(c)}. Only one of them will work. Pick another key.` : s ? s.help : k![2], id === 'brightness' && h('div', { class: 'calib', 'aria-hidden': 'true' }, [70, 26, 7, 2].map((v) => h('div', { style: `width:3rem;height:3.8rem;background:rgb(${v},${v},${v});clip-path:polygon(50% 0,72% 60%,100% 66%,88% 100%,12% 100%,0 66%,28% 60%)` }))), h('p', { class: 'norm' }, `Normal: ${normal(id)}`));
+    tell(s ? s.name : k![1], c ? `${keyLabel(a.binds[k![0]])} is also used for ${keyName(c)}. Only one of them will work. Pick another key.` : s ? s.help : k![2], id === 'brightness' && h('div', { class: 'calib', 'aria-hidden': 'true' }, [70, 26, 7, 2].map((v) => h('div', { style: `width:3rem;height:3.8rem;background:rgb(${v},${v},${v});clip-path:polygon(50% 0,72% 60%,100% 66%,88% 100%,12% 100%,0 66%,28% 60%)` }))), id === 'preset' && h('p', null, h('b', null, `${setting('preset').type === 'pick' ? (setting('preset') as any).options.find((o: string[]) => o[0] === a.v.preset)[1] : ''}: `), PRESET_SAYS[String(a.v.preset)]), h('p', { class: 'norm' }, `Usual value: ${normal(id)}`));
     cur = id; view(s ? PEEK_AT[id] ?? PEEK[s.section] : 'keys');
   }
   let cur = ''; const normal = (id: string) => { if (id.startsWith('key.')) return keyLabel(DEFAULT_KEYS[id.slice(4) as Action]); const s = setting(id), v = id.startsWith('g.') ? presetValues(a.auto)[id] : s.def; return s.type === 'toggle' ? (v ? 'On' : 'Off') : s.type === 'range' ? s.show(Number(v)) : s.options.find((o) => o[0] === v)![1]; };
@@ -82,7 +86,7 @@ export function settings(a: App): Screen {
   const place = () => { if (!win.isConnected) return; const r = win.getBoundingClientRect(); if (kind === 'live') a.peek(r); else if (kind === 'mini') { a.peek(r, true); const q = win.firstElementChild as HTMLElement; q.style.cssText = `width:${innerWidth}px;height:${innerHeight}px;transform:scale(${r.width / innerWidth})`; } else a.peek(null); };
   function display() {
     if (kind === 'mini' && hud) { const v = { ...a.v }; hud.apply(v, a.binds, a.save.hud, a.save.pins.length ? a.save.pins : ['fs360', 'indy']); hud.sample(String(v.units)); if (!v.subtitles) hud.part('subs').style.display = 'none'; }
-    if (kind === 'keys') { const at = cur.startsWith('key.') ? a.binds[cur.slice(4) as Action] : '', by = new Map<string, string>(); for (const [k, c] of Object.entries(a.binds)) by.set(c, by.has(c) ? 'Twice' : keyName(k as Action)); win.replaceChildren(h('div', { class: 'board' }, BOARD.map((r) => h('div', null, r.map(([c, w]) => h('span', { class: !c ? 'gap' : 'cap' + (by.has(c) ? ' used' : '') + (c === at ? ' at' : '') + (by.get(c) === 'Twice' ? ' bad' : ''), style: `flex:${w}` }, c && h('b', null, keyLabel(c)), c && by.has(c) && h('small', null, by.get(c)!))))))); }
+    if (kind === 'keys') { const at = cur.startsWith('key.') ? a.binds[cur.slice(4) as Action] : '', by = new Map<string, string>(); for (const [k, c] of Object.entries(a.binds)) by.set(c, by.has(c) ? 'Twice' : (SHORT[k] ?? keyName(k as Action))); win.replaceChildren(h('div', { class: 'board' }, BOARD.map((r) => h('div', null, r.map(([c, w]) => h('span', { class: !c ? 'gap' : 'cap' + (by.has(c) ? ' used' : '') + (c === at ? ' at' : '') + (by.get(c) === 'Twice' ? ' bad' : ''), style: `flex:${w}` }, c && h('b', null, keyLabel(c)), c && by.has(c) && h('small', null, by.get(c)!))))))); }
   }
 
   // ---------- pages
@@ -91,19 +95,26 @@ export function settings(a: App): Screen {
   function draw() {
     rows = []; const out: Kid[] = [], add = (r: Row) => { rows.push(r); out.push(r.el); }; let g = '';
     if (find) {
-      const q = find.toLowerCase().split(/\s+/).filter(Boolean), hit = (t: string) => q.every((w) => t.toLowerCase().includes(w)); head.replaceChildren(h('h2', null, `Results for “${find}”`));
+      const q = find.toLowerCase().split(/\s+/).filter(Boolean), hit = (t: string) => q.every((w) => t.toLowerCase().includes(w)); head.replaceChildren(h('h2', null, `Results for “${find}”`), h('div', { class: 'btns' }, back1));
       for (const x of SECTIONS) { const l = SETTINGS.filter((s) => s.section === x.id && hit(`${s.name} ${s.find} ${s.help} ${s.group} ${x.name}`)), k = x.id === 'controls' ? KEYS.flatMap((y) => y[1]).filter((y) => hit(`${y[1]} ${y[2]} key button`)) : []; if (l.length + k.length) out.push(group(x.name)); l.sort((m, n) => Number(!hit(m.name)) - Number(!hit(n.name))).forEach((s) => add(make(s))); k.forEach((y) => add(keyRow(y))); }
       if (!rows.length) out.push(h('p', { class: 'none' }, 'No setting has that name. Try another word, like “music”, “bigger” or “camera”.'));
     } else {
-      head.replaceChildren(h('div', null, h('h2', null, nameOf(sec)), h('p', null, ABOUT[sec])), sec !== 'data' ? btn(`Reset ${nameOf(sec).toLowerCase()}`, () => { for (const r of rows) if (a.changed(r.id)) undo.push({ id: r.id, name: r.name, was: valueOf(r.id), at: 0 }); if (sec === 'graphics') undo.length = 0; a.resetSection(sec); a.sound('ok'); refresh(); a.nav.focus(rows[0]?.el); }, 'resetall') : '');
+      head.replaceChildren(h('div', null, h('h2', null, nameOf(sec)), h('p', null, ABOUT[sec])), sec !== 'data' ? h('div', { class: 'btns' }, back1, btn(`Reset ${nameOf(sec).toLowerCase()}`, () => { for (const r of rows) if (a.changed(r.id)) undo.push({ id: r.id, name: r.name, was: valueOf(r.id), at: 0 }); if (sec === 'graphics') undo.length = 0; a.resetSection(sec); a.sound('ok'); refresh(); a.nav.focus(rows[0]?.el); }, 'resetall')) : '');
       if (sec === 'data') out.push(data());
       if (sec === 'audio') out.push(h('div', { class: 'silent', role: 'alert' }, h('b', null, ''), btn('Turn it on', () => { a.mute(false); if (Number(a.v['v.master']) < 0.005) put(setting('v.master'), 0.9); refresh(); a.nav.focus(rows[0].el); })));
+      if (sec === 'graphics') out.push(benchBox());
       for (const s of SETTINGS) if (s.section === sec) { if (s.group && s.group !== g) { g = s.group; if (g === 'Other') { add(make(setting('subtitles'))); } out.push(group(g)); } add(make(s)); }
       if (sec === 'audio') out.push(h('div', { class: 'more' }, btn('Open the music player', () => a.go('music', music), '', { 'data-go': 'music', onfocus: () => tell('Music player', 'Pick songs, playlists and what plays next.') })));
       if (sec === 'controls') for (const [t, l] of KEYS) { out.push(group(t)); l.forEach((k) => add(keyRow(k))); }
       if (sec === 'hud') out.push(h('div', { class: 'more' }, btn('Move things around', () => a.go('move', hudEditor), '', { onfocus: () => tell('Move things around', 'Put each part of the display where you want it.'), 'data-go': 'move' })));
     }
     list.replaceChildren(...(out.flat(4).filter(Boolean) as Node[])); list.scrollTop = 0; for (const b of nav.children) b.classList.toggle('on', !find && (b as HTMLElement).dataset.sec === sec); refresh();
+  }
+  /** The graphics test: what it found, and the way to run it. */
+  function benchBox(): Kid {
+    const b = a.save.bench, riding = a.state !== 'menu', day = b && new Date(b.when).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    const text = riding ? 'You can test this computer from the main menu, not in the middle of a run.' : !b ? `Not tested yet. Automatic is using a guess: ${LADDER[a.autoRung].name}.` : a.benchOld ? `Tested on ${day}: ${b.name}. Your screen has changed since then, so test again.` : `Tested on ${day}: ${b.name}${b.use ? '' : ', but you kept your own settings'}.`;
+    return h('div', { class: 'bench' }, h('div', null, h('p', null, text), a.eased > 0 && a.v.preset === 'auto' && h('p', { class: 'eased' }, `The last ride was too heavy, so Automatic now uses ${LADDER[Math.min(LADDER.length - 1, a.autoRung + a.eased)].name}.`)), h('button', { class: 'tm-btn' + (b && !a.benchOld ? '' : ' main'), 'data-go': 'bench', disabled: riding, onclick: () => a.go('bench', benchPage), onfocus: () => tell('Find the best settings', 'Rides the same short track on several quality levels and measures how fast your computer draws them. It takes about half a minute.') }, b ? 'Test again' : 'Find the best settings for this computer'));
   }
   const go = (id: SectionId) => { find = search.value = ''; sec = id; draw(); tell(nameOf(id), ABOUT[id]); cur = ''; view(PEEK[id]); };
   function data(): Kid[] {
@@ -114,7 +125,7 @@ export function settings(a: App): Screen {
 
   nav.append(...SECTIONS.map((x) => h('button', { class: 'row', 'data-sec': x.id, 'data-hover': 'no', onclick: () => { if (sec !== x.id || find) go(x.id); a.nav.focus((rows[0]?.el ?? list.querySelector('textarea,button')) as HTMLElement); }, onfocus: () => { if (sec !== x.id || find) go(x.id); } }, h('b', { class: 'grow' }, x.name), h('span', { class: 'count' }))));
   search.addEventListener('input', () => { find = search.value.trim(); draw(); if (!find) go(sec); });
-  secs.append(search, nav); el.append(h('header', null, h('h1', null, 'Settings'), back1), h('div', { class: 'body' }, secs, h('div', { class: 'vals tm-panel' }, head, list), h('div', { class: 'side' }, win, card)), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['0-9', 'Type a number'], ['Z', 'Undo'], ['X', 'Back to normal'], ['/', 'Find'], ['Esc', 'Back']));
+  secs.append(search, nav); el.append(h('header', null, h('h1', null, 'Settings')), h('div', { class: 'body' }, secs, h('div', { class: 'vals tm-panel' }, head, list), h('div', { class: 'side' }, win, card)), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['0-9', 'Type a number'], ['Z', 'Undo'], ['X', 'Reset line'], ['/', 'Find'], ['Esc', 'Back']));
   draw(); const onSize = () => place(); addEventListener('resize', onSize); requestAnimationFrame(() => { tell(nameOf(sec), ABOUT[sec]); if (!cur) view(PEEK[sec]); }); void tryT;
   return {
     el, name: 'settings', first: nav.querySelector(`[data-sec="${sec}"]`) as HTMLElement, back: () => { if (find) { go(sec); (nav.querySelector('.on') as HTMLElement).focus(); return; } a.back(); }, closed: () => { a.nav.trap = null; removeEventListener('resize', onSize); a.peek(null); },
@@ -128,6 +139,26 @@ export function settings(a: App): Screen {
     },
   };
 }
+/** The graphics test: the ride is visible while it runs, then the answer in plain words. */
+function benchPage(a: App): Screen {
+  const el = h('div', { class: 'page benchpage' }); let stop = new AbortController(), gone = false, busy = false; const leave = () => { if (!gone) a.back(); };
+  const start = async () => {
+    stop = new AbortController(); busy = true; el.className = 'page benchpage'; const bar = h('i'), what = h('h2', null, 'Getting the test track ready'), sub = h('p', null, 'The picture may jump around. That is the test at work.'), quit = btn('Stop the test', () => end());
+    el.replaceChildren(h('div', { class: 'tm-panel testing', role: 'status' }, h('div', null, what, sub, h('div', { class: 'bar' }, bar)), quit), foot(['Esc', 'Stop the test'])); quit.focus();
+    const end = () => { if (stop.signal.aborted) return; stop.abort(); what.textContent = 'Putting everything back'; sub.textContent = 'Your settings stay as they were.'; quit.remove(); }; ender = end;
+    const r = await a.benchmark({ signal: stop.signal, ready: () => { what.textContent = 'Testing'; }, progress: (k, name) => { bar.style.transform = `scaleX(${Math.max(0.04, k)})`; what.textContent = `Testing: ${name}`; } }); busy = false; if (gone) return; if (!r) { leave(); return; } result(r);
+  };
+  let ender = () => {};
+  const result = (r: BenchResult) => {
+    const best = Math.max(75, ...r.steps.map((s) => 1000 / s.ms)), l = LADDER[r.rung], use = btn('Use these settings', () => { a.keepBench(r, true); a.sound('ok'); leave(); }, 'main'); el.className = 'page benchpage scrim done';
+    const rows = [...r.steps].sort((x, y) => x.rung - y.rung).map((s) => { const fps = 1000 / s.ms; return h('div', { class: 'lvl' + (s.rung === r.rung ? ' best' : '') }, h('b', null, s.name), h('span', { class: 'track' }, h('i', { style: `width:${(fps / best) * 100}%` })), h('span', { class: 'fps' }, String(Math.round(fps))), s.rung === r.rung ? h('span', { class: 'stamp' }, 'Best for you') : h('span')); });
+    el.replaceChildren(h('header', null, h('h1', null, r.ok ? l.name : 'Below what the game needs')), h('div', { class: 'body' }, h('div', { class: 'tm-panel verdict' }, h('p', { class: 'big' }, r.text), h('h3', null, 'Frames per second on each level tested'), h('div', { class: 'levels' }, rows, h('div', { class: 'sixty', style: `--at:${60 / best}` }, h('span', null, '60, what the game aims for'))), h('p', null, h('b', null, 'What this level gives up: '), giveUp(r.rung)), h('div', { class: 'btns' }, use, btn('Keep mine', () => { a.keepBench(r, false); leave(); }), btn('Test again', () => void start())))), foot(['Enter', 'Choose'], ['← →', 'Move'], ['Esc', 'Keep mine'])); a.nav.focus(use); ender = () => { a.keepBench(r, false); leave(); };
+  };
+  setTimeout(() => void start(), 350);
+  return { el, name: 'bench', back: () => ender(), closed: () => { gone = true; if (busy) stop.abort(); }, key: () => false };
+}
+/** Everything lost between the best picture and this rung, in the words of the ladder. */
+const giveUp = (rung: number): string => (rung === 0 ? 'Nothing. Everything is at its best.' : rung === 1 ? LADDER[1].less : [...new Set(LADDER.slice(1, rung + 1).slice(-3).map((r) => r.less.replace(/\.$/, '')))].map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join('; ') + '.');
 /** Every part of the display as a movable frame: arrows nudge it, the mouse drags it. */
 function hudEditor(a: App): Screen {
   const hud = new Hud(), pos = a.save.hud, el = h('div', { class: 'hudedit scrim' }, hud.root), pins = a.save.pins.length ? a.save.pins : ['fs360', 'indy']; hud.apply({ ...a.v, hudAll: true }, a.binds, pos, pins); hud.sample(); let held = '';

@@ -57,14 +57,14 @@ export const SETTINGS: Setting[] = [
   T('controls', 'invertFlips', 'Swap front and back flips', false, 'In the air, Forward flips backwards and Back flips forwards. On the water nothing changes.', 'Style'),
   T('controls', 'mouse', 'Mouse in menus', true, 'Off hides the mouse pointer and ignores it.', 'Style'),
   R('audio', 'v.master', 'All sound', 0.9, 0, 1, 0.01, 'Turns the whole game up or down. Every line below follows it.', vol, 'Volume'),
-  R('audio', 'v.music', 'Music', 0.7, 0, 1, 0.01, 'The songs, in menus and on the water.', vol, 'Volume'),
-  R('audio', 'v.engine', 'Boat engine', 0.9, 0, 1, 0.01, 'The motor and the wash behind the boat.', vol, 'Volume'),
-  R('audio', 'v.effects', 'Riding and splashes', 0.9, 0, 1, 0.01, 'Carving, spray, landings, rails and crashes.', vol, 'Volume'),
-  R('audio', 'v.reward', 'Points and coins', 0.9, 0, 1, 0.01, 'Coins, combos, goals and unlocks.', vol, 'Volume'),
-  R('audio', 'v.ambience', 'Surroundings', 0.7, 0, 1, 0.01, 'Wind, birds, rain, thunder and the city.', vol, 'Volume'),
-  R('audio', 'v.driver', 'Driver voice', 0.9, 0, 1, 0.01, 'The person shouting at you from the boat. Off keeps them quiet.', vol, 'Volume'),
+  R('audio', 'v.music', 'Music', 0.78, 0, 1, 0.01, 'The songs, in menus and on the water.', vol, 'Volume'),
+  R('audio', 'v.engine', 'Boat engine', 0.85, 0, 1, 0.01, 'The motor and the wash behind the boat.', vol, 'Volume'),
+  R('audio', 'v.effects', 'Riding and splashes', 0.85, 0, 1, 0.01, 'Carving, spray, landings, rails and crashes.', vol, 'Volume'),
+  R('audio', 'v.reward', 'Points and coins', 0.85, 0, 1, 0.01, 'Coins, combos, goals and unlocks.', vol, 'Volume'),
+  R('audio', 'v.ambience', 'Surroundings', 0.75, 0, 1, 0.01, 'Wind, birds, rain, thunder and the city.', vol, 'Volume'),
+  R('audio', 'v.driver', 'Driver voice', 0.95, 0, 1, 0.01, 'The person shouting at you from the boat. Off keeps them quiet.', vol, 'Volume'),
   R('audio', 'v.rider', 'Rider voice', 0.8, 0, 1, 0.01, 'Your own grunts and cheers.', vol, 'Volume'),
-  R('audio', 'v.menu', 'Menu sounds', 0.6, 0, 1, 0.01, 'Clicks and stamps in the menus.', vol, 'Volume'),
+  R('audio', 'v.menu', 'Menu sounds', 0.8, 0, 1, 0.01, 'Clicks and stamps in the menus.', vol, 'Volume'),
   T('audio', 'clean', 'Clean language', false, 'Swaps every line with swearing for a clean one.', 'Driver'),
   P('audio', 'talk', 'How often', '1', [['0.5', 'Now and then'], ['1', 'Normal'], ['1.6', 'Chatty']], 'How much the driver has to say.', 'Driver'),
   T('audio', 'muteBlur', 'Mute in the background', true, 'Silence when you switch to another tab or app.', 'Other'),
@@ -91,6 +91,14 @@ export const SETTINGS: Setting[] = [
   T('access', 'noFlash', 'Reduced flashing', false, 'Softens lightning, white flashes and blinking lights.', 'Motion and light'),
   R('access', 'speed', 'Game speed', 1, 0.5, 1, 0.01, 'Slows the whole game down. Payouts stay the same.', pct, 'Pace'),
 ];
+// A new switch in Quality (src/render/types.ts) shows up here by itself. Give it a proper line above when its look is final.
+const NEW: Record<string, [string, string]> = { fog: ['Fog in the air', 'Real depth in mist and haze, with light falling through it.'], planar: ['Mirror reflections', 'Exact mirror images on calm water.'] };
+for (const [k, high] of Object.entries(QUALITY.high)) if (k !== 'name' && !SETTINGS.some((s) => s.id === 'g.' + k)) {
+  const all = Object.values(QUALITY).map((q) => (q as unknown as Record<string, unknown>)[k]), [name, help] = NEW[k] ?? [k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ ./g, (c) => c.toLowerCase()), 'One more picture effect. Turn it down if the game stutters.'], at = SETTINGS.findLastIndex((s) => s.section === 'graphics') + 1;
+  SETTINGS.splice(at, 0, typeof high === 'boolean' ? T('graphics', 'g.' + k, name, high, help, 'Shore and edges') : all.every((x) => Number.isInteger(x)) ? P('graphics', 'g.' + k, name, String(high), lvl('Off', 'Good', 'Full'), help, 'Shore and edges') : R('graphics', 'g.' + k, name, Number(high), 0.2, 1.5, 0.01, help, pct, 'Shore and edges'));
+}
+/** One plain sentence for each preset. */
+export const PRESET_SAYS: Record<string, string> = { auto: 'Picks what your computer can hold, and eases off if a run gets too heavy.', low: 'Simple water and no shadows. For old or small computers.', medium: 'Shadows, sun rays and glow, with simpler water. For everyday laptops.', high: 'Full water, clouds and reflections. For most newer computers.', ultra: 'Everything at its best and sharpest. For strong graphics chips.', custom: 'Your own mix of the switches below.' };
 /** What else people call these. */
 const WORDS: Record<string, string> = { preset: 'quality low medium high ultra performance faster', 'g.scale': 'resolution sharp blurry pixels upscaling performance', fullscreen: 'window full screen', fpsLimit: 'fps cap vsync framerate frames battery fan', brightness: 'dark gamma light calibration', fps: 'framerate counter performance', 'g.taa': 'anti-aliasing antialiasing jagged', 'g.ao': 'ambient occlusion', 'g.bloom': 'bloom', 'g.godRays': 'sun shafts', 'g.aerial': 'fog mist', 'g.foliage': 'grass vegetation', 'g.viewDist': 'draw distance', fov: 'fov zoom wide', shake: 'screen shake', motion: 'camera swing tilt motion sickness nausea', ramp: 'slowmo slow-mo', landHelp: 'assist easy difficulty', units: 'mph kmh knots speed', hints: 'button prompts help keys tutorial', replay: 'skip', autoPause: 'focus alt-tab background', countIn: 'countdown resume', day: 'time night', toggleGrabs: 'hold toggle', invertFlips: 'invert inverted y axis', mouse: 'cursor pointer', 'v.master': 'master volume mute sound audio loud quiet everything', 'v.music': 'songs soundtrack volume mute', 'v.engine': 'motor boat volume', 'v.effects': 'sound effects sfx splash volume', 'v.reward': 'points coins ding volume sfx', 'v.ambience': 'ambience nature wind birds rain volume', 'v.driver': 'earl roxy nigel talk voice volume mute', 'v.rider': 'voice shouts volume', 'v.menu': 'clicks interface ui volume', clean: 'swearing swear language profanity bad words kids', talk: 'chatter frequency', muteBlur: 'mute tab alt-tab background', hudAll: 'hud hide interface screenshot', hudSize: 'hud scale bigger', hudOpacity: 'hud transparency transparent', text: 'font bigger size letters read', contrast: 'readable', subtitles: 'captions text deaf', subSize: 'captions text bigger', markers: 'colour blind colorblind obstacles', palette: 'colour blind colorblind color deuteranopia protanopia', calm: 'motion sickness dizzy animation', still: 'animation transitions', noFlash: 'epilepsy photosensitive lightning strobe', speed: 'slower easier slow' };
 for (const s of SETTINGS) s.find = WORDS[s.id] ?? '';
@@ -110,11 +118,11 @@ export function readSettings(raw: Record<string, unknown>): Values {
   }
   return out;
 }
-const Q_KEYS = ['scale', 'water', 'ssr', 'caustics', 'clouds', 'shadows', 'ao', 'foliage', 'particles', 'viewDist', 'bloom', 'motionBlur', 'taa', 'aerial', 'lensDrops', 'godRays'] as const;
+const Q_KEYS = Object.keys(QUALITY.high).filter((k) => k !== 'name');
 /** Writes a preset into the single graphics values. */
-export function presetValues(name: QualityName): Values { const q = QUALITY[name] as unknown as Record<string, number | boolean>, o: Values = {}; for (const k of Q_KEYS) o['g.' + k] = setting('g.' + k).type === 'pick' ? String(q[k]) : q[k]; return o; }
-export function qualityFrom(v: Values, auto: QualityName): Quality {
-  if (v.preset !== 'custom') return QUALITY[v.preset === 'auto' ? auto : (v.preset as QualityName)];
+export function presetValues(from: QualityName | Quality): Values { const q = (typeof from === 'string' ? QUALITY[from] : from) as unknown as Record<string, number | boolean>, o: Values = {}; for (const k of Q_KEYS) o['g.' + k] = setting('g.' + k).type === 'pick' ? String(q[k]) : q[k]; return o; }
+export function qualityFrom(v: Values, auto: QualityName | Quality): Quality {
+  if (v.preset !== 'custom') { const p = v.preset === 'auto' ? auto : (v.preset as QualityName); return typeof p === 'string' ? QUALITY[p] : p; }
   const q = { ...QUALITY.high } as unknown as Record<string, unknown>; for (const k of Q_KEYS) { const x = v['g.' + k]; q[k] = typeof x === 'string' ? Number(x) : x; }
   return q as unknown as Quality;
 }
