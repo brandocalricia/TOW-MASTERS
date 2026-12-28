@@ -47,6 +47,10 @@ export type SimEvent =
 const STEP = 0.25;
 /** How far each kind of ramp sticks out past its deck: beams, rubble, ice. A breaking wave falls away softly instead. */
 const WAVE_SIDE = 2.4, SKIRT: Record<string, number> = { rockramp: 0.75, ice: 0.35, stairs: 0.5, wave: WAVE_SIDE };
+/** Half the width of what carries a rail, a metre below its top: a barge's deck, a roof's slope. */
+export const RAIL_SIDE: Record<string, number> = { barge: 0.85, roof: 1.25, icerail: 0.45, archrail: 0.4 };
+/** Half the width of a rail this far below its top. */
+export const railHalf = (skin: string, below: number) => 0.28 + ((RAIL_SIDE[skin] ?? 0.28) - 0.28) * clamp(below / 0.9, 0, 1);
 /** Things a hoverboard glides over. */
 const lowThing = (f: Feature) => (SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE]?.h ?? 9) <= 0.5;
 /** Soft ceiling on take-off speed: huge, never silly. */
@@ -301,7 +305,8 @@ export class Sim {
   private railSkip: Feature | null = null;
   /** On the water a rail is a wall: its side turns the rider away, its front end trips him or, met squarely at speed, stops him. True when it ended the ride. */
   private railOnWater(): boolean {
-    const half = 0.28 + BODY[this.cls] * 0.6, f = this.railAt(this.speed * 0.12, half + 1); if (!f) return false;
+    const f = this.railAt(this.speed * 0.3, 2.6); if (!f) return false;
+    const half = railHalf(f.skin, f.h - this.under()) + BODY[this.cls] * 0.6; if (f.d - f.len / 2 - this.d > this.speed * 0.12 * Math.min(2.5, half / 0.46)) return false;
     if (f.h + this.liftOf(f, this.d) < this.y - this.under() + STEP) return false; // a big swell lifts him over
     const du = this.u - f.u, ahead = f.d - f.len / 2 - this.d;
     if (ahead <= 0) return Math.abs(du) >= half ? false : this.endOn === f.id && this.invuln <= 0 && !this.shield ? ((this.hitU = 0), (this.hitD = -1), this.fall('solid', f.skin), true) : this.hitSide(f, half);
@@ -313,17 +318,17 @@ export class Sim {
   private endOn = -1;
   /** In the air: a hop that is nearly high enough gets there, the way down is steered onto the middle, contact from above locks on, contact from the side does not. */
   private railInAir(): boolean {
-    const f = this.railAt(this.speed * 0.45, 1.15); if (!f) return false;
+    const f = this.railAt(this.speed * 0.45, 1.6); if (!f) return false;
     const g = this.gravity(), front = f.d - f.len / 2, back = f.d + f.len / 2, du = this.u - f.u, top = f.h + this.liftOf(f, clamp(this.d, front, back)), feet = this.y - this.under(), ahead = front - this.d;
-    if (ahead > 0 && this.vy > 0 && feet < top) { const t = Math.max(ahead / this.speed, DT), need = (top + 0.06 - feet) / t + 0.5 * g * t; if (need > this.vy && need < this.vy + 3) this.vy = need; }
+    if (Math.abs(du) < 1.15 && ahead > 0 && this.vy > 0 && feet < top) { const t = Math.max(ahead / this.speed, DT), need = (top + 0.06 - feet) / t + 0.5 * g * t; if (need > this.vy && need < this.vy + 3) this.vy = need; }
     if (feet >= top - STEP) {
       if (this.vy >= 2.2) return false;
       const T = (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * g * Math.max(0, feet - top)))) / g, at = this.d + T * this.speed;
-      if (T < 0.45 && at > front - 0.3 && at < back - 0.15) this.u -= clamp(du * DT / Math.max(T, DT), -0.05, 0.05); // at most 6 m/s, so it reads as steering
+      if (Math.abs(du) < 1.15 && T < 0.45 && at > front - 0.3 && at < back - 0.15) this.u -= clamp(du * DT / Math.max(T, DT), -0.05, 0.05); // at most 6 m/s, so it reads as steering
       if (feet <= top + 0.06 && ahead < 0.3 && this.d < back - 0.15 && Math.abs(this.u - f.u) < 0.5) { this.mountRail(f); return true; }
       return false;
     }
-    const half = 0.28 + BODY[this.cls] * 0.6; return ahead <= 0 && Math.abs(du) < half && this.hitSide(f, half);
+    const half = railHalf(f.skin, top - feet) + BODY[this.cls] * 0.6; return ahead <= 0 && Math.abs(du) < half && this.hitSide(f, half);
   }
   /** A glancing touch: balance suffers with the strength of it. */
   private knock(skin: string, v: number, side: number) {
