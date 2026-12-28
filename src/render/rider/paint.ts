@@ -60,7 +60,7 @@ export function scalp(x: number, y: number, z: number): number {
   const ax = Math.abs(x); if (y < 6.55) return 0;
   const line = 7.76 - 0.16 * ss(0.3, 0.64, ax) + 0.05 * ss(0, 0.28, ax) * (1 - ss(0.32, 0.52, ax)); // front hairline, slight temple recess
   const front = z > 0.95 ? y - line : 9, sideY = z > 0.62 ? Math.min(line, 7.12 + (z - 0.62) * 2.0) : z > 0.2 ? 7.35 : 6.75 + 0.12 * ax; // side burn, over the ear, nape
-  return ss(-0.06, 0.1, Math.min(front, (y - sideY)));
+  const ear = y < 7.5 && y > 6.9 && z < 0.66 ? ss(0.735, 0.775, ax) * ss(0.12, 0.32, z) : 0; return ss(-0.06, 0.1, Math.min(front, (y - sideY))) * (1 - ear);
 }
 /** Beard growth area, 0..1. */
 export function beardMask(x: number, y: number, z: number, id: string): number {
@@ -97,9 +97,11 @@ function scarAt(id: string, x: number, y: number, z: number): number { // signed
   const dx = q[2] - q[0], dy = q[3] - q[1], t = ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy); if (t < 0 || t > 1) return 0; const d = Math.hypot(x - q[0] - dx * t, y - q[1] - dy * t) + (noise(y * 9, x * 9, 1) - 0.5) * 0.02; return (1 - ss(0.008, 0.026, Math.abs(d))) * ss(0, 0.12, t) * ss(1, 0.88, t);
 }
 
+/** The picked colour, warmed up: flat swatches look like plaster under real light. */
+function skinTone(l: RiderLook): [number, number, number] { const raw = rgb(l.skin), warm = raw[0] > raw[2] * 1.12 && raw[0] >= raw[1], rl = lum(...raw), pale = ss(0.55, 0.88, rl), tone: [number, number, number] = warm ? [rl + (raw[0] - rl) * (1.2 + 0.5 * pale), (rl + (raw[1] - rl) * 1.2) * (1 - 0.05 * pale), (rl + (raw[2] - rl) * (1.2 + 0.65 * pale)) * (1 - 0.03 * pale)] : raw; for (let k = 0; k < 3; k++) tone[k] = Math.min(0.96, Math.max(0.03, tone[k] * (1 - 0.055 * pale))); return tone; }
 const HAIRPAINT: Record<string, number> = { shaved: 0.32, buzz: 0.86, crew: 0.8, fade: 0.9, undercut: 0.75, mohawk: 0.25, cornrows: 0.55, bald: 0.7, hitop: 0.9 };
 async function bakeSkin(b: Base, l: RiderLook, o: Buffers) {
-  const raw = rgb(l.skin), warm = raw[0] > raw[2] * 1.12 && raw[0] >= raw[1], rl = lum(...raw), pale = ss(0.55, 0.88, rl), tone: [number, number, number] = warm ? [rl + (raw[0] - rl) * (1.2 + 0.5 * pale), (rl + (raw[1] - rl) * 1.2) * (1 - 0.05 * pale), (rl + (raw[2] - rl) * (1.2 + 0.65 * pale)) * (1 - 0.03 * pale)] : raw; for (let k = 0; k < 3; k++) tone[k] = Math.min(0.96, Math.max(0.03, tone[k] * (1 - 0.055 * pale)));
+  const tone = skinTone(l), pale = ss(0.55, 0.88, lum(...rgb(l.skin)));
   const m = restMaps(b), tl = lum(...tone), dark = 1 - ss(0.3, 0.42, tl), natural = tone[0] > tone[2] * 1.12 && tone[0] >= tone[1], pt: Pt = { x: 0, y: 0, z: 0, arm: -1, ax: 0, f: 0 };
   const hc = rgb(l.hair.color), bc = rgb(l.beard.color), wc = rgb(l.brows.color), p1 = rgb(l.paint.color), p2 = rgb(l.paint.color2), male = l.body.gender, tatt = l.tattoos.map((t) => ({ ...t, c: rgb(t.color) }));
   const hp = HAIRPAINT[l.hair.id] ?? 0.88, stub = l.beard.id === 'stubble' ? 0.62 : l.beard.id === 'none' ? male * 0.1 * (1 - l.body.age * 0.3) : 0.55, stubId = l.beard.id === 'none' || l.beard.id === 'stubble' ? 'full' : l.beard.id;
@@ -110,6 +112,7 @@ async function bakeSkin(b: Base, l: RiderLook, o: Buffers) {
       const X = M.p[i * 4], Y = M.p[i * 4 + 1], Z = M.p[i * 4 + 2], arm = M.p[i * 4 + 3];
       let r = 0, g = 0, bl = 0; for (const s of src) { r += (s.px[si] / s.avg[0]) * s.w; g += (s.px[si + 1] / s.avg[1]) * s.w; bl += (s.px[si + 2] / s.avg[2]) * s.w; }
       const sc = H ? scalp(X, Y, Z) : 0; if (sc) { const k = Math.min(1, sc * 1.2); r += (1 - r) * k; g += (1 - g) * k; bl += (1 - bl) * k; } // the photo scalp has its own stubble; ours is painted
+      { const w = Y > 5 && Y < 7.1 && arm < 0 && !(Z > 0.9 && Y > 6.2) ? ss(0.2, 0.7, Math.abs(Y - 6.2)) : 1; r = 1 + (r - 1) * w; g = 1 + (g - 1) * w; bl = 1 + (bl - 1) * w; } // the face and body photos meet on the neck
       const dl = lum(r, g, bl); let h = H ? (dl - 1) * (0.25 + 0.5 * l.wrinkles + 0.35 * l.body.age) * 2.2 : (dl - 1) * 0.5; if (h < -0.7) h = -0.7;
       const con = H ? (dark > 0.5 ? 0.85 : 0.94) : 0.7; if (!natural) { r = g = bl = dl; }
       r = tone[0] * (1 + (r - 1) * con); g = tone[1] * (1 + (g - 1) * con); bl = tone[2] * (1 + (bl - 1) * con);
@@ -131,7 +134,7 @@ async function bakeSkin(b: Base, l: RiderLook, o: Buffers) {
         if (sc) { let k = sc * hp; const ang = Math.atan2(X, Z - 0.5); if (l.hair.id === 'bald') { k *= 1 - ss(-0.15, 0.1, Y - 7.62 - 0.2 * ss(0.4, -0.3, Z)); } if (l.hair.id === 'fade' || l.hair.id === 'undercut' || l.hair.id === 'hitop' || l.hair.id === 'crew') k *= 0.12 + 0.88 * ss(6.95, 7.75, Y); const n = noise(X * 46 + ang * 6, Y * 34, Z * 46), kk = k * (hp > 0.8 ? 0.86 + 0.3 * ss(0.3, 0.7, n) : 0.5 + 0.75 * ss(0.3, 0.7, n)); r += (hc[0] * 0.55 - r) * Math.min(1, kk); g += (hc[1] * 0.55 - g) * Math.min(1, kk); bl += (hc[2] * 0.55 - bl) * Math.min(1, kk); h += 0.22 * k * n; ro += 0.2 * k; }
         if (l.paint.id !== 'none') { const [a, c] = paintFace(l.paint.id, X, Y, Z), wear = 0.82 + 0.3 * noise(X * 9, Y * 9, Z * 9), ka = Math.min(1, a * wear), kc = Math.min(1, c * wear); r += (p1[0] - r) * ka; g += (p1[1] - g) * ka; bl += (p1[2] - bl) * ka; r += (p2[0] - r) * kc; g += (p2[1] - g) * kc; bl += (p2[2] - bl) * kc; ro += 0.14 * Math.max(ka, kc); h += 0.1 * Math.max(ka, kc); }
         h += (noise(X * 30, Y * 30, Z * 30) - 0.5) * 0.09;
-      } else { if (natural) { const kn = Math.max(bell(arm - 1, 0.16) * (Z < 0.1 ? 1 : 0), arm > 2.2 ? 0.55 : 0, arm < 0 ? bell(Y + 3.75, 0.45) * (Z > 0.3 ? 0.9 : 0.2) : 0, Y < -7.4 ? 0.6 : 0, arm < 0 && Y > 3.6 ? 0.35 : arm >= 0 && arm < 0.35 ? 0.4 : 0); r *= 1 + 0.015 * kn; g *= 1 - 0.09 * kn; bl *= 1 - 0.09 * kn; const mott = noise(X * 1.7, Y * 1.7, Z * 1.7) - 0.5; g *= 1 + 0.05 * mott; bl *= 1 + 0.06 * mott; } if (arm > 2.55) ro = 0.45; }
+      } else { if (natural) { const kn = Math.max(bell(arm - 1, 0.16) * (Z < 0.1 ? 1 : 0), arm > 2.2 ? 0.55 : 0, arm < 0 ? bell(Y + 3.75, 0.45) * (Z > 0.3 ? 0.9 : 0.2) : 0, Y < -7.4 ? 0.6 : 0, arm < 0 && Y > 3.6 ? 0.35 * ss(5.7, 5.0, Y) : arm >= 0 && arm < 0.35 ? 0.4 : 0); r *= 1 + 0.015 * kn; g *= 1 - 0.09 * kn; bl *= 1 - 0.09 * kn; const mott = noise(X * 1.7, Y * 1.7, Z * 1.7) - 0.5; g *= 1 + 0.05 * mott; bl *= 1 + 0.06 * mott; } if (arm > 2.55) ro = 0.45; }
       for (const t of tatt) { const k = tattooAt(t.design, t.spot, t.size, X, Y, Z, arm); if (k > 0) { const c = 0.86 * k; r += (t.c[0] * 0.75 + tone[0] * 0.12 - r) * c; g += (t.c[1] * 0.75 + tone[1] * 0.1 - g) * c; bl += (t.c[2] * 0.75 + tone[2] * 0.1 - bl) * c; } }
       o.col[q] = r * 255; o.col[q + 1] = g * 255; o.col[q + 2] = bl * 255; o.orm[q] = 255 * sk; o.orm[q + 1] = ro * 255; o.orm[q + 2] = 0; o.hgt[at] = h;
     }
