@@ -28,6 +28,7 @@ export interface Save {
   records: Partial<Record<MapId, MapRecord>>;
   totals: { runs: number; time: number; distance: number; coins: number; saves: number; tricks: number; sigs: number; nears: number; perfects: number; rails: number; falls: number; night: number };
   recent: { map: MapId; ride: RideId }[]; clock: number;
+  /** hidden places found in Free Ride: known, but their first pay still waits for a real run */ owed: string[];
   look: unknown; slots: unknown[];
   settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
   music: MusicSave;
@@ -52,7 +53,7 @@ export function newSave(): Save {
     pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', boatskin: 'boatskin-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
-    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, sponsor: 0, mixes: [], fresh: [], flags: { tutorial: false, intro: false }, bench: null,
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, sponsor: 0, mixes: [], fresh: [], owed: [], flags: { tutorial: false, intro: false }, bench: null,
   };
 }
 
@@ -124,7 +125,7 @@ export function repair(raw: any): Save {
   if (isObj(s.settings)) n.settings = s.settings;
   if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
-  n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
+  n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.owed = strs(s.owed, (x) => n.areas.includes(x)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
   if (Array.isArray(s.mixes)) n.mixes = s.mixes.filter((m: any) => isObj(m) && isObj(m.outfit)).slice(0, MIX_MAX).map((m: any, i: number) => ({ name: (typeof m.name === 'string' && m.name.trim().slice(0, 24)) || `Mix ${i + 1}`, outfit: cleanLook({ ...NEUTRAL, outfit: m.outfit }).outfit }));
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
   if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) n.bench = { rung: s.bench.rung, name: LADDER[s.bench.rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use };
