@@ -1,10 +1,10 @@
 // Everything in the shop that only changes looks. Colours here; clothes come from src/data/outfits.ts.
-import { OUTFITS } from './outfits.ts';
+import { OUTFITS, type Rarity } from './outfits.ts';
 import type { SlotId } from './look.ts';
 import { lookPrice } from './economy.ts';
 export type Slot = 'rope' | 'spray' | 'graphic' | 'boatskin' | 'outfit';
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; /** how a rope or spray behaves: src/render/rider/ropefx.ts, paint() in src/game/app.ts */ style?: string; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
+export type { Rarity } from './outfits.ts';
+export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; /** how a rope or spray behaves: src/render/rider/ropefx.ts, paint() in src/game/app.ts */ style?: string; silly?: boolean; index?: number; /** clothes only: the costume it is a part of */ of?: string; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
 
 const rope = (id: string, name: string, price: number, color: number, color2: number, blurb: string, style?: string, rarity: Rarity = style ? 'epic' : 'common'): ShopItem => ({ id: 'rope-' + id, name, slot: 'rope', price: lookPrice(price), color, color2, blurb, rarity, style, moves: ['rainbow', 'pulse', 'bulbs', 'zap', 'fuse'].includes(style ?? '') || undefined });
 const spray = (id: string, name: string, price: number, color: number, blurb: string, color2 = color, style?: string, rarity: Rarity = style ? 'epic' : 'common'): ShopItem => ({ id: 'spray-' + id, name, slot: 'spray', price: lookPrice(price), color, color2, blurb, rarity, style, moves: color2 !== color || style === 'cycle' || undefined });
@@ -70,7 +70,7 @@ export const LOOK_PRIZES: { id: string; count: 'goals' | 'night' | 'tricks' | 'p
   { id: 'boatskin-gold', count: 'goals', need: 48 }, { id: 'graphic-lava', count: 'goals', need: 36 }, { id: 'graphic-aurora', count: 'night', need: 7200 }, { id: 'graphic-galaxy', count: 'tricks', need: 6500 }, { id: 'graphic-mercury', count: 'perfects', need: 330 }, { id: 'boatskin-chrome', count: 'distance', need: 880000 }, { id: 'boatskin-nebula', count: 'tricks', need: 12500 },
 ];
 /** Clothes come straight from the wardrobe the character creator uses, so both always agree on names and prices. */
-export const CLOTHES: ShopItem[] = OUTFITS.map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot, earn: o.earn, secret: o.secret }));
+export const CLOTHES: ShopItem[] = OUTFITS.map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot, earn: o.earn, secret: o.secret, rarity: o.rarity, of: o.of }));
 export const forSale = (i: ShopItem) => !i.earn && !i.secret;
 export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...BOATSKINS, ...CLOTHES];
 const byId = new Map(SHOP.map((i) => [i.id, i]));

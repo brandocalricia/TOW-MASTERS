@@ -30,7 +30,7 @@ import { G } from '../render/shared.ts';
 import type { SimEvent } from '../sim/rider.ts';
 import { Nav, type Screen } from '../ui/nav.ts';
 import { Hud, keysFor } from '../ui/hud.ts';
-import { Stage } from '../ui/stage.ts';
+import { paintSpray, Stage } from '../ui/stage.ts';
 import { Tutorial } from '../ui/tutorial.ts';
 import { h, num } from '../ui/dom.ts';
 import * as S from '../ui/screens.ts';
@@ -298,7 +298,7 @@ export class App {
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }
   /** Spray colour goes to the water, softer lightning to the sky. Two-colour sprays drift between their colours. */
-  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (!c) return; c.setHex(s.color); if (s.color2 !== s.color) { sprayB.setHex(s.color2); c.lerp(sprayB, 0.5 + 0.5 * Math.sin(this.game.view.time * 2.2)); } if (s.style === 'cycle') c.setHSL((this.game.view.time * 0.12) % 1, 0.95, 0.62); if (s.style) c.multiplyScalar(1 + (G.night.value as number) * (s.style === 'glow' ? 2.6 : 1.2)); }
+  private paint() { const w = this.game.modules.find((m) => m.name === 'water')?.m as any, c = w?.spray?.tint?.value as THREE.Color | undefined, s = loadout.spray; if (c) paintSpray(c, s, this.game.view.time, G.night.value as number); }
   private moduleOptions() { for (const { m } of this.game.modules) { const x = m as any; if ('markers' in x) { if (x.setHazardMarkers) x.setHazardMarkers(this.v.markers); else x.markers = this.v.markers; } } }
   /** Copies what the player picked into the shared loadout. */
   equip() {
@@ -307,7 +307,7 @@ export class App {
   }
   look(): RiderLook { return decent(cleanLook(this.save.look ?? NEUTRAL)); }
   /** The look with one item put on; anything that cannot be worn with it comes off. */
-  dressed(id: string): RiderLook { const l = this.look(), o = outfit(id); if (!o) return l; if (o.slot !== 'full') delete l.outfit.full; if (o.slot === 'top' || o.slot === 'bottom') delete l.outfit.suit; l.outfit[o.slot] = { id, c: [...o.colors] }; return decent(l); }
+  dressed(id: string, l = this.look()): RiderLook { const o = outfit(id); if (!o) return l; if (o.slot !== 'full') delete l.outfit.full; if (o.slot === 'top' || o.slot === 'bottom') delete l.outfit.suit; l.outfit[o.slot] = { id, c: [...o.colors] }; return decent(l); }
   wear(id: string) { const l = this.look(), o = outfit(id); if (!o) return; if (l.outfit[o.slot]?.id === id) { delete l.outfit[o.slot]; this.save.look = decent(l); } else this.save.look = this.dressed(id); this.equip(); this.persist(); }
   /** Lets a driver say one line, also one who is not hired yet. */
   meet(id: DriverId) { this.quiet(); audio.meet(id); }
@@ -322,7 +322,6 @@ export class App {
 /** The creator offers six voices, the recordings have four. */
 const VOICE: Record<string, string> = { v1: 'gruff', v2: 'bright', v3: 'chill', v4: 'bold', v5: 'bright', v6: 'bold' };
 const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((e) => [e.id, e.name]));
-const sprayB = new THREE.Color();
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
 function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (!gl && (navigator as any).brave) return 'high'; // Brave makes both numbers up to protect its users. Too heavy? Automatic steps down before the next run.
