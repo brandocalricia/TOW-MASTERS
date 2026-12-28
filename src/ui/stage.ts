@@ -82,11 +82,11 @@ export class Stage {
   private async rider(w: { look: RiderLook; secret?: string; cheer?: number }, t: number) {
     if (t !== this.ticket) return; const [c, r, i, s] = await Promise.all(['create', 'rig', 'idle', 'secrets'].map((n) => BODY[`../render/rider/${n}.ts`]())), old = this.body, parts = w.secret ? await s.buildSecret(w.secret) : await c.buildRider(w.look, { reuse: old?.parts ?? null });
     if (t !== this.ticket) { parts.dispose(); return; } if (old) { old.parts.dispose(); this.holder.clear(); this.dispose = null; } else this.clear();
-    this.body = { parts, rig: new r.Rig(parts), idle: i.idlePose, look: w.look }; this.holder.add(parts.group); parts.group.traverse((o: THREE.Object3D) => { o.castShadow = true; }); this.dispose = () => { parts.dispose(); parts.atlas.dispose(); }; this.act = w.cheer ?? 0; this.light(0.36);
+    this.body = { parts, rig: new r.Rig(parts), idle: i.idlePose, look: w.look }; this.holder.add(parts.group); parts.group.traverse((o: THREE.Object3D) => { o.castShadow = true; }); this.dispose = () => { parts.dispose(); parts.atlas.dispose(); }; this.act = w.cheer ?? 0; this.light(0.36, -1);
     this.want = 4.7; this.ty = 0.93; if (!old) { this.dist = 5.6; this.target = 0.93; this.spin = Math.PI + 0.32; this.pitch = 0.05; this.vel = 0; }
   }
   /** Scales room and lamps to the item, so a ski and a speedboat are lit the same way. */
-  private light(k: number) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.intensity = this.lampI[i] * k * k; }); }
+  private light(k: number, side = 1) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.position.z *= side; l.position.x *= side; l.intensity = this.lampI[i] * k * k; }); }
   private async ride(id: RideId, graphic: string) { const m = await mod(RIDE_FILES); if (m?.loadRide) try { const list = m.BOARD_GRAPHICS as { id: string }[] | undefined, n = Math.max(0, Number(graphic) || 0), g: THREE.Group = await m.loadRide(id, n && list ? { graphic: list[n % list.length].id } : {}); return { g, done: () => g.userData.dispose?.() }; } catch (e) { console.warn('ride model missing', id, String(e).slice(0, 120)); } return { g: greyRide(id), done() {} }; }
   private async boat(id: BoatId, levels: Levels) { const m = await mod(BOAT_FILES); if (m?.makeBoat) try { const b = await m.makeBoat({ id, levels }); return { g: b.group as THREE.Group, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); } return { g: greyBoat(id), done() {} }; }
   private demoKey = ''; private queue: Promise<void> = Promise.resolve();

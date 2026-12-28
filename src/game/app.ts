@@ -46,7 +46,7 @@ export class App {
     this.nav.onMove = () => audio.ui('move'); this.nav.onOk = () => audio.ui('ok'); this.nav.onBack = () => audio.ui('back');
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.onTrack = (t) => this.hud.nowPlaying(t.title, t.artist);
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
-    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => void audio.unlock(); window.addEventListener('keydown', unlock, { once: true }); window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load().then((l) => { const off = this.save.music.off; audio.music.setEnabled(l.filter((x) => !off.includes(x.id)).map((x) => x.id)); audio.music.setShuffle(this.save.music.shuffle); audio.music.play(); }); }; this.nav.wake = unlock; window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('blur', () => { if (this.state === 'run') this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => audio.setVolume('master', Number(this.v['v.master'])));
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run') this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
@@ -192,6 +192,7 @@ export class App {
   bind(a: keyof Bindings, code: string) { this.binds = { ...this.binds, [a]: code }; this.save.binds = Object.fromEntries(Object.entries(this.binds).filter(([k, c]) => DEFAULT_KEYS[k as keyof Bindings] !== c)); this.applySettings(); this.persist(); }
   /** Learning needs steady timing, so the tutorial and Try it never slow down time. */
   private camera() { const v = this.v, learn = this.state !== 'menu' && !!(this.run.tutorial || this.run.trick); this.game.cam.s = { distance: Number(v.camDist), height: Number(v.camHeight), fov: Number(v.fov), shake: v.calm ? 0 : Number(v.shake), motion: v.calm ? 0 : Number(v.motion), ramp: !v.calm && !learn && !!v.ramp }; }
+  private heard = false;
   applySettings() {
     const v = this.v, d = document.documentElement, g = this.game, on = (k: string, y: unknown) => (y ? d.setAttribute(k, '') : d.removeAttribute(k));
     if (v.preset !== 'custom') Object.assign(v, presetValues(v.preset === 'auto' ? this.auto : (v.preset as QualityName)));

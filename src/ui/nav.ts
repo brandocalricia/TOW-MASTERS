@@ -5,8 +5,10 @@ export class Nav {
   screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: () => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
   /** Return true to stop a key from reaching the menu (used while remapping keys). */
   trap: ((e: KeyboardEvent) => boolean) | null = null;
+  /** Every key press, before anything can swallow it. Sound may only start from one. */
+  wake: () => void = () => {};
   constructor() {
-    window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
     window.addEventListener('click', (e) => { if (this.screen && (e.target as HTMLElement).closest?.('button')) this.onOk(); }, true);
   }
