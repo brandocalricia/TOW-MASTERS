@@ -3029,5 +3029,677 @@
   "licence": "CC BY 3.0",
   "source": "https://www.jamendo.com/track/320371",
   "seconds": 244
+ },
+ "hiphop/josh-pearl-my-homies.m4a": {
+  "title": "My Homies",
+  "artist": "Josh Pearl",
+  "year": 2015,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1297732",
+  "seconds": 164
+ },
+ "hiphop/risky-slide-slide-slide.m4a": {
+  "title": "Slide Slide Slide",
+  "artist": "Risky",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1453009",
+  "backup": true,
+  "seconds": 191
+ },
+ "hiphop/hi-rez-momma-feat-kyle-b.m4a": {
+  "title": "Momma (feat. Kyle B)",
+  "artist": "Hi-Rez",
+  "album": "Lost Time",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Hi-Rez/Lost_Time/08_Hi_Rez_Momma_Ft_Kyle_B_Lost_Time_2013_FROSTWIRE_FROSTCLICK_CREATIVE_COMMONS",
+  "seconds": 170
+ },
+ "hiphop/ayekew-jam.m4a": {
+  "title": "Jam",
+  "artist": "AyeKew",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1479064",
+  "seconds": 170
+ },
+ "hiphop/ayekew-the-ride.m4a": {
+  "title": "The Ride",
+  "artist": "AyeKew",
+  "year": 2017,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1428457",
+  "seconds": 264
+ },
+ "hiphop/yshwa-to-be.m4a": {
+  "title": "To Be",
+  "artist": "Yshwa",
+  "album": "Thank.God.It's.Friday",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Yshwa/ThankGodItsFriday/Yshwa_-_ThankGodItsFriday_-_09_To_Be",
+  "seconds": 195
+ },
+ "hiphop/cuzoh-footprints.m4a": {
+  "title": "Footprints",
+  "artist": "CuzOH",
+  "album": "Footprints (prod. by Cashmere)",
+  "year": 2015,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Footprints_prod_by_Cashmere/CuzOH__-__Footprints",
+  "seconds": 139
+ },
+ "hiphop/cuzoh-landing-gear.m4a": {
+  "title": "Landing Gear",
+  "artist": "CuzOH",
+  "album": "Cuz I Can EP",
+  "year": 2015,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_08_Landing_Gear",
+  "backup": true,
+  "seconds": 192
+ },
+ "hiphop/cuzoh-night-watch.m4a": {
+  "title": "Night Watch",
+  "artist": "CuzOH",
+  "album": "Cuz I Can EP",
+  "year": 2015,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_02_Night_Watch",
+  "seconds": 245
+ },
+ "hiphop/paris-solemn-success-story.m4a": {
+  "title": "Success Story",
+  "artist": "Paris Solemn",
+  "album": "Checklist EP",
+  "year": 2017,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Paris_Solemn/Checklist_EP/Paris_Solemn_-_01_-_Success_Story",
+  "seconds": 158
+ },
+ "hiphop/indra-the-flow.m4a": {
+  "title": "The Flow",
+  "artist": "Indra",
+  "year": 2017,
+  "mood": [
+   "epic",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1486378",
+  "seconds": 152
+ },
+ "hiphop/jermaine-riley-the-old-me.m4a": {
+  "title": "The Old Me",
+  "artist": "Jermaine Riley",
+  "year": 2013,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Jermaine_Riley/",
+  "backup": true,
+  "seconds": 192
+ },
+ "hiphop/keldamuzik-get-up-n-get-it.m4a": {
+  "title": "Get Up N Get It",
+  "artist": "Keldamuzik",
+  "year": 2018,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1519911",
+  "backup": true,
+  "seconds": 184
+ },
+ "hiphop/j-mano-winners.m4a": {
+  "title": "Winners",
+  "artist": "J Mano",
+  "album": "Life, Rhymes, Showtime EP",
+  "year": 2015,
+  "mood": [
+   "heavy",
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1229080",
+  "seconds": 234
+ },
+ "hiphop/kentuckyvillains-wreckonize-feat-vango.m4a": {
+  "title": "Wreckonize (feat. VanGo)",
+  "artist": "Kentuckyvillains",
+  "album": "The Ten Day Theory",
+  "year": 2015,
+  "mood": [
+   "night",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1294056",
+  "seconds": 198
+ },
+ "hiphop/prafit-mc-the-best-of-me.m4a": {
+  "title": "The Best Of Me",
+  "artist": "Prafit Mc",
+  "year": 2016,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1345984",
+  "backup": true,
+  "seconds": 219
+ },
+ "hiphop/wordsmith-gems-of-wisdom.m4a": {
+  "title": "Gems of Wisdom",
+  "artist": "Wordsmith",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1445427",
+  "backup": true,
+  "seconds": 246
+ },
+ "hiphop/wordsmith-the-statement.m4a": {
+  "title": "The Statement",
+  "artist": "Wordsmith",
+  "year": 2017,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1468287",
+  "seconds": 170
+ },
+ "hiphop/k-i-r-k-don-t-go.m4a": {
+  "title": "Don't Go",
+  "artist": "K.I.R.K",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Jay_Kirk/FrostClick_FrostWire_Creative_Commons_Mixtape_Vol_5_/02_KIRK_Dont_Go_Soul_Hop_FROSTCLICK_FROSTWIRE_CREATIVE_COMMONS_MIXTAPE_VOL_5",
+  "seconds": 228
+ },
+ "hiphop/rememberwhen-ninetyseven.m4a": {
+  "title": "NinetySeven",
+  "artist": "Rememberwhen",
+  "year": 2017,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1495838",
+  "seconds": 196
+ },
+ "hiphop/chaos-chaotic-chaos.m4a": {
+  "title": "Chaotic Chaos",
+  "artist": "Chaos",
+  "album": "Light It Up",
+  "year": 2016,
+  "mood": [
+   "heavy",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331617",
+  "backup": true,
+  "seconds": 132
+ },
+ "hiphop/chaos-i-wanna-get-better.m4a": {
+  "title": "I Wanna Get Better",
+  "artist": "Chaos",
+  "album": "Light It Up",
+  "year": 2016,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1331619",
+  "backup": true,
+  "seconds": 170
+ },
+ "hiphop/kellee-maize-peace-dream.m4a": {
+  "title": "Peace Dream",
+  "artist": "Kellee Maize",
+  "album": "Owl Time",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/10__Kellee_Maize__Peace_Dream__Owl_Time__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1380",
+  "backup": true,
+  "seconds": 278
+ },
+ "hiphop/demgoofyninjaz-pizza-man.m4a": {
+  "title": "Pizza Man",
+  "artist": "DemGoofyNinjaz",
+  "album": "Food Chronicles",
+  "year": 2015,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1198634",
+  "seconds": 234
+ },
+ "hiphop/k-em-let-go.m4a": {
+  "title": "Let Go",
+  "artist": "K-Em",
+  "year": 2015,
+  "mood": [
+   "sunny",
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1265728",
+  "seconds": 280
+ },
+ "hiphop/polarka-angels-in-denial.m4a": {
+  "title": "Angels In Denial",
+  "artist": "Polarka",
+  "album": "Polarka",
+  "year": 2008,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://archive.org/details/stroboskop-label001",
+  "backup": true,
+  "seconds": 203
+ },
+ "hiphop/rebeelot-pappatach.m4a": {
+  "title": "Pappatach",
+  "artist": "Rebéelot",
+  "album": "Katram",
+  "year": 2016,
+  "mood": [
+   "funny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1308096",
+  "seconds": 229
+ },
+ "hiphop/ryan-little-damage.m4a": {
+  "title": "Damage",
+  "artist": "Ryan Little",
+  "year": 2017,
+  "mood": [
+   "sunny",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Ryan_Little/",
+  "seconds": 168
+ },
+ "hiphop/willyboy-versus-lokness-ma-team.m4a": {
+  "title": "Ma Team",
+  "artist": "Willyboy Versus Lokness",
+  "album": "Dangerootz",
+  "year": 2009,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/351826",
+  "seconds": 204
+ },
+ "hiphop/haikudjemba-hablando-con-mi-mente.m4a": {
+  "title": "Hablando con mi mente",
+  "artist": "Haikudjemba",
+  "album": "Zahir",
+  "year": 2014,
+  "mood": [
+   "sunny",
+   "epic",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/940310",
+  "seconds": 163
+ },
+ "hiphop/de-leve-caipirinha-man.m4a": {
+  "title": "Caipirinha Man",
+  "artist": "De Leve",
+  "album": "O ESTILO FODA-SE",
+  "year": 2013,
+  "mood": [
+   "funny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1033321",
+  "seconds": 233
+ },
+ "hiphop/c-scott-determinate.m4a": {
+  "title": "Determinate",
+  "artist": "C. Scott",
+  "album": "Stage Theory (Beats vol. 3)",
+  "year": 2013,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://freemusicarchive.org/music/C_Scott/Stage_Theory_Beats_vol_3/CScott_-_Stage_Theory_Beats_vol_3_-_04_Determinate1",
+  "seconds": 171
+ },
+ "hiphop/unwritten-stories-all-night.m4a": {
+  "title": "All night",
+  "artist": "Unwritten Stories",
+  "year": 2017,
+  "mood": [
+   "epic",
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1493312",
+  "backup": true,
+  "seconds": 180
+ },
+ "hiphop/fleslit-lil-savage.m4a": {
+  "title": "Lil Savage",
+  "artist": "Fleslit",
+  "album": "In The Vicinity",
+  "year": 2016,
+  "mood": [
+   "night",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/09_Lil_Savage",
+  "backup": true,
+  "seconds": 183
+ },
+ "hiphop/fleslit-back-on-the-wall.m4a": {
+  "title": "Back On The Wall",
+  "artist": "Fleslit",
+  "album": "In The Vicinity",
+  "year": 2016,
+  "mood": [
+   "night",
+   "epic",
+   "heavy"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/08_Back_On_The_Wall",
+  "seconds": 185
+ },
+ "hiphop/nangdo-the-look.m4a": {
+  "title": "The Look",
+  "artist": "Nangdo",
+  "album": "Chrome",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Nangdo/Chrome/10_The_Look",
+  "seconds": 155
+ },
+ "hiphop/plushka-prahuki-piessu.m4a": {
+  "title": "Prahułki Pieššu",
+  "artist": "Plushka",
+  "album": "Zapis",
+  "year": 2020,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1726216",
+  "seconds": 221
+ },
+ "hiphop/kobito-hip-hop-turn.m4a": {
+  "title": "Hip Hop Turn",
+  "artist": "Kobito",
+  "album": "New Essence",
+  "year": 2016,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1368707",
+  "backup": true,
+  "seconds": 185
+ },
+ "hiphop/jose-rafael-micro-climas.m4a": {
+  "title": "Micro Climas",
+  "artist": "José Rafael",
+  "year": 2017,
+  "mood": [
+   "chill",
+   "epic",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1470581",
+  "seconds": 205
+ },
+ "hiphop/popoi-smoothie.m4a": {
+  "title": "Smoothie",
+  "artist": "Popoi",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "sunny",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1881974",
+  "backup": true,
+  "seconds": 152
+ },
+ "hiphop/popoi-east-side-manhattan.m4a": {
+  "title": "East Side Manhattan",
+  "artist": "Popoi",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1892375",
+  "seconds": 144
+ },
+ "hiphop/cosmic-analog-ensemble-positive-space.m4a": {
+  "title": "Positive Space",
+  "artist": "Cosmic Analog Ensemble",
+  "album": "Deltas of Matacumbo",
+  "year": 2013,
+  "mood": [
+   "sunny",
+   "epic",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_07_Positive_Space",
+  "backup": true,
+  "seconds": 135
+ },
+ "hiphop/cosmic-analog-ensemble-new-hamra.m4a": {
+  "title": "New Hamra",
+  "artist": "Cosmic Analog Ensemble",
+  "album": "Deltas of Matacumbo",
+  "year": 2013,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_05_New_Hamra",
+  "seconds": 122
+ },
+ "hiphop/lofi-theory-recycle-bin.m4a": {
+  "title": "Recycle Bin",
+  "artist": "LoFi Theory",
+  "album": "Dumpster Trash",
+  "year": 2021,
+  "mood": [
+   "chill",
+   "night",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1847346",
+  "seconds": 193
  }
 }

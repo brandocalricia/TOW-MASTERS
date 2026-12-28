@@ -261,6 +261,50 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 | Chacha Dub | DuBoLoGy | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/4_-_DuBoLoGy_-_Chacha_Dub |
 | Los Muertos | El Calmaniño | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/385954 |
 | Ti Moun La Diaspora | Zion | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/320371 |
+| My Homies | Josh Pearl | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1297732 |
+| Slide Slide Slide | Risky | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1453009 |
+| Momma (feat. Kyle B) | Hi-Rez | 2014 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Hi-Rez/Lost_Time/08_Hi_Rez_Momma_Ft_Kyle_B_Lost_Time_2013_FROSTWIRE_FROSTCLICK_CREATIVE_COMMONS |
+| Jam | AyeKew | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1479064 |
+| The Ride | AyeKew | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1428457 |
+| To Be | Yshwa | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Yshwa/ThankGodItsFriday/Yshwa_-_ThankGodItsFriday_-_09_To_Be |
+| Footprints | CuzOH | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/20160924170706370/Footprints_prod_by_Cashmere/CuzOH__-__Footprints |
+| Landing Gear | CuzOH | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_08_Landing_Gear |
+| Night Watch | CuzOH | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/20160924170706370/Cuz_I_Can_EP/CuzOH_-_02_Night_Watch |
+| Success Story | Paris Solemn | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Paris_Solemn/Checklist_EP/Paris_Solemn_-_01_-_Success_Story |
+| The Flow | Indra | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1486378 |
+| The Old Me | Jermaine Riley | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Jermaine_Riley/ |
+| Get Up N Get It | Keldamuzik | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1519911 |
+| Winners | J Mano | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1229080 |
+| Wreckonize (feat. VanGo) | Kentuckyvillains | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1294056 |
+| The Best Of Me | Prafit Mc | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1345984 |
+| Gems of Wisdom | Wordsmith | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1445427 |
+| The Statement | Wordsmith | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1468287 |
+| Don't Go | K.I.R.K | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Jay_Kirk/FrostClick_FrostWire_Creative_Commons_Mixtape_Vol_5_/02_KIRK_Dont_Go_Soul_Hop_FROSTCLICK_FROSTWIRE_CREATIVE_COMMONS_MIXTAPE_VOL_5 |
+| NinetySeven | Rememberwhen | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1495838 |
+| Chaotic Chaos | Chaos | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1331617 |
+| I Wanna Get Better | Chaos | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1331619 |
+| Peace Dream | Kellee Maize | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/10__Kellee_Maize__Peace_Dream__Owl_Time__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1380 |
+| Pizza Man | DemGoofyNinjaz | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1198634 |
+| Let Go | K-Em | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1265728 |
+| Angels In Denial | Polarka | 2008 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://archive.org/details/stroboskop-label001 |
+| Pappatach | Rebéelot | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1308096 |
+| Damage | Ryan Little | 2017 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Ryan_Little/ |
+| Ma Team | Willyboy Versus Lokness | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/351826 |
+| Hablando con mi mente | Haikudjemba | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/940310 |
+| Caipirinha Man | De Leve | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1033321 |
+| Determinate | C. Scott | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/C_Scott/Stage_Theory_Beats_vol_3/CScott_-_Stage_Theory_Beats_vol_3_-_04_Determinate1 |
+| All night | Unwritten Stories | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1493312 |
+| Lil Savage | Fleslit | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/09_Lil_Savage |
+| Back On The Wall | Fleslit | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Fleslit/In_The_Vicinity/08_Back_On_The_Wall |
+| The Look | Nangdo | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Nangdo/Chrome/10_The_Look |
+| Prahułki Pieššu | Plushka | 2020 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1726216 |
+| Hip Hop Turn | Kobito | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1368707 |
+| Micro Climas | José Rafael | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1470581 |
+| Smoothie | Popoi | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1881974 |
+| East Side Manhattan | Popoi | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1892375 |
+| Positive Space | Cosmic Analog Ensemble | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_07_Positive_Space |
+| New Hamra | Cosmic Analog Ensemble | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Cosmic_Analog_Ensemble/Deltas_of_Matacumbo/Cosmic_Analog_Ensemble_-_-Deltas_Of_Matacumbo-_-_05_New_Hamra |
+| Recycle Bin | LoFi Theory | 2021 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1847346 |
 
 ## Sound effects and ambience
 
