@@ -1,48 +1,734 @@
 [
  {
-  "id": "house/bouncer.m4a",
+  "id": "house/amandel-ear-operator.m4a",
   "genre": "house",
-  "file": "house/bouncer.m4a",
-  "title": "Bouncer",
-  "artist": "Of Far Different Nature",
-  "year": 2019,
-  "seconds": 94,
+  "file": "house/amandel-ear-operator.m4a",
+  "title": "Operator",
+  "artist": "Amandel Ear",
+  "album": "Be my guest",
+  "year": 2018,
+  "seconds": 318,
+  "bpm": 122,
   "mood": [
-   "fast",
-   "heavy"
+   "night",
+   "fast"
   ],
   "vocals": false,
   "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/bouncer-0",
-  "bytes": 1330957
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1572573",
+  "bytes": 4508451
  },
  {
-  "id": "house/electric-dream.m4a",
+  "id": "house/angry-n-foolish-stardust.m4a",
   "genre": "house",
-  "file": "house/electric-dream.m4a",
-  "title": "Electric Dream",
-  "artist": "Of Far Different Nature",
-  "year": 2019,
-  "seconds": 234,
+  "file": "house/angry-n-foolish-stardust.m4a",
+  "title": "Stardust",
+  "artist": "Angry 'n' Foolish",
+  "year": 2016,
+  "seconds": 185,
+  "bpm": 122,
   "mood": [
+   "chill",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1309801",
+  "bytes": 2617223
+ },
+ {
+  "id": "house/anthem-of-rain-rock-this-house.m4a",
+  "genre": "house",
+  "file": "house/anthem-of-rain-rock-this-house.m4a",
+  "title": "Rock This House",
+  "artist": "Anthem of Rain",
+  "year": 2021,
+  "seconds": 202,
+  "bpm": 125,
+  "mood": [
+   "sunny",
+   "funny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1849468",
+  "bytes": 2857451
+ },
+ {
+  "id": "house/ariel-sven-straw-hat.m4a",
+  "genre": "house",
+  "file": "house/ariel-sven-straw-hat.m4a",
+  "title": "Straw Hat",
+  "artist": "Ariel Sven",
+  "album": "Boughw!",
+  "year": 2011,
+  "seconds": 313,
+  "bpm": 124,
+  "mood": [
+   "funny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://archive.org/details/Boughw",
+  "bytes": 4441013
+ },
+ {
+  "id": "house/axel-perra-ibiza-feat-astrofox.m4a",
+  "genre": "house",
+  "file": "house/axel-perra-ibiza-feat-astrofox.m4a",
+  "title": "Ibiza (feat. Astrofox)",
+  "artist": "Axel Perra",
+  "year": 2017,
+  "seconds": 176,
+  "bpm": 128,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1420107",
+  "bytes": 2503412
+ },
+ {
+  "id": "house/backit-new-quiz.m4a",
+  "genre": "house",
+  "file": "house/backit-new-quiz.m4a",
+  "title": "New Quiz",
+  "artist": "BACKIT",
+  "year": 2018,
+  "seconds": 126,
+  "bpm": 118,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1561880",
+  "bytes": 1788774
+ },
+ {
+  "id": "house/dashou-hawaii-in-deep-house.m4a",
+  "genre": "house",
+  "file": "house/dashou-hawaii-in-deep-house.m4a",
+  "title": "Hawaii in Deep House",
+  "artist": "Dashou",
+  "year": 2015,
+  "seconds": 261,
+  "bpm": 125,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1281888",
+  "bytes": 3705176
+ },
+ {
+  "id": "house/evan-schaeffer-around-the-bend.m4a",
+  "genre": "house",
+  "file": "house/evan-schaeffer-around-the-bend.m4a",
+  "title": "Around the Bend",
+  "artist": "Evan Schaeffer",
+  "album": "Glow",
+  "year": 2017,
+  "seconds": 192,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Evan_Schaeffer/Glow_1216/Evan_Schaeffer_-_09_-_Around_the_Bend",
+  "bytes": 2722949
+ },
+ {
+  "id": "house/evan-schaeffer-constant.m4a",
+  "genre": "house",
+  "file": "house/evan-schaeffer-constant.m4a",
+  "title": "Constant",
+  "artist": "Evan Schaeffer",
+  "album": "Glow",
+  "year": 2017,
+  "seconds": 194,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Evan_Schaeffer/Glow_1216/Evan_Schaeffer_-_17_-_Constant",
+  "bytes": 2757062
+ },
+ {
+  "id": "house/felixjd-what-can-do.m4a",
+  "genre": "house",
+  "file": "house/felixjd-what-can-do.m4a",
+  "title": "What Can Do",
+  "artist": "Felixjd",
+  "album": "Y Love House",
+  "year": 2009,
+  "seconds": 225,
+  "bpm": 128,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/367005",
+  "bytes": 3188488
+ },
+ {
+  "id": "house/groove-epidemic-waiting-for-you.m4a",
+  "genre": "house",
+  "file": "house/groove-epidemic-waiting-for-you.m4a",
+  "title": "Waiting for you",
+  "artist": "Groove Epidemic",
+  "album": "Disco Hippie",
+  "year": 2018,
+  "seconds": 286,
+  "bpm": 122,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1565797",
+  "bytes": 4053342
+ },
+ {
+  "id": "house/gyako-exotic-gyako.m4a",
+  "genre": "house",
+  "file": "house/gyako-exotic-gyako.m4a",
+  "title": "Exotic Gyako",
+  "artist": "GYAKO",
+  "year": 2017,
+  "seconds": 228,
+  "bpm": 118,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1447527",
+  "bytes": 3231205
+ },
+ {
+  "id": "house/gyako-open-world.m4a",
+  "genre": "house",
+  "file": "house/gyako-open-world.m4a",
+  "title": "Open World",
+  "artist": "GYAKO",
+  "year": 2018,
+  "seconds": 182,
+  "bpm": 128,
+  "mood": [
+   "night",
+   "fast",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1515917",
+  "bytes": 2580367
+ },
+ {
+  "id": "house/infraction-my-everything-original-mix.m4a",
+  "genre": "house",
+  "file": "house/infraction-my-everything-original-mix.m4a",
+  "title": "My Everything (Original Mix)",
+  "artist": "Infraction",
+  "year": 2015,
+  "seconds": 294,
+  "bpm": 124,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1250532",
+  "bytes": 4171837
+ },
+ {
+  "id": "house/jack-greenwood-take-it-easy-original-mix.m4a",
+  "genre": "house",
+  "file": "house/jack-greenwood-take-it-easy-original-mix.m4a",
+  "title": "Take It Easy (Original Mix)",
+  "artist": "Jack Greenwood",
+  "year": 2017,
+  "seconds": 256,
+  "bpm": 122,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1432179",
+  "bytes": 3631109
+ },
+ {
+  "id": "house/jason-shaw-pyramids.m4a",
+  "genre": "house",
+  "file": "house/jason-shaw-pyramids.m4a",
+  "title": "Pyramids",
+  "artist": "Jason Shaw",
+  "album": "Tech, Urban, Dance",
+  "year": 2011,
+  "seconds": 149,
+  "bpm": 122,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://audionautix.com/free-music/dance",
+  "bytes": 2106805
+ },
+ {
+  "id": "house/jason-shaw-the-big-house.m4a",
+  "genre": "house",
+  "file": "house/jason-shaw-the-big-house.m4a",
+  "title": "The Big House",
+  "artist": "Jason Shaw",
+  "album": "Tech, Urban, Dance",
+  "year": 2011,
+  "seconds": 186,
+  "bpm": 125,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://audionautix.com/free-music/dance",
+  "bytes": 2640853
+ },
+ {
+  "id": "house/lee-rosevere-last-call.m4a",
+  "genre": "house",
+  "file": "house/lee-rosevere-last-call.m4a",
+  "title": "Last Call",
+  "artist": "Lee Rosevere",
+  "album": "Music For Podcasts 2",
+  "year": 2016,
+  "seconds": 173,
+  "mood": [
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Lee_Rosevere/Music_For_Podcasts_2/Lee_Rosevere_-_Music_for_Podcasts_2_-_16_Last_Call",
+  "bytes": 2447418
+ },
+ {
+  "id": "house/luigi-talluto-sax-soul.m4a",
+  "genre": "house",
+  "file": "house/luigi-talluto-sax-soul.m4a",
+  "title": "Sax & Soul",
+  "artist": "Luigi Talluto",
+  "album": "My Music",
+  "year": 2013,
+  "seconds": 195,
+  "bpm": 128,
+  "mood": [
+   "fast",
    "night",
    "epic"
   ],
   "vocals": false,
   "explicit": false,
-  "licence": "CC BY 4.0",
-  "source": "https://opengameart.org/content/electric-dream",
-  "bytes": 3325089
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1071073",
+  "bytes": 2766296
  },
  {
-  "id": "house/funky-house.m4a",
+  "id": "house/medberg-sal-9000.m4a",
   "genre": "house",
-  "file": "house/funky-house.m4a",
-  "title": "Funky House",
-  "artist": "Of Far Different Nature",
+  "file": "house/medberg-sal-9000.m4a",
+  "title": "SAL 9000",
+  "artist": "MEDBERG",
+  "year": 2018,
+  "seconds": 219,
+  "bpm": 122,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1524480",
+  "bytes": 3106910
+ },
+ {
+  "id": "house/ninu-hot-summer.m4a",
+  "genre": "house",
+  "file": "house/ninu-hot-summer.m4a",
+  "title": "Hot Summer",
+  "artist": "Ninu",
+  "year": 2018,
+  "seconds": 224,
+  "bpm": 122,
+  "mood": [
+   "funny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1549316",
+  "bytes": 3170895
+ },
+ {
+  "id": "house/oilboy-s-aftersun-keep-swinging.m4a",
+  "genre": "house",
+  "file": "house/oilboy-s-aftersun-keep-swinging.m4a",
+  "title": "Keep swinging",
+  "artist": "Oilboy's Aftersun",
+  "album": "The cat is out of the bag",
+  "year": 2016,
+  "seconds": 189,
+  "bpm": 125,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1321708",
+  "bytes": 2675800
+ },
+ {
+  "id": "house/optikill-alone.m4a",
+  "genre": "house",
+  "file": "house/optikill-alone.m4a",
+  "title": "Alone",
+  "artist": "OptiKill",
+  "album": "Life",
+  "year": 2015,
+  "seconds": 194,
+  "bpm": 128,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1708614",
+  "bytes": 2754120
+ },
+ {
+  "id": "house/optikill-funk-in-my-pocket.m4a",
+  "genre": "house",
+  "file": "house/optikill-funk-in-my-pocket.m4a",
+  "title": "Funk in My Pocket",
+  "artist": "OptiKill",
+  "album": "Funk Em",
+  "year": 2018,
+  "seconds": 186,
+  "bpm": 125,
+  "mood": [
+   "funny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1715120",
+  "bytes": 2640259
+ },
+ {
+  "id": "house/rataxes-barbershop.m4a",
+  "genre": "house",
+  "file": "house/rataxes-barbershop.m4a",
+  "title": "Barbershop",
+  "artist": "Rataxes",
+  "year": 2012,
+  "seconds": 315,
+  "bpm": 125,
+  "mood": [
+   "funny",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/901445",
+  "bytes": 4465365
+ },
+ {
+  "id": "house/rataxes-submerge.m4a",
+  "genre": "house",
+  "file": "house/rataxes-submerge.m4a",
+  "title": "Submerge",
+  "artist": "Rataxes",
+  "album": "Deeper Dreams",
+  "year": 2015,
+  "seconds": 310,
+  "bpm": 124,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1195787",
+  "bytes": 4390335
+ },
+ {
+  "id": "house/reversal-rue-de-l-amour.m4a",
+  "genre": "house",
+  "file": "house/reversal-rue-de-l-amour.m4a",
+  "title": "Rue de l'amour",
+  "artist": "Reversal",
+  "year": 2015,
+  "seconds": 239,
+  "bpm": 128,
+  "mood": [
+   "fast",
+   "funny",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1188893",
+  "bytes": 3388272
+ },
+ {
+  "id": "house/sevennotes-beauty-fashion-lounge.m4a",
+  "genre": "house",
+  "file": "house/sevennotes-beauty-fashion-lounge.m4a",
+  "title": "Beauty Fashion Lounge",
+  "artist": "Sevennotes",
+  "year": 2021,
+  "seconds": 130,
+  "bpm": 122,
+  "mood": [
+   "epic",
+   "chill",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1900259",
+  "bytes": 1847820
+ },
+ {
+  "id": "house/sevennotes-deep-lounge.m4a",
+  "genre": "house",
+  "file": "house/sevennotes-deep-lounge.m4a",
+  "title": "Deep Lounge",
+  "artist": "Sevennotes",
+  "year": 2021,
+  "seconds": 123,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1869177",
+  "bytes": 1749754
+ },
+ {
+  "id": "house/spencer-newton-monotony-original-mix.m4a",
+  "genre": "house",
+  "file": "house/spencer-newton-monotony-original-mix.m4a",
+  "title": "Monotony (Original Mix)",
+  "artist": "Spencer Newton",
+  "album": "Silver Stown",
   "year": 2019,
-  "seconds": 69,
+  "seconds": 224,
+  "bpm": 122,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1674328",
+  "bytes": 3177402
+ },
+ {
+  "id": "house/spencer-newton-we-run-go-original-mix.m4a",
+  "genre": "house",
+  "file": "house/spencer-newton-we-run-go-original-mix.m4a",
+  "title": "We Run & Go (Original Mix)",
+  "artist": "Spencer Newton",
+  "album": "Silver Stown",
+  "year": 2019,
+  "seconds": 256,
+  "mood": [
+   "night",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1674325",
+  "bytes": 3630475
+ },
+ {
+  "id": "house/starfrosch-deadfro5h.m4a",
+  "genre": "house",
+  "file": "house/starfrosch-deadfro5h.m4a",
+  "title": "Deadfro5h",
+  "artist": "starfrosch",
+  "year": 2019,
+  "seconds": 237,
+  "bpm": 124,
+  "mood": [
+   "night",
+   "chill",
+   "epic"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1712714",
+  "bytes": 3365320
+ },
+ {
+  "id": "house/tilman-schwarz-organic-drifting.m4a",
+  "genre": "house",
+  "file": "house/tilman-schwarz-organic-drifting.m4a",
+  "title": "Organic Drifting",
+  "artist": "Tilman Schwarz",
+  "album": "Undefinable",
+  "year": 2012,
+  "seconds": 295,
+  "bpm": 122,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://archive.org/details/Tilman-Undefinable",
+  "bytes": 4184993
+ },
+ {
+  "id": "house/v6k-neon-flamingo-original-mix.m4a",
+  "genre": "house",
+  "file": "house/v6k-neon-flamingo-original-mix.m4a",
+  "title": "Neon Flamingo (Original Mix)",
+  "artist": "V6k",
+  "year": 2018,
+  "seconds": 270,
+  "bpm": 128,
+  "mood": [
+   "fast",
+   "night"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1538375",
+  "bytes": 3828252
+ },
+ {
+  "id": "house/valdisriff-it-s-over.m4a",
+  "genre": "house",
+  "file": "house/valdisriff-it-s-over.m4a",
+  "title": "It's Over",
+  "artist": "Valdisriff",
+  "year": 2018,
+  "seconds": 242,
+  "bpm": 125,
+  "mood": [
+   "night",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1607234",
+  "bytes": 3436647
+ },
+ {
+  "id": "surf/abrids-between.m4a",
+  "genre": "surf",
+  "file": "surf/abrids-between.m4a",
+  "title": "Between",
+  "artist": "Abrids",
+  "album": "No Way",
+  "year": 2011,
+  "seconds": 117,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/759138",
+  "bytes": 1661954
+ },
+ {
+  "id": "surf/atomos-ahogar-esta-pena.m4a",
+  "genre": "surf",
+  "file": "surf/atomos-ahogar-esta-pena.m4a",
+  "title": "Ahogar esta pena",
+  "artist": "Atomos",
+  "album": "Cita a ciegas",
+  "year": 2010,
+  "seconds": 223,
+  "mood": [
+   "sunny",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC0 1.0",
+  "source": "https://archive.org/details/Atomos-CitaACiegas",
+  "bytes": 3159217
+ },
+ {
+  "id": "surf/atomos-calmao.m4a",
+  "genre": "surf",
+  "file": "surf/atomos-calmao.m4a",
+  "title": "Calmao",
+  "artist": "Atomos",
+  "album": "Viva la revolución",
+  "year": 2012,
+  "seconds": 238,
   "mood": [
    "sunny",
    "chill"
@@ -50,54 +736,153 @@
   "vocals": false,
   "explicit": false,
   "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/funky-house",
-  "bytes": 975744
+  "source": "https://archive.org/details/Atomos-VivaLaRevolucion",
+  "bytes": 3371489
  },
  {
-  "id": "house/slampe.m4a",
-  "genre": "house",
-  "file": "house/slampe.m4a",
-  "title": "Slampe",
-  "artist": "Fupi",
-  "year": 2021,
-  "seconds": 154,
-  "bpm": 114,
+  "id": "surf/burkina-faso-blues-de-maule.m4a",
+  "genre": "surf",
+  "file": "surf/burkina-faso-blues-de-maule.m4a",
+  "title": "Blues de Maule",
+  "artist": "Burkina Faso",
+  "album": "Burkina Faso",
+  "year": 2012,
+  "seconds": 214,
   "mood": [
-   "night",
-   "chill"
+   "sunny",
+   "funny"
   ],
-  "vocals": false,
+  "vocals": true,
   "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/slampe-synthwave-house",
-  "bytes": 2199297
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/987495",
+  "bytes": 3038774
  },
  {
-  "id": "house/vengeance.m4a",
-  "genre": "house",
-  "file": "house/vengeance.m4a",
-  "title": "Vengeance",
-  "artist": "Of Far Different Nature",
-  "year": 2019,
-  "seconds": 259,
+  "id": "surf/damn-hands-open-range.m4a",
+  "genre": "surf",
+  "file": "surf/damn-hands-open-range.m4a",
+  "title": "Open Range",
+  "artist": "Damn Hands",
+  "album": "More Songs",
+  "year": 2017,
+  "seconds": 153,
   "mood": [
-   "fast",
+   "sunny",
    "night"
   ],
-  "vocals": false,
+  "vocals": true,
   "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/vengeance-electro",
-  "bytes": 3668965
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1475404",
+  "bytes": 2169676
  },
  {
-  "id": "surf/bummin-on-tremelo.m4a",
+  "id": "surf/droopies-how-low-can-you-go.m4a",
   "genre": "surf",
-  "file": "surf/bummin-on-tremelo.m4a",
+  "file": "surf/droopies-how-low-can-you-go.m4a",
+  "title": "How Low Can You Go",
+  "artist": "Droopies",
+  "album": "Droopies",
+  "year": 2015,
+  "seconds": 128,
+  "mood": [
+   "chill",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Droopies/Droopies/Droopies_-_Droopies_-_10_How_Low_Can_You_Go",
+  "bytes": 1815899
+ },
+ {
+  "id": "surf/gli-shakers-come-bonnie-clyde.m4a",
+  "genre": "surf",
+  "file": "surf/gli-shakers-come-bonnie-clyde.m4a",
+  "title": "Come Bonnie & Clyde",
+  "artist": "Gli Shakers",
+  "album": "Il futuro è già passato",
+  "year": 2013,
+  "seconds": 252,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1027315",
+  "bytes": 3576414
+ },
+ {
+  "id": "surf/gli-shakers-ragazzi-retro.m4a",
+  "genre": "surf",
+  "file": "surf/gli-shakers-ragazzi-retro.m4a",
+  "title": "Ragazzi retrò",
+  "artist": "Gli Shakers",
+  "album": "Il futuro è già passato",
+  "year": 2013,
+  "seconds": 189,
+  "mood": [
+   "sunny",
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1027314",
+  "bytes": 2674494
+ },
+ {
+  "id": "surf/iltarusko-drifting-and-glooming.m4a",
+  "genre": "surf",
+  "file": "surf/iltarusko-drifting-and-glooming.m4a",
+  "title": "Drifting And Glooming",
+  "artist": "Iltarusko",
+  "album": "Seaside Wonders",
+  "year": 2016,
+  "seconds": 296,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1404089",
+  "bytes": 4190695
+ },
+ {
+  "id": "surf/iltarusko-to-the-coast.m4a",
+  "genre": "surf",
+  "file": "surf/iltarusko-to-the-coast.m4a",
+  "title": "To The Coast",
+  "artist": "Iltarusko",
+  "album": "Seaside Wonders",
+  "year": 2016,
+  "seconds": 296,
+  "mood": [
+   "chill",
+   "night",
+   "sunny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1404084",
+  "bytes": 4191884
+ },
+ {
+  "id": "surf/kevin-macleod-bummin-on-tremelo.m4a",
+  "genre": "surf",
+  "file": "surf/kevin-macleod-bummin-on-tremelo.m4a",
   "title": "Bummin on Tremelo",
   "artist": "Kevin MacLeod",
   "year": 2017,
-  "seconds": 192,
+  "seconds": 188,
   "bpm": 120,
   "mood": [
    "chill",
@@ -107,16 +892,16 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700032",
-  "bytes": 2723516
+  "bytes": 2661978
  },
  {
-  "id": "surf/happy-bee-surf.m4a",
+  "id": "surf/kevin-macleod-happy-bee-surf.m4a",
   "genre": "surf",
-  "file": "surf/happy-bee-surf.m4a",
+  "file": "surf/kevin-macleod-happy-bee-surf.m4a",
   "title": "Happy Bee - Surf",
   "artist": "Kevin MacLeod",
   "year": 2013,
-  "seconds": 309,
+  "seconds": 302,
   "bpm": 122,
   "mood": [
    "sunny",
@@ -126,16 +911,16 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015",
-  "bytes": 4383412
+  "bytes": 4281727
  },
  {
-  "id": "surf/sock-hop.m4a",
+  "id": "surf/kevin-macleod-sock-hop.m4a",
   "genre": "surf",
-  "file": "surf/sock-hop.m4a",
+  "file": "surf/kevin-macleod-sock-hop.m4a",
   "title": "Sock Hop",
   "artist": "Kevin MacLeod",
   "year": 2008,
-  "seconds": 167,
+  "seconds": 163,
   "bpm": 124,
   "mood": [
    "sunny",
@@ -145,16 +930,16 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495",
-  "bytes": 2361529
+  "bytes": 2310851
  },
  {
-  "id": "surf/surf-inspector.m4a",
+  "id": "surf/kevin-macleod-surf-inspector.m4a",
   "genre": "surf",
-  "file": "surf/surf-inspector.m4a",
+  "file": "surf/kevin-macleod-surf-inspector.m4a",
   "title": "Surf Inspector",
   "artist": "Kevin MacLeod",
   "year": 2008,
-  "seconds": 200,
+  "seconds": 199,
   "bpm": 120,
   "mood": [
    "sunny",
@@ -164,16 +949,16 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497",
-  "bytes": 2837378
+  "bytes": 2828163
  },
  {
-  "id": "surf/surf-shimmy.m4a",
+  "id": "surf/kevin-macleod-surf-shimmy.m4a",
   "genre": "surf",
-  "file": "surf/surf-shimmy.m4a",
+  "file": "surf/kevin-macleod-surf-shimmy.m4a",
   "title": "Surf Shimmy",
   "artist": "Kevin MacLeod",
   "year": 2017,
-  "seconds": 123,
+  "seconds": 116,
   "bpm": 170,
   "mood": [
    "sunny",
@@ -183,114 +968,1082 @@
   "explicit": false,
   "licence": "CC BY 4.0",
   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018",
-  "bytes": 1743173
+  "bytes": 1647832
  },
  {
-  "id": "punk/flesh-and-blood.m4a",
-  "genre": "punk",
-  "file": "punk/flesh-and-blood.m4a",
-  "title": "Flesh and Blood",
-  "artist": "Pro Sensory",
-  "year": 2018,
-  "seconds": 55,
+  "id": "surf/mikhail-shapiro-embers.m4a",
+  "genre": "surf",
+  "file": "surf/mikhail-shapiro-embers.m4a",
+  "title": "Embers",
+  "artist": "Mikhail Shapiro",
+  "year": 2015,
+  "seconds": 149,
   "mood": [
-   "fast",
-   "heavy"
-  ],
-  "vocals": false,
-  "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/punk-hardcore",
-  "bytes": 782903
- },
- {
-  "id": "punk/lets-go-olive-boy.m4a",
-  "genre": "punk",
-  "file": "punk/lets-go-olive-boy.m4a",
-  "title": "Let's Go, Olive Boy!",
-  "artist": "3xBlast",
-  "year": 2022,
-  "seconds": 93,
-  "mood": [
-   "fast",
+   "sunny",
    "funny"
   ],
-  "vocals": false,
+  "vocals": true,
   "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
-  "bytes": 1320289
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1183448",
+  "bytes": 2116678
  },
  {
-  "id": "punk/now-this-is-a-waterpark.m4a",
-  "genre": "punk",
-  "file": "punk/now-this-is-a-waterpark.m4a",
-  "title": "Now This Is A Waterpark!",
-  "artist": "3xBlast",
-  "year": 2022,
-  "seconds": 122,
+  "id": "surf/nerevarin-powerful-and-energetic.m4a",
+  "genre": "surf",
+  "file": "surf/nerevarin-powerful-and-energetic.m4a",
+  "title": "Powerful and Energetic",
+  "artist": "Nerevarin",
+  "year": 2017,
+  "seconds": 128,
   "mood": [
-   "fast",
-   "funny"
-  ],
-  "vocals": false,
-  "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
-  "bytes": 1728774
- },
- {
-  "id": "punk/poggers-tonight.m4a",
-  "genre": "punk",
-  "file": "punk/poggers-tonight.m4a",
-  "title": "Babe, You Look Poggers Tonight!",
-  "artist": "3xBlast",
-  "year": 2022,
-  "seconds": 120,
-  "mood": [
-   "fast",
-   "funny"
-  ],
-  "vocals": false,
-  "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
-  "bytes": 1708718
- },
- {
-  "id": "punk/the-best-move.m4a",
-  "genre": "punk",
-  "file": "punk/the-best-move.m4a",
-  "title": "The Best Move Is To Keep Going",
-  "artist": "3xBlast",
-  "year": 2022,
-  "seconds": 236,
-  "mood": [
-   "fast",
-   "funny"
-  ],
-  "vocals": false,
-  "explicit": false,
-  "licence": "CC0 1.0",
-  "source": "https://opengameart.org/content/7-pop-punk-chiptune-tracks",
-  "bytes": 3358510
- },
- {
-  "id": "punk/the-wreck.m4a",
-  "genre": "punk",
-  "file": "punk/the-wreck.m4a",
-  "title": "The Wreck",
-  "artist": "Zander Noriega",
-  "year": 2013,
-  "seconds": 220,
-  "mood": [
-   "fast",
-   "heavy"
+   "sunny",
+   "chill"
   ],
   "vocals": false,
   "explicit": false,
   "licence": "CC BY 3.0",
-  "source": "https://opengameart.org/content/the-wreck",
-  "bytes": 3117083
+  "source": "https://www.jamendo.com/track/1490955",
+  "bytes": 1815899
+ },
+ {
+  "id": "surf/rinzo-the-hey-hey-panthers-love-me-in-my-mercedes-benz.m4a",
+  "genre": "surf",
+  "file": "surf/rinzo-the-hey-hey-panthers-love-me-in-my-mercedes-benz.m4a",
+  "title": "Love Me in My Mercedes Benz",
+  "artist": "Rinzo & The Hey Hey Panthers",
+  "album": "Run run Superman",
+  "year": 2017,
+  "seconds": 178,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1415142",
+  "bytes": 2527056
+ },
+ {
+  "id": "surf/rinzo-the-hey-hey-panthers-pokerman.m4a",
+  "genre": "surf",
+  "file": "surf/rinzo-the-hey-hey-panthers-pokerman.m4a",
+  "title": "Pokerman",
+  "artist": "Rinzo & The Hey Hey Panthers",
+  "album": "Run run Superman",
+  "year": 2017,
+  "seconds": 195,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1415137",
+  "bytes": 2766199
+ },
+ {
+  "id": "surf/rinzo-the-hey-hey-panthers-run-run-superman.m4a",
+  "genre": "surf",
+  "file": "surf/rinzo-the-hey-hey-panthers-run-run-superman.m4a",
+  "title": "Run Run Superman",
+  "artist": "Rinzo & The Hey Hey Panthers",
+  "year": 2017,
+  "seconds": 159,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1415133",
+  "bytes": 2259740
+ },
+ {
+  "id": "surf/salmo-kaos.m4a",
+  "genre": "surf",
+  "file": "surf/salmo-kaos.m4a",
+  "title": "Kaos",
+  "artist": "Salmo",
+  "album": "Kaos O Labo (Piece of Wood)",
+  "year": 2015,
+  "seconds": 152,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Salmo/Kaos_O_Labo_Piece_of_Wood/06_Kaos",
+  "bytes": 2153210
+ },
+ {
+  "id": "surf/surf-gods-to-mexico.m4a",
+  "genre": "surf",
+  "file": "surf/surf-gods-to-mexico.m4a",
+  "title": "To Mexico",
+  "artist": "Surf-Gods",
+  "year": 2014,
+  "seconds": 251,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1178260",
+  "bytes": 3560381
+ },
+ {
+  "id": "surf/tequila-moonrise-surfing-blood-tears.m4a",
+  "genre": "surf",
+  "file": "surf/tequila-moonrise-surfing-blood-tears.m4a",
+  "title": "Surfing Blood Tears",
+  "artist": "Tequila Moonrise",
+  "album": "I Hate Myself And I Want To Tie And Dye",
+  "year": 2017,
+  "seconds": 177,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC0 1.0",
+  "source": "https://archive.org/details/TequilaMoonrise-IHateMyselfAndIWantToTieAndDye",
+  "bytes": 2507530
+ },
+ {
+  "id": "surf/the-busks-break-my-heart.m4a",
+  "genre": "surf",
+  "file": "surf/the-busks-break-my-heart.m4a",
+  "title": "Break My Heart",
+  "artist": "The Busks",
+  "album": "Spare Change",
+  "year": 2014,
+  "seconds": 238,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1205274",
+  "bytes": 3374768
+ },
+ {
+  "id": "surf/the-busks-let-me-be-free.m4a",
+  "genre": "surf",
+  "file": "surf/the-busks-let-me-be-free.m4a",
+  "title": "Let Me Be Free",
+  "artist": "The Busks",
+  "album": "Spare Change",
+  "year": 2014,
+  "seconds": 171,
+  "mood": [
+   "sunny",
+   "chill"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1205273",
+  "bytes": 2418460
+ },
+ {
+  "id": "surf/the-crypts-invisible-friend.m4a",
+  "genre": "surf",
+  "file": "surf/the-crypts-invisible-friend.m4a",
+  "title": "Invisible Friend",
+  "artist": "The Crypts!",
+  "album": "It's A Gosh Darn Crypts Party!",
+  "year": 2010,
+  "seconds": 127,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/ItsAGoshDarnCryptsParty",
+  "bytes": 1798787
+ },
+ {
+  "id": "surf/the-crypts-one-eyed-ghost.m4a",
+  "genre": "surf",
+  "file": "surf/the-crypts-one-eyed-ghost.m4a",
+  "title": "One Eyed Ghost",
+  "artist": "The Crypts!",
+  "album": "It's A Gosh Darn Crypts Party!",
+  "year": 2010,
+  "seconds": 130,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_01_-_One_Eyed_Ghostmp3",
+  "bytes": 1842501
+ },
+ {
+  "id": "surf/the-crypts-werebear.m4a",
+  "genre": "surf",
+  "file": "surf/the-crypts-werebear.m4a",
+  "title": "Werebear",
+  "artist": "The Crypts!",
+  "album": "It's A Gosh Darn Crypts Party!",
+  "year": 2010,
+  "seconds": 107,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_05_-_Werebearmp3",
+  "bytes": 1523467
+ },
+ {
+  "id": "surf/the-testables-pulque.m4a",
+  "genre": "surf",
+  "file": "surf/the-testables-pulque.m4a",
+  "title": "Pulque",
+  "artist": "The Testables",
+  "year": 2019,
+  "seconds": 176,
+  "mood": [
+   "sunny",
+   "fast",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/seaandsand",
+  "bytes": 2496122
+ },
+ {
+  "id": "surf/the-testables-rumble-in-margate.m4a",
+  "genre": "surf",
+  "file": "surf/the-testables-rumble-in-margate.m4a",
+  "title": "Rumble in Margate",
+  "artist": "The Testables",
+  "album": "Pulque",
+  "year": 2019,
+  "seconds": 159,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/seaandsand",
+  "bytes": 2255565
+ },
+ {
+  "id": "surf/the-testables-sea-and-sand.m4a",
+  "genre": "surf",
+  "file": "surf/the-testables-sea-and-sand.m4a",
+  "title": "Sea and Sand",
+  "artist": "The Testables",
+  "album": "Pulque",
+  "year": 2019,
+  "seconds": 199,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/seaandsand",
+  "bytes": 2815000
+ },
+ {
+  "id": "surf/the-testables-wipe-in.m4a",
+  "genre": "surf",
+  "file": "surf/the-testables-wipe-in.m4a",
+  "title": "Wipe In",
+  "artist": "The Testables",
+  "album": "Pulque",
+  "year": 2019,
+  "seconds": 123,
+  "mood": [
+   "sunny",
+   "fast"
+  ],
+  "vocals": false,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/seaandsand",
+  "bytes": 1741527
+ },
+ {
+  "id": "surf/the-zombie-dandies-now-or-never.m4a",
+  "genre": "surf",
+  "file": "surf/the-zombie-dandies-now-or-never.m4a",
+  "title": "Now or Never",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "seconds": 192,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_01_Now_or_Never",
+  "bytes": 2721213
+ },
+ {
+  "id": "surf/the-zombie-dandies-the-werewolf-rock.m4a",
+  "genre": "surf",
+  "file": "surf/the-zombie-dandies-the-werewolf-rock.m4a",
+  "title": "The Werewolf Rock",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "seconds": 122,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_13_The_Werewolf_Rock",
+  "bytes": 1727982
+ },
+ {
+  "id": "surf/wild-raccoon-i-take-the-road-for-you.m4a",
+  "genre": "surf",
+  "file": "surf/wild-raccoon-i-take-the-road-for-you.m4a",
+  "title": "I Take the Road for You",
+  "artist": "Wild Raccoon",
+  "album": "Grrrr Demos",
+  "year": 2014,
+  "seconds": 119,
+  "mood": [
+   "heavy",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1111143",
+  "bytes": 1692165
+ },
+ {
+  "id": "punk/100pydoff-pivo-ska-i-football.m4a",
+  "genre": "punk",
+  "file": "punk/100pydoff-pivo-ska-i-football.m4a",
+  "title": "Pivo, ska i football",
+  "artist": "100PydOFF",
+  "album": "100% Conzza",
+  "year": 2009,
+  "seconds": 131,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/471370",
+  "bytes": 1857082
+ },
+ {
+  "id": "punk/100pydoff-tachki.m4a",
+  "genre": "punk",
+  "file": "punk/100pydoff-tachki.m4a",
+  "title": "Тачки",
+  "artist": "100PydOFF",
+  "album": "Powerful",
+  "year": 2011,
+  "seconds": 181,
+  "mood": [
+   "funny",
+   "sunny",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/781469",
+  "bytes": 2564571
+ },
+ {
+  "id": "punk/abrids-greedy-for-nonsense.m4a",
+  "genre": "punk",
+  "file": "punk/abrids-greedy-for-nonsense.m4a",
+  "title": "Greedy for Nonsense",
+  "artist": "Abrids",
+  "album": "6",
+  "year": 2014,
+  "seconds": 103,
+  "mood": [
+   "heavy",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1136843",
+  "bytes": 1467404
+ },
+ {
+  "id": "punk/abrids-weird-dog.m4a",
+  "genre": "punk",
+  "file": "punk/abrids-weird-dog.m4a",
+  "title": "Weird Dog",
+  "artist": "Abrids",
+  "album": "No Way",
+  "year": 2011,
+  "seconds": 124,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/759141",
+  "bytes": 1762547
+ },
+ {
+  "id": "punk/coraggio-dell-incoscienza-volo.m4a",
+  "genre": "punk",
+  "file": "punk/coraggio-dell-incoscienza-volo.m4a",
+  "title": "Volo",
+  "artist": "Coraggio Dell'Incoscienza",
+  "album": "A morsi e pugni EP",
+  "year": 2015,
+  "seconds": 111,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1244125",
+  "bytes": 1579949
+ },
+ {
+  "id": "punk/de-fuckups-gimme-your-leg.m4a",
+  "genre": "punk",
+  "file": "punk/de-fuckups-gimme-your-leg.m4a",
+  "title": "Gimme Your Leg",
+  "artist": "De Fuckups",
+  "year": 2009,
+  "seconds": 114,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/389254",
+  "bytes": 1621413
+ },
+ {
+  "id": "punk/de-fuckups-shame-of-the-company.m4a",
+  "genre": "punk",
+  "file": "punk/de-fuckups-shame-of-the-company.m4a",
+  "title": "Shame of the Company",
+  "artist": "De Fuckups",
+  "year": 2009,
+  "seconds": 113,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/389257",
+  "bytes": 1600806
+ },
+ {
+  "id": "punk/fafale-r-r-el-fuego.m4a",
+  "genre": "punk",
+  "file": "punk/fafale-r-r-el-fuego.m4a",
+  "title": "El fuego",
+  "artist": "Fafalé R&R",
+  "album": "...Y que arda Troya",
+  "year": 2020,
+  "seconds": 223,
+  "mood": [
+   "heavy",
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/y-que-arda-troya",
+  "bytes": 3166623
+ },
+ {
+  "id": "punk/fafale-r-r-mi-mente.m4a",
+  "genre": "punk",
+  "file": "punk/fafale-r-r-mi-mente.m4a",
+  "title": "Mi mente",
+  "artist": "Fafalé R&R",
+  "album": "...Y que arda Troya",
+  "year": 2020,
+  "seconds": 191,
+  "mood": [
+   "fast",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/y-que-arda-troya",
+  "bytes": 2713308
+ },
+ {
+  "id": "punk/fafale-r-r-no-es-oro-todo-lo-que-luce.m4a",
+  "genre": "punk",
+  "file": "punk/fafale-r-r-no-es-oro-todo-lo-que-luce.m4a",
+  "title": "No es oro todo lo que luce",
+  "artist": "Fafalé R&R",
+  "album": "...Y que arda Troya",
+  "year": 2020,
+  "seconds": 242,
+  "mood": [
+   "heavy",
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/y-que-arda-troya",
+  "bytes": 3425978
+ },
+ {
+  "id": "punk/gargamboig-esto-es-la-guerra.m4a",
+  "genre": "punk",
+  "file": "punk/gargamboig-esto-es-la-guerra.m4a",
+  "title": "Esto es la guerra",
+  "artist": "gargamboig",
+  "album": "Punk Cobre",
+  "year": 2015,
+  "seconds": 130,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1228398",
+  "bytes": 1848149
+ },
+ {
+  "id": "punk/john-travoltage-super-duper-powers.m4a",
+  "genre": "punk",
+  "file": "punk/john-travoltage-super-duper-powers.m4a",
+  "title": "Super Duper Powers",
+  "artist": "John Travoltage",
+  "year": 2015,
+  "seconds": 149,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1187704",
+  "bytes": 2114514
+ },
+ {
+  "id": "punk/josh-woodward-airplane-mode.m4a",
+  "genre": "punk",
+  "file": "punk/josh-woodward-airplane-mode.m4a",
+  "title": "Airplane Mode",
+  "artist": "Josh Woodward",
+  "album": "The Beautiful Machine",
+  "year": 2014,
+  "seconds": 216,
+  "mood": [
+   "sunny",
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Josh_Woodward/The_Beautiful_Machine/JoshWoodward-TBM-11-AirplaneMode",
+  "bytes": 3063784
+ },
+ {
+  "id": "punk/josh-woodward-methylchloroisothiazolinone.m4a",
+  "genre": "punk",
+  "file": "punk/josh-woodward-methylchloroisothiazolinone.m4a",
+  "title": "Methylchloroisothiazolinone",
+  "artist": "Josh Woodward",
+  "album": "Dirty Wings",
+  "year": 2007,
+  "seconds": 240,
+  "mood": [
+   "fast",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/78313",
+  "bytes": 3398803
+ },
+ {
+  "id": "punk/lamprey-stuck-up.m4a",
+  "genre": "punk",
+  "file": "punk/lamprey-stuck-up.m4a",
+  "title": "Stuck Up",
+  "artist": "Lamprey",
+  "album": "The Greener Grass",
+  "year": 2016,
+  "seconds": 190,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Lamprey/The_Greener_Grass/Stuck_Up",
+  "bytes": 2690062
+ },
+ {
+  "id": "punk/mad-screw-hey-detka.m4a",
+  "genre": "punk",
+  "file": "punk/mad-screw-hey-detka.m4a",
+  "title": "Хей, Детка",
+  "artist": "Чокнутый Пропеллер",
+  "album": "В Наших Сердцах",
+  "year": 2014,
+  "seconds": 173,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Mad_Screw/___1684/02_-_Hej_Detka",
+  "bytes": 2458159
+ },
+ {
+  "id": "punk/mad-screw-terve-teille.m4a",
+  "genre": "punk",
+  "file": "punk/mad-screw-terve-teille.m4a",
+  "title": "Terve Teille",
+  "artist": "Чокнутый Пропеллер",
+  "album": "В Наших Сердцах",
+  "year": 2014,
+  "seconds": 206,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Mad_Screw/___1684/01_-_Terve-Teille",
+  "bytes": 2926887
+ },
+ {
+  "id": "punk/miyazaki-an-abridged-history-of-underachievement.m4a",
+  "genre": "punk",
+  "file": "punk/miyazaki-an-abridged-history-of-underachievement.m4a",
+  "title": "An Abridged History of Underachievement",
+  "artist": "Miyazaki!",
+  "year": 2014,
+  "seconds": 179,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1346076",
+  "bytes": 2538589
+ },
+ {
+  "id": "punk/miyazaki-goodbye-old-life.m4a",
+  "genre": "punk",
+  "file": "punk/miyazaki-goodbye-old-life.m4a",
+  "title": "Goodbye, Old Life",
+  "artist": "Miyazaki!",
+  "year": 2014,
+  "seconds": 225,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1346070",
+  "bytes": 3193280
+ },
+ {
+  "id": "punk/miyazaki-kashyyyk.m4a",
+  "genre": "punk",
+  "file": "punk/miyazaki-kashyyyk.m4a",
+  "title": "Kashyyyk",
+  "artist": "Miyazaki!",
+  "year": 2014,
+  "seconds": 156,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1346078",
+  "bytes": 2214976
+ },
+ {
+  "id": "punk/punk-rock-opera-military-industrial-complex.m4a",
+  "genre": "punk",
+  "file": "punk/punk-rock-opera-military-industrial-complex.m4a",
+  "title": "Military Industrial Complex",
+  "artist": "Punk Rock Opera",
+  "album": "Nerve Damage",
+  "year": 2016,
+  "seconds": 127,
+  "mood": [
+   "night",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Punk_Rock_Opera/Nerve_Damage/Punk_Rock_Opera_-_The_Bad_Plants_-_Nerve_Damage_-1982-_Album_-_09_Millitary_Industrial_Complex",
+  "bytes": 1806356
+ },
+ {
+  "id": "punk/shearer-martyr.m4a",
+  "genre": "punk",
+  "file": "punk/shearer-martyr.m4a",
+  "title": "Martyr",
+  "artist": "Shearer",
+  "year": 2020,
+  "seconds": 245,
+  "mood": [
+   "heavy",
+   "fast"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://archive.org/details/shearer-martyr",
+  "bytes": 3468897
+ },
+ {
+  "id": "punk/sinkhole-lightbulb.m4a",
+  "genre": "punk",
+  "file": "punk/sinkhole-lightbulb.m4a",
+  "title": "Lightbulb",
+  "artist": "Sinkhole",
+  "album": "Retrospectacles",
+  "year": 1997,
+  "seconds": 198,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/263673",
+  "bytes": 2806444
+ },
+ {
+  "id": "punk/sinkhole-smell-isn-t-everything.m4a",
+  "genre": "punk",
+  "file": "punk/sinkhole-smell-isn-t-everything.m4a",
+  "title": "Smell Isn't Everything",
+  "artist": "Sinkhole",
+  "album": "Retrospectacles",
+  "year": 1997,
+  "seconds": 132,
+  "mood": [
+   "fast",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/263668",
+  "bytes": 1878095
+ },
+ {
+  "id": "punk/the-crypts-gerbilicious.m4a",
+  "genre": "punk",
+  "file": "punk/the-crypts-gerbilicious.m4a",
+  "title": "Gerbilicious",
+  "artist": "The Crypts!",
+  "album": "No Life After Crypts",
+  "year": 2015,
+  "seconds": 177,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_02_-_Gerbiliciousmp3_1145",
+  "bytes": 2516196
+ },
+ {
+  "id": "punk/the-crypts-rock-zombie.m4a",
+  "genre": "punk",
+  "file": "punk/the-crypts-rock-zombie.m4a",
+  "title": "Rock Zombie",
+  "artist": "The Crypts!",
+  "album": "It's A Gosh Darn Crypts Party!",
+  "year": 2010,
+  "seconds": 118,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_09_-_Rock_Zombiemp3",
+  "bytes": 1671762
+ },
+ {
+  "id": "punk/the-crypts-sea-monster.m4a",
+  "genre": "punk",
+  "file": "punk/the-crypts-sea-monster.m4a",
+  "title": "Sea Monster",
+  "artist": "The Crypts!",
+  "album": "It's A Gosh Darn Crypts Party!",
+  "year": 2010,
+  "seconds": 119,
+  "mood": [
+   "funny",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/Its_A_Gosh_Darn_Crypts_Party/The_Crypts_-_04_-_Sea_Monstermp3",
+  "bytes": 1694882
+ },
+ {
+  "id": "punk/the-crypts-yeti-bo-betty.m4a",
+  "genre": "punk",
+  "file": "punk/the-crypts-yeti-bo-betty.m4a",
+  "title": "Yeti-Bo-Betty",
+  "artist": "The Crypts!",
+  "album": "No Life After Crypts",
+  "year": 2015,
+  "seconds": 124,
+  "mood": [
+   "night",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Crypts_1935/No_Life_After_Crypts_1347/The_Crypts_-_09_-_Yeti_Bo_Bettymp3",
+  "bytes": 1760285
+ },
+ {
+  "id": "punk/the-league-out-of-control.m4a",
+  "genre": "punk",
+  "file": "punk/the-league-out-of-control.m4a",
+  "title": "Out of Control",
+  "artist": "The League",
+  "album": "The Soundtrack Of Your Summer",
+  "year": 2009,
+  "seconds": 260,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/319981",
+  "bytes": 3690696
+ },
+ {
+  "id": "punk/the-league-the-soundtrack-of-our-summer.m4a",
+  "genre": "punk",
+  "file": "punk/the-league-the-soundtrack-of-our-summer.m4a",
+  "title": "The Soundtrack Of Our Summer",
+  "artist": "The League",
+  "year": 2009,
+  "seconds": 141,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/319978",
+  "bytes": 2000615
+ },
+ {
+  "id": "punk/the-skans-philia.m4a",
+  "genre": "punk",
+  "file": "punk/the-skans-philia.m4a",
+  "title": "Philia",
+  "artist": "The Skans",
+  "album": "2nd demo",
+  "year": 2010,
+  "seconds": 187,
+  "mood": [
+   "sunny",
+   "funny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/660700",
+  "bytes": 2653751
+ },
+ {
+  "id": "punk/the-zombie-dandies-living-in-darkness.m4a",
+  "genre": "punk",
+  "file": "punk/the-zombie-dandies-living-in-darkness.m4a",
+  "title": "Living in Darkness",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "seconds": 160,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_07_Living_in_Darkness",
+  "bytes": 2271678
+ },
+ {
+  "id": "punk/the-zombie-dandies-love-dream.m4a",
+  "genre": "punk",
+  "file": "punk/the-zombie-dandies-love-dream.m4a",
+  "title": "Love Dream",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "seconds": 145,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_02_Love_Dream",
+  "bytes": 2053824
+ },
+ {
+  "id": "punk/the-zombie-dandies-red-the-hunter.m4a",
+  "genre": "punk",
+  "file": "punk/the-zombie-dandies-red-the-hunter.m4a",
+  "title": "Red The Hunter",
+  "artist": "The Zombie Dandies",
+  "album": "Lo-Fi Heroes",
+  "year": 2015,
+  "seconds": 181,
+  "mood": [
+   "night",
+   "sunny"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_12_Red_The_Hunter",
+  "bytes": 2570494
+ },
+ {
+  "id": "punk/the-zombie-dandies-zombie-dandies.m4a",
+  "genre": "punk",
+  "file": "punk/the-zombie-dandies-zombie-dandies.m4a",
+  "title": "Zombie Dandies",
+  "artist": "The Zombie Dandies",
+  "album": "Zombie Dandies EP",
+  "year": 2015,
+  "seconds": 185,
+  "mood": [
+   "heavy",
+   "night"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 4.0",
+  "source": "https://freemusicarchive.org/music/Zombie_Dandies/Zombie_Dandies_EP/The_Zombie_Dandies_-_Zombie_Dandies_EP_-_04_Zombie_Dandies",
+  "bytes": 2626755
+ },
+ {
+  "id": "punk/udigrudi-ce-soir.m4a",
+  "genre": "punk",
+  "file": "punk/udigrudi-ce-soir.m4a",
+  "title": "Ce soir",
+  "artist": "Udigrudi",
+  "album": "Personne a Part Moi",
+  "year": 2015,
+  "seconds": 241,
+  "mood": [
+   "sunny",
+   "heavy"
+  ],
+  "vocals": true,
+  "explicit": false,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1237272",
+  "bytes": 3411954
+ },
+ {
+  "id": "punk/watta-funk-skazochnoe-bali.m4a",
+  "genre": "punk",
+  "file": "punk/watta-funk-skazochnoe-bali.m4a",
+  "title": "Сказочное Бали",
+  "artist": "Watta Funk",
+  "album": "Сказочное Бали - Single",
+  "year": 2020,
+  "seconds": 240,
+  "mood": [
+   "fast",
+   "sunny",
+   "epic"
+  ],
+  "vocals": true,
+  "explicit": true,
+  "licence": "CC BY 3.0",
+  "source": "https://www.jamendo.com/track/1729550",
+  "bytes": 3396828
  }
 ]
