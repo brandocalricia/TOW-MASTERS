@@ -120,8 +120,8 @@ export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
       "It just keeps coming. Get a towel.",
     ],
     signature: [
-      "What in the pig-fucking hell was that?",
-      "I think that's illegal in nine states and one barn.",
+      "",
+      "",
       "I just shit a little. Out of respect.",
       "Never seen legs go there without a midwife.",
       "That move needs a safe word.",
@@ -746,7 +746,7 @@ export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
       "My heart stopped! It does that! It's the eighties' fault!",
       "Just the tip of disaster, baby!",
       "You're gonna give me a stroke! ANOTHER ONE!",
-      "That was closer than my cousin's wedding photos!",
+      "",
       "Kiss my ass, physics! Not today!",
       "You almost got circumcised, baby! AGAIN!",
     ],
@@ -1293,7 +1293,7 @@ export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
       "Such stamina. I faked mine for thirty years.",
       "Somebody turn a hose on that rider.",
       "My dear fellow, there are laws about that much fun.",
-      "You're ploughing that lake like a lonely farmer.",
+      "",
       "I've unbuttoned to the third button, and I'm prepared to go lower.",
     ],
     signature: [
@@ -1760,7 +1760,7 @@ export const WILD: Record<DriverId, Record<LineTag, string[]>> = {
     ],
     smash: [
       "Devoured, balls and all.",
-      "He's swallowed it to the hilt. I knew a midshipman like that.",
+      "",
       "Savage. I'd let him join the club.",
       "That shark has the table manners of my in-laws, and a bigger mouth.",
       "Gone in one gulp. There's a job for him in Soho.",
@@ -1777,6 +1777,6 @@ export const WILD_PARTS: readonly (readonly LineTag[])[] = [
   ['secret', 'show', 'monster', 'monsterfight', 'rareevent', 'map:pine', 'map:coral', 'map:redrock', 'map:neon', 'map:glacier', 'map:sunken', 'map:storm', 'rain', 'snow', 'fog', 'wind', 'squall', 'night', 'golden'],
 ];
 const PART = new Map(WILD_PARTS.flatMap((tags, i) => tags.map((t) => [t, i + 1] as const)));
-/** Flat list; ids have a "w" before the number. */
+/** Flat list; ids have a "w" before the number. An empty text is a line taken out after recording: it keeps the numbers of the others. */
 export const WILD_LINES: readonly Line[] = (Object.keys(WILD) as DriverId[]).flatMap((driver) =>
-  (Object.entries(WILD[driver]) as [LineTag, string[]][]).flatMap(([tag, list]) => list.map((text, i) => ({ id: `${driver}-${tag.replace(':', '_')}-w${i + 1}`, driver, tag, text, clean: null, part: PART.get(tag)! }))));
+  (Object.entries(WILD[driver]) as [LineTag, string[]][]).flatMap(([tag, list]) => list.flatMap((text, i) => (text ? [{ id: `${driver}-${tag.replace(':', '_')}-w${i + 1}`, driver, tag, text, clean: null, part: PART.get(tag)! }] : []))));
