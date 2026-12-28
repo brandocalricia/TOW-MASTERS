@@ -435,7 +435,7 @@ def hull(lines, spans, n=34, transom=('gel', '#eeeeee')):
             t = a / k; r = []
             for j in range(n):
                 p, q = L[i][j], L[i + 1][j]; x = p.lerp(q, t); d = q - p; b = curve1(bl, j / (n - 1)) if isinstance(bl, list) else bl
-                o = V((d.z, 0, -d.x)); o = o.normalized() if o.length > 1e-6 else V((1, 0, 0)); x = x + o * b * 4 * t * (1 - t); x.x = max(0, x.x); r.append(x)
+                o = V((d.z, 0, -d.x)); o = o.normalized() if o.length > 1e-6 else V((1, 0, 0)); x = x + o * b * 4 * t * (1 - t); x.x = 0 if p.x < 1e-5 and q.x < 1e-5 else max(0, x.x); r.append(x)  # both halves meet on the middle line, bulge or not
             rows.append(r); paints.append((s.get('mat', 'gel'), s.get('col', '#eeeeee')))
     rows.append(L[-1]); st = grid_rows(rows, False, False, paints=paints, to='out', c=(0, sum(p.y for p in L[0]) / n, .3), ang=22)
     out = st.copy().add(st.mirrored())

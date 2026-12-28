@@ -19,7 +19,7 @@ def sk(x, y, z0=5): q = bvb.ray_cast(V((x, y, z0)), V((0, 0, -1))); return q[0] 
 rimp = [sk(x * 1.02, y) for x, y in oc]; m.add('base', tube([p + V((0, 0, .025)) for p in rimp], .062, 12, True, 'wood', TK), tube([p + V((0, 0, .092)) for p in rimp], .012, 7, True, 'steel', BR))
 m.add('base', floor([V((x * .985, y, .56)) for x, y in cp], 14, 0, 'deck', TK), [tube([V((sx * p.x * .99, p.y, .6)) for p in [V((x, y, 0)) for x, y in cp]], .025, 7, mat='wood', col='#7a4a26') for sx in (-1, 1)])
 # moulded seam and squeaker valve, like the bath toy
-seam = [q for q in [bvb.ray_cast(V((4, y, .0 + .36 + .1 * (y / 3) ** 2)), V((-1, 0, 0)))[0] for y in [lerp(-2.6, 2.7, i / 40) for i in range(41)]] if q]; m.add('base', mir(tube(seam, .014, 6, mat='tint', col='#e6e2d8')))
+seam = [V(rows[i][n // 4 + 4]) for i in range(1, k)]; m.add('base', tube(seam + [V((-p.x, p.y, p.z)) for p in reversed(seam)], .014, 6, True, mat='tint', col='#e6e2d8'))
 m.add('base', cyl(.16, .04, 'y', .015, 28, mat='tint', col='#e6e2d8', at=(0, -2.93, .72)).rot(x=0), torus(.09, .02, 24, 8, 'y', mat='gel', col=OR).move(0, -2.98, .72))
 for sd in ('x', '-x'): m.add('base', decal(text('SIR QUACKSALOT', .2, shear=.08, space=1.05), body, (4, 1.62, .66), sd, .006, flip=sd == '-x', step=.06).paint('gel', '#1d2a55'))
 # wings: three layered feathers each side
@@ -34,7 +34,20 @@ for sx in (-1, 1):
 for a in (-1, 0, 1): m.add('base', tube(spline([(a * .16, -2.85, 1.42), (a * .24, -3.15, 1.62), (a * .3, -3.3, 1.92 + (a == 0) * .1)], 9), [.2, .21, .2, .18, .16, .13, .1, .06, .02], 14, mat='tint', col='#fbf6ea', flat_=.55, up=(1, 0, .01)))
 # neck and head
 hd = V((0, 1.72, 2.52)); R_ = .88
-neck = rev([(1.45, -.12), (1.2, .06), (.98, .22), (.84, .4), (.765, .6), (.74, .84)], 44, 'z', 'tint', Y, 80).move(0, 1.55, 1.3); m.add('base', neck)
+neck = rev([(1.45, -.12), (1.2, .06), (.98, .22), (.84, .4), (.765, .6), (.74, .84)], 44, 'z', 'tint', Y, 80)
+def foot(a): # how far the foot of the neck may reach in this direction and still sink into the body, clear of the cockpit
+    r = 1.45
+    while r > .8:
+        x, y = r * cos(a), 1.55 + r * sin(a); q = bvb.ray_cast(V((x, y, 5)), V((0, 0, -1)))
+        if q[0] and q[0].z > 1.3 and y > .74: break
+        r -= .01
+    return r
+FT = [foot(tau * i / 88) for i in range(88)]; FT = [sum(FT[(i + d) % 88] for d in range(-2, 3)) / 5 - .015 for i in range(88)]
+def settle(p):
+    r = math.hypot(p.x, p.y)
+    if r < .77: return p
+    u = (math.atan2(p.y, p.x) % tau) / tau * 88; f = lerp(FT[int(u) % 88], FT[(int(u) + 1) % 88], u % 1); k_ = (.765 + (r - .765) * (f - .765) / (1.45 - .765)) / r; return V((p.x * k_, p.y * k_, p.z))
+neck = neck.warp(settle).move(0, 1.55, 1.3); m.add('base', neck)
 head = ball(R_, 44, 26, 'tint', Y, tuple(hd), (1, 1.04, .97)); m.add('base', head)
 bh = BVHTree.FromBMesh(head.bm)
 # bill: upper and lower halves, open in a polite smile
@@ -84,5 +97,7 @@ for sx, nd in ((-1, 'up_tower_1'), (1, 'up_tower_2')): m.add(nd, tube([(0, -.42,
 board('up_tower_2', m, .74, -.42, 1.84, '#1d2a55', mat='gel', stripe=BR); board('up_tower_3', m, -.74, -.42, 1.84, OR, mat='gel', stripe='#fbf7ea')
 for sx in (-1, 1): m.add('up_tower_4_top', rev([(.03, 0), (.05, .1), (.09, .2), (.16, .27), (.15, .28), (.03, .1)], 24, 'z', 'steel', BR).aim((sx * .3, -1, .05)).move(sx * .1, -.44, 1.88))
 m.add('up_tower_5_top', tube([(0, -.4, 2.16), (0, -.4, 3.3)], [.018, .01], 9, mat='steel', col=BR), ball(.03, 12, 8, 'steel', BR, (0, -.4, 3.31)), grid_rows([[(.05 * sin(i * .8) * i / 10, -.42 - i * .075, 3.24 - s * (.44 - .02 * i) - .0 * i) for i in range(11)] for s in (0, .33, .66, 1)], mat='fabric', col='#1d2a55', paints=[('fabric', '#1d2a55'), ('fabric', '#fbf7ea'), ('fabric', '#1d2a55')], to=(1, 0, 0), ang=80).solid(.008))
-hullkit(m, bvb, .95, 1.42, y=-2.72, zc=(.24, .5), L=1.9, col=('gel', OR), fin=(1.2, -2.0), pod=(.75, -2.6), tab=.45)
+hullkit(m, bvb, .95, 1.42, y=-2.72, zc=(.24, .5), L=1.9, col=('gel', OR), fin=(1.1, -2.0), pod=(.75, -2.6), tab=.45, guard=False, finz=min(sk(1.1, -2.0 + d).z for d in (-.3, 0, .3)))
+bar = [V((x, bvb.ray_cast(V((x, -6, .78)), V((0, 1, 0)))[0].y - .05, .78)) for x in [lerp(.3, 1.12, i / 10) for i in range(11)]] # brass bumper with a light strip, following the round tail
+m.add('up_hull_3', mir(tube(bar, .045, 12, mat='steel', col=BR), tube([p + V((0, -.043, .0)) for p in bar[2:-2]], .012, 7, mat='lens', col='#ff3a20'), [ball(.055, 12, 8, 'steel', BR, tuple(bar[i])) for i in (0, -1)], [cyl(.025, .12, 'y', .004, 10, mat='steel', col=BR, at=(bar[i].x, bar[i].y + .05, .78)) for i in (2, 8)]))
 m.export('boats/duckboat.glb')

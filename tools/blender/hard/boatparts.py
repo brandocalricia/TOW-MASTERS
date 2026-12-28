@@ -109,17 +109,19 @@ def scoop(node, m, x, y, z, w=.36, l=.5, h=.16, mat='gel', col=BLK):
     m.add(node, grid_rows(rows, mat=mat, col=col, to='up', ang=50), ext([(w / 2 * .9 * math.copysign(abs(cos(a)) ** .6, cos(a)), h * .88 * sin(a) ** .6) for a in [pi * i / 14 for i in range(15)]], .01, 0, 1, 'xz', 'plast', '#08090a', at=(x, y + l * .42, z)), box(w * .8, .008, .008, .002, 1, 'chrome', SS, (x, y + l * .47, z + h * .4)), box(w * .8, .008, .008, .002, 1, 'chrome', SS, (x, y + l * .47, z + h * .65)))
     if x: 
         for p in m.nodes[node][-4:-3]: p.move(x, 0, 0)
-def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff'), fin=None, pod=None, tab=None, side=True):
+def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff'), fin=None, pod=None, tab=None, guard=True, finz=None):
     """Hull upgrades you can read from the rope: tabs, side pods, corner guards with light strips, stabiliser fins, stern sponsons.
     W = half width at the transom, top = gunwale height there."""
     M, K_ = col; z0, z1 = zc; fx, fy = fin or (W - .06, y + .42); tx = tab or W * .55
-    m.add('up_hull_1', mir(box(.42, .3, .016, .006, 2, M, K_, (tx, y - .16, .07)), box(.44, .035, .03, .008, 1, 'steel', '#c9ced2', (tx, y - .02, .075)), [tube([(tx + q, y - .015, .4), (tx + q, y - .19, .09)], .017, 8, mat='chrome', col=SS) for q in (-.1, .1)], box(.3, .045, .1, .014, 2, M, K_, (tx, y - .015, .42))))
+    def back(z): h = bv.ray_cast(V((tx, y - 2, z)), V((0, 1, 0))); return h[0].y if h[0] and abs(h[0].y - y) < .6 else y  # the stern may be round
+    yl, yh = back(.075), back(.42)
+    m.add('up_hull_1', mir(box(.42, .3, .016, .006, 2, M, K_, (tx, yl - .16, .07)), box(.44, .035, .03, .008, 1, 'steel', '#c9ced2', (tx, yl - .02, .075)), [tube([(tx + q, yh - .015, .4), (tx + q, yl - .19, .09)], .017, 8, mat='chrome', col=SS) for q in (-.1, .1)], box(.3, .045, .1, .014, 2, M, K_, (tx, yh - .015, .42))))
     n = 11; rows = []; ya = y + .015
     while not all(bv.ray_cast(V((4, ya, z)), V((-1, 0, 0)))[0] for z in (z0, z1)) and ya < y + .5: ya += .01  # start where the hull really begins
     for k, (t, o) in enumerate(((0, -.02), (0, .06), (.22, .13), (.7, .15), (1, .07), (1, -.02))):
         r = []
         for i in range(n):
-            s_ = i / (n - 1); yy = ya + (L - (ya - y - .015)) * s_; z = lerp(z0, z1, t) + .1 * s_; h = bv.ray_cast(V((4, yy, z)), V((-1, 0, 0))); r.append(V(((h[0].x if h[0] else W) + o * (1 - s_ ** 2.2) + .004, yy, z)))
+            s_ = i / (n - 1); yy = ya + (L - (ya - y - .015)) * s_; z = lerp(lerp(z0, z1, t), lerp(z0, z1, .6), s_ ** 2.5 * .92) + .1 * s_; h = bv.ray_cast(V((4, yy, z)), V((-1, 0, 0))); r.append(V(((h[0].x if h[0] else W) + o * (1 - s_ ** 2.2) + .004, yy, z)))
         rows.append(r)
     p = grid_rows(rows, False, False, M, K_, [None, ('gel', '#f4f3ee'), None, None, None], (1, 0, 0), 34); c = P(); xi = min(r[0].x for r in rows) - .03  # end wall: upright strips from the outline inwards, so it cannot fold over itself
     for a, b in zip(rows, rows[1:]):
@@ -128,8 +130,8 @@ def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff
         f.normal_update()
         if f.normal.y > 0: f.normal_flip()
     c.paint(M, K_); m.add('up_hull_2', mir(p, c))
-    m.add('up_hull_3', mir(box(.09, .07, top - .2, .02, 2, 'chrome', SS, (W - .035, y - .012, (top + .16) / 2)), box(.03, .014, top - .32, .005, 1, 'lens', '#ff3a20', (W - .035, y - .052, (top + .16) / 2)), box(.34, .06, .05, .014, 2, 'chrome', SS, (W - .2, y - .01, top - .05))))
+    if guard: m.add('up_hull_3', mir(box(.09, .07, top - .2, .02, 2, 'chrome', SS, (W - .035, y - .012, (top + .16) / 2)), box(.03, .014, top - .32, .005, 1, 'lens', '#ff3a20', (W - .035, y - .052, (top + .16) / 2)), box(.34, .06, .05, .014, 2, 'chrome', SS, (W - .2, y - .01, top - .05))))
     o = fillet([(-.3, 0), (.34, 0), (.02, .34), (-.2, .46), (-.34, .46)], [.02, .02, .1, .04, .04], 4, True); f = ext([(q.x, q.y) for q in o], .036, .013, 2, 'yz', M, K_); f.paint('gel', '#f4f3ee', lambda q: q.calc_center_median().z > .33); f.paint('gel', '#f4f3ee', lambda q: False)
-    m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, top + .002), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, top + .004))))
+    m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, (finz or top) + .002), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, (finz or top) + .004))))
     px, py = pod or (W - .19, y); st = ((.05, .95, 0), (-.3, 1, .0), (-.5, .92, .015), (-.6, .7, .04)); rr = [[V((px + x * k, py + yy, (z0 + z1) / 2 + .12 + z * k + l)) for x, z in rrect(.36, .24, .06, 3)] for yy, k, l in st]
     q = grid_rows(rr, True, mat=M, col=K_, capa=(M, K_), capb=('plast', BLK), ang=40); bmesh.ops.recalc_face_normals(q.bm, faces=q.bm.faces); m.add('up_hull_5', mir(q, box(.2, .012, .035, .005, 1, 'lens', '#ff3a20', (px, py - .605, (z0 + z1) / 2 + .15)), box(.24, .36, .012, .004, 1, 'rubber', BLK, (px, py - .27, (z0 + z1) / 2 + .242))))
