@@ -29,5 +29,6 @@ test('no song is in twice, and no artist has more than five in a genre', () => {
 });
 test('the music stays inside its download budget', () => {
   for (const t of tracks) assert.ok(t.bytes < 6e6 || t.licence === 'added by owner', `${t.file} is over 6 MB`);
-  assert.ok(shipped.reduce((a, t) => a + t.bytes, 0) <= shipped.length * 3e6);
+  const all = shipped.reduce((a, t) => a + t.bytes, 0);
+  assert.ok(all <= shipped.length * 3e6 && all <= 1e9, 'songs: at most 3 MB on average and 1,000 MB in all');
 });
