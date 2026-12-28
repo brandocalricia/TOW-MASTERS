@@ -109,7 +109,9 @@ export class Frame {
   async settle(ctx: Ctx, view: View, step: () => void, busy: () => boolean): Promise<number> {
     const from = performance.now(); if (this.holding) await this.holding; step(); this.sky.dn.setWeather(view.weather, true); this.sky.dn.setHour(view.hour, true); this.sky.update(view, ctx); this.sky.render(ctx.renderer, -1); // a new run starts in its own weather instead of gliding there
     this.whole = this.mirror.hurry = true; this.stepping = step; const wait = () => busy() || (ctx.quality.ssr && !this.mirror.whole && ctx.camera.position.y >= 0.2);
-    try { await this.ready(ctx, view, () => true, { clean: 8, whole: () => this.post.fresh(), busy: wait, land: busy, other: () => this.mirror.aside, limit: 25000 }); } finally { this.whole = this.mirror.hurry = false; this.stepping = null; } return performance.now() - from;
+    try { await this.ready(ctx, view, () => true, { clean: 8, whole: () => this.post.fresh(), busy: wait, land: busy, other: () => this.mirror.aside, limit: 25000 }); } finally { this.whole = this.mirror.hurry = false; this.stepping = null; }
+    for (const t of ((ctx.renderer as unknown as { _frameBufferTargets?: Map<unknown, THREE.RenderTarget> })._frameBufferTargets ?? new Map()).values()) t.dispose(); // the shop's picture at full size, 64 MB: three makes it again when the shop opens
+    return performance.now() - from;
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
