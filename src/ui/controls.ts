@@ -28,3 +28,16 @@ export function clockRow(get: () => number, set: (h: number) => void): HTMLButto
 }
 export const tabs = (items: [string, string][], cur: string, pick: (id: string) => void) => h('div', { class: 'tm-tabs', role: 'tablist' }, items.map(([id, n]) => h('button', { role: 'tab', 'aria-selected': String(id === cur), 'data-tab': id, onclick: () => pick(id) }, n)));
 export const page = (cls: string, title: string, head: Kid, body: Kid, ...rest: Kid[]) => h('div', { class: 'page ' + cls }, h('header', null, h('h1', null, title), head), h('div', { class: 'body' }, body), rest);
+
+/** A slider for an exact value: drag, click anywhere, arrow keys for one step, or type the number. Double click puts the normal value back. */
+export function exact(o: { get(): number; set(v: number): void; min: number; max: number; step: number; scale: number; def: number; show(v: number): string }): { bar: HTMLElement; num: HTMLElement; draw(): void; by(n: number): void; type(first?: string): void } {
+  const u = h('u'), s = h('s'), at0 = (v: number) => (v - o.min) / (o.max - o.min), bar = h('span', { class: 'slide exact' }, h('em', { style: `left:${at0(o.def) * 100}%` }), u, s), num = h('span', { class: 'num', title: 'Click to type a number' }); let field: HTMLInputElement | null = null;
+  const draw = () => { const k = at0(o.get()); u.style.transform = `scaleX(${k})`; s.style.left = `${k * 100}%`; if (!field) num.textContent = o.show(o.get()); }, put = (v: number) => { o.set(Number(Math.min(o.max, Math.max(o.min, Math.round(v / o.step) * o.step)).toFixed(4))); draw(); };
+  const at = (e: PointerEvent) => { const r = bar.getBoundingClientRect(); put(o.min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (o.max - o.min)); };
+  bar.addEventListener('pointerdown', (e) => { if (e.button) return; bar.setPointerCapture(e.pointerId); at(e); bar.onpointermove = at; }); for (const n of ['pointerup', 'pointercancel']) bar.addEventListener(n, () => { bar.onpointermove = null; }); bar.addEventListener('dblclick', () => put(o.def));
+  const type = (first = '') => {
+    if (field) return; const row = num.closest<HTMLElement>('.row'), f = (field = h('input', { class: 'numin', type: 'text', inputmode: 'numeric', maxlength: 4, 'aria-label': 'Exact value' }) as HTMLInputElement); f.value = first || String(Math.round(o.get() * o.scale)); num.replaceChildren(f); f.focus(); if (!first) f.select();
+    const end = (keep: boolean) => { if (!field) return; field = null; const v = Number(f.value.replace(',', '.').replace(/[^0-9.]/g, '')); if (keep && f.value.trim() && Number.isFinite(v)) put(v / o.scale); draw(); }; f.addEventListener('blur', () => end(true)); f.addEventListener('done', (e) => { end((e as CustomEvent).detail); row?.focus({ preventScroll: true }); });
+  };
+  num.addEventListener('click', (e) => { if (!field) { e.stopPropagation(); type(); } }); draw(); return { bar, num, draw, by: (n) => put(o.get() + n * o.step), type };
+}

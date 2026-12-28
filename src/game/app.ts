@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import * as Engine from '../render/engine.ts';
 import { Game, type ModuleSet, type RunOptions } from './game.ts';
-import { Keys, DEFAULT_KEYS, type Bindings } from './input.ts';
+import { Keys, DEFAULT_KEYS, keyLabel, type Bindings } from './input.ts';
 import { QUALITY, type QualityName } from '../render/types.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { boat as boatDef, ride as rideDef } from '../data/gear.ts';
@@ -48,8 +48,8 @@ export class App {
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.onTrack = (t) => this.hud.nowPlaying(t.title, t.artist);
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
     window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load().then((l) => { const off = this.save.music.off; audio.music.setEnabled(l.filter((x) => !off.includes(x.id)).map((x) => x.id)); audio.music.setShuffle(this.save.music.shuffle); audio.music.play(); }); }; this.nav.wake = unlock; window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('blur', () => { if (this.state === 'run') this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => audio.setVolume('master', Number(this.v['v.master'])));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run') this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
+    window.addEventListener('blur', () => { if (this.state === 'run' && this.v.autoPause) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => this.masterVolume());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.state === 'run' && this.v.autoPause) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true));
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
     let px = 0, py = 0, drag = false; ui.addEventListener('pointerdown', (e) => { if (this.stage.active && (e.target as HTMLElement).closest('.gap')) { drag = true; px = e.clientX; py = e.clientY; } }); window.addEventListener('pointermove', (e) => { if (!drag) return; this.stage.drags(true, e.clientX - px, e.clientY - py); px = e.clientX; py = e.clientY; }); window.addEventListener('pointerup', () => { drag = false; this.stage.drags(false); });
   }
@@ -87,10 +87,13 @@ export class App {
   private clear() { for (const x of this.stack) { x.s.closed?.(); x.s.el.remove(); } this.stack.length = 0; this.stage.close(); this.nav.close(); }
   /** A quick strip of paint across the screen hides the change. */
   wipe(change: () => void | Promise<void>) {
-    if (this.busy) return; if (this.v.calm) { void change(); return; } this.busy = true; const w = this.wipeEl; w.className = 'wipe'; void w.offsetWidth; w.classList.add('in'); audio.ui('stamp');
+    if (this.busy) return; if (this.v.calm || this.v.still) { void change(); return; } this.busy = true; const w = this.wipeEl; w.className = 'wipe'; void w.offsetWidth; w.classList.add('in'); audio.ui('stamp');
     setTimeout(async () => { this.busy = false; try { await change(); } finally { w.className = 'wipe out'; w.style.transition = 'none'; w.style.transform = 'translateX(0) skewX(-12deg)'; void w.offsetWidth; w.style.transition = ''; w.style.transform = ''; } }, 170);
   }
   get depth() { return this.stack.length; } get top() { return this.stack[this.stack.length - 1]?.s; }
+
+  /** Shows the running picture inside a window of a page: slid sideways so the rider sits in it, or shrunk to fit ('mini'). null puts it back. */
+  peek(r: DOMRect | null, mini = false) { const c = this.renderer.domElement.style; if (!r) { c.transform = ''; return; } c.transformOrigin = '0 0'; c.transform = mini ? `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})` : `translateX(${Math.round(r.left + r.width / 2 - innerWidth / 2)}px)`; }
 
   // ---------- runs
   play(kind: RunKind = {}) { if (this.busy) return; this.wipe(() => this.begin(kind)); }
@@ -133,7 +136,10 @@ export class App {
     this.persist();
   }
   pause() { if (this.state !== 'run') return; this.state = 'paused'; this.game.paused = true; this.keys.clear(); audio.setPaused(true); this.hud.root.style.opacity = '.0'; this.over(S.pause); }
-  resume() { if (this.state !== 'paused') return; this.clear(); this.state = 'run'; this.game.paused = false; this.game.timeScale = Number(this.v.speed); this.keys.clear(); this.keys.enabled = true; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); }
+  resume(counted = false) {
+    if (this.state !== 'paused') return; const n = counted ? 0 : Number(this.v.countIn); if (n) { this.clear(); this.hud.root.style.opacity = String(this.v.hudOpacity); this.count(n); return; } if (!counted) this.clear(); this.state = 'run'; this.game.paused = false; this.game.timeScale = Number(this.v.speed); this.keys.clear(); this.keys.enabled = true; audio.setPaused(false); this.hud.root.style.opacity = String(this.v.hudOpacity); }
+  /** 3, 2, 1 over the standing game. */
+  private count(n: number) { const e = h('div', { class: 'countin' }, String(n)); this.ui.append(e); const step = () => { if (this.state !== 'paused' || this.stack.length) { e.remove(); return; } if (--n < 1) { e.remove(); this.resume(true); return; } e.textContent = String(n); audio.ui('tick'); setTimeout(step, 700); }; audio.ui('tick'); setTimeout(step, 700); }
   /** Leaves the run. Banked points are paid; an open combo is banked too. */
   quit(to: Make = S.menu) { this.settle(); const paid = this.payout && !this.run.free; this.game.paused = false; if (paid && this.tracker.f.stats.score > 0) { this.wipe(() => { this.clear(); this.showResults(); }); return; } this.toMenu(to); }
   /** From the pause menu straight into practising a trick. */
@@ -146,7 +152,11 @@ export class App {
     if (this.state === 'wipeout') { if (e.code === this.binds.restart) { e.preventDefault(); e.stopImmediatePropagation(); this.settle(); this.restart(); } else if (e.code === 'Enter' && this.fallT > 0.25) { e.preventDefault(); e.stopImmediatePropagation(); this.afterFall(); } }
     else if (this.state === 'replay') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === this.binds.restart) { this.state = 'results'; this.game.replay = null; this.restart(); } else this.game.stopReplay(); }
   }
-  private action(a: string) { if (this.busy) return; if (this.state === 'run') { if (a === 'pause') this.pause(); if (a === 'restart') this.restart(); if (a === 'camera') { const c = this.game.cam.s, near = c.distance > 1.15 * Number(this.v.camDist); c.distance = Number(this.v.camDist) * (near ? 0.85 : c.distance < 0.95 * Number(this.v.camDist) ? 1 : 1.35); } } if (a === 'music') audio.music.next(); }
+  private action(a: string) { if (this.busy) return; if (this.state === 'run') { if (a === 'pause') this.pause(); if (a === 'restart') this.restart(); if (a === 'camera') { const c = this.game.cam.s, near = c.distance > 1.15 * Number(this.v.camDist); c.distance = Number(this.v.camDist) * (near ? 0.85 : c.distance < 0.95 * Number(this.v.camDist) ? 1 : 1.35); } } if (a === 'music') audio.music.next(); if (a === 'mute') { this.mute(); this.hud.message(this.muted ? 'Sound off' : 'Sound on', this.muted ? `Press ${keyLabel(this.binds.mute)} to hear it again.` : ''); } }
+  /** The mute key silences everything without touching the sliders. */
+  muted = false;
+  mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
+  private masterVolume() { audio.setVolume('master', this.muted ? 0 : Number(this.v['v.master'])); }
 
   private event(e: SimEvent) {
     if (this.state !== 'run' && this.state !== 'wipeout') return; const g = this.game; audio.event(e, g.view); this.tut?.event(e, g.sim);
@@ -196,20 +206,23 @@ export class App {
     this.v[id] = value;
     if (id === 'preset' && value !== 'custom') Object.assign(this.v, presetValues(value === 'auto' ? this.auto : (value as QualityName))); else if (id.startsWith('g.') && this.v.preset !== 'custom') { Object.assign(this.v, presetValues(this.v.preset === 'auto' ? this.auto : (this.v.preset as QualityName)), { [id]: value }); this.v.preset = 'custom'; }
     if (id === 'fullscreen') { if (value) void document.documentElement.requestFullscreen?.().catch(() => { this.v.fullscreen = false; }); else if (document.fullscreenElement) void document.exitFullscreen(); }
-    this.applySettings(); this.persist();
+    this.applySettings(); if (/^(cam|fov$|motion$)/.test(id) && this.game.paused) this.game.cam.snap(); this.persist();
   }
   resetSection(sec: SectionId) { for (const s of SETTINGS) if (s.section === sec) this.v[s.id] = s.def; if (sec === 'controls') { this.binds = { ...DEFAULT_KEYS }; this.save.binds = {}; } if (sec === 'hud') this.save.hud = {}; if (sec === 'graphics') Object.assign(this.v, presetValues(this.auto)); this.applySettings(); this.persist(); }
   bind(a: keyof Bindings, code: string) { this.binds = { ...this.binds, [a]: code }; this.save.binds = Object.fromEntries(Object.entries(this.binds).filter(([k, c]) => DEFAULT_KEYS[k as keyof Bindings] !== c)); this.applySettings(); this.persist(); }
   /** Learning needs steady timing, so the tutorial and Try it never slow down time. */
   private camera() { const v = this.v, learn = this.state !== 'menu' && !!(this.run.tutorial || this.run.trick); this.game.cam.s = { distance: Number(v.camDist), height: Number(v.camHeight), fov: Number(v.fov), shake: v.calm ? 0 : Number(v.shake), motion: v.calm ? 0 : Number(v.motion), ramp: !v.calm && !learn && !!v.ramp }; }
+  /** One line back to normal. */
+  reset(id: string) { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; this.bind(k, DEFAULT_KEYS[k]); } else if (id.startsWith('g.')) this.set(id, presetValues(this.auto)[id]); else this.set(id, DEFAULTS[id]); }
+  changed(id: string): boolean { if (id.startsWith('key.')) { const k = id.slice(4) as keyof Bindings; return this.binds[k] !== DEFAULT_KEYS[k]; } return id.startsWith('g.') ? this.v.preset !== 'auto' && this.v[id] !== presetValues(this.auto)[id] : this.v[id] !== DEFAULTS[id]; }
   private heard = false;
   applySettings() {
     const v = this.v, d = document.documentElement, g = this.game, on = (k: string, y: unknown) => (y ? d.setAttribute(k, '') : d.removeAttribute(k));
     if (v.preset !== 'custom') Object.assign(v, presetValues(v.preset === 'auto' ? this.auto : (v.preset as QualityName)));
-    d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
+    d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); on('data-still', v.still || v.calm); d.style.setProperty('--subs', String(v.subSize)); g.invertFlips = !!v.invertFlips; this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
     this.camera(); const day = Number(v.day); g.timePaused = day === 0; if (day) g.dayMinutes = day; if (this.state === 'run') g.timeScale = Number(v.speed);
     this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.binds, this.save.hud, this.save.pins); if (this.state === 'paused') this.hud.root.style.opacity = '0';
-    for (const b of ['master', 'music', 'effects', 'ambience', 'driver', 'rider', 'menu'] as Bus[]) audio.setVolume(b, Number(v['v.' + b])); audio.setDriver({ on: !!v.driverOn, clean: !!v.clean, frequency: Number(v.talk), subtitles: !!v.subtitles }); audio.music.setShuffle(this.save.music.shuffle);
+    this.masterVolume(); for (const b of ['music', 'engine', 'effects', 'reward', 'ambience', 'driver', 'rider', 'menu'] as Bus[]) audio.setVolume(b, Number(v['v.' + b])); audio.setDriver({ on: Number(v['v.driver']) > 0, clean: !!v.clean, frequency: { '0.5': 0.15, '1': 0.5, '1.6': 1 }[String(v.talk)] ?? 0.5, subtitles: !!v.subtitles }); audio.music.setShuffle(this.save.music.shuffle);
     if (this.frame.setBrightness) this.frame.setBrightness(Number(v.brightness)); else this.renderer.domElement.style.filter = v.brightness === 1 ? '' : `brightness(${v.brightness})`;
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }
   }

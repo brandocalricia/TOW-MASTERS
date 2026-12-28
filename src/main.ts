@@ -13,7 +13,7 @@ import { phone } from './ui/screens.ts';
 import { debugBox } from './ui/debug.ts';
 
 const P = new URLSearchParams(location.search), app = document.getElementById('app')!, ui = document.getElementById('ui')!;
-const pacer: ((t: number) => boolean) | undefined = (Engine as any).createPacer?.(60), set = P.get('grey') === '1' ? greyModules : modules;
+let pacer: ((t: number) => boolean) | undefined = Engine.createPacer(60), limit = 60; const set = P.get('grey') === '1' ? greyModules : modules;
 /** Touch-only devices cannot play, so they get a friendly page and download nothing heavy. */
 const isPhone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 let hold = false;
@@ -25,12 +25,14 @@ else {
   const renderer = await Engine.createRenderer(P.get('gl') === '1'); app.append(renderer.domElement); if (P.has('map')) await direct(renderer); else await menus(renderer);
 }
 
+/** Frame rate limit from the settings, 0 = none. */
+function pace(n: number) { if (n !== limit) { limit = n; pacer = n ? Engine.createPacer(n) : undefined; } }
 /** The real game: title, menus, runs. */
 async function menus(renderer: any) {
   let store: Storage; try { store = localStorage; store.getItem('x'); } catch { const m = new Map<string, string>(); store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as Storage; }
   const a = new App(renderer, set, ui, store), dbg = P.get('debug') === '1' ? debugBox({ game: a.game, frame: a.frame, map: (m) => { a.save.pick.map = m as MapId; location.search = `?map=${m}&debug=1`; }, time: (h) => a.setTime(h) }) : null;
   (window as any).__tm = { app: a, game: a.game, frame: a.frame, ready: false, hold: (v: boolean) => { hold = v; }, skip: (sec: number, while_ = '') => { const all = a.game.modules; a.game.modules = all.filter((m) => m.name !== 'water'); a.draws = false; for (let i = 0; i < sec * 60 && (!while_ || a.state === while_); i++) a.tick(1 / 60); a.draws = true; if (a.game.modules.length < all.length) a.game.modules = all; }, draw: () => a.tick(1 / 60) };
-  loop(renderer, (dt) => { a.tick(dt); dbg?.(dt); }); await a.boot(); (window as any).__tm.ready = true;
+  loop(renderer, (dt) => { pace(Number(a.v.fpsLimit)); a.tick(dt); dbg?.(dt); }); await a.boot(); (window as any).__tm.ready = true;
 }
 /** ?map=...: straight into a run without menus, for tests and screenshots. */
 async function direct(renderer: any) {

@@ -1,5 +1,7 @@
 // Keyboard first: arrows move to the nearest control in that direction, Enter presses it, Esc goes back. The mouse does the same things.
 export interface Screen { el: HTMLElement; back?: () => void; /** gets keys first; return true when used, 'pass' to let the page's own control have the key */ key?: (e: KeyboardEvent) => boolean | 'pass'; first?: HTMLElement | null; closed?: () => void; name: string }
+/** While someone types, a passing mouse must not take the field away. */
+const typingIn = (e: Element | null) => !!e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && (e as HTMLInputElement).type !== 'range';
 const FOCUS = 'button:not([disabled]),input:not([disabled]),select,canvas[tabindex],textarea,[tabindex="0"]';
 export class Nav {
   screen: Screen | null = null; mouse = true; onMove: () => void = () => {}; onOk: () => void = () => {}; onBack: () => void = () => {}; private lastXY = '';
@@ -9,7 +11,7 @@ export class Nav {
   wake: () => void = () => {};
   constructor() {
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
-    window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
+    window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
     window.addEventListener('click', (e) => { if (this.screen && (e.target as HTMLElement).closest?.('button')) this.onOk(); }, true);
   }
   list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
@@ -19,7 +21,7 @@ export class Nav {
   close() { this.screen = null; (document.activeElement as HTMLElement | null)?.blur?.(); }
   private key(e: KeyboardEvent) {
     if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-    const s = this.screen; if (!s || e.metaKey || e.ctrlKey) return;
+    const s = this.screen; if (!s) return; if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox'].includes((e.target as HTMLInputElement).type);
     const own = s.key?.(e); if (own === 'pass') return; if (own) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === 'Escape' || (e.code === 'Backspace' && !typing)) { e.preventDefault(); e.stopImmediatePropagation(); if (s.back && !e.repeat) { this.onBack(); s.back(); } return; }
@@ -37,7 +39,7 @@ export class Nav {
     if (!typing) e.stopImmediatePropagation();
   }
   /** Controls with an `adjust` event listener use left and right themselves. */
-  private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 5 : 1) })); this.onMove(); return true; }
+  private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 10 : 1) })); this.onMove(); return true; }
   focus(el: HTMLElement | undefined) { if (!el) return; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior }); this.onMove(); }
   move(dir: 'up' | 'down' | 'left' | 'right') {
     const l = this.list().filter((x) => x.tagName !== 'CANVAS'), cur = document.activeElement as HTMLElement; /* a 3D view keeps the arrow keys for itself, so only Tab goes there */ if (!cur || !l.includes(cur)) { this.focus(l[0]); return; }
