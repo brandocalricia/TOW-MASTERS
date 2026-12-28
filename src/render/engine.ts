@@ -31,6 +31,8 @@ const quiet = (o: THREE.Object3D) => { const g = (o as THREE.Mesh).geometry; if 
 
 const at = new THREE.Vector3();
 
+/** Settings the picture passes do not depend on: the screen keeps its picture when only these change. */
+const PLAIN = new Set<keyof Quality>(['name', 'viewDist', 'foliage', 'particles', 'caustics', 'aerial']);
 export class Frame {
   private ticks = 0;
   private timer?: THREE.GPUTimer; private times = { sky: 0, picture: 0 } as Record<string, number>; private slot = 0; private busy = false; timing = false;
@@ -94,7 +96,7 @@ export class Frame {
   }
   private whole = false; private stepping: (() => void) | null = null;
   resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
-  setQuality(ctx: Ctx, q: Quality) { const s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } this.post.build(ctx, q, this.sky); }
+  setQuality(ctx: Ctx, q: Quality) { const old = ctx.quality, whole = (Object.keys(q) as (keyof Quality)[]).some((k) => old[k] !== q[k] && !PLAIN.has(k)), s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } if (whole) this.post.build(ctx, q, this.sky); }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {

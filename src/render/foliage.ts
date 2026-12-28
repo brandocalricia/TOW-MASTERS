@@ -11,7 +11,7 @@ export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promi
   const im = await createImageBitmap(await (await fetch(url(file))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(im as any); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
 /** Per-pixel threshold 0..1 for the cross-fades. */
-const still: N = Fn(() => fract((fract as N)(screenAt.add(floor(fract(G.time.mul(3.7)).mul(16)).mul(5.588238)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
+export const still: N = Fn(() => fract((fract as N)(screenAt.add(floor(fract(G.time.mul(3.7)).mul(16)).mul(5.588238)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
 const fadeOut = (d: N, r: N): N => sst(r.mul(1 + BAND), r.mul(1 - BAND), d);
 
 /** Bends a plant in the wind. h = height above its root, flex = how loose this part is. */

@@ -1,17 +1,22 @@
 // Everything built or carved that stands beside the water: cabins, city, ruins, rock arches, rigs, wrecks, their lamps, ivy and fireflies.
 // Each model is one instanced mesh. Cells of 128 m are filled from the seed; the draw lists are rebuilt only when the camera enters a new cell.
-import { placeTaken } from '../data/places.ts'; import { sceneReach } from '../data/viewdist.ts'; import { VIEW, standing } from './viewDist.ts';
+import { placeTaken } from '../data/places.ts'; import { NO_LIMIT, sceneReach } from '../data/viewdist.ts'; import { VIEW, leaving, share, solid } from './viewDist.ts';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, dot, float, floor, fract, mix, normalize as normalize_, normalGeometry, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uv, varying as varying_, vec2 as vec2_, vec3, vec4, uniform, mod } from 'three/tsl';
-import type { Ctx, RenderModule, View } from './types.ts'; import { G } from './shared.ts'; import type { LandHost } from './terrain.ts'; import { soft } from './landMaterial.ts'; import { loadTexture, LeafMaterial, ringOf } from './foliage.ts'; import * as K from './landKit.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { noise, rnd2 } from './landNoise.ts'; import means from '../data/land-means.json';
+import type { Ctx, RenderModule, View } from './types.ts'; import { G } from './shared.ts'; import type { LandHost } from './terrain.ts'; import { soft } from './landMaterial.ts'; import { loadTexture, LeafMaterial, ringOf, still } from './foliage.ts'; import * as K from './landKit.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { noise, rnd2 } from './landNoise.ts'; import means from '../data/land-means.json';
 type N = any; const S = texture as N, at = attribute as N, sst = soft, varying = varying_ as N, vec2 = vec2_ as N, normalize = normalize_ as N, cross = cross_ as N;
-export interface Model { name: string; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; cap: number; reach: number; /** follows the view distance */ fades: boolean; mesh: THREE.Mesh; ivy: number[] | null; n: number; /** copies close enough for the middle and the wide shadow square */ s1: number; s2: number; from: number }
+export interface Model { name: string; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; cap: number; reach: number; /** follows the view distance */ fades: boolean; /** draws the copies that are dissolving at the end of the distance */ edge: THREE.Mesh | null; mesh: THREE.Mesh; ivy: number[] | null; n: number; /** copies close enough for the middle and the wide shadow square */ s1: number; s2: number; from: number }
 export interface Cell { key: number; items: Map<string, number[]> }
 export const turnN = (n: N, r: N): N => { const c: N = r.cos(), s: N = r.sin(); return vec3(n.x.mul(c).add(n.z.mul(s)), n.y, n.z.mul(c).sub(n.x.mul(s))); };
 export const hash: N = (Fn as N)(([p]: N[]) => fract((fract as N)((dot as N)(p, vec3(0.1031, 0.11369, 0.13787)).mul(43.7)).mul(p.x.add(p.y.mul(1.31)).add(p.z.mul(2.17)).add(19.19)).mul(0.317)));
 
-/** Materials whose models can shrink away at the end of their distance. */
-export const FADES = new WeakSet<THREE.Material>();
+/** Materials whose models can dissolve at the end of their distance, with the place of a point for a given size of the copy. */
+export const FADES = new WeakMap<THREE.Material, (size: N) => N>();
+/** Places a material's models. */
+export const placed = (m: THREE.NodeMaterial, at: (size: N) => N) => { if (!(m as THREE.Material).transparent) FADES.set(m, at); m.positionNode = at(solid()); };
+/** The same material with holes that grow. Only made when a view distance below 100 % needs it: a material with holes costs more, so High never has one. */
+const holed = new WeakMap<THREE.Material, THREE.NodeMaterial>();
+function dissolving(m: THREE.NodeMaterial): THREE.NodeMaterial { let h = holed.get(m); if (!h) { h = m.clone() as THREE.NodeMaterial; h.positionNode = FADES.get(m)!(leaving()); h.maskNode = still.lessThan(share()) as N; holed.set(m, h); m.addEventListener('dispose', () => h!.dispose()); } return h; }
 export class Structures implements RenderModule {
   group = new THREE.Group(); protected host: LandHost; protected models = new Map<string, Model>(); protected cells = new Map<number, Cell>(); protected at0 = NaN; protected seed = 0; protected mats: THREE.Material[] = []; protected tex: THREE.Texture[] = []; protected kind = 'none'; protected label = 'structures'; protected ahead = 3000; protected storm = false; protected lampGain = uniform(1);
   constructor(host: LandHost) { this.host = host; }
@@ -32,7 +37,7 @@ export class Structures implements RenderModule {
     const g = new THREE.InstancedBufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.name = name; mesh.matrixAutoUpdate = false; this.group.add(mesh); let pts: number[] | null = null;
     if (ivy) { pts = []; const p = base.attributes.position, n = base.attributes.normal, r = mulberry32(name.length * 31 + ivy + name.charCodeAt(name.length - 1)); for (let t = 0; t < 4000 && pts.length < ivy * 6; t++) { const i = Math.floor(r() * p.count), y = p.getY(i); if (y < 1.6 || Math.abs(n.getY(i)) > 0.8 && r() < 0.6) continue; pts.push(p.getX(i), y, p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)); } }
-    const m: Model = { name, g, a, b, cap, reach, fades: FADES.has(mat), mesh, ivy: pts, n: 0, s1: 0, s2: 0, from }; mesh.renderOrder = 1; if (shadow) { mesh.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { const k = ringOf(cam); g.instanceCount = k === 0 ? 0 : k === 1 ? m.s1 : m.s2; }; mesh.onAfterShadow = () => { g.instanceCount = m.n; }; } this.models.set(name, m);
+    const m: Model = { name, g, a, b, cap, reach, fades: FADES.has(mat), edge: null, mesh, ivy: pts, n: 0, s1: 0, s2: 0, from }; mesh.renderOrder = 1; if (shadow) { mesh.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { const k = ringOf(cam); g.instanceCount = k === 0 ? 0 : k === 1 ? m.s1 : m.s2; }; mesh.onAfterShadow = () => { g.instanceCount = m.n; }; } this.models.set(name, m);
   }
   // ---- placement
   protected put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { if (name !== 'quay' && name !== 'quayfar' && name !== 'tower' && placeTaken(this.host.land.map, -z, x - this.host.land.path.centre(-z), name.startsWith('keep') ? 6 : 1)) return; let l = c.items.get(name); if (!l) c.items.set(name, (l = [])); l.push(x, y, z, rot, sx, sy, sz, seed); const m = this.models.get(name); if (m?.ivy) { const p = m.ivy, co = Math.cos(rot), si = Math.sin(rot); for (let i = 0; i < p.length; i += 6) { const px = p[i] * sx, pz = p[i + 2] * sz, nx = p[i + 3], nz = p[i + 5]; const h = rnd2(i, Math.round(x * 7), 3), down = Math.abs(p[i + 4]) < 0.6, w = 1.6 + h * 2.4; this.put(c, 'ivy', x + px * co + pz * si + (nx * co + nz * si) * 0.16, y + p[i + 1] * sy, z + pz * co - px * si + (nz * co - nx * si) * 0.16, Math.atan2(nx * co + nz * si, nz * co - nx * si), w, down ? w * 1.25 : w * 0.8, down ? 1 : 0, h); } } }
@@ -86,12 +91,17 @@ export class Structures implements RenderModule {
     }
     const m = this.todoModels.pop(); if (!m) return false; if (!this.todoModels.length) for (const c of this.cells.keys()) if (c < this.k0 || c > this.k1) this.cells.delete(c);
     const A = m.a.array as Float32Array, B = m.b.array as Float32Array; let n = 0; m.s1 = m.s2 = 0; for (let c = this.k0; c <= this.k1 && n < m.cap; c++) { const off = c * 128 - this.from; if (off > (m.fades ? sceneReach(m.reach, VIEW.need, m.ivy ? 560 : 180).list : m.reach)) break; if (off < m.from) continue; if (off <= 200) m.s1 = -1; if (off <= 480) m.s2 = -1; const l = this.cells.get(c)?.items.get(m.name); if (l) for (let i = 0; i < l.length && n < m.cap; i += 8, n++) { const o = n * 4; A[o] = l[i]; A[o + 1] = l[i + 1]; A[o + 2] = l[i + 2]; A[o + 3] = l[i + 3]; B[o] = l[i + 4]; B[o + 1] = l[i + 5]; B[o + 2] = l[i + 6]; B[o + 3] = l[i + 7]; } if (off <= 200) m.s1 = n; if (off <= 480) m.s2 = n; }
-    m.n = n; m.s1 = Math.max(0, m.s1); m.s2 = Math.max(0, m.s2); m.g.instanceCount = n; m.mesh.visible = n > 0; if (n) for (const a of [m.a, m.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } return true;
+    m.n = n; m.s1 = Math.max(0, m.s1); m.s2 = Math.max(0, m.s2); m.g.instanceCount = n; m.mesh.visible = n > 0; if (m.edge) m.edge.visible = this.edged && n > 0; if (n) for (const a of [m.a, m.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } return true;
   }
   private viewTurn = -1; private viewNow = NaN;
+  /** Below 100 %, or on the way there: then the shaders are ready before the first copy dissolves. */ private get edged() { return VIEW.want < 1 || VIEW.now < 1; }
+  private limit(m: Model, fade: number) {
+    m.mesh.userData.fade = fade; if (this.edged && !m.edge && sceneReach(m.reach, 0.5).fade < NO_LIMIT) { const e = m.edge = new THREE.Mesh(m.g, dissolving(m.mesh.material as THREE.NodeMaterial)); e.frustumCulled = e.matrixAutoUpdate = false; e.receiveShadow = m.mesh.receiveShadow; e.name = m.name; e.renderOrder = 1; this.group.add(e); }
+    if (m.edge) { m.edge.userData.fade = fade; m.edge.visible = this.edged && m.n > 0; }
+  }
   /** After a change of the view distance: longer lists before things grow, shorter ones once they are gone. */
   private follow(d: number) {
-    if (this.viewNow !== VIEW.now) { this.viewNow = VIEW.now; for (const m of this.models.values()) if (m.fades) m.mesh.userData.fade = sceneReach(m.reach, VIEW.now, m.ivy ? 560 : 180).fade; if (VIEW.now === VIEW.want && this.viewTurn >= 0) this.refresh(d, false); }
+    if (this.viewNow !== VIEW.now || this.viewTurn !== VIEW.turn) { this.viewNow = VIEW.now; for (const m of this.models.values()) if (m.fades) this.limit(m, sceneReach(m.reach, VIEW.now, m.ivy ? 560 : 180).fade); if (VIEW.now === VIEW.want && this.viewTurn >= 0) this.refresh(d, false); }
     if (this.viewTurn !== VIEW.turn) { const first = this.viewTurn < 0; this.viewTurn = VIEW.turn; if (!first) this.refresh(d, false); }
   }
   update(_v: View, ctx: Ctx) { this.follow(-ctx.camera.position.z); const d = -ctx.camera.position.z, k = Math.floor((d + this.phase) / 128); if (k !== this.at0) { const jump = !(Math.abs(k - this.at0) < 4); this.at0 = k; this.refresh(d, jump); } else this.step(); }
@@ -100,7 +110,7 @@ export class Structures implements RenderModule {
   dispose() { this.group.removeFromParent(); for (const m of this.models.values()) m.g.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.tex) t.dispose(); }
 
   // ---- materials
-  protected stand(m: THREE.NodeMaterial): N { if (!(m as THREE.Material).transparent) FADES.add(m); const iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'); m.positionNode = Fn(() => { const p: N = turnN((positionGeometry as N).mul(iB.xyz).mul(standing()), iA.w).add(iA.xyz).toVar(); (positionPrevious as N).assign(p); return p; })(); return normalize(varying(turnN((normalGeometry as N).div(iB.xyz), iA.w))); }
+  protected stand(m: THREE.NodeMaterial): N { const iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'); placed(m, (size) => Fn(() => { const p: N = turnN((positionGeometry as N).mul(iB.xyz).mul(size), iA.w).add(iA.xyz).toVar(); (positionPrevious as N).assign(p); return p; })()); return normalize(varying(turnN((normalGeometry as N).div(iB.xyz), iA.w))); }
   protected painted() {
     const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, n = this.stand(m), c: N = varying(at('paint', 'vec3')), p: N = varying(at('prop', 'vec3')), P: N = positionWorld, q: N = varying(positionGeometry as N), sd: N = varying(at('iB', 'vec4').w);
     const grime: N = this.host.tex ? S(this.host.tex.macro, vec2(q.x.add(q.z).mul(0.031), q.y.mul(0.009)).add(sd)).w : float(0.3), lit: N = p.z, wet: N = sst(0.7, 0.2, P.y).max(G.wet.mul(0.7)); m.colorNode = c.mul(mix(float(1), float(0.62), sst(0.3, 0.8, grime))).mul(mix(float(1), float(0.5), wet)).mul(lit.greaterThan(0.01).select(float(0.25), float(1)));

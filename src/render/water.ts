@@ -245,13 +245,14 @@ export class Water implements RenderModule {
     U.plankton.value = (hash2(ctx.seed, 91) % 1000) / 1000 < l.plankton ? 1 : 0;
   }
   private make(ctx: Ctx) {
-    const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
+    const q = ctx.quality; this.level = q.water; this.made = [q.water, q.ssr, q.caustics, q.particles].join(); this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
     if (this.step.light !== q.caustics) { this.step.light = q.caustics; this.lit = q.caustics && this.mesh ? 0 : 2; U.light.value = 0; } if (this.lit >= 2) U.light.value = q.caustics ? 1 : 0;
     const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr, q.caustics, this.foam, this.look.flow.rapids > 0);
     if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
     else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh, this.floor); }
   }
-  setQuality(q: Quality, ctx: Ctx) { ctx.quality = q; this.make(ctx); this.spray.setQuality(q, this.foam); }
+  private made = '';
+  setQuality(q: Quality, ctx: Ctx) { ctx.quality = q; const k = [q.water, q.ssr, q.caustics, q.particles].join(); if (k === this.made) return; this.make(ctx); this.spray.setQuality(q, this.foam); }
   reset(ctx: Ctx) { this.applyLook(ctx); this.foam.clear(); this.spray.clear(); this.hasLast = false; this.bare = true; }
   private bare = false;
   /** The boat did not start here: the wake of the last seconds is already on the water when a run becomes visible. Without it the white water, and at night its glow, would grow for four seconds in view. */

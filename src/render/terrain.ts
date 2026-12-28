@@ -116,7 +116,7 @@ export class Terrain implements RenderModule {
   /** Blocks entirely behind the camera are not drawn. */
   private hideBehind(cam: THREE.Camera, d: number) { cam.getWorldDirection(this.look); const f = -this.look.z, on = Math.abs(f) > 0.55; for (const p of this.pools) for (const s of p) if (s.busy) { const l = s.kind < 3 ? 128 : 512; s.mesh.visible = s.shown && !(on && (f > 0 ? s.d0 + l < d - 12 : s.d0 > d + 12)); } }
   update(v: View, ctx: Ctx) {
-    stepView(v.dt, ctx.camera); this.range();
+    stepView(v.time, ctx.camera); this.range();
     if (!this.host.biome.layers) return; const d = -ctx.camera.position.z; landU.camD.value = d;
     const key = Math.floor(d / 32); if (key !== this.lastKey) { this.lastKey = key; this.plan(d); } if (this.rush > 0) this.rush--; this.take(this.host.hurry ? 1e9 : this.rush > 0 ? 8 : 1); this.hideBehind(ctx.camera, d);
   }
