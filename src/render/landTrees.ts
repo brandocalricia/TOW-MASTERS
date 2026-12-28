@@ -30,7 +30,7 @@ function conifer(r: Rng, cells: number[], H: number, R: number, whorls: number, 
     const t = 0.07 + 0.92 * Math.pow(w / (whorls - 1), 0.92), prof = Math.pow(1 - t, 0.8) * (0.86 + 0.14 * Math.sin(w * 2.3)) * (t < 0.16 ? 0.55 + t * 2.8 : 1); const n = Math.max(3, Math.round(per * (0.6 + 0.4 * (1 - t)))), a0 = r() * 6.28;
     for (let i = 0; i < n; i++) {
       if (r() < sparse) continue; const a = a0 + (i / n) * 6.283 + (r() - 0.5) * 0.5, L = R * prof * (0.72 + 0.42 * r()) * (1 + 0.14 * Math.cos(a - lop)) + 0.28, pitch = 0.5 * t * t * 1.7 - 0.12 - 0.26 * (1 - t) + (r() - 0.5) * 0.3, d = V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)), o = at(t); o.y += (r() - 0.5) * (H / whorls) * 0.9;
-      const core = at(t); core.y -= L * 0.55; m.card(o, d, V(0, 1, 0), L, L * ((whorls > 25 ? 0.44 : 0.68) + 0.2 * r()) + 0.3, cells[(w + i) % cells.length], segs, 0.42, t < 0.75 ? 0.1 + 0.3 * r() * (1 - t * 0.7) : -0.05, core, 0.3, Math.floor(r() * 40));
+      const core = at(t); core.y -= L * 0.55; m.card(o, d, V(0, 1, 0), L, L * ((whorls > 25 ? 0.44 : 0.8) + 0.2 * r()) + 0.3, cells[(w + i) % cells.length], segs, 0.42, t < 0.75 ? 0.1 + 0.3 * r() * (1 - t * 0.7) : -0.05, core, 0.3, Math.floor(r() * 40));
     }
   }
   for (let i = 0; i < 3; i++) { const a = i * 1.05; m.card(at(0.93), V(Math.cos(a) * 0.05, 1, Math.sin(a) * 0.05).normalize(), V(Math.cos(a), 0, Math.sin(a)), H * 0.085, 0.42, cells[0], 1, 0, 0, at(0.8), 0.8, r()); }
@@ -60,9 +60,9 @@ function palm(r: Rng, H: number, lean: number, n: number, segs: number, seg: num
 export function growTree(k: TreeKind): TreeShape {
   const r = () => mulberry32(k.length * 97 + k.charCodeAt(0) * 7 + k.charCodeAt(k.length - 1)), two = (f: (r: Rng, near: boolean) => THREE.BufferGeometry, bark: 0 | 1 | 2 = 0): TreeShape => { const near = f(r(), true), mid = f(r(), false); near.computeBoundingBox(); const b = near.boundingBox!; return { near, mid, height: b.max.y, radius: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), bark }; };
   switch (k) {
-    case 'spruce': return two((q, n) => conifer(q, n ? [0, 1] : [0], 21, 4.3, n ? 46 : 20, n ? 11 : 7, n ? 2 : 1, 0.05, n ? 8 : 4));
-    case 'spruce2': return two((q, n) => conifer(q, n ? [1, 0] : [1], 17.5, 3.2, n ? 42 : 18, n ? 9 : 6, n ? 2 : 1, 0.08, n ? 8 : 4));
-    case 'larch': return two((q, n) => conifer(q, [3], 17.5, 3.6, n ? 32 : 17, n ? 8 : 6, n ? 2 : 1, 0.12, n ? 8 : 4));
+    case 'spruce': return two((q, n) => conifer(q, n ? [0, 1] : [0], 21, 4.3, n ? 46 : 16, n ? 11 : 6, n ? 2 : 1, 0.05, n ? 8 : 4));
+    case 'spruce2': return two((q, n) => conifer(q, n ? [1, 0] : [1], 17.5, 3.2, n ? 42 : 15, n ? 9 : 5, n ? 2 : 1, 0.08, n ? 8 : 4));
+    case 'larch': return two((q, n) => conifer(q, [3], 17.5, 3.6, n ? 32 : 14, n ? 8 : 5, n ? 2 : 1, 0.12, n ? 8 : 4));
     case 'pine': return two((q, n) => crown(q, { H: 20, bare: 0.36, spread: 3.7, cells: [2], clumps: n ? 46 : 22, cards: n ? 7 : 5, leaf: n ? 1.65 : 2.4, trunk: 0.26, flat: 1.12, lean: 1.4, pine: true, seg: n ? 9 : 4 }));
     case 'birch': return two((q, n) => crown(q, { H: 13, bare: 0.24, spread: 2.2, cells: [4], clumps: n ? 34 : 17, cards: n ? 7 : 5, leaf: n ? 1.5 : 2.1, trunk: 0.13, flat: 1.1, lean: 1.6, seg: n ? 7 : 4 }), 2);
     case 'juniper': return two((q, n) => crown(q, { H: 4.6, bare: 0.12, spread: 1.7, cells: [6, 1], clumps: n ? 22 : 11, cards: n ? 6 : 4, leaf: n ? 1.0 : 1.5, trunk: 0.2, flat: 1.0, lean: 1.4, seg: n ? 7 : 4 }));
@@ -72,9 +72,14 @@ export function growTree(k: TreeKind): TreeShape {
     case 'palm2': return two((q, n) => palm(q, 8, 4.2, n ? 22 : 14, n ? 6 : 3, n ? 9 : 5), 1);
   }
 }
+/** One geometry holding the near tree and, behind it, the plain one that only casts its shadow. */
+export function withShadowShape(a: THREE.BufferGeometry, b: THREE.BufferGeometry): { geo: THREE.BufferGeometry; main: number; cast: number } {
+  const g = new THREE.BufferGeometry(), n = a.attributes.position.count; for (const k in a.attributes) { const x = a.attributes[k] as THREE.BufferAttribute, y = b.attributes[k] as THREE.BufferAttribute, o = new Float32Array(x.array.length + y.array.length); o.set(x.array); o.set(y.array, x.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, x.itemSize)); }
+  const main = a.index!.count, cast = b.index!.count, ix = new Uint32Array(main + cast); ix.set(a.index!.array); for (let i = 0; i < cast; i++) ix[main + i] = b.index!.getX(i) + n; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, main); return { geo: g, main, cast };
+}
 /** Split, weathered boulder about 1 m in radius. detail 5 near, 2 far. */
 export function growRock(seed: number, detail: number): THREE.BufferGeometry {
-  const g0 = new THREE.IcosahedronGeometry(1, detail === 5 ? 9 : 3), p0 = g0.attributes.position, r = mulberry32(seed * 131 + 5), cuts: THREE.Vector4[] = [];
+  const g0 = new THREE.IcosahedronGeometry(1, detail === 5 ? 6 : 2), p0 = g0.attributes.position, r = mulberry32(seed * 131 + 5), cuts: THREE.Vector4[] = [];
   for (let i = 0; i < 13; i++) { const v = V(r() * 2 - 1, r() * 1.7 - 0.75, r() * 2 - 1).normalize(); cuts.push(new THREE.Vector4(v.x, v.y, v.z, 0.6 + r() * 0.3)); }
   const key = new Map<string, number>(), pos: number[] = [], ix: number[] = [], v = V();
   for (let i = 0; i < p0.count; i++) {

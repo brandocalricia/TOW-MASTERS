@@ -313,7 +313,7 @@ def cushion(sx, sy, sz, r=.04, puff=.02, pleats=0, axis='x', mat='vinyl', col='#
 def text(s, size, d=.004, mat='gel', col='#111111', font=None, sub=0, shear=0, space=1):
     """Text in the xy plane, centred, thickness d."""
     c = bpy.data.curves.new('t', 'FONT'); c.body = s; c.size = size; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.resolution_u = 3; c.extrude = d / 2; c.shear = shear; c.space_character = space
-    if font: c.font = bpy.data.fonts.load(font, check_existing=True)
+    c.font = bpy.data.fonts.load(font or os.path.join(ROOT, 'public/fonts/barlow-800.woff2'), check_existing=True)  # OFL, see CREDITS.md
     o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bm = bmesh.new(); bm.from_mesh(me); bpy.data.objects.remove(o)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p = P(bm, mat, col, 30).boxuv(0)
     return p
@@ -435,6 +435,9 @@ def inset_line(line, dx, dz=0, y0=None, y1=None):
     return [V((max(0, p.x - dx), p.y if y0 is None else clamp(p.y, y0, y1), p.z + dz)) for p in line]
 
 # ---------- export
+def lid(m, half):
+    """Invisible skin over the cockpit opening. The game draws it into depth only, so lake water never shows inside the boat."""
+    m.add('lid', floor(half, 4, 0, 'plast', '#000000'))
 class Model:
     def __init__(s): s.nodes = {}; s.piv = {}; s.tilt = {}; s.empties = []; s.parent = {}
     def add(s, node, *parts, pivot=None, tilt=None):

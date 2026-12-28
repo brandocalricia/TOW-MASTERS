@@ -5,6 +5,8 @@
 | Bowlby One (headings font) | Vernon Adams | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/bowlby-one |
 | Knewave (logo and trick names font) | Tyler Finck | SIL Open Font License 1.1 | https://www.npmjs.com/package/@fontsource/knewave |
 | Barlow Semi Condensed (text font) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Lettering on boats and rides (outlines turned into model geometry) | Barlow Semi Condensed ExtraBold, The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
+| Boats and rides (models, materials, board graphics) | Made for this game in code (tools/blender/hard, src/render/hard.ts, src/render/rides.ts) | Part of this project | |
 | Logo, map posters, paper textures, icons | Made for this game in code (src/ui/art.ts) | Part of this project | |
 | Aerial Beach 01 | Rob Tuytel | CC0 | https://polyhaven.com/a/aerial_beach_01 |
 | Asphalt 02 | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |

@@ -1,6 +1,7 @@
 # Parts the fibreglass boats share.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+Y_STERN = -3.1
 WHITE, BLK, SS = '#eef0ee', '#15171a', '#dfe3e6'
 
 def line(y0, y1, w, z0, z1, s0=.45, p=2., zs=.5, zp=2., tr=.94, n=12):
@@ -34,6 +35,7 @@ def topside(m, h, S, coam, crown=.05, deck=('gel', WHITE), lip=('gel', WHITE), l
     l1 = [p + V((0, 0, .018)) for p in C]; l2 = [V((max(0, p.x - .02), lerp(p.y, sum(q.y for q in C) / n, .012), p.z + .018)) for p in C]; cy = sum(q.y for q in C) / n
     dn = [[V((max(0, p.x - .025 - slope * t), lerp(p.y, cy, .015 + .04 * t), lerp(p.z, zf, t))) for p in C] for t in (.02, .3, .6, .9, 1)]; dn = dn[:1] + [fit(q, bv) for q in dn[1:]]
     m.add('base', rings([ring(C), ring(l1), ring(l2)] + [ring(q) for q in dn], [lip, lip] + [liner] * 5, 'in', c=(0, cy, zf + .5)), floor(dn[-1], 10, mat=floormat[0], col=floormat[1]))
+    lid(m, [p + V((0, 0, .004)) for p in C])
     if rail: g = [p + V((.012, 0, 0)) for p in S]; m.add('base', tube([V((-p.x, p.y, p.z)) for p in g] + list(reversed(g))[1:], .02, 8, mat=rail[0], col=rail[1]), tube([V((-p.x - .016, p.y, p.z)) for p in g[:-1]] + [g[-1] + V((0, .016, 0))] + [p + V((.016, 0, 0)) for p in reversed(g[:-1])], .008, 6, mat='chrome', col=SS))
     return d, C
 def screen(path, h, rake, shrink=.93, glass='#54636b', frame=('chrome', SS), n=26, posts=(), r=.011, c=None):
@@ -85,7 +87,6 @@ def board(node, m, x, y, z, col='#ffffff', L=1.36, w=.42, mat='tint', stripe=BLK
     s = [i / 14 - 1 for i in range(29)]; o = [(.5 * w * (1 - abs(t) ** 3) ** .48, t * L / 2) for t in s]; pts = o + [(-a, b) for a, b in reversed(o[1:-1])]; b = ext(pts, .02, .008, 2, 'xy', mat, col)
     b.warp(lambda p: (p.x, p.y, p.z + .06 * abs(p.y / L * 2) ** 2.4)); b.add([ext(rrect(w * .66, .11, .03), .03, .01, 2, 'xy', 'plast', stripe, (0, sy * .27, .02)) for sy in (-1, 1)]); m.add(node, b.rot(y=90).move(x, y, z))
 def bag(node, m, x, y, sx, sy, sz, z=.12, col='#1d4f86'): m.add(node, cushion(sx, sy, sz, min(sz * .48, .11), .045, col=col, n=4, at=(x, y, z + sz / 2)), cyl(.028, .02, 'z', .004, 12, mat='plast', col='#f0f0ea', at=(x, y - sy * .3, z + sz + .038)), [box(.03, sy * 1.0, .006, .002, 1, 'rubber', BLK, (x + q * sx * .3, y, z + sz + .03)) for q in (-1, 1)])
-def tabs(node, m, x, y=-3.1, z=-.1, w=.34, col='#c9ced2'): m.add(node, mir(box(w, .28, .012, .005, 2, 'steel', col, (x, y - .13, z)).rot(x=0), tube([(x, y, z + .2), (x, y - .2, z + .02)], .014, 9, mat='chrome', col=SS), box(.05, .02, .07, .008, 1, 'plast', BLK, (x, y - .01, z + .2))))
 def pipes(node, m, xs, y=-3.1, z=.24, r=.05, L=.2, col=SS):
     for x in xs: m.add(node, pipe(r, r * .82, L, 'y', 24, mat='chrome', col=col).rot(x=-6).move(x, y - L * .4, z), cyl(r * .8, .006, 'y', 0, 20, mat='plast', col='#050506', at=(x, y - L * .1, z)), torus(r * 1.15, .01, 24, 7, 'y', mat='chrome', col=col).move(x, y - .008, z))
 def scoop(node, m, x, y, z, w=.36, l=.5, h=.16, mat='gel', col=BLK):
@@ -94,4 +95,20 @@ def scoop(node, m, x, y, z, w=.36, l=.5, h=.16, mat='gel', col=BLK):
     m.add(node, grid_rows(rows, mat=mat, col=col, to='up', ang=50), ext([(w / 2 * .9 * math.copysign(abs(cos(a)) ** .6, cos(a)), h * .88 * sin(a) ** .6) for a in [pi * i / 14 for i in range(15)]], .01, 0, 1, 'xz', 'plast', '#08090a', at=(x, y + l * .42, z)), box(w * .8, .008, .008, .002, 1, 'chrome', SS, (x, y + l * .47, z + h * .4)), box(w * .8, .008, .008, .002, 1, 'chrome', SS, (x, y + l * .47, z + h * .65)))
     if x: 
         for p in m.nodes[node][-4:-3]: p.move(x, 0, 0)
-def hullbands(m, h, L, node='up_hull_3', i=2, col='#ffffff', mat='tint', r=.022): m.add(node, mir(tube([p + V((.01, 0, .012)) for p in L[i][:-2]], r, 7, mat=mat, col=col, flat_=.6)))
+def hullkit(m, bv, W, top, y=Y_STERN, zc=(.17, .4), L=1.7, col=('tint', '#ffffff'), fin=None, pod=None, tab=None, side=True):
+    """Hull upgrades you can read from the rope: tabs, side pods, corner guards with light strips, stabiliser fins, stern sponsons.
+    W = half width at the transom, top = gunwale height there."""
+    M, K_ = col; z0, z1 = zc; fx, fy = fin or (W - .06, y + .42); tx = tab or W * .55
+    m.add('up_hull_1', mir(box(.42, .3, .016, .006, 2, M, K_, (tx, y - .16, .07)), box(.44, .035, .03, .008, 1, 'steel', '#c9ced2', (tx, y - .02, .075)), [tube([(tx + q, y - .015, .4), (tx + q, y - .19, .09)], .017, 8, mat='chrome', col=SS) for q in (-.1, .1)], box(.3, .045, .1, .014, 2, M, K_, (tx, y - .015, .42))))
+    n = 11; rows = []
+    for k, (t, o) in enumerate(((0, -.02), (0, .06), (.22, .13), (.7, .15), (1, .07), (1, -.02))):
+        r = []
+        for i in range(n):
+            s_ = i / (n - 1); yy = y + .015 + L * s_; z = lerp(z0, z1, t) + .1 * s_; h = bv.ray_cast(V((4, yy, z)), V((-1, 0, 0))); r.append(V(((h[0].x if h[0] else W) + o * (1 - s_ ** 2.2) + .004, yy, z)))
+        rows.append(r)
+    p = grid_rows(rows, False, False, M, K_, [None, ('gel', '#f4f3ee'), None, None, None], (1, 0, 0), 34); c = P(); f = c.bm.faces.new([c.bm.verts.new(r[0]) for r in rows]); f.normal_update(); (f.normal_flip() if f.normal.y > 0 else None); c.paint(M, K_); m.add('up_hull_2', mir(p, c))
+    m.add('up_hull_3', mir(box(.09, .07, top - .2, .02, 2, 'chrome', SS, (W - .035, y - .012, (top + .16) / 2)), box(.03, .014, top - .32, .005, 1, 'lens', '#ff3a20', (W - .035, y - .052, (top + .16) / 2)), box(.34, .06, .05, .014, 2, 'chrome', SS, (W - .2, y - .01, top - .05))))
+    o = fillet([(-.3, 0), (.34, 0), (.02, .34), (-.2, .46), (-.34, .46)], [.02, .02, .1, .04, .04], 4, True); f = ext([(q.x, q.y) for q in o], .036, .013, 2, 'yz', M, K_); f.paint('gel', '#f4f3ee', lambda q: q.calc_center_median().z > .33); f.paint('gel', '#f4f3ee', lambda q: False)
+    m.add('up_hull_4', mir(f.rot(y=9).move(fx, fy, top - .01), box(.1, .6, .025, .008, 2, 'chrome', SS, (fx, fy, top + .004))))
+    px, py = pod or (W - .19, y); st = ((.05, .95, 0), (-.3, 1, .0), (-.5, .92, .015), (-.6, .7, .04)); rr = [[V((px + x * k, py + yy, (z0 + z1) / 2 + .12 + z * k + l)) for x, z in rrect(.36, .24, .06, 3)] for yy, k, l in st]
+    q = grid_rows(rr, True, mat=M, col=K_, capa=(M, K_), capb=('plast', BLK), ang=40); bmesh.ops.recalc_face_normals(q.bm, faces=q.bm.faces); m.add('up_hull_5', mir(q, box(.2, .012, .035, .005, 1, 'lens', '#ff3a20', (px, py - .605, (z0 + z1) / 2 + .15)), box(.24, .36, .012, .004, 1, 'rubber', BLK, (px, py - .27, (z0 + z1) / 2 + .242))))
