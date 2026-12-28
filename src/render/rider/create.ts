@@ -24,14 +24,16 @@ export async function buildRider(look: RiderLook, opt: BuildOptions = {}): Promi
   const ctx: GearCtx = old && !costume ? old.ctx : { base, s, m: gm, body: m, mr, id, hidden, stamps, look, hat: null, hideHair: false, dyn: null };
   if (old && costume) ctx.body = new Mesher(base); // tails hang from the exact hips, so costume parts are drawn again
   if (!old || costume) for (const w of items) await GEAR[w.id]?.(ctx, w.c.map((c) => rgb(c).map((x) => Math.pow(x, 2.2)) as [number, number, number]), w);
+  const atlasP = opt.keepAtlas && opt.reuse ? Promise.resolve(opt.reuse.atlas) : bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas); atlasP.catch(() => {}); // painted next door while the shapes are built here
   if (!old) skinAndShells(base, s, m, shells, hidden, opt.lod ?? 0, ctx); else m.cut(old.n0, old.i0); const n0 = m.n, i0 = m.idx.length;
   await breathe(); eyes(base, s, m, id); part(m, teeth, (u, v) => [(TEETH.x + u * TEETH.w) / A, (TEETH.y + v * TEETH.h) / A], id.head);
   const pos = m.positions(s); relax(m, pos, s); await breathe();
-  const geo = m.geometry(s, pos, true), atlas = opt.keepAtlas && opt.reuse ? opt.reuse.atlas : await bakeAtlas(base, ctx.look, order.filter((k) => worn[k]), shells, stamps, opt.reuse?.atlas);
+  const geo = m.geometry(s, pos, true);
   const hm = old?.hm ?? new Mesher(base); if (old) void 0; else if (!ctx.hideHair) buildHair(base, hm, look, id.head, id.hair1, id.hair2, ctx.hat, lash, opt.lod ? 0.65 : 1); else buildHair(base, hm, { ...ctx.look, hair: { ...ctx.look.hair, id: 'shaved' }, beard: { ...look.beard, id: ctx.hideHair === 'all' ? 'none' : look.beard.id } }, id.head, id.hair1, id.hair2, null, lash, 1);
   if (!old && ctx.fur) bodyFur(base, hm, ctx.fur.color, ctx.fur.tip, ctx.fur.n);
   const hgeo = hm.geometry(s), ggeo = gm.n ? gm.geometry(s) : null; if (ggeo) ggeo.setAttribute('mr', new THREE.BufferAttribute(new Float32Array(mr), 4));
 
+  const atlas = await atlasP;
   // skeleton: every rest rotation is the identity, so bones are just positions
   const N = nb + EXTRA.length, rest = new Float32Array(N * 3), parent = new Int16Array(N); rest.set(s.heads); base.bones.forEach((b, i) => (parent[i] = b.p)); parent[nb] = id.head; parent[nb + 1] = nb; parent[nb + 2] = id.root; parent[nb + 3] = nb + 2; parent[nb + 4] = nb + 3;
   const hd = [s.heads[id.head * 3], s.heads[id.head * 3 + 1], s.heads[id.head * 3 + 2]], tie: Record<string, [number, number]> = { ponytail: [0.075, 0.115], highpony: [0.14, 0.1] }, hp = tie[look.hair.id] ?? [0.01, 0.05]; rest.set([hd[0], hd[1] + hp[0], hd[2] + hp[1]], nb * 3); rest.set([hd[0], hd[1] + hp[0] - 0.12, hd[2] + hp[1] + 0.03], (nb + 1) * 3);

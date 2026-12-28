@@ -90,7 +90,7 @@ for (const [b, l] of Object.entries(rawW)) { const k = keep.indexOf(up(b)); for 
   for (let it = 0; it < 12; it++) { const old = acc.map((m) => new Map(m)); for (let i = 0; i < NV; i++) { if (fixed[i]) continue; const m = new Map<number, number>(); for (const [k, w] of old[i]) m.set(k, w * 0.4); for (const j of nb[i]) for (const [k, w] of old[j]) m.set(k, (m.get(k) ?? 0) + (w * 0.6) / nb[i].size); acc[i] = m; } }
 }
 const skinI = new Uint8Array(NV * 4), skinW = new Uint8Array(NV * 4);
-acc.forEach((m, i) => { const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = l.reduce((q, x) => q + x[1], 0) || 1; let left = 255; l.forEach(([b, w], k) => { const v = k === l.length - 1 ? left : Math.round((w / s) * 255); left -= v; skinI[i * 4 + k] = b; skinW[i * 4 + k] = v; }); if (!l.length) skinW[i * 4] = 255; });
+acc.forEach((m, i) => { const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), s = l.reduce((q, x) => q + x[1], 0) || 1; let left = 255; l.forEach(([b, w], k) => { const v = k === l.length - 1 ? left : Math.min(left, Math.round((w / s) * 255)); left -= v; skinI[i * 4 + k] = b; skinW[i * 4 + k] = v; }); if (!l.length) skinW[i * 4] = 255; });
 
 // ---------- UV layout, same numbers in src/render/rider/atlas.ts
 const px = (t: number[]) => [t[0] * 2048, (1 - t[1]) * 2048], A = 2048;

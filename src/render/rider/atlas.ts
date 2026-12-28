@@ -14,6 +14,8 @@ function ask(look: RiderLook, slots: SlotId[]): Promise<Pictures> | null {
   if (worker === undefined) try { worker = new Worker(new URL('./bake.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); f?.(e.data); }; worker.onerror = () => { worker = null; for (const f of waiting.values()) f({ error: 'worker' } as any); waiting.clear(); }; } catch { worker = null; }
   if (!worker) return null; const id = next++; return new Promise((ok, no) => { waiting.set(id, (r) => (r.error ? no(new Error(r.error)) : ok(r))); worker!.postMessage({ id, look, slots, root: new URL(base(), document.baseURI).href }); });
 }
+/** Starts the painter early: it reads its files while the menu is still open. */
+export const warmUp = () => { void ask(JSON.parse('null'), [])?.catch(() => {}); };
 let queue: Promise<unknown> = Promise.resolve();
 /** Paints in the worker; on this thread only if workers are not available. */
 export function bakeAtlas(b: Base, l: RiderLook, slots: SlotId[], shells: Shell[], stamps: Stamp[], reuse?: Atlas | null): Promise<Atlas> { const p = queue.then(() => bake(b, l, slots, shells, stamps, reuse)); queue = p.catch(() => {}); return p; }
