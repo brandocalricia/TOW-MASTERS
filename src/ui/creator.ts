@@ -25,12 +25,11 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
   const root = el('div', { class: 'tmc' }, el('style', {}, CSS), el('div', { class: 'tmc-view' }, canvas, busy, tools), el('div', { class: 'tmc-side tm-panel' }, tabs, body, foot)); host.append(root); if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; if (!host.clientHeight) host.style.minHeight = '640px';
 
   // ---------- live view
-  const [{ buildRider }, { Rig: RigC }, { idlePose }, { G }, { RoomEnvironment }] = await Promise.all([import('../render/rider/create.ts'), import('../render/rider/rig.ts'), import('../render/rider/idle.ts'), import('../render/shared.ts'), import('three/examples/jsm/environments/RoomEnvironment.js')]);
-  const r = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true }); await r.init(); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.15; r.shadowMap.enabled = true;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 40), sun = new THREE.DirectionalLight(0xffe9cf, 4.2), rim = new THREE.DirectionalLight(0x9fdcff, 2.4), floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: 0x2b3440, roughness: 0.6 }));
-  sun.position.set(-2.2, 3.4, -3); sun.target.position.y = 0.9; sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, far: 12 }); sun.shadow.normalBias = 0.01; sun.shadow.bias = -0.0005; rim.position.set(3, 2.4, 3); floor.receiveShadow = true; scene.add(sun, sun.target, rim, floor);
-  const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment()).texture; scene.environmentIntensity = 0.55;
-  let parts: RiderParts | null = null, rig: Rig | null = null, dirty: 'shape' | 'all' | null = 'all', working = false, yaw = 0.45, vy = 0, pitch = 0.04, zoom = 1, aim = VIEW[tab][0], dist = VIEW[tab][1], act = 0; const dayDir = G.sunDir.value.clone(), dayCol = G.sunColor.value.clone();
+  const [{ buildRider }, { Rig: RigC }, { idlePose }, { studio }] = await Promise.all([import('../render/rider/create.ts'), import('../render/rider/rig.ts'), import('../render/rider/idle.ts'), import('../render/rider/studio.ts')]);
+  const r = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true }); await r.init(); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 40), floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: 0x2b3440, roughness: 0.6 }));
+  floor.receiveShadow = true; scene.add(floor); const light = studio(scene, r);
+  let parts: RiderParts | null = null, rig: Rig | null = null, dirty: 'shape' | 'all' | null = 'all', working = false, yaw = 0.45, vy = 0, pitch = 0.04, zoom = 1, aim = VIEW[tab][0], dist = VIEW[tab][1], act = 0;
   const rebuild = async () => {
     if (working || !dirty || closed) return; working = true; const mode = dirty, slow = setTimeout(() => busy.classList.add('on'), 140); dirty = null; if (mode === 'all') await new Promise((f) => setTimeout(f, 0));
     try { const n = await buildRider(look, { reuse: parts, keepAtlas: mode === 'shape' && !!parts }); if (closed) { n.dispose(); return; } parts?.dispose(); parts = n; rig = new RigC(n); scene.add(n.group); busy.classList.remove('on'); }
@@ -42,8 +41,8 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
     if (closed) return; const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000), w = canvas.clientWidth, h = canvas.clientHeight; last = now; if (!w || !h) return;
     const s = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * s) || canvas.height !== Math.floor(h * s)) { r.setPixelRatio(s); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     yaw += vy * dt; vy *= Math.exp(-dt * 5); act = Math.max(0, act - dt); const [ta, td] = VIEW[tab], k = Math.min(1, dt * 7); aim += (ta - aim) * k; dist += (td * zoom - dist) * k;
-    if (parts && rig) { idlePose(rig, parts, look, now / 1000, act); const y = parts.shaped.height * aim, d = dist * Math.max(1, 0.75 / cam.aspect); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, y + Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d); cam.lookAt(0, y, 0); }
-    dayDir.copy(G.sunDir.value); dayCol.copy(G.sunColor.value); G.sunDir.value.set(-2.2, 2.5, -3).normalize(); G.sunColor.value.setRGB(4.2, 3.8, 3.3); r.render(scene, cam); G.sunDir.value.copy(dayDir); G.sunColor.value.copy(dayCol); // the game's own sun comes back right away
+    if (parts && rig) { parts.uni.wet.value = 0.06; const wy = Math.atan2(Math.sin(yaw), Math.cos(yaw)); idlePose(rig, parts, look, now / 1000, act, Math.abs(wy) < 1.5 ? { yaw: wy, pitch } : null, act > 0 ? 1 : 0.25); const y = parts.shaped.height * aim, d = dist * Math.max(1, 0.75 / cam.aspect); cam.position.set(Math.sin(yaw) * Math.cos(pitch) * d, y + Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d); cam.lookAt(0, y, 0); }
+    light.aim(tab === 'Face' || tab === 'Hair' || tab === 'Skin' ? (parts?.shaped.height ?? 1.7) * 0.9 : 0.9, dist > 2.4 ? 1.25 : 0.62); r.render(scene, cam); light.restore(); // the game's own sun comes back right away
   };
   r.setAnimationLoop(frame);
 
@@ -104,6 +103,6 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
   let px = 0, py = 0, down = false; canvas.onpointerdown = (e) => { down = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); }; canvas.onpointerup = () => (down = false);
   canvas.onpointermove = (e) => { if (!down) return; yaw -= (e.clientX - px) * 0.009; vy = -(e.clientX - px) * 0.25; pitch = Math.max(-0.25, Math.min(0.6, pitch + (e.clientY - py) * 0.005)); px = e.clientX; py = e.clientY; }; canvas.onwheel = (e) => { e.preventDefault(); zoom = Math.max(0.55, Math.min(1.7, zoom * Math.exp(e.deltaY * 0.001))); };
   const keys = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) step(redo, undo); else step(undo, redo); } if (e.key === 'Escape' && root.contains(document.activeElement)) { e.preventDefault(); e.stopPropagation(); close(); onDone(null); } }; addEventListener('keydown', keys, true);
-  function close() { if (closed) return; closed = true; removeEventListener('keydown', keys, true); r.setAnimationLoop(null); parts?.dispose(); parts?.atlas.dispose(); r.dispose(); root.remove(); }
+  function close() { if (closed) return; closed = true; removeEventListener('keydown', keys, true); r.setAnimationLoop(null); parts?.dispose(); parts?.atlas.dispose(); light.dispose(); r.dispose(); root.remove(); }
   draw(); void rebuild(); tabBtns[0].focus(); return { close, set: (l) => load(l), look: () => cleanLook(look) };
 }
