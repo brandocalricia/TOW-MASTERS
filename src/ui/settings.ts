@@ -127,7 +127,7 @@ export function settings(a: App): Screen {
 
   nav.append(...SECTIONS.map((x) => h('button', { class: 'row', 'data-sec': x.id, 'data-hover': 'no', onclick: () => { if (sec !== x.id || find) go(x.id); a.nav.focus((rows[0]?.el ?? list.querySelector('textarea,button')) as HTMLElement); }, onfocus: () => { if (sec !== x.id || find) go(x.id); } }, h('b', { class: 'grow' }, x.name), h('span', { class: 'count' }))));
   search.addEventListener('input', () => { find = search.value.trim(); draw(); if (!find) go(sec); });
-  secs.append(search, nav); el.append(h('header', null, h('h1', null, 'Settings')), h('div', { class: 'body' }, secs, h('div', { class: 'vals tm-panel' }, head, list), h('div', { class: 'side' }, win, card)), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['0-9', 'Type a number'], ['Z', 'Undo'], ['X', 'Reset line'], ['/', 'Find'], ['Esc', 'Back']));
+  secs.append(search, nav); el.append(h('header', null, h('h1', null, 'Settings')), h('div', { class: 'body' }, secs, h('div', { class: 'vals tm-panel' }, head, list), h('div', { class: 'side' }, win, card)), foot(['↑ ↓', 'Move'], ['← →', 'Change'], ['Q E', 'Next part'], ['0-9', 'Type a number'], ['Z', 'Undo'], ['X', 'Reset line'], ['/', 'Find'], ['Esc', 'Back']));
   draw(); const onSize = () => place(); addEventListener('resize', onSize); requestAnimationFrame(() => { tell(nameOf(sec), ABOUT[sec]); if (!cur) view(PEEK[sec]); }); void tryT;
   return {
     el, name: 'settings', first: nav.querySelector(`[data-sec="${sec}"]`) as HTMLElement, back: () => { if (find) { go(sec); (nav.querySelector('.on') as HTMLElement).focus(); return; } a.back(); }, closed: () => { a.nav.trap = null; removeEventListener('resize', onSize); a.peek(null); },

@@ -86,12 +86,19 @@ export function offers(s: Save): Offer[] {
 }
 export const ridePower = (r: RideDef) => { const t = r.stats; return t.edge + t.pop * 1.5 + t.spin * 1.2 + t.stability + t.glide * 0.7 + r.bonus * 12; };
 /** The purchase that changes play the most for its price: better gear first, then the cheapest upgrade of the best boat. */
-export function bestNextBuy(s: Save): Offer | null {
+export const bestNextBuy = (s: Save): Offer | null => bestOf(s, (o) => o.price <= Math.max(s.bucks, 600) * 1.6);
+/** What to tell the player: the best thing the money is there for right now, and the next ride or boat worth saving for. */
+export function advice(s: Save): { now: Offer | null; save: Offer | null } {
+  const dear = (o: Offer) => o.price > s.bucks; return { now: bestOf(s, (o) => !dear(o)), save: bestOf(s, (o) => dear(o) && o.kind !== 'upgrade') ?? bestOf(s, dear) };
+}
+/** "Skiff, ballast level 2" instead of the short shop name. */
+export const offerName = (o: Offer) => o.name.replace(/ (engine|ballast|tower|hull) (\d)/, (_m, k, n) => `, ${k} level ${n}`);
+function bestOf(s: Save, want: (o: Offer) => boolean): Offer | null {
   const best = Math.max(...s.rides.map((id) => ridePower(RIDES.find((r) => r.id === id)!)));
   const top = BOATS.filter((b) => s.boats[b.id]).reduce((a, b) => (b.tier > a.tier ? b : a));
   let pick: Offer | null = null, val = 0;
   for (const o of offers(s)) {
-    if (o.price > Math.max(s.bucks, 600) * 1.6) continue;
+    if (!want(o)) continue;
     let gain = 0;
     if (o.kind === 'ride') gain = 3 + Math.max(0, ridePower(RIDES.find((r) => r.id === o.id)!) - best);
     else if (o.kind === 'boat') gain = (BOATS.find((b) => b.id === o.id)!.tier - top.tier) * 6;
