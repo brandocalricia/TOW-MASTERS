@@ -73,7 +73,7 @@ targets.x_blink = ex(both('eye-#-closure', 1));
 targets.x_effort = ex({ ...both('eyebrows-#-down', 0.9), ...both('eye-#-slit', 0.7), 'mouth-retraction': 0.7, 'mouth-parling': 0.7, 'nose-compression': 0.6, 'mouth-part-later': 0.4, ...both('nose-#-elevation', 0.4) });
 targets.x_joy = ex({ 'mouth-corner-puller': 1, 'mouth-open': 0.32, 'mouth-elevation': 0.45, ...both('eye-#-slit', 0.35), ...both('eyebrows-#-up', 0.35), ...both('nose-#-dilatation', 0.3) });
 targets.x_panic = ex({ ...both('eyebrows-#-inner-up', 1), ...both('eyebrows-#-up', 0.6), ...both('eye-#-opened-up', 1), 'mouth-open': 0.75, 'mouth-depression-retraction': 0.6 });
-targets.x_relax = ex({ ...both('eye-#-closure', 0.11), 'mouth-corner-puller': 0.24 }); // the resting face: lids over the top of the iris, mouth corners not hanging
+targets.x_relax = ex({ ...both('eye-#-closure', 0.04), 'mouth-corner-puller': 0.24 }); // the resting face: lids over the top of the iris, mouth corners not hanging
 targets.x_smile = ex({ 'mouth-corner-puller': 0.6, ...both('eye-#-slit', 0.12) });
 
 // ---------- rig: 163 bones down to what a rider needs

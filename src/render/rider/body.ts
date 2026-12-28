@@ -12,7 +12,7 @@ export interface Base {
   rv: Uint16Array; uv: Float32Array; idxFull: Uint32Array; idx0: Uint32Array; idx1: Uint32Array; targets: Record<string, [number, number]>; ti: Uint16Array; td: Int16Array; nT: number;
   eyes: { l: number[]; r: number[] }; tights: Uint16Array;
   /** Arm position per vertex: 0 shoulder, 1 elbow, 2 wrist, 3 finger tip. Negative on the trunk, crossing 0 smoothly. */
-  armT: Float32Array; normal: Float32Array; /** how open each vertex is to the light, 0..255 */ ao: Uint8Array;
+  armT: Float32Array; normal: Float32Array; /** how open each vertex is to the light, 0..255 */ ao: Uint8Array; /** chest points and their neighbours, smoothed under clothes */ chest: [number, number[]][];
 }
 let basePromise: Promise<Base> | null = null;
 export const loadBase = (): Promise<Base> => (basePromise ??= loadPack('base').then(prepare));
@@ -32,7 +32,7 @@ function prepare(k: Pack): Base {
   // The parameter is measured bone by bone, so it has small steps where bones meet; garment lines need it smooth.
   const nbr: number[][] = Array.from({ length: NBODY }, () => []); for (let t = 0; t < k.idxFull.length; t += 3) for (let e = 0; e < 3; e++) { const a = k.rv[k.idxFull[t + e]], b = k.rv[k.idxFull[t + ((e + 1) % 3)]]; if (a < NBODY && b < NBODY) { nbr[a].push(b); nbr[b].push(a); } }
   for (let it = 0; it < 6; it++) { const s = armT.slice(0, NBODY); for (let i = 0; i < NBODY; i++) { if (s[i] > 1.9 || !nbr[i].length) continue; let x = 0; for (const j of nbr[i]) x += s[j]; armT[i] = s[i] * 0.4 + (x / nbr[i].length) * 0.6; } }
-  const o: Base = { v, nv, bones, boneId, skinI: k.skinI, skinW: k.skinW, rv: k.rv, uv: k.uv, idxFull: k.idxFull, idx0: k.idx0, idx1: k.idx1, targets: k.targets, ti: k.ti, td: k.td, nT: k.ti.length, eyes: k.eyes, tights: k.tights, armT, ao: k.ao, normal: new Float32Array(0) };
+  const o: Base = { v, nv, bones, boneId, skinI: k.skinI, skinW: k.skinW, rv: k.rv, uv: k.uv, idxFull: k.idxFull, idx0: k.idx0, idx1: k.idx1, targets: k.targets, ti: k.ti, td: k.td, nT: k.ti.length, eyes: k.eyes, tights: k.tights, armT, ao: k.ao, chest: nbr.map((l, i) => [i, l] as [number, number[]]).filter(([i]) => { const x = Math.abs(v[i * 3]), y = v[i * 3 + 1]; return x > 0.25 && x < 1.45 && y > 3.3 && y < 4.9 && v[i * 3 + 2] > 0.7 && armT[i] < 0; }), normal: new Float32Array(0) };
   o.normal = vertexNormals(o, v); return o;
 }
 export function mean(v: Float32Array, ids: ArrayLike<number>): [number, number, number] { let x = 0, y = 0, z = 0; for (let i = 0; i < ids.length; i++) { const a = ids[i] * 3; x += v[a]; y += v[a + 1]; z += v[a + 2]; } const n = ids.length; return [x / n, y / n, z / n]; }
@@ -83,6 +83,7 @@ export function shapeBody(b: Base, l: RiderLook): Shaped {
   for (const [k, w] of targetWeights(l)) run(k, w, raw);
   let lo = 1e9, hi = -1e9; for (let i = 0; i < NBODY; i++) { const y = raw[i * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
   const p = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { p[i * 3] = -raw[i * 3] * 0.1; p[i * 3 + 1] = (raw[i * 3 + 1] - lo) * 0.1; p[i * 3 + 2] = -raw[i * 3 + 2] * 0.1; }
+  if (l.outfit.suit || l.outfit.top || l.outfit.vest || l.outfit.full) for (let n = 0; n < 9; n++) { const q = b.chest.map(([, li]) => { let x = 0, y = 0, z = 0; for (const j of li) { x += p[j * 3]; y += p[j * 3 + 1]; z += p[j * 3 + 2]; } return [x / li.length, y / li.length, z / li.length]; }); b.chest.forEach(([i], k) => { for (let a = 0; a < 3; a++) p[i * 3 + a] += (q[k][a] - p[i * 3 + a]) * 0.7; }); }
   const heads = new Float32Array(b.bones.length * 3), tails = heads.slice(); b.bones.forEach((q, i) => { heads.set(mean(p, q.h), i * 3); tails.set(mean(p, q.t), i * 3); });
   // eyes turn about the middle of the eyeball
   for (const s of ['l', 'r'] as const) { const c = mean(p, b.eyes[s]); heads.set(c, b.boneId[s === 'l' ? 'eye.L' : 'eye.R'] * 3); }
