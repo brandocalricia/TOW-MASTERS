@@ -57,7 +57,9 @@ export const GRAPHICS: ShopItem[] = [
   G(28, 'lava', 'Floor Is Lava', 'legendary', 0, 'Keep both feet on the board.', { ...MOVES, earn: 'Finish 36 goals.' }), G(34, 'aurora', 'Northern Lights', 'legendary', 0, 'Bring a warm hat.', { ...MOVES, earn: 'Ride for two hours at night.' }),
   G(30, 'galaxy', 'Deep Space', 'legendary', 0, 'In space nobody hears you fall.', { ...MOVES, earn: 'Land 6,500 tricks.' }), G(31, 'mercury', 'Liquid Chrome', 'legendary', 0, 'It never quite sits still.', { ...MOVES, earn: 'Land 330 tricks perfectly.' }),
 ];
-const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', rarity, price: lookPrice(price), blurb, ...more });
+/** The two colours a paint shows in the shop list, as in render/boatskins.ts. */
+const PAINT: Record<string, [number, number]> = { stock: [0x7fc4c8, 0x9a5a2c], racing: [0x1746c8, 0xf4f2ec], jungle: [0x4a5a2e, 0xe8dfb8], rustbucket: [0x9a5a2c, 0x2a1a12], tiger: [0xf08a1e, 0x15161a], retro: [0x18c5c0, 0xff4fa0], woody: [0x7a3a1a, 0xf2d9a0], flames: [0xff6a1a, 0x15161a], shark: [0x4d6472, 0xf4f2ec], candy: [0xd0102c, 0xfff4e0], midnight: [0x15161a, 0xc9992e], chrome: [0xdfe5ec, 0x8d98a6], nebula: [0x7a4bff, 0x15193d], gold: [0xffc648, 0x3a2404] };
+const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', color: PAINT[id][0], color2: PAINT[id][1], rarity, price: lookPrice(price), blurb, ...more });
 /** Paint for the boat, bought once and good for all seven. The id after "boatskin-" is the one in src/render/boatskins.ts. */
 export const BOATSKINS: ShopItem[] = [
   B('stock', 'Dealer Paint', 'common', 0, 'The colours it was sold in.'), B('racing', 'Sunday Racer', 'common', 1400, 'Two stripes, twice the opinion.'), B('jungle', 'Where Did I Park', 'common', 1500, 'Works a little too well.'),

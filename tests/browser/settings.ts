@@ -6,7 +6,7 @@ import { NEUTRAL } from '../../src/data/look.ts';
 import { SETTINGS } from '../../src/data/settings.ts';
 const [port = '5207', only = ''] = process.argv.slice(2), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1440, height: 900 } }), bad: string[] = [];
 p.on('pageerror', (e) => bad.push('page error: ' + e.message));
-const s = newSave(); s.flags = { tutorial: true, intro: true }; s.look = { ...NEUTRAL }; s.pins = ['fs360'];
+const s = newSave(); s.flags = { tutorial: true, intro: true, adult: true }; s.look = { ...NEUTRAL }; s.pins = ['fs360'];
 await p.addInitScript(([k, v]) => { localStorage.setItem(k, v); const w = window as any; w.__tmNoFocus = true; w.__fs = 0; Element.prototype.requestFullscreen = async function () { w.__fs = 1; }; }, [SAVE_KEY, JSON.stringify(s)]);
 /** What the game itself holds or draws after the change, not what the menu says. */
 const G = 'a.game.ctx.quality', hud = (id: string) => `getComputedStyle(a.hud.part('${id}')).display`, V: Record<string, string> = {
@@ -40,4 +40,6 @@ let n = 0; for (const x of SETTINGS) {
   await p.keyboard.press('x'); await p.waitForTimeout(60); const back = await read(); if (back !== before && !(x.id === 'fullscreen')) bad.push(`${x.id}: Reset line gives ${back}, was ${before}`); if (process.argv.includes('-v')) console.log(x.id, before.slice(0, 40), '->', after.slice(0, 40));
   if (x.id === 'preset' || x.id.startsWith('g.')) await p.evaluate(() => (window as any).__tm.app.set('preset', 'auto'));
 }
+// Unhinged asks for the age once, and nothing changes until the answer.
+if (!only) { const asked = await p.evaluate(() => { const a = (window as any).__tm.app; a.save.flags.adult = false; a.set('lang', 'wild'); return [a.top?.name, a.v.lang]; }); if (asked[0] !== 'ask' || asked[1] === 'wild') bad.push('Unhinged came on without the age question: ' + asked.join(', ')); await p.keyboard.press('Escape'); if (await p.evaluate(() => (window as any).__tm.app.v.lang === 'wild')) bad.push('Esc on the age question turned Unhinged on'); }
 console.log(bad.length ? [...new Set(bad)].join('\n') : 'every setting reaches the game', `(${n} settings)`); await b.close(); process.exit(bad.length ? 1 : 0);

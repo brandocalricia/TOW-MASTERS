@@ -79,7 +79,7 @@ export class Stage {
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
     // The page and its highlight come first. While someone runs down a list, only the place where they stop is built.
-    await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null;
+    await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 90))); if (t !== this.ticket) return; this.demoOn = false; this.clip = null; if (w.kind !== this.kind) this.clear(); /* no boat beside the text about a hat */ this.kind = w.kind;
     try {
       if (w.kind === 'trick') { this.clear(); this.sprayed = w.spray ?? null; this.roped = !!w.rope; await this.showTrick(w.id, t, loadout.look, w.rope); return; } if (w.kind === 'rider') { await (this.queue = this.queue.then(() => this.rider(w, t)).catch((e) => { this.error = String(e); console.error('stage', e); })); return; }
       const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels, w.skin);
@@ -102,7 +102,7 @@ export class Stage {
     this.want = 4.7; this.ty = 0.93; if (!old) { this.dist = 5.6; this.target = 0.93; this.spin = Math.PI + 0.32; this.pitch = 0.05; this.vel = 0; }
   }
   /** Shadows of a new item come in one material per frame, so its first pictures do not hold up the page. */
-  private casters: THREE.Object3D[][] = [];
+  private kind = ''; private casters: THREE.Object3D[][] = [];
   private shade(g: THREE.Object3D) { for (const l of this.casters) for (const o of l) o.castShadow = true; const by = new Map<unknown, THREE.Object3D[]>(); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.castShadow) return; m.castShadow = false; const l = by.get(m.material); if (l) l.push(m); else by.set(m.material, [m]); }); this.casters = [...by.values()]; }
   /** Scales room and lamps to the item, so a ski and a speedboat are lit the same way. */
   private light(k: number, side = 1) { this.room.scale.setScalar(k); this.lamps.forEach((l, i) => { l.position.copy(this.lampAt[i]).multiplyScalar(k); l.position.z *= side; l.position.x *= side; l.intensity = this.lampI[i] * k * k; }); }
