@@ -46,11 +46,11 @@ async function portraits(list: { look: any; yaw?: number; pitch?: number; smile?
   }
   st.restore(); st.dispose(); scene.background = null; sun.visible = true; return log;
 }
-/** drivers at the wheel: [id, boat, reaction or null, yaw, pitch, dist] */
-async function drivers(list: [DriverId, any, Reaction | null, number, number, number][], cols: number) {
+/** drivers at the wheel: [id, boat, reaction or null, yaw, pitch, dist, seconds after the reaction, steering -1..1] */
+async function drivers(list: [DriverId, any, Reaction | null, number, number, number, number?, number?][], cols: number) {
   const rows = Math.ceil(list.length / cols), w = Math.floor(W / cols), h = Math.floor(H / rows), log: string[] = []; r.setClearColor(clear, 1); r.setSize(w, h);
   for (let i = 0; i < list.length; i++) {
-    const [id, boat, kind, yaw, pitch, dist] = list[i], b = await makeBoat({ id: boat }), d = await DriverBody.create(id, false); scene.add(b.group); b.group.add(d.parts.group); b.group.updateMatrixWorld(true); const seat = b.driverSeat.position, wr = b.driverSeat.userData.wheelR ?? 0.175; if (kind) d.react(kind, 9); for (let k = 0; k < 70; k++) d.update(1 / 60, 3 + k / 60, seat, b.wheel ?? null, wr, 0, 10, 0, b.group); b.group.updateMatrixWorld(true);
+    const [id, boat, kind, yaw, pitch, dist, after = 1.17, turn = 0] = list[i], b = await makeBoat({ id: boat }), d = await DriverBody.create(id, false); scene.add(b.group); b.group.add(d.parts.group); b.group.updateMatrixWorld(true); const seat = b.driverSeat.position, wr = b.driverSeat.userData.wheelR ?? 0.175; const n = Math.round(after * 60); for (let k = -40; k < n; k++) { if (k === 0 && kind) d.react(kind, 9); d.update(1 / 60, 3 + k / 60, seat, b.wheel ?? null, wr, turn, 10, 0, b.group); } b.group.updateMatrixWorld(true);
     log.push(`${id} ${boat} ${d.parts.tris} tris seat ${seat.toArray().map((x) => x.toFixed(2))} wheel ${b.wheel?.position.toArray().map((x) => x.toFixed(2))} r ${wr}`); const a = (yaw * Math.PI) / 180, e = (pitch * Math.PI) / 180, ty = seat.y + 0.42, dir = new THREE.Vector3(-0.55, 0.6, -0.62).normalize(); sun.target.position.set(seat.x, ty, seat.z); sun.position.copy(dir).multiplyScalar(6).add(sun.target.position); G.sunDir.value.copy(dir); G.sunColor.value.setRGB(1, 0.9, 0.78).multiplyScalar(5);
     cam.fov = 28; cam.aspect = w / h; cam.position.set(seat.x + Math.sin(a) * Math.cos(e) * dist, ty + Math.sin(e) * dist, seat.z - Math.cos(a) * Math.cos(e) * dist); cam.lookAt(seat.x, ty, seat.z); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); for (let k = 0; k < 2; k++) { r.render(scene, cam); if (!k) await new Promise((f) => requestAnimationFrame(f)); } o2.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h); d.parts.dispose(); b.dispose(); b.group.removeFromParent();
   }
