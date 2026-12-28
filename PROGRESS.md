@@ -7,7 +7,7 @@ All seven maps, boats, rides, rider, menus and showpieces run together on `main`
 |---|---|
 | water | both rounds merged, with flow mapping |
 | sky | both rounds merged, with god rays; now cutting GPU cost |
-| machines | first round merged; now simpler versions for distance and small fixes |
+| machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
 | land | first round merged; world dressing in progress |
 | props | first round merged; second round in progress |
 | rider | first round merged; faces, hair and clothing in progress |
@@ -35,11 +35,6 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 ## Known issues
 - Speed: the full pine map took 18 to 20 ms of GPU time per picture on a busy Mac; the limit is 16.7 and the target 12. No clean measurement yet.
 - God rays cost about 1.2 ms against a budget of 0.6.
-- Night: the boat spotlight burns the board to pure white.
-- Lake water shows through the floor of the skiff.
-- Offshore, duck, bowrider and wakeboat are slightly over 60k triangles; no simpler versions for distance.
-- Ballast upgrades do not lower the stern.
-- Check the licence of the font used for lettering on the boats.
-- The driver is not rebuilt when the boat or driver changes in the garage.
 - Glacier: average survival not timed again since its obstacle density was lowered.
 - GitHub Pages copy: the ripple fallback without shared memory is untested.
+- Boats: not yet checked for a visible jump when they switch to a simpler version; upgrades are hard to see at normal ride distance.
