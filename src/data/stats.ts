@@ -25,12 +25,15 @@ export interface Tuning {
   vStart: number; vTop: number; wakeH: number; ropeG: number; laneSmooth: number;
 }
 
+/** A high tower pulls from above, so even slow rides can finish a 1440 behind the best boats. Degrees per second; below tower 6 it does nothing. */
+const towerSpin = (tower: number) => 390 + 182 * Math.min(1, Math.max(0, (tower - 6) / 3));
+
 export function tune(r: RideStats, b: BoatStats): Tuning {
   return {
     cutMax: 7.8 + 4.9 * n(r.edge),
     cutRate: 4.7 + 2.9 * n(r.edge),
     popV: 3.3 + 3.9 * n(r.pop),
-    spinRate: (390 + 350 * n(r.spin)) * (Math.PI / 180),
+    spinRate: Math.max(390 + 350 * n(r.spin), towerSpin(b.tower)) * (Math.PI / 180),
     flipRate: (375 + 260 * n(r.spin)) * (Math.PI / 180),
     landClean: (24 + 14 * n(r.stability)) * (Math.PI / 180),
     landSketchy: (52 + 24 * n(r.stability)) * (Math.PI / 180),

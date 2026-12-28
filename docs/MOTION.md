@@ -55,7 +55,7 @@ Moments with their own logic:
 ## Every trick on every ride
 `node tools/rider/possible.ts` plays the book's own keys for all 44 tricks on all 18 rides. `node tools/rider/audit.ts table` measures the picture of the same 792 combinations against the real model of the ride, without a browser: sole to foothold, grabbing hand to ride, hand to bar, seat to cushion, and bones that pass through the ride. `node tools/rider/audit.ts strip out.png "ride=couch&tricks=indy,nose&view=q&n=8"` draws them.
 
-**Possible.** With the best boat every trick up to 1080 lands on every ride. 1260 and 1440 also land on all but Wooden Skis and Slalom Ski: their spin (2 of 10) turns 1126 to 1151 degrees in the longest jump. On the Rusty Skiff the big spins are out of reach on slow rides: from 900 on Wooden Skis and Slalom, from 1080 on Trick Skis, Kneeboard, Beginner Board and Barefoot, from 1260 on the Couch, 1440 on Wakeskate, Pro Board and the two foils.
+**Possible.** With the best boat every trick up to 1080 lands on every ride. 1260 and 1440 did not on Wooden Skis and Slalom Ski, whose spin (2 of 10) turned 1126 to 1151 degrees in the longest jump; a high tower now helps slow rides (DECISIONS 23), so all 792 land. On the Rusty Skiff the big spins are out of reach on slow rides: from 900 on Wooden Skis and Slalom, from 1080 on Trick Skis, Kneeboard, Beginner Board and Barefoot, from 1260 on the Couch, 1440 on Wakeskate, Pro Board and the two foils.
 
 **Looks right, before the work.** Faulty = sole more than 4 cm off, hand more than 5 cm from what it grabs, seat more than 9 cm off, or a bone through the ride in more than one picture of the trick.
 
