@@ -18,7 +18,7 @@ export class Core {
   c: AudioContext; bus: Record<Bus, GainNode>; knob: Record<Bus, Knob>;
   /** everything outdoors goes through here so that water over the ears muffles it */
   world: GainNode; private worldF: BiquadFilterNode; private worldFq: Knob; private worldG: Knob; private echo: ConvolverNode; private echoG: Knob;
-  white: AudioBuffer; pink: AudioBuffer; shots: Record<string, AudioBuffer> = {}; private strips: Strip[] = [];
+  shots: Record<string, AudioBuffer> = {}; private strips: Strip[] = [];
   readonly rnd = mulberry32(77);
   constructor(vol: Record<Bus, number>) {
     const c = (this.c = new AudioContext({ latencyHint: 'interactive' }));
@@ -32,18 +32,7 @@ export class Core {
     const w = G(); this.bus.effects.connect(w); this.bus.ambience.connect(w); this.bus.rider.connect(w); w.connect(this.worldF).connect(this.world).connect(this.bus.master);
     this.bus.driver.connect(this.bus.master); this.bus.music.connect(this.bus.master); this.bus.menu.connect(this.bus.master); this.bus.master.connect(lim).connect(c.destination);
     this.echo = c.createConvolver(); const eg = G(0.5); this.echo.connect(eg).connect(this.bus.effects); this.echoG = new Knob(c, eg.gain, 0.2);
-    this.white = this.noise(4, false); this.pink = this.noise(5, true);
     for (let i = 0; i < 26; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
-  }
-  /** Looping noise whose end runs into its beginning without a click. */
-  private noise(sec: number, pink: boolean) {
-    const c = this.c, n = Math.floor(sec * c.sampleRate), X = 4000, b = c.createBuffer(2, n, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const o = b.getChannelData(ch), t = new Float32Array(n + X); let a = 0, d = 0, e = 0;
-      for (let i = 0; i < n + X; i++) { const w = this.rnd() * 2 - 1; if (pink) { a = 0.99765 * a + w * 0.099; d = 0.963 * d + w * 0.2965; e = 0.57 * e + w * 1.0527; t[i] = (a + d + e + w * 0.1848) * 0.2; } else t[i] = w * 0.5; }
-      for (let i = 0; i < n; i++) { const k = i < X ? i / X : 1; o[i] = t[i] * Math.sqrt(k) + (i < X ? t[n + i] * Math.sqrt(1 - k) : 0); }
-    }
-    return b;
   }
   /** Echo of the place: size seconds, how wet, and one hard slap back from a wall (seconds). */
   place(size: number, wet: number, slap: number) {
