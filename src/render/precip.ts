@@ -25,10 +25,10 @@ export class Precipitation implements RenderModule {
     const p = mod(d.xyz.mul(B).add(this.shift), B).sub(half).toVar(), rel = p.add(this.off).add(sway).toVar(), dist = length(rel).max(0.2);
     const v = (cameraViewMatrix as N).mul(vec4(rel, 0)).xyz.toVar(), w = (cameraViewMatrix as N).mul(vec4(rel.add((this.seen as N).mul(mix(float(0.03), float(0.011), this.snow))), 0)).xyz.toVar(); // where it was a blink ago, as the camera saw it
     const a = v.xy.div(v.z.min(-0.2)), b = w.xy.div(w.z.min(-0.2)), run = b.sub(a), len = length(run), ax = run.div(len.max(1e-5)), side = vec2(ax.y, ax.x.negate());
-    const size = mix(float(0.0045), d.w.mul(d.w).mul(0.022).add(0.013), this.snow).max(dist.mul(0.0009)), reach = len.mul(0.5).mul(dist).min(1.2).add(size);
+    const size = mix(float(0.0062), d.w.mul(d.w).mul(0.028).add(0.018), this.snow).max(dist.mul(0.0012)), reach = len.mul(0.5).mul(dist).min(1.2).add(size);
     m.vertexNode = cameraProjectionMatrix.mul(vec4(v.add(vec3(side.mul(q.x).mul(size).add(ax.mul(q.y).mul(reach)), 0)), 1));
     const edge = max(max(p.x.abs().div(half.x), p.y.abs().div(half.y)), p.z.abs().div(half.z)), fade = varying(smoothstep(1, 0.75, edge).mul(smoothstep(0.7, 2.6, dist)).mul(smoothstep(0, 0.2, v.z.negate())).mul(d.w.mul(0.6).add(0.4)).mul(size.div(reach).mul(3).clamp(0.45, 1))) as N, vo = varying(rel) as N;
-    const c = (uv() as N).sub(0.5).mul(2), soft = float(1).sub(c.x.abs()).mul(float(1).sub(c.y.mul(c.y))).max(0), up = (skyIrradiance as N)(vec3(0, 1, 0)), light = up.mul(mix(mix(float(1.5), float(2.6), G.night), float(1.25), this.snow)).add((G.sunColor as N).mul(0.1));
+    const c = (uv() as N).sub(0.5).mul(2), soft = float(1).sub(c.x.abs()).mul(float(1).sub(c.y.mul(c.y))).max(0), up = (skyIrradiance as N)(vec3(0, 1, 0)), light = up.mul(mix(mix(float(1.9), float(5), G.night), float(1.25), this.snow)).add((G.sunColor as N).mul(0.1));
     m.colorNode = (aerial as N)(light, vo.add(cameraPosition)); const alpha = soft.mul(fade).mul(this.strength); m.opacityNode = alpha;
     const [vn, vp] = motionOf(rel, this.vel), now = varying(vn) as N, old = varying(vp) as N; (m as N).mrtNode = mrt({ velocity: vec4(now.xy.div(now.w).sub(old.xy.div(old.w)), 0, alpha) }); return m;
   }
@@ -41,7 +41,7 @@ export class Precipitation implements RenderModule {
     if (dt > 0) { const f = 1 / dt, a = 1 - Math.exp(-10 * dt); this.fwd.subVectors(c, this.was).multiplyScalar(f); if (this.fwd.length() < 60) this.cam.lerp(this.fwd, a); this.at.addScaledVector(V, dt); } this.was.copy(c); // a cut of the camera is not a speed
     this.at.set(wrap(this.at.x, BOX.x), wrap(this.at.y, BOX.y), wrap(this.at.z, BOX.z)); (this.seen.value as THREE.Vector3).subVectors(this.cam, V); ctx.camera.getWorldDirection(this.fwd);
     const o = (this.off.value as THREE.Vector3).copy(this.fwd).multiplyScalar(BOX.z * 0.36); o.y *= 0.4; (this.shift.value as THREE.Vector3).set(wrap(this.at.x - c.x - o.x, BOX.x), wrap(this.at.y - c.y - o.y, BOX.y), wrap(this.at.z - c.z - o.z, BOX.z));
-    this.strength.value = isSnow ? 0.85 : 0.5; this.geo.instanceCount = Math.round((isSnow ? 3600 : 2600) * this.amount * Math.min(1, 0.25 + 0.75 * k));
+    this.strength.value = isSnow ? 1 : 0.8; this.geo.instanceCount = Math.round((isSnow ? 3600 : 2600) * this.amount * Math.min(1, 0.25 + 0.75 * k));
   }
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); }
 }

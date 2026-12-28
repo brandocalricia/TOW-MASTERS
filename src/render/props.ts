@@ -15,7 +15,7 @@ const NEAR = 78, MAX = 640;
 const RIM = { solid: new THREE.Color(1.9, 0.8, 0.22), ride: new THREE.Color(0.3, 0.27, 0.2), pick: new THREE.Color(0.5, 0.45, 0.3) };
 const NONE = new THREE.Color(0, 0, 0);
 /** Line of light along ramps and rails after dark, in the colour of the lamps people use on that map. */
-const GUIDE: Record<string, [number, number, number]> = { pine: [0.34, 0.2, 0.07], coral: [0.05, 0.3, 0.32], redrock: [0.36, 0.17, 0.05], neon: [0.36, 0.06, 0.3], glacier: [0.12, 0.27, 0.4], sunken: [0.08, 0.34, 0.2], storm: [0.36, 0.22, 0.08] };
+const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.0385], coral: [0.0275, 0.165, 0.176], redrock: [0.198, 0.0935, 0.0275], neon: [0.198, 0.033, 0.165], glacier: [0.066, 0.149, 0.22], sunken: [0.044, 0.187, 0.11], storm: [0.198, 0.121, 0.044] };
 /** Share of the soft night light (shared.ts nightFill). Coins shine by themselves. */
 const FILL = { solid: 1.3, ride: 1.1, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
@@ -150,7 +150,7 @@ class Glow {
   constructor() {
     const g = new THREE.PlaneGeometry(1, 1); this.a = new THREE.InstancedBufferAttribute(new Float32Array(GLOWS * 3), 3); g.setAttribute('glow', this.a);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), r = length((uv() as N).sub(0.5)).mul(2), k = float(1).sub(r).max(0);
-    m.colorNode = (varying(attribute('glow', 'vec3') as N) as N).mul(k.pow(3).mul(0.55).add(smoothstep(0.1, 0, abs(r.sub(0.72))).mul(0.05))).mul((G.night as N).mul(0.5).add(0.5)) as N; m.fog = false;
+    const c = varying(attribute('glow', 'vec3') as N) as N; m.colorNode = c.mul(k.pow(3).mul(0.55).add(smoothstep(0.1, 0, abs(r.sub(0.72))).mul(0.05).mul(c.z.mul(7).min(1).sub(0.35).max(0).mul(1.54)))).mul((G.night as N).mul(0.5).add(0.5)) as N; m.fog = false;
     this.mesh = new THREE.InstancedMesh(g, m, GLOWS); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
   }
   begin() { this.n = 0; }

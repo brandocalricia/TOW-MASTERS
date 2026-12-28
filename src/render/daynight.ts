@@ -37,7 +37,7 @@ export const WEATHER: Record<string, Weather> = {
   drylightning: W({ rays: 1.6, cover: 0.72, base: 1.9, thick: 3, dense: 1.3, cirrus: 0.4, gloom: 0.45, sun: 0.45, fog: 1.6, haze: 1.4, wind: 1.9, tint: [1.02, 0.98, 0.98], bolts: 0.5 }),
   fog: W({ rays: 1.3, cover: 0.8, base: 0.35, thick: 0.5, dense: 0.7, cirrus: 0, gloom: 0.6, sun: 0.35, fog: 13, haze: 2.5, wet: 0.7, wind: 0.3, sat: 0.92 }),
   snow: W({ rays: 0.9, cover: 0.9, base: 0.7, thick: 1.2, dense: 0.8, cirrus: 0, gloom: 0.7, sun: 0.22, fog: 14, haze: 1.5, snow: 0.55, wind: 1, tint: [1, 1, 1.02], sat: 0.9 }),
-  whiteout: W({ rays: 0.5, cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 105, haze: 2, snow: 1, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
+  whiteout: W({ rays: 0.5, cover: 1, base: 0.4, thick: 1.5, dense: 0.9, cirrus: 0, gloom: 0.9, sun: 0.08, fog: 170, haze: 2, snow: 1, wind: 3, tint: [1.05, 1.06, 1.08], sat: 0.82 }),
   haze: W({ rays: 1.4, cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
   downpour: W({ rays: 0.8, cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 4, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.85 }),
   storm: W({ rays: 1.6, cover: 0.76, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.75, sun: 0.16, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.88, bolts: 1 }),
