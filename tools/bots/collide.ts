@@ -64,10 +64,10 @@ export function worldCheck(seeds = 25, metres = 6000): Map<string, { n: number; 
   return out;
 }
 if (process.argv[1]?.endsWith('collide.ts')) {
-  const only = process.argv.find((a) => ['ramp', 'rail', 'solid', 'world'].includes(a)), loud = process.argv.includes('-v'); let all = 0, bad = 0;
+  const only = process.argv.find((a) => ['ramp', 'rail', 'solid', 'world'].includes(a)), loud = process.argv.includes('-v'); let all = 0, bad = 0, wrong = 0;
   for (const kind of ['ramp', 'rail', 'solid']) { if (only && only !== kind) continue; const sum = new Map<string, { n: number; of: number; cls: Set<string>; ex: string }>(), seen = new Map<string, number>(), ends = new Map<string, Record<string, number>>(); let n = 0, b = 0;
     for (const c of cases(kind)) { const t = play(c), w = c.what.replace(/ (low|normal|top)/, ''); n++; if (t.issues.size) b++; seen.set(w, (seen.get(w) ?? 0) + 1); const e = ends.get(w) ?? {}; e[t.end] = (e[t.end] ?? 0) + 1; ends.set(w, e); for (const i of t.issues) { const k = `${w}: ${i}`, o = sum.get(k) ?? { n: 0, of: 0, cls: new Set<string>(), ex: '' }; o.n++; o.cls.add(c.cls); o.ex ||= `${c.cls} ${c.speed} m/s, ${c.map}, u ${c.u.toFixed(1)} vu ${c.vu}${c.y !== undefined ? ` y ${c.y.toFixed(1)}` : ''} at ${(c.at ?? 0).toFixed(1)}${c.f.variant ? ' v' + c.f.variant : ''}: ${t.end}${t.note ? ', ' + t.note : ''}`; sum.set(k, o); } }
-    console.log(`\n== ${kind}: ${b} of ${n} approaches with something wrong`); all += n; bad += b; for (const [k, o] of [...sum].sort((x, y) => y[1].n - x[1].n).slice(0, loud ? 500 : 45)) console.log(`${String(o.n).padStart(5)} of ${String(seen.get(k.split(': ')[0])).padEnd(4)} ${k} [${o.cls.size === 9 ? 'every ride' : [...o.cls].join(' ')}]  e.g. ${o.ex}`); if (loud) for (const [k, e] of ends) console.log('   ends', k, JSON.stringify(e)); }
-  if (!only || only === 'world') { const w = worldCheck(); console.log(`\n== world`); for (const [k, o] of w) console.log(`${String(o.n).padStart(5)} ${k}  e.g. ${o.ex}`); if (!w.size) console.log('nothing overlaps'); }
-  console.log(`\n${bad} of ${all} approaches with something wrong`);
+    console.log(`\n== ${kind}: ${b} of ${n} approaches with something wrong`); all += n; bad += b; if (kind !== 'solid') wrong += b; for (const [k, o] of [...sum].sort((x, y) => y[1].n - x[1].n).slice(0, loud ? 500 : 45)) console.log(`${String(o.n).padStart(5)} of ${String(seen.get(k.split(': ')[0])).padEnd(4)} ${k} [${o.cls.size === 9 ? 'every ride' : [...o.cls].join(' ')}]  e.g. ${o.ex}`); if (loud) for (const [k, e] of ends) console.log('   ends', k, JSON.stringify(e)); }
+  if (!only || only === 'world') { const w = worldCheck(); wrong += w.size; console.log(`\n== world`); for (const [k, o] of w) console.log(`${String(o.n).padStart(5)} ${k}  e.g. ${o.ex}`); if (!w.size) console.log('nothing overlaps'); }
+  console.log(`\n${bad} of ${all} approaches with something wrong`); if (bad > all * 0.01 || wrong) process.exitCode = 1;
 }
