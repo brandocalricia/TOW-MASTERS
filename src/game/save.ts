@@ -1,0 +1,116 @@
+// The save file: versioned, repairable, and portable as a code.
+import type { MapId } from '../data/maps.ts';
+import type { BoatId, RideId } from '../data/gear.ts';
+import { BOATS, RIDES } from '../data/gear.ts';
+import { MAP_ORDER } from '../data/maps.ts';
+import type { BoatStat } from '../data/stats.ts';
+import { TRICK_BOOK } from '../data/tricks.ts';
+
+export const SAVE_VERSION = 1;
+export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken';
+export type DriverId = 'earl' | 'roxy' | 'nigel';
+export type Levels = Record<BoatStat, number>;
+export interface MapRecord { score: number; combo: number; air: number; runs: number }
+export interface Save {
+  v: number; bucks: number; earned: number; spent: number;
+  rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[]; riders: string[];
+  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
+  goals: string[]; items: Partial<Record<MapId, number[]>>; areas: string[]; seen: string[]; shows: string[];
+  book: Record<string, { n: number; best: number }>; pins: string[];
+  records: Partial<Record<MapId, MapRecord>>;
+  totals: { runs: number; time: number; distance: number; coins: number; saves: number; tricks: number; sigs: number; nears: number; perfects: number; rails: number; falls: number; night: number };
+  recent: { map: MapId; ride: RideId }[]; clock: number;
+  look: unknown; slots: unknown[];
+  settings: Record<string, unknown>; binds: Record<string, string>; hud: Record<string, [number, number]>;
+  music: { off: string[]; shuffle: boolean };
+  flags: { tutorial: boolean; intro: boolean };
+}
+export const newLevels = (): Levels => ({ engine: 0, ballast: 0, tower: 0, hull: 0 });
+export function newSave(): Save {
+  return {
+    v: SAVE_VERSION, bucks: 0, earned: 0, spent: 0,
+    rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: ['rope-yellow', 'spray-white', 'graphic-stock'], drivers: ['earl'], riders: [],
+    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
+    goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
+    totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
+    recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: { off: [], shuffle: true }, flags: { tutorial: false, intro: false },
+  };
+}
+
+/** MIGRATIONS[n] turns a version n save into version n + 1. Add one whenever SAVE_VERSION goes up. */
+export type Migration = (old: any) => any;
+export const MIGRATIONS: Record<number, Migration> = {};
+export function migrate(raw: any, steps = MIGRATIONS, to = SAVE_VERSION): any {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.v) || raw.v < 1) throw new Error('This is not a Tow Masters save.');
+  if (raw.v > to) throw new Error('This save comes from a newer version of the game.');
+  let s = raw;
+  while (s.v < to) { const m = steps[s.v]; if (!m) throw new Error(`No way to update a version ${s.v} save.`); s = { ...m(s), v: s.v + 1 }; }
+  return s;
+}
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown, d: number, max = 1e12) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, max) : d);
+const strs = (v: unknown, ok?: (s: string) => boolean): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 80 && (!ok || ok(x))))] : []);
+/** Keeps every good field and replaces every damaged one, so one bad value never costs a player their progress. */
+export function repair(raw: any): Save {
+  const n = newSave(), s = isObj(raw) ? raw : {};
+  const rideOk = (x: string) => RIDES.some((r) => r.id === x), mapOk = (x: unknown): x is MapId => MAP_ORDER.includes(x as MapId);
+  n.bucks = Math.floor(num(s.bucks, 0)); n.earned = Math.floor(num(s.earned, n.bucks)); n.spent = Math.floor(num(s.spent, 0));
+  n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
+  if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
+  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics)])];
+  n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'roxy', 'nigel'].includes(x))])] as DriverId[]; n.riders = strs(s.riders);
+  if (isObj(s.pick)) {
+    const p = s.pick, q = n.pick;
+    if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver;
+    for (const k of ['graphic', 'rope', 'spray'] as const) if (n.cosmetics.includes(p[k])) q[k] = p[k];
+    q.hour = typeof p.hour === 'number' ? num(p.hour, 12, 24) : null; if (typeof p.freeWeather === 'string') q.freeWeather = p.freeWeather; q.freeHazards = p.freeHazards !== false;
+  }
+  n.goals = strs(s.goals); n.areas = strs(s.areas); n.seen = strs(s.seen); n.shows = strs(s.shows);
+  if (isObj(s.items)) for (const m of MAP_ORDER) if (Array.isArray(s.items[m])) n.items[m] = [...new Set((s.items[m] as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 5))];
+  if (isObj(s.book)) for (const t of TRICK_BOOK) { const b = s.book[t.id]; if (isObj(b)) n.book[t.id] = { n: num(b.n, 1), best: num(b.best, 0) }; }
+  n.pins = strs(s.pins, (x) => TRICK_BOOK.some((t) => t.id === x)).slice(0, 3);
+  if (isObj(s.records)) for (const m of MAP_ORDER) { const r = s.records[m]; if (isObj(r)) n.records[m] = { score: num(r.score, 0), combo: num(r.combo, 0), air: num(r.air, 0), runs: num(r.runs, 0) }; }
+  if (isObj(s.totals)) for (const k of Object.keys(n.totals) as (keyof Save['totals'])[]) n.totals[k] = num(s.totals[k], 0);
+  if (Array.isArray(s.recent)) n.recent = s.recent.filter((r: any) => isObj(r) && mapOk(r.map) && rideOk(r.ride)).slice(0, 6);
+  n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12) : [];
+  if (isObj(s.settings)) n.settings = s.settings;
+  if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
+  if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
+  if (isObj(s.music)) { n.music.off = strs(s.music.off); n.music.shuffle = s.music.shuffle !== false; }
+  if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; }
+  return n;
+}
+
+function checksum(t: string): string { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }
+export function exportCode(s: Save): string {
+  const j = JSON.stringify(s), b = new TextEncoder().encode(j); let bin = ''; for (const x of b) bin += String.fromCharCode(x);
+  return `TOW${SAVE_VERSION}-${checksum(j)}-${btoa(bin)}`;
+}
+export function importCode(code: string): Save {
+  const m = /^TOW(\d+)-([0-9a-z]+)-([A-Za-z0-9+/=]+)$/.exec(code.replace(/\s+/g, ''));
+  if (!m) throw new Error('That is not a save code. It should start with TOW.');
+  let j: string;
+  try { j = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0))); } catch { throw new Error('The code is damaged. Copy the whole thing and try again.'); }
+  if (checksum(j) !== m[2]) throw new Error('Part of the code is missing or changed. Copy the whole thing and try again.');
+  return repair(migrate(JSON.parse(j)));
+}
+
+export interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+export type LoadResult = { save: Save; note: 'ok' | 'new' | 'backup' | 'reset' | 'newer' };
+/** Never throws. A damaged save falls back to the last good copy, and the damaged text is kept aside, not deleted. */
+export function loadSave(st: Store): LoadResult {
+  const read = (k: string): Save | null | 'bad' | 'newer' => {
+    let t: string | null = null; try { t = st.getItem(k); } catch { return null; }
+    if (!t) return null;
+    try { const raw = JSON.parse(t); if (raw?.v > SAVE_VERSION) return 'newer'; return repair(migrate(raw)); } catch { try { st.setItem(BROKEN_KEY, t); } catch { /* storage full */ } return 'bad'; }
+  };
+  const a = read(SAVE_KEY); if (a && typeof a === 'object') return { save: a, note: 'ok' };
+  const b = read(BACKUP_KEY); if (b && typeof b === 'object') return { save: b, note: 'backup' };
+  return { save: newSave(), note: a === 'newer' ? 'newer' : a === 'bad' ? 'reset' : 'new' };
+}
+/** Writes the save and moves the previous good one to the backup slot. Returns false when the browser refuses. */
+export function storeSave(st: Store, s: Save): boolean {
+  try { const old = st.getItem(SAVE_KEY); if (old) { let good = false; try { good = JSON.parse(old)?.v >= 1; } catch { /* damaged: keep the older backup */ } if (good) st.setItem(BACKUP_KEY, old); } st.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch { return false; }
+}
+export function wipeSave(st: Store) { for (const k of [SAVE_KEY, BACKUP_KEY, BROKEN_KEY]) st.removeItem(k); }
