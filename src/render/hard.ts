@@ -1,11 +1,11 @@
 // Shared look of everything machined: the material set, its textures, and the loader for kit models (tools/blender/hard/kit.py).
 // A kit model stores one surface class per primitive (material name), sqrt(albedo) in COLOR_0.rgb, baked occlusion in COLOR_0.a and UVs in metres.
 import * as THREE from 'three/webgpu';
-import { uniform, attribute, texture, uv, vec2, vec3, float, mix, smoothstep, positionLocal, normalLocal, normalMap, normalView, normalWorld, positionViewDirection, positionWorld, abs } from 'three/tsl';
+import { uniform, attribute, texture, uv, vec2, vec3, float, mix, smoothstep, positionLocal, normalLocal, normalMap, normalView, positionViewDirection, abs } from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, rimLight, throughLight } from './shared.ts';
+import { G } from './shared.ts';
 
 type N = any;
 export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin' | 'metal' | 'poly';
@@ -71,7 +71,7 @@ export function materialSet(look: Look = {}): MatSet {
       const low = (smoothstep(-0.04, 0.34, p.y.add(g.r.sub(0.5).mul(0.22))) as N).oneMinus().mul(0.55).add((smoothstep(0.62, 0.8, st) as N).mul((smoothstep(0.1, 0.85, p.y) as N).oneMinus()).mul(0.35)).mul(side).mul(wearU.mul(1.3).add(0.16)).clamp(0, 0.85);
       c = mix(c, vec3(0.16, 0.135, 0.075), low); r = mix(r, float(0.75), low);
     }
-    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; m.emissiveNode = (rimLight as N)(normalWorld, positionWorld).mul(ao).mul(0.4); return m;
+    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; return m;
   };
   const paint = (base: N, rough: number, sparkle = 0) => {
     const m = new THREE.MeshPhysicalNodeMaterial(), g = tx(T.grunge, U.mul(0.45)), f = tx(T.grunge, U.mul(3.1)), sc = f.a.mul(wearU).mul(0.6);
@@ -90,7 +90,7 @@ export function materialSet(look: Look = {}): MatSet {
       case 'metal': return std(mix(float(0.06).add(g.r.mul(g.r).mul(wearU).mul(0.7)).add(g.g.mul(0.03)), float(0.27).add(tx(T.grunge, U.mul(vec2(1.2, 2.4))).a.mul(0.22)).add(g.r.mul(0.16)), kind), 1);
       case 'poly': { const m = std(mix(float(0.44).add(g.r.mul(0.16)), float(0.78).add(g.r.mul(0.15)), kind), 0, alb.mul(mix(float(1), g.g.mul(0.3).add(0.85), kind))); m.normalNode = nm(T.vinyl, U.mul(16), 0.14); return m; }
       case 'vinyl': { const m = std(float(0.44).add(tx(T.vinyl, U.mul(9)).a.oneMinus().mul(0.25)), 0, alb.mul(g.r.mul(0.12).add(0.94))); m.normalNode = nm(T.vinyl, U.mul(9), 0.3); return m; }
-      case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); m.emissiveNode = (m.emissiveNode as N).add(alb.mul((throughLight as N)(normalWorld, positionWorld, float(0.8)))); return m; }
+      case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); return m; }
       case 'wood': { const wu = U.mul(vec2(1.25, 2.6)), w = tx(T.wood, wu), m = std(float(0.55).sub(w.a.mul(0.15)).add(wearU.mul(0.3)), 0, alb.mul(w.a.mul(1.15).add(0.32)).mul(g.r.mul(0.4).add(0.8))); m.normalNode = nm(T.wood, wu, 0.35); return m; }
       case 'deck': { const du = U.div(0.22), d = tx(T.deck, du), m = std(float(0.86), 0, alb.mul(mix(float(0.22), float(1), smoothstep(0.35, 0.72, d.a))).mul(g.r.mul(0.25).add(0.87))); m.normalNode = nm(T.deck, du, 0.55); return m; }
       case 'carbon': {
