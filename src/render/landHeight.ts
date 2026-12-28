@@ -28,6 +28,13 @@ export class Land {
   site(cell: number, side: number): { d: number; s: number } | null {
     if (this.map !== 'pine' || rnd2(cell, side, this.sd + 3) > 0.42 || cell < 0) return null; const d = cell * 128 + 24 + rnd2(cell, side, this.sd + 4) * 80, s = 11.5; if (Math.abs(this.height(d + 5, side, s) - this.height(d - 5, side, s)) > 1.6 || this.height(d, side, s) > 3.6) return null; return { d, s };
   }
+  /** A little scene people left on this shore: distance, metres inland of its front edge, and a number that picks which. They come in clusters with empty stretches between. */
+  scene(cell: number, side: number): { d: number; s: number; pick: number } | null {
+    const k = this.biome.land; if (cell < 0 || k === 'none' || k === 'quay' || noise(cell * 0.31 + 0.5, side * 5.5, this.sd + 60) < -0.12 || rnd2(cell, side, this.sd + 61) > 0.8 || this.site(cell, side)) return null;
+    const d = cell * 128 + 22 + rnd2(cell, side, this.sd + 62) * 84, pick = rnd2(cell, side, this.sd + 63); let s = 0;
+    if (k === 'islets') { for (s = 0; s < 70 && this.height(d, side, s) < 1.15; s += 2); if (s >= 70) return { d, s: -1, pick }; } else if (k === 'ice') { if (this.place(d, side, 9, tmp).veg > 0.2) return null; } else if (k === 'mountain' && Math.abs(this.height(d, side, 9) - this.height(d, side, 3)) > 2.4) return null;
+    return { d, s, pick };
+  }
   T(x: number, z: number): number {
     const t = this.tile; if (!t) return 0; const M = TILE_N - 1, u = (x * RC - z * RS) * TILE_N - 0.5, v = (x * RS + z * RC) * TILE_N - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, h = t.h, i = (b & M) * TILE_N, j = ((b + 1) & M) * TILE_N, c = a & M, e = (a + 1) & M;
     return (h[i + c] * (1 - f) + h[i + e] * f) * (1 - g) + (h[j + c] * (1 - f) + h[j + e] * f) * g;
