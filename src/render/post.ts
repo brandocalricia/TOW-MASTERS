@@ -1,7 +1,7 @@
 // From the raw picture to the screen: upscaling over time, bloom, motion blur, exposure, colour, lens.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp2, float, fract, int, interleavedGradientNoise, log2, luminance, max, min, mix, modelViewMatrix, mrt, output, pass, positionLocal, positionPrevious, rtt, sRGBTransferOETF, screenCoordinate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
-import { SteadyUpscaler } from './taau.ts';
+import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
 import { G } from './shared.ts';
@@ -46,7 +46,7 @@ export class Post {
     this.meterQuad = fsq('Exposure meter', Fn(() => {
       const sum = float(0).toVar(), wsum = float(0).toVar();
       Loop({ start: int(0), end: int(10), name: 'j' } as N, { start: int(0), end: int(16), name: 'i' } as N, (({ i, j }: N) => {
-        const p = vec2(float(i).add(0.5).div(16), float(j).add(0.5).div(10)), q = p.sub(vec2(0.5, 0.52)), w = float(1).sub(q.dot(q).mul(1.6)).max(0.15), l = luminance(this.meterIn.sample(p).level(0).rgb).clamp(1e-4, 40);
+        const p = vec2(float(i).add(0.5).div(16), float(j).add(0.5).div(10)), q = p.sub(vec2(0.5, 0.52)), w = float(1).sub(q.dot(q).mul(1.6)).max(0.15), l = luminance(fromWork(this.meterIn.sample(p).level(0).rgb)).clamp(1e-4, 40);
         sum.addAssign(log2(l).mul(w)); wsum.addAssign(w);
       }) as N);
       const want = this.key.div(exp2(sum.div(wsum))).clamp(this.lo, this.hi), old = this.meterOld.sample(vec2(0.5)).level(0).r;
@@ -58,14 +58,15 @@ export class Post {
     const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: new (MotionNode as N)() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
     p.setResolutionScale(q.scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
-    let lit: N = colour;
+    let shade: N = float(1);
     if (q.ao) { // contact shading, only close to the camera so it never dirties the haze
       const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
-      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; lit = this.litNode = (rtt as N)(vec4(colour.rgb.mul(mix(float(1), a.getTextureNode().r, mask.mul(0.85))), 1), null, null, { resolutionScale: q.scale });
+      const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; shade = mix(float(1), a.getTextureNode().r, mask.mul(0.85));
     }
+    const lit = this.litNode = (rtt as N)(vec4(toWork(colour.rgb.mul(shade)), 1), null, null, { resolutionScale: q.scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
-    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(img.rgb.mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.25); }
+    this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(6), 1), 0.05, 0.7, 1.1); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
     this.pipeline.outputNode = Fn(() => {
       const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { drop.assign((lensDrops as N)(at, this.aspect, G.lensWet)); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
       const px = vec2(1).div(vec2(img.size())), e = ev().toVar();
@@ -86,7 +87,7 @@ export class Post {
           col.assign(sum.div(w));
         });
       }
-      col.mulAssign(e); if (this.bloomNode) col.addAssign(this.bloomNode.getTextureNode().sample(at).rgb);
+      col.assign(fromWork(col).mul(e)); if (this.bloomNode) col.addAssign(this.bloomNode.getTextureNode().sample(at).rgb);
       if (q.lensDrops) col.mulAssign(float(1).add(drop.z.mul(0.12))); const v = uv().sub(0.5).mul(vec2(this.aspect, 1)), vig = float(1).sub(v.dot(v).mul(0.2)); col.mulAssign(vig);
       col.mulAssign(this.gain); const grey = luminance(col); col.assign(mix(vec3(grey), col, this.sat).max(0)); col.assign(col.div(0.18).max(1e-6).pow(vec3(this.con)).mul(0.18));
       const mapped = mix((agxToneMapping as N)(col, float(1.25)), (acesFilmicToneMapping as N)(col, float(1)), this.tone).add(this.lift).clamp(0, 1);
@@ -99,7 +100,7 @@ export class Post {
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
     this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 5 : 1.6)); if (this.snap > 0) this.snap--;
-    this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.passNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
+    this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.litNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
     G.lensWet.value = Math.max(0, G.lensWet.value - dt * (0.12 + G.lensWet.value * 0.3));
     r.setRenderTarget(this.meter[this.flip]); this.meterQuad.render(r); r.setRenderTarget(null); G.exposure.value = Math.min(d.evMax, Math.max(d.evMin, 0.8 + 3 * d.night));
   }

@@ -23,7 +23,7 @@ class LiveEnvNode extends (THREE as any).Node {
 }
 
 export class Sky {
-  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false;
+  dn = new DayNight(); atm = new Atmosphere(); clouds = new Clouds(); nights = new NightSky(); private made = false; private turn = 0;
   env = new THREE.RenderTarget(EW, EH, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping });
   irr = [0, 1].map(() => new THREE.RenderTarget(32, 16, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping })); private flip = 0;
   light = new THREE.DirectionalLight(0xffffff, 1); shadow!: RingShadowNode; dome!: THREE.Mesh; private envQuad!: THREE.QuadMesh; private irrQuad!: THREE.QuadMesh; private envIn: N;
@@ -93,8 +93,10 @@ export class Sky {
   }
   /** Sky table, reflection map and soft light. */
   render(r: THREE.WebGPURenderer, dt: number) {
-    this.atm.render(r); if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt); this.nights.render(r); r.setRenderTarget(this.env); this.envQuad.render(r);
-    this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null);
+    this.atm.render(r); if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt); this.nights.render(r);
+    const all = dt < 0 || this.dn.fading > 0; this.turn ^= 1; // reflection map and its helpers take turns: nothing in the sky changes visibly in one frame
+    if (all || this.turn) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
+    if (all || !this.turn) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
   }
   dispose() { this.shadow?.dispose(); this.nights.dispose(); this.dome?.removeFromParent(); this.light.removeFromParent(); }
 }

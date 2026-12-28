@@ -7,7 +7,7 @@ import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
 type N = any;
 
-const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 56, strips: 96 }], RG = 6360, SM = 192, SPAN = 10; // shadow map: 10 km wide
+const LEVEL = [{ w: 1024, h: 256, steps: 30, strips: 64 }, { w: 1536, h: 384, steps: 44, strips: 64 }, { w: 2560, h: 640, steps: 52, strips: 160 }], RG = 6360, SM = 128, SPAN = 10; // shadow map: 10 km wide
 let shared: Promise<THREE.Data3DTexture> | null = null;
 /** 128 cubed, two channels: r = billows with an even spread of values (so "cover" really is the share of sky), g = fine cells. */
 export function cloudNoise(): Promise<THREE.Data3DTexture> {
@@ -32,7 +32,7 @@ export class Clouds {
   noise!: THREE.Data3DTexture; private domes: Dome[] = []; private quad!: THREE.QuadMesh; private shade!: THREE.QuadMesh; private shadeRt = new THREE.RenderTarget(SM, SM, { type: THREE.HalfFloatType, depthBuffer: false }); private L = LEVEL[2]; private strip = 0; private look = [0, 1, 2]; // old, new, being drawn
   private cover = uniform(0.4); private base = uniform(1.3); private thick = uniform(1.5); private dense = uniform(1); private cirrus = uniform(0.5);
   private at = uniform(new THREE.Vector3()); private dir = uniform(new THREE.Vector3(0, 1, 0)); private seed = uniform(0); private now = new THREE.Vector3(); private drift = new THREE.Vector2();
-  private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
+  private texA!: N; private texB!: N; private moveA = uniform(new THREE.Vector3()); private moveB = uniform(new THREE.Vector3()); private k = uniform(0); private live = uniform(new THREE.Vector3()); private shadeC = uniform(new THREE.Vector2()); shadeAt = new THREE.Vector4(); private shadeDir = uniform(new THREE.Vector3(0, 1, 0));
   light = uniform(new THREE.Color()); cirrusLight = uniform(new THREE.Color()); cirrusDir = uniform(new THREE.Vector3(0, 1, 0)); private lightDir = uniform(new THREE.Vector3(0, 1, 0));
 
   /** Another sky for every map and run. */
@@ -124,7 +124,7 @@ export class Clouds {
     this.drift.x = (this.drift.x + dt * 0.009 * w.wind) % 5000; this.drift.y = (this.drift.y + dt * 0.0045 * w.wind) % 5000;
     this.now.set(cam.x / 1000 + this.drift.x, 0, cam.z / 1000 + this.drift.y); this.live.value.copy(this.now);
     const s = G.sunDir.value, m = this.shadeDir.value.copy(s); if (m.y < 0.16) { m.y = 0.16; m.normalize(); }
-    const step = SPAN / SM, cx = Math.round(cam.x / 1000 / step) * step, cz = Math.round(cam.z / 1000 / step) * step; this.shadeC.value.set(cx + this.drift.x, cz + this.drift.y); G.cloudShadowAt.value.set(cx * 1000, cz * 1000, 1 / (SPAN * 1000), 0.9 * (1 - w.gloom));
+    const step = SPAN / SM, cx = Math.round(cam.x / 1000 / step) * step, cz = Math.round(cam.z / 1000 / step) * step; this.shadeC.value.set(cx + this.drift.x, cz + this.drift.y); this.shadeAt.set(cx * 1000, cz * 1000, 1 / (SPAN * 1000), 0.9 * (1 - w.gloom));
   }
   private begin(d: DayNight) { this.at.value.copy(this.now); this.domes[this.look[2]].at.copy(this.now); this.dir.value.copy(d.cloudDir); if (this.dir.value.y < 0.01) { this.dir.value.y = 0.01; this.dir.value.normalize(); } this.seed.value = (this.seed.value + 0.618) % 1; }
   private draw(r: THREE.WebGPURenderer, x0: number, x1: number) {
@@ -134,12 +134,12 @@ export class Clouds {
   /** Draws whole domes at once. For loading and instant jumps. */
   fill(r: THREE.WebGPURenderer, d: DayNight) { for (let i = 0; i < 2; i++) { this.begin(d); this.draw(r, 0, this.L.w); this.swap(); } this.render(r, d, 0); }
   render(r: THREE.WebGPURenderer, d: DayNight, dt: number) {
-    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 6 : 1; // redraws faster while the clock is gliding
+    const n = this.L.strips, count = dt <= 0 ? 0 : d.fading > 0 ? 10 : 1; // redraws faster while the clock is gliding
     if (count) { if (this.strip === 0) this.begin(d); const a = this.strip, b = Math.min(n, a + count), w = this.L.w / n; this.draw(r, Math.round(a * w), Math.round(b * w)); this.strip = b; }
     this.k.value = this.strip / n; const A = this.domes[this.look[0]], B = this.domes[this.look[1]]; this.texA.value = A.rt.texture; this.texB.value = B.rt.texture; this.moveA.value.subVectors(this.now, A.at); this.moveB.value.subVectors(this.now, B.at);
     if (this.strip >= n) { this.swap(); this.k.value = 0; const a = this.domes[this.look[0]], b = this.domes[this.look[1]]; this.texA.value = a.rt.texture; this.texB.value = b.rt.texture; this.moveA.value.subVectors(this.now, a.at); this.moveB.value.subVectors(this.now, b.at); }
-    r.setRenderTarget(this.shadeRt); this.shade.render(r); r.setRenderTarget(null);
   }
+  renderShade(r: THREE.WebGPURenderer) { r.setRenderTarget(this.shadeRt); this.shade.render(r); r.setRenderTarget(null); }
   dispose() { for (const d of this.domes) d.rt.dispose(); this.shadeRt.dispose(); }
 }
 void max; void mix;
