@@ -353,15 +353,7 @@ Freesound recordings are all CC0 1.0 (public domain), checked on each sound's ow
 | Grand Piano, Kawai (14 notes, for the piano ride), marimba and concert harp (one note each) | Versilian Community Sample Library | CC0 1.0 | https://github.com/sgossner/VCSL |
 
 All other effects are rendered on our own machine by the earshot sound catalogue (MIT, https://github.com/Leonxlnx/earshot, designs learned from CC0 and public-domain recordings of BigSoundBank, Kenney, VCSL, VSCO-2 CE, Karoryfer and Freesound; its author asks for no credit). Designs used: applause/audience, balloon/burst, bass_drum/orchestral, boom/heavy, brake_drum/hit, break/crate, buzzer/deny, cafe/busy, camera/shutter, can/drop, cash_register/open, chain/rattle, clip/snap, cloth/flag, cloth/rustle, coin/bright, coin/cup, coins/floor, crowd/cheer, dial/click, door/knock, drop/sack, duck/quack, explosion/far, explosion/near, fire/camp, fire/whoosh, flick/paper, gasp/breath, gate/metal, gong/hit, heavy_drop/floor, hit/drop, hit/slap, ice/crack, ice_skate/glide, knock/hollow, land/wood, laugh/crowd, leather/grab, metal/drop, owl/hoot, page/turn, paper/ball, paper/rip, pass/flyby, pen/cap, plate/ceramic, pop/mouth, record/scratch, rocket/launch, sofa/sit, splash/plunge, stamp/press, sticks/count, stop/tape, stream/river, suck/in, swell/air, swell/cymbal, swing/creak, switch/push, switch/small, switch/wall, tape/roll, tick/key, tick/wood, toy/squeak, tree/fall, twigs/snap, water/plop, water/sizzle, whoosh/airy, whoosh/low, whoosh/spin, whoosh/stick, wind/gale, wind/open, wolf/howl, zipper/jacket. They are listed in `tools/audio/foley.ts`.
-All CC0 1.0 (public domain), checked on each sound's own Freesound page. Cut, looped and level-matched. Every sound not listed here (engines, wind, water, rope, bells, menu clicks, piano) is made by the game's own code.
-| log-wood-timber-knock-hit.wav | LeavidenceDesign | CC0 1.0 | https://freesound.org/s/522111/ |
-| Thud / Falling on wooden floor / Snapping, breaking neck | Breviceps | CC0 1.0 | https://freesound.org/s/447922/ |
-| Metal Impact | Rickplayer | CC0 1.0 | https://freesound.org/s/530486/ |
-| loon.wav | pschrandt | CC0 1.0 | https://freesound.org/s/428077/ |
-| Foghorn.wav | JalynCatbtg | CC0 1.0 | https://freesound.org/s/616350/ |
-| Cash Register Purchase | Zott820 | CC0 1.0 | https://freesound.org/s/209578/ |
-| Desert wind stereo | KasDonatov | CC0 1.0 | https://freesound.org/s/402710/ |
-| Wind__Artic__Cold.wav | cobratronik | CC0 1.0 | https://freesound.org/s/117136/ |
+Made by the game's own code: the echo of each place, and the quiet hum under four rides (hoverboard, saucer, jet foil and shark). Everything else that is heard is a recording or a sound from the lists above.
 
 ## Voices
 
@@ -372,12 +364,13 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 | Earl | Grampa Werthers - Old & Cranky |
 | Randy | Johnny Dynamite - Vintage Radio DJ |
 | Nigel | Timothy Pemberton Smythe - British Posh |
-| Rider, laid-back | Jacob L. - Laid-Back California Surfer |
-| Rider, gruff | Josh - Expressive Character Actor |
-| Rider, bright | Ember - Energetic Confident Protagonist |
-| Rider, bold | Charlotte - Clear & Professional Aussi |
+| Rider, Gravel | Josh - Expressive Character Actor |
+| Rider, Bright | Ember - Energetic Confident Protagonist |
+| Rider, Chill | Jacob L. - Laid-Back California Surfer |
+| Rider, Booming | Charlotte - Clear & Professional Aussi |
+| Rider, Squeaky | Chuck - Goblin |
+| Rider, Posh | Giles - Aristocratic British Narrator |
 
 - Terms read on 28 December 2026: https://elevenlabs.io/terms-of-use (updated 9 October 2026) lets paid subscribers use the service commercially and keep the rights to their output. The plan in use is Creator (paid).
 - Budget: 120,000 characters. Sent: about 26,000 characters in 19 takes. Account counter before: 0, after: 18,685 of 249,126.
 - Randy and the Unhinged level: 49 more takes with the same model (four of them auditions), 48,039 credits. Account counter after: 66,724 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.
-| Roxy | Veronica - Sassy & Energetic |
