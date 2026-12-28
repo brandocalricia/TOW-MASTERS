@@ -6,13 +6,13 @@ import type { MapDef } from '../data/maps.ts';
 export type QualityName = 'low' | 'medium' | 'high' | 'ultra';
 export interface Quality {
   name: QualityName; scale: number;
-  water: 0 | 1 | 2; ssr: boolean; caustics: boolean; clouds: 0 | 1 | 2; shadows: 0 | 1 | 2; foliage: number; particles: number; bloom: boolean; motionBlur: boolean; taa: boolean; aerial: boolean; viewDist: number; lensDrops: boolean; ao: boolean; godRays: boolean;
+  water: 0 | 1 | 2; ssr: boolean; caustics: boolean; clouds: 0 | 1 | 2; shadows: 0 | 1 | 2; foliage: number; particles: number; bloom: boolean; motionBlur: boolean; taa: boolean; aerial: boolean; viewDist: number; lensDrops: boolean; ao: boolean; godRays: boolean; fog: boolean; rim: boolean;
 }
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { name: 'low', scale: 0.55, water: 0, ssr: false, caustics: false, clouds: 0, shadows: 0, foliage: 0.35, particles: 0.4, bloom: false, motionBlur: false, taa: true, aerial: true, viewDist: 0.6, lensDrops: false, ao: false, godRays: false },
-  medium: { name: 'medium', scale: 0.6, water: 1, ssr: false, caustics: true, clouds: 1, shadows: 1, foliage: 0.65, particles: 0.7, bloom: true, motionBlur: false, taa: true, aerial: true, viewDist: 0.8, lensDrops: true, ao: false, godRays: true },
-  high: { name: 'high', scale: 0.62, water: 2, ssr: true, caustics: true, clouds: 2, shadows: 2, foliage: 1, particles: 1, bloom: true, motionBlur: true, taa: true, aerial: true, viewDist: 1, lensDrops: true, ao: true, godRays: true },
-  ultra: { name: 'ultra', scale: 0.85, water: 2, ssr: true, caustics: true, clouds: 2, shadows: 2, foliage: 1.35, particles: 1.4, bloom: true, motionBlur: true, taa: true, aerial: true, viewDist: 1.25, lensDrops: true, ao: true, godRays: true },
+  low: { name: 'low', scale: 0.55, water: 0, ssr: false, caustics: false, clouds: 0, shadows: 0, foliage: 0.35, particles: 0.4, bloom: false, motionBlur: false, taa: true, aerial: true, viewDist: 0.6, lensDrops: false, ao: false, godRays: false, fog: false, rim: true },
+  medium: { name: 'medium', scale: 0.6, water: 1, ssr: false, caustics: true, clouds: 1, shadows: 1, foliage: 0.65, particles: 0.7, bloom: true, motionBlur: false, taa: true, aerial: true, viewDist: 0.8, lensDrops: true, ao: false, godRays: true, fog: true, rim: true },
+  high: { name: 'high', scale: 0.62, water: 2, ssr: true, caustics: true, clouds: 2, shadows: 2, foliage: 1, particles: 1, bloom: true, motionBlur: true, taa: true, aerial: true, viewDist: 1, lensDrops: true, ao: true, godRays: true, fog: true, rim: true },
+  ultra: { name: 'ultra', scale: 0.85, water: 2, ssr: true, caustics: true, clouds: 2, shadows: 2, foliage: 1.35, particles: 1.4, bloom: true, motionBlur: true, taa: true, aerial: true, viewDist: 1.25, lensDrops: true, ao: true, godRays: true, fog: true, rim: true },
 };
 
 /** Interpolated picture of the simulation for this frame. World space, z = -d. Reused, never reallocated. */

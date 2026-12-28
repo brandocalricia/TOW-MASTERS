@@ -33,6 +33,8 @@ export const SETTINGS: Setting[] = [
   T('graphics', 'g.ao', 'Contact shading', true, 'Darkens creases and corners so things sit together.', 'Light and sky'),
   P('graphics', 'g.clouds', 'Clouds', '2', lvl('Painted', 'Light', 'Full'), 'Full clouds have real depth and catch the sunset.', 'Light and sky'),
   T('graphics', 'g.godRays', 'God rays', true, 'Shafts of sun and moonlight between clouds, trees and walls.', 'Light and sky'),
+  T('graphics', 'g.fog', 'Drifting fog', true, 'Mist, dust and spray with real depth, lit by sun, moon and lamps.', 'Light and sky'),
+  T('graphics', 'g.rim', 'Light edges', true, 'Sun and moonlight catch the edges of rider, boat and hazards.', 'Light and sky'),
   T('graphics', 'g.bloom', 'Glow', true, 'Soft glow around the sun, lamps and neon.', 'Light and sky'),
   T('graphics', 'g.aerial', 'Distance haze', true, 'Far hills fade into the colour of the sky.', 'Light and sky'),
   R('graphics', 'g.foliage', 'Plants and trees', 1, 0.2, 1.5, 0.01, 'How densely the shores are planted.', pct, 'Shore and edges'),
