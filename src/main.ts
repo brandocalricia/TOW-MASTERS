@@ -18,7 +18,7 @@ let pacer: ((t: number) => boolean) | undefined = Engine.createPacer(60), limit 
 /** Touch-only devices cannot play, so they get a friendly page and download nothing heavy. */
 const isPhone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 let hold = false;
-function loop(renderer: any, tick: (dt: number) => void) { let last = performance.now(); renderer.setAnimationLoop((t: number) => { if (hold) { last = t; return; } if (pacer && !pacer(t)) return; const dt = Math.max(0, (t - last) / 1000); last = t; tick(dt); }); }
+function loop(renderer: any, tick: (dt: number) => void) { let last = performance.now(); const line = new Engine.Line(renderer); renderer.setAnimationLoop((t: number) => { if (hold) { last = t; return; } if ((pacer && !pacer(t)) || !line.room()) return; const dt = Math.max(0, (t - last) / 1000); last = t; tick(dt); line.sent(dt); }); }
 
 const boot = document.getElementById('boot'); if (P.has('map')) boot?.remove();
 if (isPhone && !P.has('map')) { boot?.remove(); ui.remove(); app.replaceWith(phone()); (window as any).__tm = { ready: true, phone: true }; }

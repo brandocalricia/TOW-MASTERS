@@ -40,12 +40,13 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
   }
   /** Takes the rings along to a new map. New ones would have new numbers in every lit shader, and the browser would build the boat, the rider and everything else again. */
   moveTo(scene: THREE.Object3D) { for (const g of this.rings) scene.add(g.light, g.light.target); this.frame = 0; }
+  /** The far ring half as often. */ slow = false;
   /** Moves the rings. Call once per frame before rendering. */
   place(camera: THREE.Camera) {
     const L = G.sunDir.value; this.frame++;
     camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(Y, L).normalize(); up.crossVectors(L, right);
     for (let i = 0; i < this.rings.length; i++) {
-      const g = this.rings[i], sh = g.light.shadow; if (this.frame > 3 && (this.frame + i) % g.every !== 0) continue;
+      const g = this.rings[i], sh = g.light.shadow; if (this.frame > 3 && (this.frame + i) % (this.slow && i === 2 ? 6 : g.every) !== 0) continue;
       sh.needsUpdate = true;
       const texel = (2 * g.r) / sh.mapSize.x; c.copy(g.ahead > 0 ? camera.position : G.rider.value).addScaledVector(fwd, g.ahead); if (g.ahead > 0) c.y = Math.min(c.y, 3);
       rel.subVectors(c, g.anchor); const a = rel.dot(right), b = rel.dot(up); c.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);

@@ -86,18 +86,19 @@ export class Sky {
     if (ctx.quality.aerial) G.airScatter.value.set(9e-6, 20e-6, 46e-6); else { G.airScatter.value.set(0, 0, 0); G.fogDensity.value -= 0.8 * Math.min(G.fogDensity.value, 0.00022); } // distance haze: the air and most of the mist of a clear day; fog that belongs to the weather stays
     this.atm.sun.value.copy(d.sun); this.atm.moon.value.copy(d.moon); this.atm.sunLight.value.copy(d.sunTop); this.atm.moonLight.value.copy(d.moonTop); this.atm.haze.value = d.haze;
     this.light.target.position.copy(G.focus.value); this.light.position.copy(G.focus.value).addScaledVector(G.sunDir.value, 100); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
-    this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.place(ctx.camera);
+    this.dome.position.copy(ctx.camera.position); this.dome.updateMatrixWorld(); this.shadow.slow = this.slow; this.shadow.place(ctx.camera);
     const C = G.sunColor.value, g = d.def.ground, e = (Math.max(0.05, G.sunDir.value.y) / Math.PI) * 1, amb = 0.22 * (1 - d.night) + 0.012; this.ground.value.setRGB(g[0] * (C.r * e + amb), g[1] * (C.g * e + amb), g[2] * (C.b * e + amb));
     this.gloom.value = w.gloom; const low = Math.max(0, 1 - Math.abs(d.sun.y + 0.06) / 0.14); this.night.value.setRGB(0.0036, 0.0066, 0.0145).multiplyScalar(d.night + low * 1.6); this.city.value = d.def.city * d.night;
     this.discSun.value.copy(C).multiplyScalar(d.sun.y > -0.07 ? 26 / Math.max(0.05, w.sun) : 0);
     this.clouds.update(d, ctx.camera.position, v.dt); this.nights.update(d, v.dt, ctx.camera.position);
   }
+  /** Everything that takes turns, half as often. */ slow = false; private odd = false;
   /** Sky table, reflection map and soft light. */
   render(r: THREE.WebGPURenderer, dt: number) {
     // Four beats take turns: reflection map, cloud strip, soft light, cloud strip. The sky changes over minutes, so nobody sees it; only lightning and a clock that jumps or is being dragged need everything at once.
-    const fast = Math.abs(this.dn.hour - this.lastHour) > 0.0015; this.lastHour = this.dn.hour; const all = dt < 0 || fast || this.dn.fading > 0 || G.flash.value > 0.004 || this.lit, beat = this.turn = (this.turn + 1) & 3; this.lit = G.flash.value > 0.004; // one more round after the flash
+    const fast = Math.abs(this.dn.hour - this.lastHour) > 0.0015; this.lastHour = this.dn.hour; const all = dt < 0 || fast || this.dn.fading > 0 || G.flash.value > 0.004 || this.lit, skip = !all && this.slow && (this.odd = !this.odd), beat = skip ? -1 : (this.turn = (this.turn + 1) & 3); this.lit = G.flash.value > 0.004; // one more round after the flash
     if (all || beat === 0) this.atm.render(r);
-    if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt, all || (beat & 1) === 1); this.nights.render(r);
+    if (dt < 0) this.clouds.fill(r, this.dn); else this.clouds.render(r, this.dn, dt, all || beat === 1 || beat === 3); this.nights.render(r);
     if (all || beat === 0) { r.setRenderTarget(this.env); this.envQuad.render(r); r.setRenderTarget(null); }
     if (all || beat === 2) { this.flip ^= 1; r.setRenderTarget(this.irr[this.flip]); this.irrQuad.render(r); G.irrTex.value = this.irr[this.flip].texture; r.setRenderTarget(null); this.clouds.renderShade(r); G.cloudShadowAt.value.copy(this.clouds.shadeAt); }
   }

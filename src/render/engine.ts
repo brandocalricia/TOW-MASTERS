@@ -6,6 +6,7 @@ import { Sky } from './sky.ts';
 import { Post } from './post.ts';
 import { Mirror } from './mirror.ts';
 import { RIM } from './shared.ts';
+import { Backlog } from '../data/ladder.ts';
 
 export async function createRenderer(forceWebGL = false): Promise<THREE.WebGPURenderer> {
   // more textures per shader than the bare minimum, where the machine has them (water needs many)
@@ -23,6 +24,16 @@ export function createPacer(target = 60) {
     if (last >= 0) { const d = t - last; if (d > 2 && d < 40) { const k = seen < 30 ? 0.2 : 0.02; hz += (1000 / d - hz) * k; seen++; } }
     last = t; const every = Math.max(1, Math.round(hz / target)); if (++n >= every) { n = 0; return true; } return false;
   };
+}
+
+/** The line of pictures in front of the graphics chip, see Backlog. An answer that takes longer than a quarter second (a shader being built, a sleeping computer) is not waited for. */
+export class Line {
+  private open = 0; private since = 0; private readonly log = new Backlog(); private readonly queue: { onSubmittedWorkDone(): Promise<unknown> } | null; private readonly done = () => { if (this.open > 0) this.open--; this.since = performance.now(); };
+  constructor(renderer: THREE.WebGPURenderer) { this.queue = (renderer.backend as unknown as { device?: GPUDevice }).device?.queue ?? null; }
+  /** Room for one more picture. WebGL has no answer to wait for, there it always has. */
+  room() { if (this.open < this.log.most) return true; if (performance.now() - this.since > 250) { this.open = 0; return true; } return false; }
+  /** dt: seconds since the picture before. */
+  sent(dt: number) { if (!this.queue) return; this.log.frame(dt * 1000); if (this.open === 0) this.since = performance.now(); this.open++; this.queue.onSubmittedWorkDone().then(this.done, this.done); }
 }
 
 /** What a shader depends on besides the material: which data the geometry has, and how it is repeated. */
@@ -123,7 +134,9 @@ export class Frame {
   async complete() { await null; while (this.changed || this.holding) await this.holding; }
   /** Size of the inner picture as a share of what the level asks for, see Breather in data/ladder.ts. Costs no shader and keeps the picture memory. */
   share = 1;
-  size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); }
+  size(share: number, q: Quality) { this.share = share; this.post.setScale(q.scale * share); this.post.crisp.value = 0.175 + Math.max(0, 0.9 - share) * 0.4; /* a softer picture is sharpened a little more */ }
+  /** Draws the mirror, the sky maps and the far shadows less often, see REST in data/ladder.ts. */
+  rest(on: boolean) { this.mirror.every = on ? 3 : 2; this.sky.slow = on; }
   /** Jump to a time of day. The sky glides there in 1.5 s unless instant. The caller also sets game.hour. */
   setHour(h: number, instant = false) { this.sky.dn.setHour(h, instant); }
   render(ctx: Ctx, view: View) {

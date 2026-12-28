@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Breather, Governor, LADDER, LadderSearch, RUNG_HIGH, SIZES, verdict } from '../src/data/ladder.ts';
+import { Backlog, Breather, Governor, LADDER, LadderSearch, REST, RUNG_HIGH, SIZES, SOFT, verdict } from '../src/data/ladder.ts';
 import { QUALITY } from '../src/render/types.ts';
 
 const run = (cost: number[], start = RUNG_HIGH, target = 12.5) => { const s = new LadderSearch(start, target, cost.length); let n = 0; for (let i = s.next(); i !== null; i = s.next()) { s.report(cost[i]); if (++n > 20) throw new Error('never ends'); } return { ...s.result(), n }; };
@@ -33,4 +33,23 @@ const until = (b: Breather, late: number) => { let t = 0; for (let i = 0; t < 40
 test('the inner picture grows back only after a long calm, and more slowly after growing too early', () => {
   const b = new Breather(); assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const first = until(b, 0); assert.equal(b.at, 0); assert.ok(first >= 28 && first < 40, `${first}`);
   assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const second = until(b, 0); assert.equal(b.at, 0); assert.ok(second >= 1.8 * first, `${second} after ${first}`);
+});
+test('what nobody sees goes first: two small steps, then resting mirror and far shadows, and softer pictures only as the last resort', () => {
+  for (let i = 1; i < SIZES.length; i++) assert.ok(SIZES[i] <= SIZES[i - 1]); assert.ok(SIZES[SOFT - 1] >= 0.9 && SIZES[SOFT] < 0.9); assert.ok(REST < SOFT); assert.equal(SIZES[REST], SIZES[REST - 1], 'resting changes no size');
+  assert.ok(QUALITY.high.scale * SIZES[SIZES.length - 1] >= 0.49, 'never below half on High');
+});
+test('a ride that needed the soft picture makes the next one start on a lighter level, a ride that did not leaves the level alone', () => {
+  const b = new Breather(); ride(b, 60, 0.2); assert.ok(b.worn); b.lighter(); assert.equal(b.at, REST - 1); assert.equal(b.worn, false); ride(b, 20, 0); assert.equal(b.worn, false);
+  const c = new Breather(); while (c.at < REST) c.frame(33.4); ride(c, 25, 0); assert.equal(c.worn, false);
+  const d = new Breather(); while (d.at < SOFT) d.frame(33.4); ride(d, 10, 0); assert.equal(d.worn, false, 'a few seconds are nothing');
+});
+test('how warm it got is kept: a new ride goes on where the last one stopped and cools down over minutes', () => {
+  const b = new Breather(); ride(b, 60, 0.2); const at = b.at; b.frame(4000); assert.equal(b.at, at); const up = ride(b, 400, 0); assert.deepEqual(up, SIZES.slice(0, -1).reverse()); assert.equal(b.at, 0); assert.ok(until(new Breather(), 0) === Infinity);
+});
+
+test('pictures may line up while the chip keeps up; when it cannot, the line shrinks one at a time, and the long one gets another try', () => {
+  const b = new Backlog(), go = (dt: number, s: number) => { for (let t = 0; t < s * 1000; t += dt) b.frame(dt); };
+  go(16.7, 60); assert.equal(b.most, 99); for (let i = 0; i < 20; i++) b.frame(40); go(16.7, 5); assert.equal(b.most, 99, 'one rough second is nothing');
+  let last = 7; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 99) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
+  go(16.7, 31); assert.equal(b.most, 99, 'tries again'); go(16.7, 60); assert.equal(b.most, 99, 'and stays when it keeps up');
 });

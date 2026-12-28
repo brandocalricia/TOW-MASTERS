@@ -1,11 +1,12 @@
 // Release check in real Chrome: every map loads, every menu opens by keyboard, phones get their page, nothing logs an error. Exit code 1 on any problem.
 // node tools/checks/browser.ts [port of a running server] [part]. Without a port it serves dist/ itself.
-// Parts: menus, switch, extras, shaders or map names with commas. Parts can run side by side when the machine is quiet (above a load of about 30 pages time out); without a part everything runs.
+// Parts: menus, switch, extras, solid, shaders or map names with commas. Parts can run side by side when the machine is quiet (above a load of about 30 pages time out); without a part everything runs.
 import { chromium, type BrowserContextOptions, type Page } from 'playwright';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { walk } from '../../tests/browser/walk.ts';
 import { switching } from '../../tests/browser/switching.ts';
+import { solid } from '../../tests/browser/solid.ts';
 import { MAP_ORDER } from '../../src/data/maps.ts';
 
 const DIR = 'docs/shots/check', given = process.argv[2], part = process.argv[3], want = part?.split(','); mkdirSync(DIR, { recursive: true }); let server: ChildProcess | null = null; const port = given ?? '5311';
@@ -25,6 +26,7 @@ const extras = async () => {
   await on('phones get a friendly page', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, async (p) => { await p.goto(URL0); await p.waitForFunction(() => (window as any).__tm?.ready); await pic(p, 'phone'); return (await p.locator('.phone h1').isVisible()) ? [] : ['the phone page did not show']; });
   await on('older graphics fallback', {}, async (p) => { await p.goto(`${URL0}?gl=1`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 90000 }); await p.waitForTimeout(800); await pic(p, 'webgl'); return []; });
 };
+const solids = () => on('nothing solid is invisible', {}, (p) => solid(p, URL0, [...MAP_ORDER])).then(() => on('nothing solid is invisible when shaders take 20 s each', {}, (p) => solid(p, URL0, ['pine'], 20000)));
 const recorded = () => { const r = spawnSync('node', ['tools/shaders.ts', port, '--check'], { encoding: 'utf8' }), bad = r.status === 0 ? [] : (r.stdout + r.stderr).trim().split('\n').filter((l) => !l.startsWith('PASS')); out.push({ name: 'recorded shaders', bad }); console.log(`${bad.length ? 'FAIL' : 'PASS'}  recorded shaders fit the game${bad.length ? '\n      ' + bad.slice(0, 9).join('\n      ') : ''}`); };
-for (const w of want ?? []) if (!['menus', 'switch', 'extras', 'shaders', ...MAP_ORDER].includes(w)) { console.log(`FAIL  unknown part ${w}`); process.exit(1); }
-await Promise.all([!want || want.includes('menus') ? menus().then(() => (!want || want.includes('switch') ? quick() : undefined)) : want.includes('switch') ? quick() : null, maps().then(() => (!want || want.includes('extras') ? extras() : undefined))]); await b.close(); if (!want || want.includes('shaders')) recorded(); /* alone, after everything else */ server?.kill(); const n = out.filter((o) => o.bad.length).length; console.log(`${out.length - n} of ${out.length} browser checks passed`); process.exit(n ? 1 : 0);
+for (const w of want ?? []) if (!['menus', 'switch', 'extras', 'solid', 'shaders', ...MAP_ORDER].includes(w)) { console.log(`FAIL  unknown part ${w}`); process.exit(1); }
+await Promise.all([!want || want.includes('menus') ? menus().then(() => (!want || want.includes('switch') ? quick() : undefined)) : want.includes('switch') ? quick() : null, maps().then(() => (!want || want.includes('extras') ? extras() : undefined))]); if (!want || want.includes('solid')) await solids(); await b.close(); if (!want || want.includes('shaders')) recorded(); /* alone, after everything else */ server?.kill(); const n = out.filter((o) => o.bad.length).length; console.log(`${out.length - n} of ${out.length} browser checks passed`); process.exit(n ? 1 : 0);

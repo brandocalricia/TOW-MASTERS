@@ -7,6 +7,7 @@ import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import { Aside } from './warm.ts';
 type N = any;
+/** size of the mirror picture against the screen */ const SHARE = 0.33;
 
 const LAYER = 7, SKIP = /^(water|deep|spray|Sky|Stars|tufts|steam)/, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
 const U = { tex: texture(blank) as N, vp: uniform(new THREE.Matrix4()) as N, on: uniform(0) as N };
@@ -34,11 +35,12 @@ export class Mirror {
     const base: N = s.colorNode ? vec4(s.colorNode).rgb : (materialColor as N).rgb ?? materialColor, nl = (normalWorld as N).dot(G.sunDir).mul(0.75).add(0.25).max(0), light = (skyIrradiance as N)(normalWorld).add((G.sunColor as N).mul(nl).mul(0.318));
     let col: N = base.mul(light); if (s.emissiveNode) col = col.add(vec3(s.emissiveNode)); b.colorNode = col; b.outputNode = vec4((output as N).rgb.min(8), positionWorld.sub(cameraPosition).length()); this.plain.set(src, b); return b;
   }
+  /** Drawn every so many pictures: 2 or 3. */ every = 2;
   /** on = false empties the picture once and costs nothing after that. */
   render(ctx: Ctx, on: boolean, dt = 0) {
-    this.fade = on && this.whole ? Math.min(1, this.fade + dt * 1.5) : on ? this.fade : 0; U.on.value = this.fade; if (!on || (this.n++ & 1)) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
+    this.fade = on && this.whole ? Math.min(1, this.fade + dt * 1.5) : on ? this.fade : 0; U.on.value = this.fade; if (!on || this.n++ % this.every) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
     if (this.n % 30 === 1) { this.list.length = 0; ctx.scene.traverse(this.pick); }
-    r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * 0.33), h = Math.round(this.size.y * 0.33); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+    r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * SHARE), h = Math.round(this.size.y * SHARE); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     // same place and look, mirrored at the water; the picture is a little wider so bent rays still find something
     c.getWorldDirection(this.fwd); this.up.setFromMatrixColumn(c.matrixWorld, 1); v.position.set(p.x, -p.y, p.z); v.up.set(-this.up.x, this.up.y, -this.up.z); this.fwd.y = -this.fwd.y; v.lookAt(this.fwd.add(v.position)); v.fov = Math.min(100, c.fov * 1.12); v.aspect = c.aspect; v.near = 0.3; v.far = c.far; v.updateProjectionMatrix(); v.updateMatrixWorld();
     U.vp.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse);

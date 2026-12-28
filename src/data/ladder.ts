@@ -74,19 +74,41 @@ export class Governor {
 
 /**
  * Automatic, inside a ride: a hot computer gets slower minute by minute, so the inner picture shrinks in small steps and grows back when there is air again.
- * No shader changes, only the size. Shares of the level's own sharpness; the smallest is the last one nobody could tell apart in moving picture pairs.
+ * No step needs a new shader. Shares of the level's own sharpness: down to 0.9 nobody could tell them apart in moving picture pairs. From REST on, the mirror,
+ * the sky maps and the far shadows are drawn less often. From SOFT on the picture is a little softer, which still beats stutter; it is the last resort.
  */
-export const SIZES = [1, 0.95, 0.9] as const;
+export const SIZES = [1, 0.95, 0.9, 0.9, 0.85, 0.8] as const, REST = 3, SOFT = 4;
 export class Breather {
-  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0;
+  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0;
+  /** The soft picture was needed for a good while: the next ride should start on a lighter level instead. */
+  get worn() { return this.soft > 20; }
+  /** A lighter level is in: the soft steps are given back. Returns the share. */
+  lighter(): number { this.at = Math.min(this.at, REST - 1); this.late = this.n = this.calm = this.since = this.soft = 0; this.grew = false; return SIZES[this.at]; }
   /** dt: time since the last picture in ms. Returns the new share when it changes. */
   frame(dt: number): number | null {
-    if (dt > 250) return null; this.n++; this.since += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
+    if (dt > 250) return null; this.n++; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
     const share = this.late / this.n; this.n = this.late = 0;
     if (share > 0.08) { this.calm = 0; if (this.at >= SIZES.length - 1) return null; if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); /* growing was too early */ this.grew = false; this.since = 0; return SIZES[++this.at]; }
     this.calm = share < 0.02 ? this.calm + 2 : 0; if (this.at === 0 || this.calm < this.patience) return null;
     this.calm = this.since = 0; this.grew = true; return SIZES[--this.at];
   }
   private grew = false;
-  reset() { this.at = this.late = this.n = this.calm = this.since = 0; this.patience = 30; this.grew = false; }
+  reset() { this.at = this.late = this.n = this.calm = this.since = this.soft = 0; this.patience = 30; this.grew = false; }
+}
+
+const OPEN = 99, SHORT = 2;
+/**
+ * How many pictures may wait in front of the graphics chip. Left alone the browser lines up four to six. While the chip keeps up that is right: a full
+ * line keeps it at speed, and a short one lost 169 pictures in half a minute on Neon. When it cannot keep up, the long line wins nothing (20.9
+ * against 21.2 ms on Pine) and shows everything the player does 90 ms later, so then it is kept short. Now and then the long one gets another try.
+ */
+export class Backlog {
+  /** Pictures that may wait. It shrinks one at a time, so nobody sees a stop. */ most = OPEN; private short = false; private sum = 0; private n = 0; private slow = 0; private left = 0; private rest = 30000;
+  /** dt: milliseconds since the last picture. */
+  frame(dt: number) {
+    if (dt > 250) return; this.sum += dt; if (this.short && (this.left -= dt) <= 0) { this.short = false; this.most = OPEN; this.sum = this.n = 0; this.slow = 0; return; } this.n++; if (this.short) { if (this.most > SHORT && this.n % 12 === 0) this.most--; return; } if (this.n < 90) return;
+    const mean = this.sum / this.n; this.sum = this.n = 0;
+    if (mean < 18.5) { this.slow = 0; this.rest = 30000; return; } if (++this.slow < 3) return;
+    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(240000, this.rest * 2);
+  }
 }
