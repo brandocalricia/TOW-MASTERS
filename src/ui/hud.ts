@@ -1,0 +1,82 @@
+// The on-screen display. Elements are built once; every frame changes only transforms, opacity and text that really changed.
+import { h, fill, num, speed, Txt, type Kid } from './dom.ts';
+import { ICON } from './art.ts';
+import { keyLabel, type Bindings } from '../game/input.ts';
+import { TRICK_BOOK, SIGNATURES, type Action, type BookTrick } from '../data/tricks.ts';
+import type { Scorer } from '../sim/score.ts';
+import type { Sim } from '../sim/rider.ts';
+import type { Values } from '../data/settings.ts';
+import type { Goal } from '../data/goals.ts';
+
+export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
+const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
+const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Super pop', 10], slowmo: ['Slow motion', 6] };
+export const keyEl = (label: string) => h('span', { class: 'key' }, label);
+export function keysFor(t: BookTrick, b: Bindings): Kid[] { const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
+
+interface Timed { el: HTMLElement; left: number; len: number }
+export class Hud {
+  readonly root = h('div', { class: 'hud', 'aria-hidden': 'true' }); private p = {} as Record<string, HTMLElement>; private on: Record<string, boolean> = {};
+  private score: Txt; private pts: Txt; private mult: Txt; private spd: Txt; private unit: Txt; private name: Txt; private grade: Txt; private sub: Txt; private power: Txt; private flowLab: Txt; private fps: Txt;
+  private bar: HTMLElement; private flowBar: HTMLElement; private powBar: HTMLElement; private pow: HTMLElement; private fpsEl: HTMLElement; private teachEl = h('div', { class: 'teach tm-panel', style: 'display:none' });
+  private trick: Timed; private toast: Timed; private song: Timed; private subs: Timed; private queue: Kid[][] = []; private shown = 0; private target = 0; private seen = 0; private comboT = 0; private lostT = 0; private lastMult = 0; private hintKey = ''; private lastFlow = -1; private fpsN = 0; private fpsT = 0; private bumpT = 0;
+  private bind!: Bindings; private units = 'kmh'; private size = 1; private calm = false; private pinIds: string[] = []; private pinEls: HTMLElement[] = []; signature = SIGNATURES[0];
+  constructor() {
+    const part = (id: string, ...k: Kid[]) => { const e = h('div', { class: id, 'data-part': id }, ...k); this.p[id] = e; this.root.append(e); return e; }, t = (tag: 'span' | 'div' | 'small', c = '') => new Txt(h(tag, { class: c }));
+    this.score = t('span', 'o'); part('score', this.score.el);
+    this.pts = t('span', 'pts o'); this.mult = t('span', 'mult'); this.bar = h('i'); part('combo', this.pts.el, this.mult.el, h('div', { class: 'meter' }, this.bar));
+    this.flowBar = h('i'); this.flowLab = t('div', 'lab o'); part('flow', this.flowLab.el, h('div', { class: 'meter' }, this.flowBar));
+    this.spd = t('span', 'o'); this.unit = t('small', 'o'); part('speed', this.spd.el, this.unit.el);
+    this.name = t('span', 'name'); this.grade = t('span', 'grade'); this.sub = t('span', 'o'); this.trick = { el: part('trick', this.name.el, h('div', { class: 'sub' }, this.grade.el, this.sub.el)), left: 0, len: 1.9 };
+    this.power = t('span', 'o'); this.powBar = h('i'); this.pow = part('power', this.power.el, h('div', { class: 'meter' }, this.powBar));
+    part('pins'); part('hints'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
+    this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
+  }
+  apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {
+    this.bind = bind; this.units = String(v.units); this.size = Number(v.hudSize); this.calm = !!v.calm; this.root.style.opacity = String(v.hudOpacity);
+    for (const [id, , origin] of HUD_PARTS) { const e = this.p[id], on = !!v[SHOW[id]] && (!!v.hudAll || id === 'subs'); this.on[id] = on; e.style.display = on ? '' : 'none'; e.style.scale = String(this.size); e.style.transformOrigin = origin; const q = pos[id]; e.style.translate = q ? `${q[0]}vw ${q[1]}vh` : ''; }
+    this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.pinIds = pins; this.drawPins(new Set());
+  }
+  private drawPins(got: Set<string>) { this.pinEls = this.pinIds.map((id) => { const t = TRICK_BOOK.find((b) => b.id === id)!; return h('div', { class: got.has(id) ? 'got' : '' }, t.name, ' ', ...t.keys.flat().map((a) => keyEl(keyLabel(this.bind[a])))); }); fill(this.p.pins, this.pinEls); }
+  landed(ids: string[]) { ids.forEach((id) => { const i = this.pinIds.indexOf(id); if (i >= 0) this.pinEls[i].className = 'got'; }); }
+  reset() { this.shown = this.target = this.seen = 0; this.score.set('0'); this.lastMult = 0; this.hintKey = ''; for (const q of [this.trick, this.toast, this.subs]) { q.left = 0; q.el.style.opacity = '0'; } this.queue.length = 0; this.drawPins(new Set()); this.lastFlow = -1; }
+  pop(name: string, grade: string, sub: string) { this.name.set(name); this.grade.set(grade === 'perfect' ? 'Perfect' : grade === 'sketchy' ? 'Sketchy' : 'Clean'); this.grade.el.className = 'grade ' + grade; this.sub.set(sub); this.trick.left = this.trick.len; }
+  say(who: string, text: string, sec: number) { fill(this.subs.el, h('span', null, h('em', null, who + ' '), text)); this.subs.left = this.subs.len = Math.max(1.5, sec); }
+  nowPlaying(title: string, artist: string) { fill(this.song.el, h('span', { html: ICON.note }), ' ', title, h('br'), h('span', { style: 'font-weight:600' }, artist)); this.song.left = this.song.len; }
+  message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }
+  goal(g: Goal) { this.message(`Goal: ${g.name}`, `+${num(g.pay)} Tow Bucks`); }
+  teach(...k: Kid[]) { this.teachEl.style.display = k.length ? '' : 'none'; fill(this.teachEl, ...k); }
+  tick(v: { dt: number }, sc: Scorer, sim: Sim, live: boolean) {
+    const dt = v.dt; this.target = sc.s.score;
+    if (this.on.score) { if (this.shown !== this.target) { const gap = this.target - this.shown; this.shown = Math.abs(gap) < 4 ? this.target : this.shown + gap * Math.min(1, dt * 11); this.bumpT = 1; } this.score.set(num(this.shown)); }
+    // tricks
+    for (; this.seen < sc.done.length; this.seen++) { const d = sc.done[this.seen]; this.pop(d.name, d.grade, `+${num(d.pts)}`); }
+    if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; this.pop('Hold on', 'sketchy', sc.lost ? `Lost ${num(sc.lost)}` : 'Steer against the wobble'); }
+    // combo
+    const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);
+    if (this.on.combo) { if (has) { this.pts.set(num(sc.combo)); this.mult.set('x' + sc.mult); } this.p.combo.style.opacity = String(this.comboT); if (sc.mult !== this.lastMult) { this.lastMult = sc.mult; this.bumpT = 1; } this.bumpT = Math.max(0, this.bumpT - dt * 6); this.mult.el.style.transform = this.calm ? '' : `rotate(-4deg) scale(${(1 + this.bumpT * 0.28).toFixed(3)})`; this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sc.hold / 1.5)).toFixed(3)})`; }
+    if (this.on.flow) { const f = Math.round(sim.flow * 200) / 200; if (f !== this.lastFlow) { this.lastFlow = f; this.flowBar.style.transform = `scaleX(${f})`; const full = f >= 1; this.p.flow.classList.toggle('full', full); this.flowLab.set(full ? `${keyLabel(this.bind.sig)} in the air for a signature trick` : 'Flow'); } }
+    if (this.on.speed) { const [n, u] = speed(sim.speed, this.units); this.spd.set(n); this.unit.set(u); }
+    if (this.on.power) { const w = sim.power ? POWER[sim.power] : null; this.pow.style.opacity = w || sim.shield ? '1' : '0'; if (w) { this.power.set(sim.shield ? `${w[0]} and shield` : w[0]); this.powBar.style.transform = `scaleX(${(sim.powerT / w[1]).toFixed(3)})`; } else if (sim.shield) { this.power.set('Shield: one free hit'); this.powBar.style.transform = 'scaleX(1)'; } }
+    if (this.on.hints) this.hints(live ? sim.mode + (sim.wobble > 0 ? 'w' : '') : 'none');
+    if (!this.toast.left && this.queue.length) { fill(this.toast.el, this.queue.shift()!); this.toast.left = this.toast.len; }
+    this.fade(this.trick, dt, true); this.fade(this.toast, dt, false); this.fade(this.song, dt, false); this.fade(this.subs, dt, false);
+  }
+  /** Real frames per second, counted from drawn frames. */
+  countFrame(raw: number) { this.fpsN++; this.fpsT += raw; if (this.fpsT > 0.5) { this.fps.set(`${Math.round(this.fpsN / this.fpsT)} fps`); this.fpsN = 0; this.fpsT = 0; } }
+  private fade(q: Timed, dt: number, punch: boolean) {
+    if (q.left <= 0) return; q.left = Math.max(0, q.left - dt); const age = q.len - q.left, o = Math.min(1, age * 14, q.left * 5);
+    q.el.style.opacity = o.toFixed(2); if (punch && !this.calm) q.el.style.transform = `rotate(-2deg) scale(${(1 + Math.max(0, 0.45 - age * 4.5)).toFixed(3)})`; else if (!punch && !this.calm) q.el.style.transform = `translateX(${(Math.max(0, 1 - age * 7) * 40).toFixed(1)}px)`;
+  }
+  private hints(k: string) {
+    if (k === this.hintKey) return; this.hintKey = k; const b = this.bind, K = (...a: Action[]) => a.map((x) => keyEl(keyLabel(b[x]))), line = (keys: Kid, t: string) => h('span', null, keys, ' ', t);
+    const s: Record<string, () => Kid[]> = {
+      water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), 'Hold, then let go to jump'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
+      waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Grab')],
+      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
+    }; fill(this.p.hints, s[k]?.() ?? []);
+  }
+  /** Shows sample values so the editor has something to move. */
+  sample() { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set('62'); this.unit.set('km/h'); this.power.set('Super pop'); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
+  part(id: string) { return this.p[id]; }
+}

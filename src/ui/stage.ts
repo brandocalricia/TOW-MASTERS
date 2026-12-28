@@ -1,0 +1,97 @@
+// The studio behind the garage, the Trick Book and the character pick: one item, good light, a painted wall. Uses the game's own renderer.
+import * as THREE from 'three/webgpu';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Game, type ModuleSet } from '../game/game.ts';
+import { DemoBot, demoOptions, findDemo, type DemoClip } from '../game/demo.ts';
+import { GreyWater } from '../render/greybox.ts';
+import { boat as boatDef, ride as rideDef, type BoatId, type RideId } from '../data/gear.ts';
+import type { Levels } from '../game/save.ts';
+import { loadout } from '../game/loadout.ts';
+import { damp } from '../core/rng.ts';
+
+// Finished models are picked up as soon as their files exist; until then plain shapes stand in.
+const RIDE_FILES = import.meta.glob('../render/rides.ts') as Record<string, () => Promise<any>>;
+const BOAT_FILES = import.meta.glob('../render/boat.ts') as Record<string, () => Promise<any>>;
+const mod = async (f: Record<string, () => Promise<any>>) => { const k = Object.keys(f)[0]; return k ? f[k]() : null; };
+
+const std = (color: number, roughness = 0.45, metalness = 0) => new THREE.MeshPhysicalNodeMaterial({ color, roughness, metalness, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+function wall(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 700; const g = c.getContext('2d')!; let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#1b7f8c'; g.fillRect(0, 0, 2048, 700); g.fillStyle = '#15193d'; for (let i = 0; i < 90; i++) { const x = r() * 2048; g.globalAlpha = 0.05; g.fillRect(x, 0, 6 + r() * 60, 700); } g.globalAlpha = 1;
+  for (const [y, col, h] of [[470, '#ff3d68', 150], [560, '#ffdb1f', 80], [630, '#15193d', 120]] as [number, string, number][]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 700); for (let x = 0; x <= 2048; x += 8) g.lineTo(x, y + Math.sin((x / 2048) * Math.PI * 4 + y) * h * 0.4); g.lineTo(2048, 700); g.fill(); for (let i = 0; i < 26; i++) { const x = r() * 2048, y0 = y + Math.sin((x / 2048) * Math.PI * 4 + y) * h * 0.4; g.fillRect(x, y0, 4 + r() * 4, 20 + r() * 90); } for (let i = 0; i < 2600; i++) { const x = r() * 2048, y0 = y + Math.sin((x / 2048) * Math.PI * 4 + y) * h * 0.4; g.globalAlpha = 0.5; g.fillRect(x, y0 - r() * r() * 60, 2, 2); } g.globalAlpha = 1; }
+  g.fillStyle = '#f6f7f2'; for (let y = 0; y < 330; y += 22) for (let x = 0; x < 2048; x += 22) { const q = Math.max(0, 1 - y / 330) * (0.5 + 0.5 * Math.sin((x / 2048) * Math.PI * 6)); g.globalAlpha = 0.4; g.beginPath(); g.arc(x + (y % 44 ? 11 : 0), y, q * 8, 0, 7); g.fill(); } g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function planks(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d')!; let s = 31; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 8; i++) { const v = 118 + r() * 34; g.fillStyle = `rgb(${v},${v * 0.82},${v * 0.64})`; g.fillRect(0, i * 128, 1024, 128); for (let k = 0; k < 150; k++) { g.fillStyle = r() < 0.6 ? 'rgba(50,30,20,.13)' : 'rgba(255,240,220,.08)'; g.fillRect(r() * 1024, i * 128 + r() * 126, 60 + r() * 400, 1 + r() * 2.4); } g.fillStyle = '#1c1614'; g.fillRect(0, i * 128, 1024, 6); const j = r() * 900; g.fillRect(j, i * 128, 5, 128); for (const x of [j + 26, j - 24]) for (const y of [34, 98]) { g.beginPath(); g.arc(x, i * 128 + y, 5, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; return t;
+}
+function boardShape(w: number, l: number): THREE.BufferGeometry { const s = new THREE.Shape(); for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); s.lineTo((Math.sign(c) * Math.abs(c) ** 0.7 * w) / 2, (Math.sign(q) * Math.abs(q) ** 0.55 * l) / 2); } const g = new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelSize: 0.012, bevelThickness: 0.01, bevelSegments: 3, curveSegments: 32 }); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.11 * (Math.abs(p.getZ(i)) / (l / 2)) ** 3); g.computeVertexNormals(); return g; }
+function greyRide(id: RideId): THREE.Group {
+  const d = rideDef(id), g = new THREE.Group(), add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
+  if (d.cls === 'ski') for (const x of id === 'slalom' ? [0] : [-0.15, 0.15]) add(boardShape(0.17, id === 'trickskis' ? 1.15 : 1.7), std(0xb9793f), x); else if (d.cls === 'heavy' || d.cls === 'shark') add(new THREE.BoxGeometry(0.9, 0.6, 1.6), std(0x8c4a3c), 0, 0.35); else add(boardShape(0.44, 1.4), std(0xff5a1f));
+  if (d.cls === 'foil') { add(new THREE.BoxGeometry(0.03, 0.8, 0.14), std(0x222222, 0.3, 0.6), 0, -0.4); add(boardShape(0.9, 0.2), std(0x222222), 0, -0.82); }
+  return g;
+}
+function greyBoat(id: BoatId): THREE.Group { const d = boatDef(id), g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, d.len / 2); s.lineTo(d.beam / 2, -d.len * 0.1); s.quadraticCurveTo(d.beam * 0.42, -d.len * 0.42, 0, -d.len / 2); s.quadraticCurveTo(-d.beam * 0.42, -d.len * 0.42, -d.beam / 2, -d.len * 0.1); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 4 }).rotateX(Math.PI / 2).translate(0, 0.9, 0), std(0xeef2ee, 0.25)); m.castShadow = true; g.add(m); return g; }
+
+export type Showing = { kind: 'ride'; id: RideId; graphic: string } | { kind: 'boat'; id: BoatId; levels: Levels } | { kind: 'trick'; id: string } | null;
+export class Stage {
+  active = false; private readonly r: THREE.WebGPURenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200); private holder = new THREE.Group(); private ready = false; private ticket = 0; private key = '';
+  private spin = 0.6; private vel = 0; private pitch = 0.2; private dist = 4; private want = 4; private target = 0.3; private ty = 0.3; private drag = false; private dispose: (() => void) | null = null; private tone: THREE.ToneMapping = THREE.NoToneMapping;
+  private demo: Game | null = null; private clip: DemoClip | null = null; private trick = ''; private step = 0; private demoOn = false; private readonly set: ModuleSet; private demoCam = new THREE.Vector3(); private side = 1; private hold = 0;
+  /** Where the item sits on screen: 0 = middle, positive = right, in shares of the width. */
+  offset = 0; error = '';
+  constructor(r: THREE.WebGPURenderer, set: ModuleSet) { this.r = r; this.set = set; }
+  private init() {
+    if (this.ready) return; this.ready = true; const s = this.scene;
+    s.background = new THREE.Color(0x15193d); const p = new THREE.PMREMGenerator(this.r as any); s.environment = p.fromScene(new RoomEnvironment()).texture; s.environmentIntensity = 0.55;
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 12, 64, 1, true).translate(0, 5.6, 0), new THREE.MeshStandardNodeMaterial({ map: wall(), side: THREE.BackSide, roughness: 0.95 })); (w.material as THREE.MeshStandardNodeMaterial).map!.repeat.set(3, 1);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(17, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ map: planks(), roughness: 0.8 })); f.receiveShadow = true;
+    const key = new THREE.SpotLight(0xfff0d8, 420, 40, 0.6, 0.7, 2); key.position.set(5, 9, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.radius = 5;
+    const rim = new THREE.SpotLight(0x6fe8ff, 260, 40, 0.8, 0.8, 2); rim.position.set(-7, 6, -6); const pink = new THREE.PointLight(0xff5a80, 40, 20, 2); pink.position.set(-5, 1.5, 5);
+    s.add(w, f, key, key.target, rim, rim.target, pink, this.holder, new THREE.HemisphereLight(0xdff2ff, 0x5a4636, 0.5));
+  }
+  open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; }
+  close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
+  drags(on: boolean, dx = 0, dy = 0) { this.drag = on; if (on) { this.vel = 0; this.spin -= dx * 0.008; this.pitch = Math.max(-0.05, Math.min(0.9, this.pitch + dy * 0.005)); } }
+  async show(w: Showing) {
+    const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; this.demoOn = false; this.clip = null; if (!w) { this.clear(); return; }
+    try {
+      if (w.kind === 'trick') { await this.showTrick(w.id, t); return; }
+      const o = w.kind === 'ride' ? await this.ride(w.id, w.graphic) : await this.boat(w.id, w.levels);
+      if (t !== this.ticket) { o.done(); return; }
+      this.clear(); this.dispose = o.done; this.holder.add(o.g); const b = new THREE.Box3().setFromObject(o.g), size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = Math.max(size.x, size.y * 1.3, size.z);
+      this.want = R * 1.5 + 1.1; this.ty = size.y * 0.42; this.dist = this.want * 1.25; this.spin = 0.75;
+    } catch (e) { this.error = String(e); console.error('stage', e); }
+  }
+  private clear() { this.dispose?.(); this.dispose = null; this.holder.clear(); }
+  private async ride(id: RideId, graphic: string) { const m = await mod(RIDE_FILES); if (m?.loadRide) try { const list = m.BOARD_GRAPHICS as { id: string }[] | undefined, n = Math.max(0, Number(graphic) || 0), g: THREE.Group = await m.loadRide(id, n && list ? { graphic: list[n % list.length].id } : {}); return { g, done: () => g.userData.dispose?.() }; } catch (e) { console.warn('ride model missing', id, String(e).slice(0, 120)); } return { g: greyRide(id), done() {} }; }
+  private async boat(id: BoatId, levels: Levels) {
+    const m = await mod(BOAT_FILES);
+    if (m?.Boat) try { const g = new THREE.Group(), q = this.demoGame(), b = new m.Boat({ id, levels }); await b.init({ ...q.ctx, scene: g }); return { g, done: () => b.dispose() }; } catch (e) { console.warn('boat model missing', id, String(e).slice(0, 120)); }
+    return { g: greyBoat(id), done() {} };
+  }
+  private demoGame(): Game { return (this.demo ??= new Game(this.r, [{ name: 'water', make: () => new GreyWater() }, ...this.set.filter((x) => x.name === 'boat' || x.name === 'rider')])); }
+  private async showTrick(id: string, t: number) {
+    const c = findDemo(id), g = this.demoGame(); if (!c) return; if (!g.modules.length) {
+      await g.load(demoOptions(c.seed)); g.freeCam = true; const s = g.ctx.scene; s.background = new THREE.Color(0x8fd6e0); s.environment = this.scene.environment; s.environmentIntensity = 0.5; s.fog = new THREE.Fog(0x8fd6e0, 30, 75);
+      const sun = new THREE.DirectionalLight(0xfff0d0, 3.2); sun.position.set(20, 30, 10); s.add(sun, new THREE.HemisphereLight(0xe2f6ff, 0x2a6f86, 1.6));
+    }
+    if (t !== this.ticket) return; this.trick = id; this.clip = c; this.rewind(); this.demoOn = true;
+  }
+  /** Plays silently up to the start of the clip, then lets it run in view. */
+  private rewind() { const g = this.demo!, c = this.clip!; g.restart(demoOptions(c.seed)); const b = new DemoBot(this.trick); g.bot = b as any; for (let n = 0; n < c.from; n++) { g.sim.step(b.step(g.sim)); g.sim.events.length = 0; g.sim.fresh.length = 0; } g.frame(1 / 60); g.frame(1 / 60); this.step = c.from + 4; this.side = g.sim.u > 0 ? -1 : 1; this.demoCam.set(0, 0, 0); this.hold = 0; }
+  render(dt: number) {
+    const w = innerWidth, h = innerHeight; dt = Math.min(dt, 0.05);
+    const view = (c: THREE.PerspectiveCamera) => { c.aspect = w / h; if (this.offset) c.setViewOffset(w, h, -this.offset * w, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); };
+    if (this.demoOn && this.demo && this.clip) {
+      const g = this.demo, air = g.sim.mode === 'air'; g.timeScale = air ? 0.62 : 1; g.frame(dt); this.step += dt * g.timeScale * 120; if (this.step > this.clip.to) this.rewind();
+      const c = g.ctx.camera, r = g.view.rider, x = r.pos.x + this.side * 4.6, z = r.pos.z + 4.4, y = Math.max(r.waterY + 0.8, r.pos.y * 0.8 + 1.3); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, z);
+      this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + 4.4); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + 0.75, r.pos.z); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
+    }
+    if (!this.drag) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);
+    const c = this.cam, cp = Math.cos(this.pitch); c.position.set(Math.sin(this.spin) * cp * this.dist, this.target + Math.sin(this.pitch) * this.dist + 0.15, Math.cos(this.spin) * cp * this.dist); c.position.y = Math.max(0.12, c.position.y); c.lookAt(0, this.target, 0); view(c); this.r.render(this.scene, c);
+  }
+}
