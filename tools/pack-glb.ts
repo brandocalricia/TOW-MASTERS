@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 import { MeshoptEncoder as E, MeshoptSimplifier as Z } from 'meshoptimizer';
 await E.ready; await Z.ready;
 /** Largest shape error in metres per detail level: close up, chase camera (9 to 40 m), far away. */
-const ERR = [0.0007, 0.003, 0.016], lodsOf = new Map<any, any[][]>(), tris = [0, 0, 0];
+const ERR = [/offshore/.test(process.argv[3]) ? 0.0011 : 0.0007, 0.003, 0.016], lodsOf = new Map<any, any[][]>(), tris = [0, 0, 0];
 const [src, dst] = process.argv.slice(2), b = readFileSync(src), jl = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + jl).toString()), bin = b.subarray(28 + jl);
 const out: Uint8Array<any>[] = []; let off = 0, raw = 0;
 const bv: any[] = [];
