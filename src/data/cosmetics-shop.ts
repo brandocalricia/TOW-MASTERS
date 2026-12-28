@@ -1,7 +1,7 @@
 // Everything in the shop that only changes looks. Colours here; clothes come from src/data/outfits.ts.
 import { OUTFITS } from './outfits.ts';
 import type { SlotId } from './look.ts';
-export type Slot = 'rope' | 'spray' | 'graphic' | 'outfit';
+export type Slot = 'rope' | 'spray' | 'graphic' | 'boatskin' | 'outfit';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export interface ShopItem { /** how special it is, for the label in the shop */ rarity?: Rarity; /** the picture moves */ moves?: boolean; id: string; name: string; slot: Slot; price: number; blurb: string; color?: number; color2?: number; silly?: boolean; index?: number; /** clothes only: where it is worn */ wear?: SlotId; /** never sold: what it takes to get it */ earn?: string; /** never sold and unnamed until found: the hint */ secret?: string }
 
@@ -43,14 +43,22 @@ export const GRAPHICS: ShopItem[] = [
   G(28, 'lava', 'Floor Is Lava', 'legendary', 0, 'Keep both feet on the board.', { ...MOVES, earn: 'Finish 30 goals.' }), G(34, 'aurora', 'Northern Lights', 'legendary', 0, 'Bring a warm hat.', { ...MOVES, earn: 'Ride for two hours at night.' }),
   G(30, 'galaxy', 'Deep Space', 'legendary', 0, 'In space nobody hears you fall.', { ...MOVES, earn: 'Land 1500 tricks.' }), G(31, 'mercury', 'Liquid Chrome', 'legendary', 0, 'It never quite sits still.', { ...MOVES, earn: 'Land 150 tricks perfectly.' }),
 ];
+const B = (id: string, name: string, rarity: Rarity, price: number, blurb: string, more: Partial<ShopItem> = {}): ShopItem => ({ id: 'boatskin-' + id, name, slot: 'boatskin', rarity, price, blurb, ...more });
+/** Paint for the boat, bought once and good for all seven. The id after "boatskin-" is the one in src/render/boatskins.ts. */
+export const BOATSKINS: ShopItem[] = [
+  B('stock', 'Dealer Paint', 'common', 0, 'The colours it was sold in.'), B('racing', 'Sunday Racer', 'common', 1400, 'Two stripes, twice the opinion.'), B('jungle', 'Where Did I Park', 'common', 1500, 'Works a little too well.'),
+  B('rustbucket', 'Barn Find', 'common', 1200, 'Costs extra to look this bad.'), B('tiger', 'House Cat', 'rare', 2100, 'Hates water. Loves speed.'), B('retro', 'Neon Summer', 'rare', 2300, 'Smells of hairspray.'), B('woody', 'Grandpa Varnish', 'rare', 2500, 'Forty coats. Do not touch.'),
+  B('flames', 'Hot Rod', 'rare', 2700, 'Paint cannot burn on a lake. Probably.'), B('shark', 'Friendly Bite', 'epic', 3300, 'Swimmers get out much faster now.'), B('candy', 'Candy Flake', 'epic', 3600, 'Glitter all the way down.', { moves: true }), B('midnight', 'Black Tie', 'epic', 4200, 'Matte black, gold trim, no smiling.'),
+  B('chrome', 'Rolling Mirror', 'legendary', 5600, 'Every fingerprint counts.'), B('nebula', 'Star Hauler', 'legendary', 6400, 'Towing at the speed of light, roughly.', { moves: true }), B('gold', 'Solid Gold', 'legendary', 0, 'Floats. Nobody knows why.', { earn: 'Finish 40 goals.' }),
+];
 /** What the unsold looks take: a counter in save.totals, or the number of finished goals. progress.ts turns these into feats. */
 export const LOOK_PRIZES: { id: string; count: 'goals' | 'night' | 'tricks' | 'perfects' | 'rails'; need: number }[] = [
-  { id: 'graphic-lava', count: 'goals', need: 30 }, { id: 'graphic-aurora', count: 'night', need: 7200 }, { id: 'graphic-galaxy', count: 'tricks', need: 1500 }, { id: 'graphic-mercury', count: 'perfects', need: 150 },
+  { id: 'boatskin-gold', count: 'goals', need: 40 }, { id: 'graphic-lava', count: 'goals', need: 30 }, { id: 'graphic-aurora', count: 'night', need: 7200 }, { id: 'graphic-galaxy', count: 'tricks', need: 1500 }, { id: 'graphic-mercury', count: 'perfects', need: 150 },
 ];
 /** Clothes come straight from the wardrobe the character creator uses, so both always agree on names and prices. */
 export const CLOTHES: ShopItem[] = OUTFITS.map((o) => ({ id: o.id, name: o.name, slot: 'outfit', price: o.price, blurb: o.blurb, silly: o.silly, wear: o.slot, earn: o.earn, secret: o.secret }));
 export const forSale = (i: ShopItem) => !i.earn && !i.secret;
-export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...CLOTHES];
+export const SHOP: readonly ShopItem[] = [...ROPES, ...SPRAYS, ...GRAPHICS, ...BOATSKINS, ...CLOTHES];
 const byId = new Map(SHOP.map((i) => [i.id, i]));
 export const shopItem = (id: string) => byId.get(id);
 /** Owned from the first minute. */

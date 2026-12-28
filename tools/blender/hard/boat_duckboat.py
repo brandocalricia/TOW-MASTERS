@@ -21,7 +21,7 @@ m.add('base', floor([V((x * .985, y, .56)) for x, y in cp], 14, 0, 'deck', TK), 
 # moulded seam and squeaker valve, like the bath toy
 seam = [V(rows[i][n // 4 + 4]) for i in range(1, k)]; m.add('base', tube(seam + [V((-p.x, p.y, p.z)) for p in reversed(seam)], .014, 6, True, mat='tint', col='#e6e2d8'))
 m.add('base', cyl(.16, .04, 'y', .015, 28, mat='tint', col='#e6e2d8', at=(0, -2.93, .72)).rot(x=0), torus(.09, .02, 24, 8, 'y', mat='gel', col=OR).move(0, -2.98, .72))
-for sd in ('x', '-x'): m.add('base', decal(text('SIR QUACKSALOT', .2, shear=.08, space=1.05), body, (4, 1.62, .66), sd, .006, flip=sd == '-x', step=.06).paint('gel', '#1d2a55'))
+for sd in ('x', '-x'): body.skin = 'hull'; m.add('base', decal(text('SIR QUACKSALOT', .2, shear=.08, space=1.05), body, (4, 1.62, .66), sd, .006, flip=sd == '-x', step=.06).paint('gel', '#1d2a55'))
 # wings: three layered feathers each side
 for sx in (-1, 1):
     for i, (l, w, z, o) in enumerate(((1.75, .52, .9, 0), (1.42, .42, 1.02, .05), (1.05, .32, 1.12, .1))):
@@ -100,4 +100,4 @@ m.add('up_tower_5_top', tube([(0, -.4, 2.16), (0, -.4, 3.3)], [.018, .01], 9, ma
 hullkit(m, bvb, .95, 1.42, y=-2.72, zc=(.24, .5), L=1.9, col=('gel', OR), fin=(1.1, -2.0), pod=(.75, -2.6), tab=.45, guard=False, finz=min(sk(1.1, -2.0 + d).z for d in (-.3, 0, .3)))
 bar = [V((x, bvb.ray_cast(V((x, -6, .78)), V((0, 1, 0)))[0].y - .05, .78)) for x in [lerp(.3, 1.12, i / 10) for i in range(11)]] # brass bumper with a light strip, following the round tail
 m.add('up_hull_3', mir(tube(bar, .045, 12, mat='steel', col=BR), tube([p + V((0, -.043, .0)) for p in bar[2:-2]], .012, 7, mat='lens', col='#ff3a20'), [ball(.055, 12, 8, 'steel', BR, tuple(bar[i])) for i in (0, -1)], [cyl(.025, .12, 'y', .004, 10, mat='steel', col=BR, at=(bar[i].x, bar[i].y + .05, .78)) for i in (2, 8)]))
-m.export('boats/duckboat.glb')
+m.skin_only = ('tint',); m.skin_big(.12, only=('tint',)); m.export('boats/duckboat.glb')
