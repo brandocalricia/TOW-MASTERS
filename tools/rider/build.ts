@@ -111,10 +111,10 @@ async function mesh() {
   const pos = new Float32Array(vi.flatMap((v) => base.v[v]));
   // Fewer triangles where nobody looks, full detail on the face. Uses existing vertices only, so every shape target still works.
   const body = sum([[`${M}universal-male-young-${AW}`, 0.5], [`${M}universal-female-young-${AW}`, 0.5]]), pose = pos.slice(); vi.forEach((v, i) => { const d = body.get(v); if (d) for (let k = 0; k < 3; k++) pose[i * 3 + k] += d[k]; });
-  const lock = new Uint8Array(vi.length); vi.forEach((_, i) => { const y = pos[i * 3 + 1], z = pos[i * 3 + 2], x = Math.abs(pos[i * 3]); if (y > 6.25 && z > 0.55 && x < 0.72) lock[i] = 1; });
+  const lock = new Uint8Array(vi.length); vi.forEach((_, i) => { const y = pos[i * 3 + 1], z = pos[i * 3 + 2], x = Math.abs(pos[i * 3]); if (y > 6.25 && z > 0.55 && x < 0.72) lock[i] = 1; const q = vi[i], hand = [0, 1, 2, 3].reduce((a, k) => a + (/finger|wrist/.test(keep[skinI[q * 4 + k]]) ? skinW[q * 4 + k] : 0), 0); if (y > -7.1 && y < 6.2 && hand < 90) lock[i] = 1; }); // the trunk and limbs carry painted lines, so their triangles must match the paint
   const attr = new Float32Array(uv), lods: Record<string, Uint32Array> = {};
-  for (const [name, n, err, lk] of [['idx0', 17000, 0.004, lock], ['idx1', 6500, 0.02, null]] as [string, number, number, Uint8Array | null][]) {
-    const [r, e] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(idx), pose, 3, attr, 2, [0.6, 0.6], lk, n * 3, err, ['LockBorder']); lods[name] = r; console.log(name, r.length / 3, 'tris of', idx.length / 3, 'error', e);
+  for (const [name, n, err, lk] of [['idx0', 17500, 0.02, lock], ['idx1', 6500, 0.02, null]] as [string, number, number, Uint8Array | null][]) {
+    const [r, e] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(idx), pose, 3, attr, 2, [16, 16], lk, n * 3, err, ['LockBorder']); lods[name] = r; console.log(name, r.length / 3, 'tris of', idx.length / 3, 'error', e);
   }
   // Shape targets: 16-bit, 0.1 mm steps, index list delta-coded.
   const T: Record<string, [number, number]> = {}, ids: number[] = [], ds: number[] = [];

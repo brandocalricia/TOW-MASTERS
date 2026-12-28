@@ -34,14 +34,14 @@ const hash2 = hash;
 const ARM_L = 1.95; // canonical upper arm length in dm, turns arm parameter into decimetres
 const neck = (y: number, z: number, h = 5.95) => h - 0.35 * (z - 0.1) - y;
 /** Sleeve ends at `s`; without sleeves the opening follows the shoulder at |x| = cut. */
-const sleeve = (x: number, arm: number, s: number, cut = 1.62) => (arm < 0 ? 1 : s > 0 ? (s - arm) * ARM_L : cut - Math.abs(x));
+const sleeve = (x: number, y: number, arm: number, s: number, cut = 1.62) => (s > 0 ? (arm < 0 ? 1 : (s - arm) * ARM_L) : cut + 0.7 * ss(4.3, 2.4, y) - Math.abs(x));
 const scoop = (x: number, y: number, z: number, w: number, d: number) => (y < 4 || z < -0.6 && d < 0 ? 1 : Math.hypot(x / w, (Math.min(y, 6.1) - 6.1) / d) - 1); // >0 outside the opening
 const sm = (a: number, b: number, k = 0.12) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
-const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, arm, sl, cut), arm >= 0 ? 9 : y - hem);
-const tank = (hem: number): Field => (x, y, z, arm) => { const f = sm(sleeve(x, arm, 0, 1.45), scoop(x, y, z, 0.86, z > 0.3 ? 1.35 : 0.8) * 0.8); return Math.min(f, arm >= 0 ? 9 : y - hem); };
+const top = (sl: number, hem: number, nk = 5.95, cut = 1.62): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, cut), arm >= 0 ? 9 : y - hem);
+const tank = (hem: number): Field => (x, y, z, arm) => { const f = sm(sleeve(x, y, arm, 0, 1.45), scoop(x, y, z, 0.86, z > 0.3 ? 1.35 : 0.8) * 0.8); return Math.min(f, arm >= 0 ? 9 : y - hem); };
 const bottoms = (waist: number, hem: number): Field => (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(waist + 0.12 * (0.3 - z) - y, y - hem - (hem > -7 ? 0.1 * Math.abs(x) : 0)));
-const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
+const all = (sl: number, hem: number, nk = 6.15): Field => (x, y, z, arm) => Math.min(neck(y, z, nk), sleeve(x, y, arm, sl, 1.5), arm >= 0 ? 9 : y - hem);
 const brief: Field = (x, y, z, arm) => (arm >= 0 ? -1 : Math.min(0.95 + 0.1 * (0.3 - z) - y, y + 0.95 - Math.max(0, Math.abs(x) - 0.25) * (z > 0.2 ? 1.05 : 0.62)));
 
 // ---------- paint kit
@@ -135,7 +135,7 @@ const flowerless = (o: Tex, p: Pt, c: RGB[]) => { blend(o, shade(c[0], 0.9), 0.5
 type Make = (c: RGB[]) => Shell[];
 const loose = (a: number, b: number, y0: number, y1: number) => (_x: number, y: number) => a + (b - a) * ss(y0, y1, y);
 const SHORTS = (hem: number, kind: string, flare = 0.03): Make => (c) => [{ field: bottoms(1.5, hem), off: loose(0.007, flare, 1.2, hem), smooth: 14, hide: 0.7, rim: 0.004, weave: 1, paint: shortsPaint(c, kind) }];
-const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(sleeve(x, arm, 0, 1.36), scoop(x, y, z, 0.78, z > 0.3 ? 1.2 : 0.55) * 0.7); return Math.min(f, arm >= 0 ? 9 : y - 1.35, arm >= 0 && Math.abs(x) > 1.36 ? -1 : 9); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.35, rim: 0.004, paint: vestPaint(id, c) }];
+const VEST = (id: string, off: number): Make => (c) => [{ field: (x, y, z, arm) => { const f = sm(sleeve(x, y, arm, 0, 1.36), scoop(x, y, z, 0.78, z > 0.3 ? 1.2 : 0.55) * 0.7); return Math.min(f, arm >= 0 ? 9 : y - 1.35); }, off: (_x, y, _z, _a, f) => off * (0.35 + 0.65 * ss(0, 0.5, f)) * (y > 5 ? 0.7 : 1), smooth: 10, layer: 1, hide: 0.35, rim: 0.004, paint: vestPaint(id, c) }];
 const SUIT = (id: string, sl: number, hem: number, off = 0.0035, nk = 6.15): Make => (c) => [{ field: sl > 0 ? all(sl, hem, nk) : (x, y, z, arm) => Math.min(tank(hem)(x, y, z, arm)), off, smooth: 7, hide: 0.12, rim: 0.003, paint: suitPaint(id, c) }];
 const GLOVE = (id: string, tip: number): Make => (c) => [{ field: (_x, _y, _z, arm) => (arm < 0 ? -1 : Math.min((arm - 1.86) * 1.2, (tip - arm) * 1.4)), off: 0.0022, smooth: 1, hide: 0.08, rim: 0.0015, paint: (p, o) => { NEO(o, c[0]); o.ro = id === 'whitegloves' ? 0.85 : 0.6; if (id !== 'whitegloves') { if (p.arm < 2.08) { set(o, c[1]); o.h += 0.8; } else if (noise(p.x * 5, p.y * 5, p.z * 5) > 0.5 && p.arm < 2.5) blend(o, shade(c[0], 1.35), 0.4); blend(o, c[1], 0.8 * band((p.arm - 2.42) * 1.4, 0.04)); o.h += 0.3 * noise(p.x * 30, p.y * 30, p.z * 30); } else { o.h += 0.8 * band((p.arm - 2.3) * 1.4 % 0.2, 0.02); if (p.arm < 1.95) blend(o, c[1], 0.8); } hemline(o, p.f, p.x * 3 + p.z * 3, null); } }];
 const SOCK = (id: string, topY: number, off: number): Make => (c) => [{

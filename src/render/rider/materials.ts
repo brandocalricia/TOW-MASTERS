@@ -30,9 +30,9 @@ export function bodyMaterial(a: Atlas, u: RiderUniforms): THREE.MeshPhysicalNode
   const xy: N = nt.xy.add(pore.mul(float(1).sub(u.plain))).add(vec2(cl, cl)).add(dn).add(dropN);
   m.normalNode = (normalMap as N)(normalize(vec3(xy, nt.z)).mul(0.5).add(0.5));
   const rough: N = mix(orm.g, mix(orm.g.mul(0.62), 0.12, smoothstep(0.1, 0.5, drop).mul(skin)), wet);
-  m.roughnessNode = max(rough, 0.05); m.metalnessNode = orm.b;
+  m.roughnessNode = mix(max(rough, 0.05), float(0.7), eye); m.metalnessNode = orm.b;
   const albedo: N = col.rgb.mul(mix(float(1), mix(float(0.62), float(0.93), skin), wet)); m.colorNode = albedo;
-  m.specularIntensityNode = mix(float(0.9), float(0.75), skin); m.clearcoatNode = eye; m.clearcoatRoughnessNode = float(0.03);
+  m.specularIntensityNode = mix(float(0.9), float(0.75), skin).mul(float(1).sub(eye)); m.clearcoatNode = eye; m.clearcoatRoughnessNode = float(0.03);
   // Light that enters skin and comes out nearby: a wide, red-shifted terminator, plus glow through thin parts against the sun.
   m.emissiveNode = Fn(() => {
     const L: N = normalize(G.sunDir), n: N = normalWorld, V: N = normalize((cameraPosition as N).sub(positionWorld)), nl: N = dot(n, L);
@@ -48,12 +48,12 @@ export function gearMaterial(u: RiderUniforms): THREE.MeshPhysicalNodeMaterial {
   m.colorNode = c; m.metalnessNode = mr.x; m.roughnessNode = mix(mr.y, mr.y.mul(0.6), u.wet); m.clearcoatNode = mr.z; m.clearcoatRoughnessNode = float(0.06); m.emissiveNode = c.mul(mr.w); return m;
 }
 export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean): THREE.MeshPhysicalNodeMaterial {
-  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), t: N = texture(tex), c: N = attribute('color', 'vec4'), base: N = c.rgb.mul(mix(float(0.5), float(1.3), t.r)).mul(mix(float(1), float(0.6), u.wet));
+  const m = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide }), t: N = texture(tex), c: N = attribute('color', 'vec4'), base: N = c.rgb.mul(mix(float(0.62), float(1.35), t.r)).mul(mix(float(1), float(0.6), u.wet));
   m.colorNode = base; m.opacityNode = t.a.mul(1.25).min(1); if (hash) m.alphaHash = true; else m.alphaTest = 0.42; m.roughnessNode = mix(float(0.62), float(0.4), u.wet); m.metalness = 0; m.specularIntensityNode = float(0.12);
   m.emissiveNode = Fn(() => {
     const p: N = positionWorld, q: N = uv(), dp1: N = dFdx(p), dp2: N = dFdy(p), d1: N = dFdx(q), d2: N = dFdy(q), Tn: N = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).add(vec3(1e-6))), L: N = normalize(G.sunDir), V: N = normalize((cameraPosition as N).sub(p)), H: N = normalize(L.add(V)), n: N = normalWorld;
     const lobe = (shift: N, e: number) => { const T2: N = normalize(Tn.add(n.mul(shift))), th: N = dot(T2, H); return pow(max(float(1).sub(th.mul(th)), 0).sqrt(), e); };
-    const j: N = t.r.sub(0.5).mul(0.35), nl: N = saturate(dot(n, L).mul(0.75).add(0.25)), s1: N = lobe(j.sub(0.08), 160).mul(0.16), s2: N = lobe(j.add(0.12), 34).mul(0.5), trans: N = pow(saturate(dot(V, L.negate())), 4).mul(0.6);
+    const j: N = t.r.sub(0.5).mul(0.35), nl: N = saturate(dot(n, L).mul(0.75).add(0.25)), s1: N = lobe(j.sub(0.08), 90).mul(0.05), s2: N = lobe(j.add(0.12), 34).mul(0.5), trans: N = pow(saturate(dot(V, L.negate())), 4).mul(0.6);
     return (G.sunColor as N).mul(vec3(s1).add(base.mul(s2)).mul(nl).add(base.mul(trans).mul(0.5))).mul(c.a).mul(0.5);
   })();
   return m;
