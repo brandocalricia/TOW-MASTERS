@@ -7,7 +7,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { MUSIC, musicRows } from './music-rows.ts';
-export type Song = { file: string; raw: string; url: string; title: string; artist: string; album?: string; year: number; bpm?: number; mood: string[]; vocals: boolean; explicit: boolean; licence: string; source: string; fade?: number };
+export type Song = { file: string; raw: string; url: string; title: string; artist: string; album?: string; year: number; bpm?: number; mood: string[]; vocals: boolean; explicit: boolean; licence: string; source: string; fade?: number; backup?: boolean };
 const RAW = '.scratch/songs/raw/', OUT = 'public/music/', TARGET = -14, PEAK = -1;
 const songs: Song[] = JSON.parse(readFileSync('tools/audio/songs.json', 'utf8'));
 const run = (args: string[]): string => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status) throw new Error(r.stderr.slice(-400)); return r.stderr; };
@@ -47,7 +47,7 @@ for (const [n, s] of songs.entries()) {
   if (fresh || process.argv.includes('--check')) {
     const o = measure(file);
     if (Math.abs(o.lufs - TARGET) > 0.6 || o.peak > PEAK) problems.push(`${s.file}: ${o.lufs} LUFS, peak ${o.peak} dB`);
-    if (o.seconds < 100 || o.seconds > 345) problems.push(`${s.file}: ${o.seconds} s long`);
+    if (o.seconds < 100 || o.seconds > 360) problems.push(`${s.file}: ${o.seconds} s long`);
     console.log(`${n + 1}/${songs.length} ${s.file} ${o.lufs} LUFS ${o.peak} dB ${o.seconds.toFixed(0)} s`);
   }
 }

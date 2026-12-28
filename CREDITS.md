@@ -171,6 +171,52 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 | Happy Bee - Surf | Kevin MacLeod | 2013 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300015 |
 | Surf Inspector | Kevin MacLeod | 2008 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497 |
 | Sock Hop | Kevin MacLeod | 2008 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100495 |
+| Broken Dreams | Golden Lamb | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/944551 |
+| Go Bananas | Monkey Business | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1272666 |
+| My Life | Rinzo & The Hey Hey Panthers | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1415138 |
+| She Comes to Me | YUKON | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1285633 |
+| Iron Ball | Ant_DK | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1237875 |
+| Save Me, Make Me, Take Me | Monkey Business | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1272667 |
+| Sweet Hell | Voodoo Puppets | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Voodoo_Puppets/Well_To_Hell/03_-_SWEET_HELL |
+| Strings | Sinkhole | 2008 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/154767 |
+| Skewer | Sinkhole | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/263617 |
+| The Contract | The IMG | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_IMG/Kaleidoscope_1819/Contract_1591 |
+| Ser Libre | Ceda el Vaso | 2005 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1031182 |
+| Scream | Golden Lamb | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/944552 |
+| Sleep My Thoughts Away | Melodic In Fusion | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1037788 |
+| Bee | Anavrin | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/614311 |
+| Getting Out Alive | A Beautiful Tomorrow | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1222177 |
+| Mi Vida Se Escapa | CM PROJECTS | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1030798 |
+| Legacy Contact | Backer | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1238862 |
+| Unicorn | God Kota | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1002535 |
+| I Don't Know How To Do This, But I Hope To Jump Like The Monkeys | Real Estate Fight | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/579214 |
+| Oscillazioni | Nonvedocome | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/543019 |
+| Stolen Prey | The IMG | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_IMG/Kaleidoscope_1819/Stolen_Prey |
+| Eye Believe (Big Rock) | Real Estate Fight | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/579213 |
+| Parking Lots | The Absolute Sky | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1216741 |
+| Al Perder | Ceda el Vaso | 2005 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1031184 |
+| Oxygen Mask | Andy G. Cohen | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Andy_G_Cohen/MUL__DIV_1198/Andy_G_Cohen_-_MULDIV_-_03_-_Oxygen_Mask |
+| Alice In Horror Land | Voodoo Puppets | 2013 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Voodoo_Puppets/Well_To_Hell/04_-_ALICE_IN_HORROR_LAND |
+| The Thing | Backer | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1238863 |
+| Warm Milk | Sadgread | 2010 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/585669 |
+| Абхаз | Свои в Городе | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1177216 |
+| Burn | Room For A Ghost | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Room_For_A_Ghost/3_Song_EP/room_for_a_ghost_-__burn |
+| God Hates Kittens | Daniel Bautista | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1443161 |
+| Marionette | Chamomile | 2009 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/Chamomile/20101207154519941/Marionette |
+| Mil balas | CROMA | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1292213 |
+| Just A Blip | Andy G. Cohen | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Andy_G_Cohen/Through_The_Lens/Andy_G_Cohen_-_Just_A_Blip |
+| WAYWF | Concrete Foundation | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1195721 |
+| Мы рок-группа | Свои в Городе | 2014 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1177211 |
+| The End | Benjimanji | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Benjimanji/Benjimanji/09_The_End |
+| Lost on the Mountain | Papa B Blu | 2015 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Papa_B_Blu/Free_Music_1067/Papa_B_Blu_-_Lost_on_the_Mountain |
+| Waves | Deanmoore | 2015 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1180946 |
+| Pain and Victory | Heirs Of Fire | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1569556 |
+| Lion | VITNE | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1381174 |
+| Позови меня с собой гулять | Red Bloody Roses | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1443079 |
+| Carry On | The New Valleys | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/The_New_Valleys/Middle_of_Nowhere/05_Carry_On |
+| Czas ucieka mi | Motocyklista ZDZICH | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1475180 |
+| I Don't Know | Rieg | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1445876 |
+| Earl Grey | Benjimanji | 2016 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://freemusicarchive.org/music/Benjimanji/Benjimanji/01_Earl_Grey |
 
 ## Sound effects and ambience
 
@@ -289,3 +335,4 @@ All driver lines and rider shouts are written for this game and spoken by Eleven
 - Terms read on 28 December 2026: https://elevenlabs.io/terms-of-use (updated 9 October 2026) lets paid subscribers use the service commercially and keep the rights to their output. The plan in use is Creator (paid).
 - Budget: 120,000 characters. Sent: about 26,000 characters in 19 takes. Account counter before: 0, after: 18,685 of 249,126.
 - Randy and the Unhinged level: 49 more takes with the same model (four of them auditions), 48,039 credits. Account counter after: 66,724 of 249,126. The provider's use policy (https://elevenlabs.io/use-policy, read the same day) does not allow products directed at under-18s and bars certain sexual content; the Unhinged lines are crude jokes for adults, off by default.
+| Roxy | Veronica - Sassy & Energetic |
