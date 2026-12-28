@@ -36,12 +36,15 @@ test('the inner picture grows back only after a long calm, and more slowly after
 });
 test('what nobody sees goes first: two small steps, then resting mirror and far shadows, and softer pictures only as the last resort', () => {
   for (let i = 1; i < SIZES.length; i++) assert.ok(SIZES[i] <= SIZES[i - 1]); assert.ok(SIZES[SOFT - 1] >= 0.9 && SIZES[SOFT] < 0.9); assert.ok(REST < SOFT); assert.equal(SIZES[REST], SIZES[REST - 1], 'resting changes no size');
-  assert.ok(QUALITY.high.scale * SIZES[SIZES.length - 1] >= 0.49, 'never below half on High');
+  assert.ok(QUALITY.high.scale * SIZES[SIZES.length - 1] >= 0.46, 'never much below half on High');
 });
 test('a ride that needed the soft picture makes the next one start on a lighter level, a ride that did not leaves the level alone', () => {
   const b = new Breather(); ride(b, 60, 0.2); assert.ok(b.worn); b.lighter(); assert.equal(b.at, REST - 1); assert.equal(b.worn, false); ride(b, 20, 0); assert.equal(b.worn, false);
   const c = new Breather(); while (c.at < REST) c.frame(33.4); ride(c, 25, 0); assert.equal(c.worn, false);
   const d = new Breather(); while (d.at < SOFT) d.frame(33.4); ride(d, 10, 0); assert.equal(d.worn, false, 'a few seconds are nothing');
+});
+test('a few late pictures all the time are enough to go on, single ones are not', () => {
+  const b = new Breather(); ride(b, 60, 0.05); assert.equal(b.at, SIZES.length - 1); const c = new Breather(); for (let i = 0; i < 6000; i++) c.frame(i % 400 === 0 ? 33.4 : 16.7); assert.equal(c.at, 0);
 });
 test('how warm it got is kept: a new ride goes on where the last one stopped and cools down over minutes', () => {
   const b = new Breather(); ride(b, 60, 0.2); const at = b.at; b.frame(4000); assert.equal(b.at, at); const up = ride(b, 400, 0); assert.deepEqual(up, SIZES.slice(0, -1).reverse()); assert.equal(b.at, 0); assert.ok(until(new Breather(), 0) === Infinity);

@@ -114,3 +114,6 @@ export const aerial = Fn(([col, wpos]: N[]) => {
   const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint);
   return mix(col, inscatter, f);
 });
+
+/** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
+export const HEAT = { rest: false };

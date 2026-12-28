@@ -107,10 +107,10 @@ export class App {
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
   private readonly breath = new Breather();
   private govern(raw: number) {
-    if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.size(1, this.game.ctx.quality); this.frame.rest(false); }
+    if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.rest(false); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; } if (this.want !== null) return; // already decided: the next run starts lighter
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
-    const share = this.breath.frame(raw * 1000); if (share !== null) { this.frame.size(share, this.game.ctx.quality); this.frame.rest(this.breath.at >= REST); }
+    const share = this.breath.frame(raw * 1000); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
     if (this.breath.worn && base + this.eased < LADDER.length - 1) { this.want = g.rung = Math.min(LADDER.length - 1, base + this.eased + 2); return; } // two: the first rung down saves too little to feel
     if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;

@@ -87,24 +87,28 @@ export class FoamMap {
 
   /** White burst on the water, radius in metres, strength 0..1. */
   burst(x: number, z: number, r: number, s: number) { const q = this.splat[this.nextSplat++ % SPLATS]; q.x = x; q.z = z; q.r = r; q.s = s; q.age = 0; }
-  clear() { this.drift.value = 0; this.lx = NaN; this.tx = NaN; for (const s of this.splat) s.age = 9; }
+  clear() { this.owed = 0; this.drift.value = 0; this.lx = NaN; this.tx = NaN; for (const s of this.splat) s.age = 9; }
 
+  /** Paint only every second picture, on a hot computer. Nothing is lost: time, board track and splashes wait for the next one. */
+  slow = false; private odd = false; private owed = 0;
   update(v: View, ctx: Ctx) {
+    if (this.slow && v.dt > 0 && !Number.isNaN(this.lx) && this.fade.value === 1 && (this.odd = !this.odd)) { this.owed += v.dt; const x = this.lx - SEA.origin.value.x, z = this.lz - SEA.origin.value.y; this.centre.value.set(x, z); this.flow?.origin.value.set(x, z); return; }
+    const dt = v.dt + this.owed; this.owed = 0;
     const cell = FOAM_SIZE / FLOW_RES, r = v.rider, sim = ctx.sim;
     this.cx = Math.round(r.pos.x / cell) * cell; this.cz = Math.round((-r.d - 4) / cell) * cell;
     if (Number.isNaN(this.lx)) { this.lx = this.cx; this.lz = this.cz; this.fade.value = 0; }
     this.centre.value.set(this.cx - SEA.origin.value.x, this.cz - SEA.origin.value.y);
     this.shift.value.set((this.cx - this.lx) / FOAM_SIZE, (this.cz - this.lz) / FOAM_SIZE);
     if (v.dt <= 0 && this.fade.value === 1) return;
-    this.lx = this.cx; this.lz = this.cz; this.dt.value = Math.min(v.dt, 0.05);
-    this.fromOrigin.value.copy(this.centre.value); this.patOff.value.set(this.cx % 384.71, this.cz % 384.71); this.drift.value = (this.drift.value + (FLOW.current.value.x as number) * 0.8 * v.dt) % 2000;
+    this.lx = this.cx; this.lz = this.cz; this.dt.value = Math.min(dt, 0.05);
+    this.fromOrigin.value.copy(this.centre.value); this.patOff.value.set(this.cx % 384.71, this.cz % 384.71); this.drift.value = (this.drift.value + (FLOW.current.value.x as number) * 0.8 * dt) % 2000;
     // board trail: from where the sole was last frame to where it is now
     const px = r.pos.x - this.cx, pz = r.pos.z - this.cz, on = r.mode === 'water' && sim.cls !== 'hover', cut = Math.min(1, Math.abs(r.edge) * 0.8 + Math.abs(r.vu) * 0.05);
     if (!on || Number.isNaN(this.tx)) { this.trailW.value.set(0.1, 0, 0, 0); if (r.mode === 'fall') this.trailW.value.set(0.7, 0.5, 0.8 * Math.max(0, 1 - r.fallT), 0); }
     else this.trailW.value.set((sim.foil ? 0.1 : 0.2) + cut * 0.38, sim.foil ? 0.25 : 0.34 + cut * 0.4, sim.foil ? 0.15 : 0.3 + cut * 0.7, 0);
     if (!Number.isNaN(this.tx) && Math.abs(this.tx - r.pos.x) + Math.abs(this.tz - r.pos.z) < 4) this.trail.value.set(this.tx - this.cx, this.tz - this.cz, px, pz); else this.trail.value.set(px, pz, px, pz);
     this.tx = r.pos.x; this.tz = r.pos.z;
-    for (let i = 0; i < SPLATS; i++) { const s = this.splat[i]; s.age += v.dt; const k = Math.max(0, 1 - s.age / 0.4); this.splats.array[i].set(s.x - this.cx, s.z - this.cz, s.r * (0.45 + 0.55 * Math.min(1, s.age / 0.35)) + 0.01, s.s * k); }
+    for (let i = 0; i < SPLATS; i++) { const s = this.splat[i]; s.age += dt; const k = Math.max(0, 1 - s.age / 0.4); this.splats.array[i].set(s.x - this.cx, s.z - this.cz, s.r * (0.45 + 0.55 * Math.min(1, s.age / 0.35)) + 0.01, s.s * k); }
     let n = 0, m = 0; const fs = sim.world.features, fall = ctx.map.id === 'pine' ? fs.find(WATERFALL) : undefined; // the veil of the falls beats the water white
     if (fall && Math.abs(fall.d + 14.4 - r.d - 12) < 60) for (const [a, b] of VEIL) { const d = fall.d + 14.4; this.rings.array[n++].set(sim.path.centre(d) + (a + b) / 2 - this.cx, -d - this.cz, (b - a) / 2, -0.35); }
     const rocks = this.flow?.rocks.array;
