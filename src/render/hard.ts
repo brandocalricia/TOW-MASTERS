@@ -1,11 +1,11 @@
 // Shared look of everything machined: the material set, its textures, and the loader for kit models (tools/blender/hard/kit.py).
 // A kit model stores one surface class per primitive (material name), sqrt(albedo) in COLOR_0.rgb, baked occlusion in COLOR_0.a and UVs in metres.
 import * as THREE from 'three/webgpu';
-import { uniform, attribute, texture, uv, vec2, vec3, float, mix, smoothstep, positionLocal, normalLocal, normalMap, normalView, positionViewDirection, abs } from 'three/tsl';
+import { uniform, attribute, texture, uv, vec2, vec3, float, mix, smoothstep, positionLocal, normalLocal, normalMap, normalView, positionViewDirection, abs, vec4, modelWorldMatrix, cameraPosition, positionGeometry, normalGeometry, normalWorld, positionWorld } from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G } from './shared.ts';
+import { G, rimLight, throughLight } from './shared.ts';
 
 type N = any;
 export type Surface = 'gel' | 'tint' | 'flake' | 'chrome' | 'steel' | 'plast' | 'rubber' | 'vinyl' | 'wood' | 'deck' | 'carbon' | 'glass' | 'lens' | 'rust' | 'fabric' | 'graphic' | 'skin' | 'metal' | 'poly';
@@ -62,7 +62,7 @@ export type MatSet = ((s: Surface) => THREE.Material) & { tint: THREE.Color; dis
 /** Builds materials on demand for one machine. Colours and wear are uniforms, so all machines share the same compiled shaders. */
 export function materialSet(look: Look = {}): MatSet {
   const T = hardTextures(), tintU = uniform((look.tint ?? new THREE.Color(0xff5a1f)).clone()), wearU = uniform(look.wear ?? 0.08) as N, made = new Map<Surface, THREE.Material>();
-  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, kind = (attribute('aS', 'vec4') as N).x as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
+  const c4 = attribute('color', 'vec4') as N, alb = c4.rgb.mul(c4.rgb) as N, ao = c4.a as N, laid = (c4.a.mul(127.5).add(0.25).fract() as N).greaterThan(0.5).select(1, 0) as N, kind = (attribute('aS', 'vec4') as N).x as N, U = uv() as N, tx = (t: THREE.Texture, u: N) => texture(t, u) as N, shade = mix(float(0.6), float(1), ao) as N;
   const nm = (t: THREE.Texture, u: N, k: number) => normalMap(tx(t, u), vec2(k, k) as N) as N;
   const grime = (m: THREE.MeshStandardNodeMaterial, col: N, rough: N) => {
     let c = col, r = rough;
@@ -71,7 +71,7 @@ export function materialSet(look: Look = {}): MatSet {
       const low = (smoothstep(-0.04, 0.34, p.y.add(g.r.sub(0.5).mul(0.22))) as N).oneMinus().mul(0.55).add((smoothstep(0.62, 0.8, st) as N).mul((smoothstep(0.1, 0.85, p.y) as N).oneMinus()).mul(0.35)).mul(side).mul(wearU.mul(1.3).add(0.16)).clamp(0, 0.85);
       c = mix(c, vec3(0.16, 0.135, 0.075), low); r = mix(r, float(0.75), low);
     }
-    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; return m;
+    m.colorNode = c.mul(shade); m.roughnessNode = r.mul(mix(float(1), float(0.55), G.wet)); m.aoNode = ao; m.emissiveNode = (rimLight as N)(normalWorld, positionWorld).mul(ao).mul(0.4); return m;
   };
   const paint = (base: N, rough: number, sparkle = 0) => {
     const m = new THREE.MeshPhysicalNodeMaterial(), g = tx(T.grunge, U.mul(0.45)), f = tx(T.grunge, U.mul(3.1)), sc = f.a.mul(wearU).mul(0.6);
@@ -90,7 +90,7 @@ export function materialSet(look: Look = {}): MatSet {
       case 'metal': return std(mix(float(0.06).add(g.r.mul(g.r).mul(wearU).mul(0.7)).add(g.g.mul(0.03)), float(0.27).add(tx(T.grunge, U.mul(vec2(1.2, 2.4))).a.mul(0.22)).add(g.r.mul(0.16)), kind), 1);
       case 'poly': { const m = std(mix(float(0.44).add(g.r.mul(0.16)), float(0.78).add(g.r.mul(0.15)), kind), 0, alb.mul(mix(float(1), g.g.mul(0.3).add(0.85), kind))); m.normalNode = nm(T.vinyl, U.mul(16), 0.14); return m; }
       case 'vinyl': { const m = std(float(0.44).add(tx(T.vinyl, U.mul(9)).a.oneMinus().mul(0.25)), 0, alb.mul(g.r.mul(0.12).add(0.94))); m.normalNode = nm(T.vinyl, U.mul(9), 0.3); return m; }
-      case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); return m; }
+      case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); m.emissiveNode = (m.emissiveNode as N).add(alb.mul((throughLight as N)(normalWorld, positionWorld, float(0.8)))); return m; }
       case 'wood': { const wu = U.mul(vec2(1.25, 2.6)), w = tx(T.wood, wu), m = std(float(0.55).sub(w.a.mul(0.15)).add(wearU.mul(0.3)), 0, alb.mul(w.a.mul(1.15).add(0.32)).mul(g.r.mul(0.4).add(0.8))); m.normalNode = nm(T.wood, wu, 0.35); return m; }
       case 'deck': { const du = U.div(0.22), d = tx(T.deck, du), m = std(float(0.86), 0, alb.mul(mix(float(0.22), float(1), smoothstep(0.35, 0.72, d.a))).mul(g.r.mul(0.25).add(0.87))); m.normalNode = nm(T.deck, du, 0.55); return m; }
       case 'carbon': {
@@ -109,7 +109,9 @@ export function materialSet(look: Look = {}): MatSet {
       case 'graphic': { const m = new THREE.MeshPhysicalNodeMaterial(); grime(m, (look.graphic ? tx(look.graphic, U).rgb : vec3(0.5) as N).mul(alb), float(0.4)); m.clearcoatNode = float(1); m.clearcoatRoughnessNode = float(0.05).add(tx(T.grunge, U.mul(3)).a.mul(0.15)) as N; return m; }
     }
   };
-  const get = ((s: Surface) => { let m = made.get(s); if (!m) { m = build(s); m.name = s; made.set(s, m); } return m; }) as MatSet;
+  // Lettering, stripes and pads lie 3 mm above the surface below. Simpler hulls and coarse depth far away would swallow that, so the gap grows a little with distance.
+  const reach = (modelWorldMatrix as N).mul(vec4(positionGeometry as N, 1)).xyz.distance(cameraPosition) as N, lifted = (positionGeometry as N).add((normalGeometry as N).mul(laid).mul(reach.mul(0.00045).min(0.014)));
+  const get = ((s: Surface) => { let m = made.get(s); if (!m) { m = build(s); (m as THREE.NodeMaterial).positionNode = lifted; m.name = s; made.set(s, m); } return m; }) as MatSet;
   get.tint = tintU.value as THREE.Color; get.dispose = () => { for (const m of made.values()) m.dispose(); made.clear(); }; return get;
 }
 
@@ -131,13 +133,14 @@ const casterMat = (() => { let m: THREE.MeshBasicNodeMaterial | null = null; ret
 /** Picks the wanted nodes, bakes them together by surface, keeps moving parts and marker empties as their own objects. */
 export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) => boolean = () => true, place?: (name: string, m: THREE.Matrix4) => void, alias?: (surface: string) => string | undefined, oneShadow = false): Assembly {
   type Piece = { g: THREE.BufferGeometry; far: (THREE.BufferAttribute | null)[] };
-  const group = new THREE.Group(), named = new Map<string, THREE.Object3D>(), pile = new Map<string, Piece[]>(), geos: THREE.BufferGeometry[] = [], mtx = new THREE.Matrix4(), levels: THREE.Mesh[][] = [[], [], []];
+  const group = new THREE.Group(), named = new Map<string, THREE.Object3D>(), pile = new Map<string, Piece[]>(), geos: THREE.BufferGeometry[] = [], mtx = new THREE.Matrix4(), levels: { m: THREE.Mesh; lv: (THREE.BufferGeometry | null)[] }[] = [];
   const mesh = (g: THREE.BufferGeometry, k: string) => { const m = new THREE.Mesh(g, mats(k as Surface)); m.name = k; m.castShadow = k !== 'glass' && !oneShadow; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 5; return m; };
   /** Same vertices, other triangles: joins the index lists of one level. */
   const levelOf = (l: Piece[], full: THREE.BufferGeometry, lv: number) => { let n = 0, off = 0; for (const p of l) n += p.far[lv]?.count ?? 0; if (!n) return null; const ix = new Uint32Array(n); let q = 0; for (const p of l) { const a = p.far[lv]; if (a) for (let i = 0; i < a.count; i++) ix[q++] = a.getX(i) + off; off += p.g.attributes.position.count; } const g = new THREE.BufferGeometry(); for (const k of Object.keys(full.attributes)) g.setAttribute(k, full.attributes[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; };
   const emit = (l: Piece[], k: string, to: THREE.Object3D) => {
-    const g = l.length > 1 ? mergeGeometries(l.map((p) => p.g))! : l[0].g; if (g !== l[0].g || to === group) geos.push(g); const m = mesh(g, k); to.add(m); if (l.every((p) => !p.far.length)) { for (const lv of levels) lv.push(m); return g; }
-    levels[0].push(m); for (const i of to === group ? [0, 1] : [0]) { /* wheel and propeller are gone in the farthest version */ const f = levelOf(l, g, i); if (!f) continue; geos.push(f); const w = mesh(f, k); w.visible = false; to.add(w); levels[i + 1].push(w); } return g;
+    const g = l.length > 1 ? mergeGeometries(l.map((p) => p.g))! : l[0].g; if (g !== l[0].g || to === group) geos.push(g); const m = mesh(g, k), lv: (THREE.BufferGeometry | null)[] = [g, g, g]; to.add(m);
+    if (l.some((p) => p.far.length)) for (const i of [0, 1]) { lv[i + 1] = i && to !== group ? null : levelOf(l, g, i); if (lv[i + 1]) geos.push(lv[i + 1]!); } // wheel and propeller are gone in the farthest version
+    levels.push({ m, lv }); return lv;
   };
   src.updateMatrixWorld(true);
   const meshesOf = (o?: THREE.Object3D) => { const l: THREE.Mesh[] = []; o?.traverse((c) => { if ((c as THREE.Mesh).isMesh) l.push(c as THREE.Mesh); }); return l; };
@@ -154,8 +157,8 @@ export function assemble(src: THREE.Group, mats: MatSet, want: (name: string) =>
     } else for (const p of parts) { const k = alias?.((p.material as THREE.Material).name) ?? kindOf(p.geometry, (p.material as THREE.Material).name as Surface), g = p.geometry.clone().applyMatrix4(mtx); if (!pile.has(k)) pile.set(k, []); pile.get(k)!.push(pieceOf(p, g)); }
   }
   const solid: THREE.BufferGeometry[] = [];
-  for (const [k, l] of pile) { const n = levels[1].length; emit(l, k, group); if (oneShadow && k !== 'glass') { const q = levels[1][n] ?? levels[0][levels[0].length - 1], b = new THREE.BufferGeometry(); b.setAttribute('position', q.geometry.attributes.position); b.setIndex(q.geometry.index); solid.push(b); } for (const p of l) if (l.length > 1) p.g.dispose(); }
+  for (const [k, l] of pile) { const lv = emit(l, k, group), q = lv[1] ?? lv[0]!; if (oneShadow && k !== 'glass') { const b = new THREE.BufferGeometry(); b.setAttribute('position', q.attributes.position); b.setIndex(q.index); solid.push(b); } for (const p of l) if (l.length > 1) p.g.dispose(); }
   if (solid.length) { const g = mergeGeometries(solid)!; geos.push(g); const m = new THREE.Mesh(g, casterMat()); m.castShadow = true; m.name = 'shadow'; m.userData.fx = true; group.add(m); }
   let cur = 0;
-  return { group, node: (n) => named.get(n), setLod(l) { if (l === cur) return; for (const m of levels[cur]) m.visible = false; for (const m of levels[l]) m.visible = true; cur = l; }, dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); } };
+  return { group, node: (n) => named.get(n), setLod(l) { if (l === cur) return; /* same object, other triangles: hiding and showing objects would leave them without a last position and smear for a frame */ for (const { m, lv } of levels) { m.visible = !!lv[l]; if (lv[l]) m.geometry = lv[l]!; } cur = l; }, dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); } };
 }
