@@ -21,18 +21,28 @@ export class Land {
     const m = MAPS[this.map].shore, k = this.sd + (side > 0 ? 500 : 900);
     if (this.map === 'neon') return m.half + m.vary * Math.round(noise(d / 700, 0.5, k) * 1.6) * 0.5 * sstep(0, 1, 1);
     let w = m.half + m.vary * fbm(d / 210, 0.37, k, 3);
-    if (this.map === 'pine' || this.map === 'glacier') w += 75 * sstep(0.12, 0.75, noise(d / 640, 3.1, k + 7)); // bays
+    if (this.map === 'pine' || this.map === 'glacier') w += 48 * sstep(0.12, 0.75, noise(d / 640, 3.1, k + 7)); // bays
+    if (this.biome.land !== 'canyon' && this.biome.land !== 'islets') { const near = 28.5, k2 = this.reach(d, side); if (w > near) w += (near - w) * k2; }
     return Math.max(this.map === 'redrock' ? 21 : 24, w);
+  }
+  private home(cell: number, side: number) { return this.map !== 'pine' || cell < 0 || rnd2(cell, side, this.sd + 3) > 0.3 ? -1 : cell * 128 + 24 + rnd2(cell, side, this.sd + 4) * 80; }
+  /** Where something was meant to be built in this cell, before looking at the ground. Under 0 = nothing. */
+  private plot(cell: number, side: number): number {
+    const k = this.biome.land; if (cell < 0 || k === 'none' || k === 'quay' || noise(cell * 0.31 + 0.5, side * 5.5, this.sd + 60) < -0.3 || rnd2(cell, side, this.sd + 61) > 0.85 || this.home(cell, side) >= 0) return -1; return cell * 128 + 22 + rnd2(cell, side, this.sd + 62) * 84;
+  }
+  private spit = [new Map<number, number>(), new Map<number, number>()];
+  /** 0..1: how much the shore reaches out here. Built places sit on small points of land, so they pass close by the boat. */
+  private reach(d: number, side: number): number {
+    const c = Math.floor(d / 128), m = this.spit[side > 0 ? 1 : 0]; let k = 0; for (let i = c - 1; i <= c + 1; i++) { let p = m.get(i); if (p === undefined) { p = Math.max(this.home(i, side), this.plot(i, side)); m.set(i, p); } if (p >= 0) { const q = (d - p) / 30; k = Math.max(k, Math.exp(-q * q)); } } return k;
   }
   /** Cabin in this 128 m cell on this side, if there is one: distance and metres inland of its middle. */
   site(cell: number, side: number): { d: number; s: number } | null {
-    if (this.map !== 'pine' || rnd2(cell, side, this.sd + 3) > 0.42 || cell < 0) return null; const d = cell * 128 + 24 + rnd2(cell, side, this.sd + 4) * 80, s = 11.5; if (Math.abs(this.height(d + 5, side, s) - this.height(d - 5, side, s)) > 1.6 || this.height(d, side, s) > 3.6) return null; return { d, s };
+    const d = this.home(cell, side), s = 11.5; if (d < 0) return null; if (Math.abs(this.height(d + 5, side, s) - this.height(d - 5, side, s)) > 1.6 || this.height(d, side, s) > 3.6) return null; return { d, s };
   }
   /** A little scene people left on this shore: distance, metres inland of its front edge, and a number that picks which. They come in clusters with empty stretches between. */
   scene(cell: number, side: number): { d: number; s: number; pick: number } | null {
-    const k = this.biome.land; if (cell < 0 || k === 'none' || k === 'quay' || noise(cell * 0.31 + 0.5, side * 5.5, this.sd + 60) < -0.12 || rnd2(cell, side, this.sd + 61) > 0.8 || this.site(cell, side)) return null;
-    const d = cell * 128 + 22 + rnd2(cell, side, this.sd + 62) * 84, pick = rnd2(cell, side, this.sd + 63); let s = 0;
-    if (k === 'islets') { for (s = 0; s < 70 && this.height(d, side, s) < 1.15; s += 2); if (s >= 70) return { d, s: -1, pick }; } else if (k === 'ice') { if (this.place(d, side, 9, tmp).veg > 0.2) return null; } else if (k === 'mountain' && Math.abs(this.height(d, side, 9) - this.height(d, side, 3)) > 2.4) return null;
+const k = this.biome.land, d = this.plot(cell, side); if (d < 0) return null; const pick = rnd2(cell, side, this.sd + 63); let s = 0;
+    if (k === 'islets') { for (s = Math.round(30 - this.shore(d, side)); s < 70 && this.height(d, side, s) < 1.15; s += 2); if (s >= 70) return { d, s: 999, pick }; } else if (k === 'ice') { if (this.place(d, side, 9, tmp).veg > 0.2) return null; } else if (k === 'mountain' && Math.abs(this.height(d, side, 9) - this.height(d, side, 3)) > 3.6) return null;
     return { d, s, pick };
   }
   T(x: number, z: number): number {
@@ -42,22 +52,22 @@ export class Land {
   x(d: number, side: number, s: number) { return this.path.centre(d) + side * (this.shore(d, side) + s); }
   /** Column q to a place. For most land q is s; walls (canyon, ice, quay) use q as a length along the profile. */
   place(d: number, side: number, q: number, o: Spot, shore = this.shore(d, side)): Spot {
-    const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 ? 31 : 77); o.s = q; o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
+    const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 || q < 0 || this.biome.land === 'islets' ? 31 : 77); o.s = q; // the river bed must match where both sides meet o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
     const X = side * (shore + q);
     switch (this.biome.land) {
       case 'mountain': {
         if (q < 0) { o.B = bed * (1 - Math.exp(q / 13)) + (bed * 0.12) * noise(d / 17, X / 17, S) * sstep(0, -9, q) + 0.12 * noise(d / 3.1, X / 3.1, S) * sstep(0, -2, q); break; }
-        const knoll = sstep(0.1, 0.62, noise(d / 84, side * q / 95 + 9, S + 1)), hill = fbm(d / 130, X / 130, S + 2, 3);
-        o.B = 0.95 * (1 - Math.exp(-q / 3.2)) + q * 0.035 + (0.5 + 0.5 * hill) * 9 * sstep(4, 80, q) + knoll * (3 + 13 * eroded(d / 34, X / 34, S + 3, 4) + 9) * sstep(1.5, 22, q) * (1 - sstep(110, 190, q)) + 0.3 * noise(d / 6, X / 6, S) * sstep(0.5, 6, q) + sstep(70, 1100, q) * 170 + eroded(d / 420, X / 420, S + 5, 4) * 80 * sstep(90, 600, q);
+        const flat = 1 - 0.92 * this.reach(d, side) * sstep(48, 17, q), knoll = flat * sstep(0.1, 0.62, noise(d / 84, side * q / 95 + 9, S + 1)), hill = fbm(d / 130, X / 130, S + 2, 3);
+        o.B = 0.95 * (1 - Math.exp(-q / 3.2)) + q * 0.035 + (0.5 + 0.5 * hill) * 9 * flat * sstep(4, 80, q) + knoll * (3 + 13 * eroded(d / 34, X / 34, S + 3, 4) + 9) * sstep(1.5, 22, q) * (1 - sstep(110, 190, q)) + 0.3 * noise(d / 6, X / 6, S) * sstep(0.5, 6, q) + sstep(70, 1100, q) * 170 + eroded(d / 420, X / 420, S + 5, 4) * 80 * sstep(90, 600, q);
         o.A = 1220 * (0.62 + 0.55 * noise(d / 1900, side * 4.1, S + 6)) * Math.pow(sstep(60, 1500, q), 1.15);
         o.veg = sstep(-0.42, 0.12, fbm(d / 120, X / 120, S + 8, 3)) * sstep(2.5, 11, q); break;
       }
       case 'islets': {
         const w = 26 * noise(d / 70, X / 70, S), a = Math.max(noise((d + w) / 215, X / 150 + 3, S + 1) * 1.25, noise(d / 520 + 7, X / 420, S + 2) * 1.35 - 0.05) - 0.34 * (1 - sstep(0, 70, q)), far = sstep(260, 700, q);
-        const isle = a - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
+        const land = 0.62 * this.reach(d, side) * Math.exp(-(((q + shore - 47) / 17) ** 2)), isle = a + land - 0.3 + 0.05 * fbm(d / 26, X / 26, S + 3, 3), k = sstep(-0.26, 0.05, isle);
         const reef = (0.5 + 0.5 * fbm(d / 21, X / 21, S + 4, 4)) * sstep(-0.15, 0.4, noise(d / 60, X / 60, S + 5));
-        o.B = bed * (1 - 0.42 * sstep(-60, 10, q)) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) * sstep(-60, -30, q - 25) + 0.1 * noise(d / 4, X / 4, S);
-        if (q < 0) o.B = Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2);
+        o.B = bed * (1 - 0.42 * sstep(14, 70, Math.abs(X))) * (1 - k) + (isle > -0.03 ? 1 : 0) * 0 + k * (-0.35 + 1.9 * sstep(-0.04, 0.09, isle) + 3.2 * sstep(0.06, 0.5, isle) + far * 95 * sstep(0.1, 0.8, isle) * (0.6 + 0.6 * fbm(d / 140, X / 140, S + 6, 4))) + reef * 1.25 * (1 - sstep(-0.12, 0, isle)) + 0.1 * noise(d / 4, X / 4, S);
+        if (q < 0) o.B += (Math.min(o.B, -0.9 * sstep(0, -14, q) - 0.15 + reef * 0.2) - o.B) * sstep(0.22, 0.03, land);
         o.veg = sstep(0.05, 0.16, isle); o.wet = reef * (1 - k); break;
       }
       case 'canyon': {
