@@ -24,7 +24,7 @@ export class Director {
   /** 0 = only the big moments, 0.5 = normal, 1 = never shuts up */
   frequency = 0.5;
   /** when the line now playing ends, and how important it is */
-  until = -1; level = 0;
+  until = -99; level = 0;
   private last = -99; private said = new Map<string, number>(); private tags = new Map<LineTag, number>(); private rnd: () => number;
   private by = new Map<string, Line[]>();
   constructor(rnd: () => number = Math.random) { this.rnd = rnd; for (const l of LINES) { const k = l.driver + l.tag; const a = this.by.get(k); if (a) a.push(l); else this.by.set(k, [l]); } }
