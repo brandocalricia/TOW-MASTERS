@@ -6,6 +6,7 @@ import * as SM from '../src/audio/soundmap.ts';
 import { MAPS } from '../src/data/maps.ts';
 import { BOATS, RIDES as RIDE_LIST, ride } from '../src/data/gear.ts';
 import { RARE_EVENTS } from '../src/data/events.ts';
+import { curve } from '../src/audio/core.ts';
 import { ENGINES } from '../src/audio/synth.ts';
 
 const read = (p: string) => readFileSync(p, 'utf8'), maps = Object.values(MAPS), S = JSON.parse(read('public/sfx/sfx.json')) as { shots: Record<string, [number, number, number]>; loops: Record<string, number> };
@@ -32,6 +33,13 @@ test('every sample is shipped, and none is shipped for nothing', () => {
   const loose = read('src/audio/audio.ts') + read('src/audio/loops.ts'); for (const n of Object.keys(S.shots)) assert.ok(SM.NEEDED.includes(n) || loose.includes(`'${n.replace(/\d+$/, '')}`), `sample ${n} is never used`);
   for (const r of Object.values(SM.RAILS)) assert.ok(S.loops[r.loop], r.loop); for (const [k, n] of Object.entries(SM.NEAR)) if (n.loop) assert.ok(S.loops[n.loop], k);
 });
+test('every sound belongs to exactly one volume channel, and the settings know all of them', () => {
+  const bus = union('src/audio/audio.ts', 'Bus').filter((b) => b !== 'master'), used = new Set<string>(); const seen = new Map<SM.Moment, string>();
+  for (const [n, m] of SM.ALL) { const c = SM.channelOf(n); assert.ok(bus.includes(c), `${n}: ${c}`); used.add(c); assert.ok(!seen.has(m), `${n} and ${seen.get(m)} share one entry, so their channel is unclear`); seen.set(m, n); }
+  for (const l of Object.keys(SM.LOOPS)) { const c = SM.LOOP_CHANNEL[l]; assert.ok(bus.includes(c), `loop ${l} has no channel`); used.add(c); } for (const l of Object.keys(SM.LOOP_CHANNEL)) assert.ok(l in SM.LOOPS, l);
+  used.add('driver').add('rider'); assert.deepEqual([...used].sort(), [...bus].sort());
+});
+test('volume steps are even to the ear', () => { let last = 0; for (let i = 0; i <= 100; i++) { const g = curve(i / 100); if (i) assert.ok(g > last); last = g; } assert.equal(curve(0), 0); assert.equal(curve(1), 1); for (const v of [1, 0.5, 0.2]) assert.ok(Math.abs(20 * Math.log10(curve(v) / curve(v / 2)) - 10) < 1e-6); });
 test('what is heard often has at least three takes or a changing pitch', () => {
   const often = [SM.EVENTS.pop, SM.EVENTS.land, SM.EVENTS.surface, SM.EVENTS.grab, SM.GAME.turn, SM.GAME.wake, ...Object.entries(SM.RIDES).filter(([k]) => !['heavy', 'shark', 'hover'].includes(k)).map(([, v]) => v)];
   for (const m of often) assert.ok(new Set(m.play!.flatMap((l) => l.s)).size >= 3, `${m.when}: too few takes`); for (const m of often) for (const l of m.play!) assert.ok(l.s.length > 1 || (l.j ?? 0) > 0, `${m.when}: ${l.s[0]} is always the same`);

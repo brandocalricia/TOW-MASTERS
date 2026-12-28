@@ -1,4 +1,4 @@
-// The mixing desk: one AudioContext, seven volume buses, an underwater filter, an echo per map, and a pool of one-shot channels.
+// The mixing desk: one AudioContext, nine volume channels, an underwater filter, an echo per map, and a pool of one-shot channels.
 import type { Bus } from './audio.ts';
 import { mulberry32 } from '../core/rng.ts';
 
@@ -11,11 +11,14 @@ export class Knob {
   set(v: number, tau = this.tau) { if (!Number.isFinite(v)) return; if (Math.abs(v - this.v) <= Math.abs(this.v) * 0.004 + 1e-5) return; this.v = v; this.p.setTargetAtTime(v, this.c.currentTime, tau); }
   now(v: number) { this.v = v; this.p.cancelScheduledValues(0); this.p.setValueAtTime(v, this.c.currentTime); }
 }
-interface Strip { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode; e: GainNode; src: AudioBufferSourceNode | null; end: number; bus: AudioNode | null }
-export interface ShotOpts { gain?: number; rate?: number; pan?: number; low?: number; echo?: number; delay?: number; bus?: 'effects' | 'ambience' | 'rider' | 'menu'; offset?: number; dur?: number }
+interface Strip { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode; e: GainNode; src: AudioBufferSourceNode | null; end: number; bus: AudioNode | null; on: Bus; send: number }
+/** Slider 0..1 to gain. Loudness doubles every 10 dB, so half the slider sounds half as loud and every step is the same change to the ear. */
+export const curve = (v: number) => (v <= 0 ? 0 : Math.min(1, v) ** (10 / (20 * Math.log10(2))));
+const WORLD: Bus[] = ['engine', 'effects', 'ambience', 'rider'];
+export interface ShotOpts { gain?: number; rate?: number; pan?: number; low?: number; echo?: number; delay?: number; bus?: Exclude<Bus, 'master'>; offset?: number; dur?: number; /** heard in the pause menu too, for trying out a volume */ trial?: boolean }
 
 export class Core {
-  c: AudioContext; bus: Record<Bus, GainNode>; knob: Record<Bus, Knob>;
+  c: AudioContext; bus: Record<Bus, GainNode>; /** same volume as the channel, past the pause and the water filter */ trial: Record<Bus, GainNode>; readonly out: AudioNode; private vol: Record<Bus, number>; private knobs: Record<Bus, [Knob, Knob]>; private w: GainNode; private off = new Set<Bus>(); private ts: Partial<Record<Bus, ReturnType<typeof setTimeout>>> = {};
   /** everything outdoors goes through here so that water over the ears muffles it */
   world: GainNode; private worldF: BiquadFilterNode; private worldFq: Knob; private worldG: Knob; private echo: ConvolverNode; private echoG: Knob;
   shots: Record<string, AudioBuffer> = {}; private strips: Strip[] = [];
@@ -24,15 +27,25 @@ export class Core {
     const c = (this.c = new AudioContext({ latencyHint: 'interactive' }));
     const G = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -7; lim.ratio.value = 14; lim.knee.value = 5; lim.attack.value = 0.003; lim.release.value = 0.16;
-    this.bus = { master: G(), music: G(), effects: G(), ambience: G(), driver: G(), rider: G(), menu: G() };
-    this.knob = {} as Record<Bus, Knob>;
-    for (const k of Object.keys(this.bus) as Bus[]) { this.bus[k].gain.value = vol[k] ** 2; this.knob[k] = new Knob(c, this.bus[k].gain, 0.03); }
+    const all = () => ({ master: G(), music: G(), engine: G(), effects: G(), reward: G(), ambience: G(), driver: G(), rider: G(), menu: G() }); this.bus = all(); this.trial = all(); this.vol = { ...vol }; this.out = lim; this.knobs = {} as Record<Bus, [Knob, Knob]>;
+    for (const k of Object.keys(this.bus) as Bus[]) { this.bus[k].gain.value = this.trial[k].gain.value = curve(vol[k]); this.knobs[k] = [new Knob(c, this.bus[k].gain, 0.03), new Knob(c, this.trial[k].gain, 0.03)]; }
     this.world = G(); this.worldF = c.createBiquadFilter(); this.worldF.type = 'lowpass'; this.worldF.frequency.value = 20000; this.worldF.Q.value = 0.5;
     this.worldFq = new Knob(c, this.worldF.frequency, 0.05); this.worldG = new Knob(c, this.world.gain, 0.06);
-    const w = G(); this.bus.effects.connect(w); this.bus.ambience.connect(w); this.bus.rider.connect(w); w.connect(this.worldF).connect(this.world).connect(this.bus.master);
-    this.bus.driver.connect(this.bus.master); this.bus.music.connect(this.bus.master); this.bus.menu.connect(this.bus.master); this.bus.master.connect(lim).connect(c.destination);
-    this.echo = c.createConvolver(); const eg = G(0.5); this.echo.connect(eg).connect(this.bus.effects); this.echoG = new Knob(c, eg.gain, 0.2);
-    for (let i = 0; i < 40; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
+    this.w = G(); this.w.connect(this.worldF).connect(this.world).connect(this.bus.master); this.bus.master.connect(lim).connect(c.destination);
+    for (const k of Object.keys(this.bus) as Bus[]) if (k !== 'master') { if (vol[k] > 0) this.plug(k); else this.off.add(k); }
+    // the echo is fed after each channel's volume, so that no channel is heard through another one's slider
+    this.echo = c.createConvolver(); const eg = G(0.5); this.echo.connect(eg).connect(this.w); this.echoG = new Knob(c, eg.gain, 0.2);
+    for (let i = 0; i < 40; i++) { const s: Strip = { g: G(0), f: c.createBiquadFilter(), p: c.createStereoPanner(), e: G(0), src: null, end: 0, bus: null, on: 'effects', send: 0 }; s.f.type = 'lowpass'; s.f.frequency.value = 20000; s.f.connect(s.g).connect(s.p); s.p.connect(s.e).connect(this.echo); this.strips.push(s); }
+  }
+  private plug(b: Bus) { this.bus[b].connect(WORLD.includes(b) ? this.w : this.bus.master); this.trial[b].connect(this.bus.master); }
+  /** Is this channel audible at all? When not, nothing is started, computed or fetched for it. */
+  live(b: Bus): boolean { return this.vol[b] > 0 && this.vol.master > 0; }
+  /** Volume of a channel, 0..1 = the slider's 0..100. At 0 the channel is taken out of the graph once it has faded; the master then stops the audio clock. */
+  setVol(b: Bus, v: number) {
+    if (v === this.vol[b]) return; this.vol[b] = v; const c = this.c, g = curve(v); clearTimeout(this.ts[b]);
+    if (v > 0 && b === 'master' && c.state === 'suspended') void c.resume(); if (v > 0 && this.off.delete(b)) { for (const k of this.knobs[b]) k.now(0); this.plug(b); }
+    for (const k of this.knobs[b]) k.set(g); for (const s of this.strips) if (s.on === b && s.end > c.currentTime) s.e.gain.setTargetAtTime(s.send * g, c.currentTime, 0.03);
+    if (v <= 0) this.ts[b] = setTimeout(() => { if (b === 'master') { void c.suspend(); return; } this.off.add(b); this.bus[b].disconnect(); this.trial[b].disconnect(); for (const s of this.strips) if (s.on === b && s.src) { s.src.onended = null; try { s.src.stop(); } catch { /* over */ } s.src.disconnect(); s.src = null; s.end = 0; } }, 220);
   }
   /** Echo of the place: size seconds, how wet, and one hard slap back from a wall (seconds). */
   place(size: number, wet: number, slap: number) {
@@ -47,16 +60,16 @@ export class Core {
     const s = this.c.createBufferSource(); s.buffer = buf; s.loop = true; if (len) { s.loopStart = 0.2; s.loopEnd = 0.2 + len; } s.connect(out); s.start(0, at || this.rnd() * buf.duration * 0.8); return s;
   }
   /** For checks: told about every one-shot, with its start on the audio clock. */
-  watch: ((name: string, at: number, gain: number) => void) | null = null;
+  watch: ((name: string, at: number, gain: number, bus: Bus) => void) | null = null;
   shot(name: string | AudioBuffer, o: ShotOpts = {}): number {
-    const buf = typeof name === 'string' ? this.shots[name] : name; if (!buf || this.c.state !== 'running') return 0;
+    const buf = typeof name === 'string' ? this.shots[name] : name; if (!buf || this.c.state !== 'running') return 0; const on = o.bus ?? 'effects'; if (!this.live(on)) return 0;
     const t = this.c.currentTime + (o.delay ?? 0), rate = o.rate ?? 1; let s = this.strips[0];
     for (const x of this.strips) { if (x.end <= this.c.currentTime) { s = x; break; } if (x.end < s.end) s = x; }
     if (s.src) { s.src.onended = null; if (s.end > this.c.currentTime) try { s.src.stop(); } catch { /* already over */ } s.src.disconnect(); }
-    const bus = this.bus[o.bus ?? 'effects']; if (s.bus !== bus) { if (s.bus) s.p.disconnect(s.bus); s.p.connect(bus); s.bus = bus; }
+    const bus = (o.trial ? this.trial : this.bus)[on]; s.on = on; s.send = o.echo ?? 0.3; if (s.bus !== bus) { if (s.bus) s.p.disconnect(s.bus); s.p.connect(bus); s.bus = bus; }
     s.g.gain.cancelScheduledValues(0); s.g.gain.setValueAtTime(o.gain ?? 1, this.c.currentTime); s.p.pan.setValueAtTime(Math.max(-1, Math.min(1, o.pan ?? 0)), this.c.currentTime);
-    s.f.frequency.setValueAtTime(o.low ?? 20000, this.c.currentTime); s.e.gain.setValueAtTime(o.echo ?? 0.3, this.c.currentTime);
-    const n = (s.src = this.c.createBufferSource()); n.buffer = buf; n.playbackRate.value = rate; n.connect(s.f); const d = Math.min(o.dur ?? 99, buf.duration - (o.offset ?? 0)) / rate; n.start(t, o.offset ?? 0, (o.dur ?? buf.duration)); s.end = t + d + 0.02; if (this.watch) this.watch(typeof name === 'string' ? name : 'voice', t, o.gain ?? 1);
+    s.f.frequency.setValueAtTime(o.low ?? 20000, this.c.currentTime); s.e.gain.cancelScheduledValues(0); s.e.gain.setValueAtTime(s.send * curve(this.vol[on]), this.c.currentTime);
+    const n = (s.src = this.c.createBufferSource()); n.buffer = buf; n.playbackRate.value = rate; n.connect(s.f); const d = Math.min(o.dur ?? 99, buf.duration - (o.offset ?? 0)) / rate; n.start(t, o.offset ?? 0, (o.dur ?? buf.duration)); s.end = t + d + 0.02; if (this.watch) this.watch(typeof name === 'string' ? name : 'voice', t, o.gain ?? 1, on);
     return d;
   }
   async pack(path: string): Promise<Pack> {

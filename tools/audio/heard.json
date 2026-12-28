@@ -1,0 +1,1203 @@
+{
+"intro": [
+"Tool: earshot (two audio models, run on this Mac, nothing uploaded). z of 2.5 and more means it is heard as what it should be; \"sounds real\" of 0.77 and more means a recording, 0.17 and less means made by code. The tool hears single sounds well; very short clicks and thuds it mostly cannot name, whatever their source.",
+"",
+"Before: 78 sounds, 54 heard as intended, 40 sounding recorded, 29 sounding synthetic (all engines, clicks, thuds, creaks, chimes and piano were computed). Now: 199 sounds, 143 heard as intended, 182 sounding recorded, 0 sounding synthetic."
+],
+"rows": {
+"applause1": {
+"want": "applause",
+"z": 4.23,
+"real": 0.924,
+"like": "applause, celebratory and joyful music"
+},
+"applause2": {
+"want": "applause",
+"z": 4.23,
+"real": 0.945,
+"like": "applause, a crowd cheering"
+},
+"balloon": {
+"want": "a balloon bursting",
+"z": 2.08,
+"real": 0.918,
+"like": "a box lid closing, a snare hit"
+},
+"bigdrum1": {
+"want": "a big bass drum hit",
+"z": 3.53,
+"real": 0.798,
+"like": "a big drum hit, a deep cinematic boom"
+},
+"bigdrum2": {
+"want": "a big bass drum hit",
+"z": 3.54,
+"real": 0.85,
+"like": "a big drum hit, a deep cinematic boom"
+},
+"buzz": {
+"want": "an error buzzer",
+"z": 3.13,
+"real": 0.477,
+"like": "an error buzz, a record scratch"
+},
+"can": {
+"want": "an empty can dropping",
+"z": 4.32,
+"real": 0.987,
+"like": "a triangle hit, a snare hit"
+},
+"cart": {
+"want": "a shopping cart rattling",
+"z": 3.25,
+"real": 0.978,
+"like": "an old typewriter, coins dropping"
+},
+"ceramic": {
+"want": "a ceramic plate",
+"z": 1.76,
+"real": 0.962,
+"like": "ice cubes in a glass, a triangle hit"
+},
+"chain": {
+"want": "a chain rattling",
+"z": 3.17,
+"real": 0.747,
+"like": "coins dropping, dominoes falling"
+},
+"cheer1": {
+"want": "a crowd cheering",
+"z": 4.04,
+"real": 0.869,
+"like": "applause, a crowd cheering"
+},
+"cheer2": {
+"want": "a crowd cheering",
+"z": 4.14,
+"real": 0.946,
+"like": "applause, a crowd cheering"
+},
+"cheer3": {
+"want": "a crowd cheering",
+"z": 2.46,
+"real": 0.99,
+"like": "applause, celebratory and joyful music"
+},
+"churchBell": {
+"want": "a church bell tolling",
+"z": 4.11,
+"real": 0.969,
+"like": "church bells, bells"
+},
+"clip": {
+"want": "a small mechanical click",
+"z": 2.46,
+"real": 0.971,
+"like": "a ratchet clicking, a pen click"
+},
+"cloth1": {
+"want": "cloth rustling",
+"z": 1.97,
+"real": 0.927,
+"like": "a fast whoosh, a whip pan transition"
+},
+"cloth2": {
+"want": "cloth rustling",
+"z": 2.31,
+"real": 0.953,
+"like": "a body falling on the ground, cloth whipping through the air"
+},
+"coinBright": {
+"want": "a coin pickup",
+"z": 3.68,
+"real": 0.827,
+"like": "a success chime, a triangle hit"
+},
+"coinCup": {
+"want": "a coin dropped in a cup",
+"z": 4.64,
+"real": 0.851,
+"like": "ice cubes in a glass, a triangle hit"
+},
+"coinsFloor": {
+"want": "coins falling on the floor",
+"z": 4.76,
+"real": 0.68,
+"like": "coins dropping, dominoes falling"
+},
+"crate": {
+"want": "a wooden crate breaking",
+"z": 4.05,
+"real": 0.964,
+"like": "a snare hit, a snare roll"
+},
+"creak1": {
+"want": "a rope creaking",
+"z": 2.15,
+"real": 0.723,
+"like": "a body falling on the ground, a record scratch"
+},
+"creak2": {
+"want": "a rope creaking",
+"z": 2.68,
+"real": 0.926,
+"like": "a record scratch, a body falling on the ground"
+},
+"creak3": {
+"want": "a rope creaking",
+"z": 2.32,
+"real": 0.968,
+"like": "a rubber stretch, a squishy wet squelch"
+},
+"creak4": {
+"want": "a rope creaking",
+"z": 2.31,
+"real": 0.818,
+"like": "a record scratch, a rubber stretch"
+},
+"crowdLaugh": {
+"want": "a group of people laughing",
+"z": 4.25,
+"real": 0.995,
+"like": "children laughing, people laughing"
+},
+"deckButton": {
+"want": "a small mechanical click",
+"z": 1.54,
+"real": 0.9,
+"like": "ice cubes in a glass, a wooden block hit"
+},
+"dial": {
+"want": "a dial clicking",
+"z": 0.31,
+"real": 0.975,
+"like": "a triangle hit, a snare hit"
+},
+"dolphin1": {
+"want": "a dolphin clicking and whistling",
+"z": 2.27,
+"real": 0.998,
+"like": "people laughing, children laughing"
+},
+"dolphin2": {
+"want": "a dolphin clicking and whistling",
+"z": 2.41,
+"real": 0.996,
+"like": "a balloon squeak, a finger squeaking on glass"
+},
+"drones": {
+"want": "drones flying",
+"z": 2.76,
+"real": 0.691,
+"like": "a bee flying by, insects buzzing"
+},
+"drop1": {
+"want": "a dull thud",
+"z": 1.37,
+"real": 0.839,
+"like": "a punchy impact hit, a fast whoosh"
+},
+"drop2": {
+"want": "a dull thud",
+"z": 1.34,
+"real": 0.789,
+"like": "a punchy impact hit, a fast whoosh"
+},
+"drop3": {
+"want": "a dull thud",
+"z": 1.48,
+"real": 0.892,
+"like": "a punchy impact hit, a punchy kick drum pattern"
+},
+"drum1": {
+"want": "a hit on a steel drum brake",
+"z": 1.02,
+"real": 0.972,
+"like": "a kalimba note, a triangle hit"
+},
+"drum2": {
+"want": "a hit on a steel drum brake",
+"z": 1.37,
+"real": 0.965,
+"like": "a snare hit, a triangle hit"
+},
+"eagle": {
+"want": "an eagle screeching",
+"z": 3.71,
+"real": 0.943,
+"like": "a balloon squeak, a cat meowing"
+},
+"explode1": {
+"want": "an explosion",
+"z": 3.75,
+"real": 0.988,
+"like": "an explosion, fireworks exploding"
+},
+"explodeFar": {
+"want": "a distant explosion",
+"z": 2.12,
+"real": 0.664,
+"like": "an explosion, being underwater"
+},
+"fireWhoosh": {
+"want": "fire igniting with a whoosh",
+"z": 2.39,
+"real": 0.963,
+"like": "a fast whoosh, a swoosh passing by"
+},
+"flag": {
+"want": "a flag in the wind",
+"z": 3.31,
+"real": 0.708,
+"like": "bubbles underwater, a record scratch"
+},
+"flyby1": {
+"want": "something flying past fast",
+"z": 2.43,
+"real": 0.978,
+"like": "a fast whoosh, a swoosh passing by"
+},
+"flyby2": {
+"want": "something flying past fast",
+"z": 1.54,
+"real": 0.736,
+"like": "a fast whoosh, a sustained glass harp tone"
+},
+"gasp": {
+"want": "a gasp",
+"z": 4.59,
+"real": 0.99,
+"like": "a punchy impact hit, crisp hi-hats"
+},
+"gate": {
+"want": "a metal gate slamming",
+"z": 3.11,
+"real": 0.897,
+"like": "a snare roll, a cymbal roll"
+},
+"gong": {
+"want": "a gong",
+"z": 3.28,
+"real": 0.542,
+"like": "a sustained glass harp tone, a cymbal roll"
+},
+"grab1": {
+"want": "hand grabbing leather",
+"z": 1.3,
+"real": 0.981,
+"like": "a box lid closing, a snare hit"
+},
+"grab2": {
+"want": "hand grabbing leather",
+"z": 1.6,
+"real": 0.976,
+"like": "a quick swipe, a snare hit"
+},
+"grab3": {
+"want": "hand grabbing leather",
+"z": 1.19,
+"real": 0.983,
+"like": "a box lid closing, a snare hit"
+},
+"growl": {
+"want": "a monster growl",
+"z": 5.51,
+"real": 0.945,
+"like": "a cow mooing, bubbles underwater"
+},
+"gullCall1": {
+"want": "a seagull call",
+"z": 4.68,
+"real": 0.931,
+"like": "a finger squeaking on glass, a record scratch"
+},
+"gullCall2": {
+"want": "a seagull call",
+"z": 4.92,
+"real": 0.954,
+"like": "a balloon squeak, a finger squeaking on glass"
+},
+"harpC": {
+"want": "a harp note",
+"z": 3.98,
+"real": 0.97,
+"like": "a ukulele, a sustained glass harp tone"
+},
+"heavy1": {
+"want": "a heavy object dropping on the floor",
+"z": 1.35,
+"real": 0.93,
+"like": "a snare hit, a snare roll"
+},
+"heavy2": {
+"want": "a heavy object dropping on the floor",
+"z": 3.37,
+"real": 0.993,
+"like": "a door slam, a big drum hit"
+},
+"hollow1": {
+"want": "a hollow wooden knock",
+"z": 3.57,
+"real": 0.944,
+"like": "a wooden block hit, a wooden knock"
+},
+"hollow2": {
+"want": "a hollow wooden knock",
+"z": 3.51,
+"real": 0.924,
+"like": "a wooden block hit, a snare hit"
+},
+"hollow3": {
+"want": "a hollow wooden knock",
+"z": 2.99,
+"real": 0.982,
+"like": "a wooden block hit, a wooden knock"
+},
+"horn2": {
+"want": "a ship horn",
+"z": 3.34,
+"real": 0.983,
+"like": "a cow mooing, a phone vibration buzz"
+},
+"ice": {
+"want": "ice cracking",
+"z": 3.95,
+"real": 0.939,
+"like": "walking through dry leaves, paper rustling"
+},
+"iceA": {
+"want": "ice cracking",
+"z": 4.47,
+"real": 0.963,
+"like": "ice cubes in a glass, lego bricks clicking"
+},
+"iceB": {
+"want": "ice cracking",
+"z": 4.3,
+"real": 0.992,
+"like": "a squishy wet squelch, ice cubes in a glass"
+},
+"iceC": {
+"want": "ice cracking",
+"z": 4.5,
+"real": 0.964,
+"like": "a squishy wet squelch, ice cubes in a glass"
+},
+"knock": {
+"want": "knocking on a door",
+"z": 3.12,
+"real": 0.947,
+"like": "a wooden block hit, a single mechanical keyboard key press"
+},
+"landWood1": {
+"want": "feet landing on a wooden floor",
+"z": 3.67,
+"real": 0.928,
+"like": "a snare hit, a box lid closing"
+},
+"landWood2": {
+"want": "feet landing on a wooden floor",
+"z": 3.61,
+"real": 0.93,
+"like": "a punchy impact hit, a snare hit"
+},
+"marimba": {
+"want": "a marimba note",
+"z": 4.8,
+"real": 0.748,
+"like": "a kalimba note, a marimba"
+},
+"metal2": {
+"want": "an anvil hit",
+"z": 5.05,
+"real": 0.892,
+"like": "a triangle hit, a glass ting"
+},
+"metalDrop": {
+"want": "metal dropping on the floor",
+"z": 3.72,
+"real": 0.963,
+"like": "a snare hit, a triangle hit"
+},
+"mouthPop": {
+"want": "a mouth pop",
+"z": 4.48,
+"real": 0.893,
+"like": "a mouth pop, a cork pop"
+},
+"owl": {
+"want": "an owl hooting",
+"z": 3.82,
+"real": 0.962,
+"like": "a balloon squeak, a cat meowing"
+},
+"page": {
+"want": "turning a page",
+"z": 3.23,
+"real": 0.981,
+"like": "a squishy wet squelch, crisp hi-hats"
+},
+"paperBall": {
+"want": "crumpling paper",
+"z": 5.47,
+"real": 0.924,
+"like": "paper rustling, a squishy wet squelch"
+},
+"paperFlick": {
+"want": "flicking paper",
+"z": 1.61,
+"real": 0.979,
+"like": "a squishy wet squelch, a quick swipe"
+},
+"paperRip": {
+"want": "ripping paper",
+"z": 4.92,
+"real": 0.989,
+"like": "a quick swipe, a record scratch"
+},
+"penCap": {
+"want": "a small mechanical click",
+"z": 2.71,
+"real": 0.979,
+"like": "a soft key release click, a pen click"
+},
+"piano36": {
+"want": "a grand piano note",
+"z": 2.77,
+"real": 0.938,
+"like": "solo piano music, a sustained glass harp tone"
+},
+"piano60": {
+"want": "a grand piano note",
+"z": 2.74,
+"real": 0.956,
+"like": "solo piano music, a success chime"
+},
+"piano84": {
+"want": "a grand piano note",
+"z": 2.15,
+"real": 0.977,
+"like": "a sustained glass harp tone, a wine glass ring"
+},
+"piano91": {
+"want": "a grand piano note",
+"z": 1.73,
+"real": 0.898,
+"like": "a sustained glass harp tone, ice cubes in a glass"
+},
+"plop1": {
+"want": "a drop falling into water",
+"z": 4.05,
+"real": 0.947,
+"like": "bubbles underwater, a liquid bloop"
+},
+"plop2": {
+"want": "a drop falling into water",
+"z": 3.62,
+"real": 0.876,
+"like": "a water drop, a liquid bloop"
+},
+"plop3": {
+"want": "a drop falling into water",
+"z": 3.04,
+"real": 0.951,
+"like": "bubbles underwater, pouring water"
+},
+"plunge1": {
+"want": "an object plunging into water",
+"z": 3.43,
+"real": 0.974,
+"like": "a squishy wet squelch, an object plunging into water"
+},
+"plunge2": {
+"want": "an object plunging into water",
+"z": 3.73,
+"real": 0.995,
+"like": "a squishy wet squelch, a liquid bloop"
+},
+"quack1": {
+"want": "a duck quacking",
+"z": 2.48,
+"real": 0.989,
+"like": "a balloon squeak, a snare hit"
+},
+"quack2": {
+"want": "a duck quacking",
+"z": 2.45,
+"real": 0.993,
+"like": "a snare hit, crisp hi-hats"
+},
+"rampIce": {
+"want": "an ice skate gliding on ice",
+"z": 3.84,
+"real": 0.978,
+"like": "a snare roll, ice cubes in a glass"
+},
+"rampMetal": {
+"want": "scraping on metal",
+"z": -0.04,
+"real": 0.955,
+"like": "a metallic clang, an explosion"
+},
+"rampRubber": {
+"want": "rubbing rubber",
+"z": 3.07,
+"real": 0.933,
+"like": "a squishy wet squelch, a rubber stretch"
+},
+"rampStone": {
+"want": "scraping on stone",
+"z": 4.05,
+"real": 0.96,
+"like": "a sustained glass harp tone, a wine glass ring"
+},
+"rampWood": {
+"want": "a skateboard rolling on wood",
+"z": 3.11,
+"real": 0.98,
+"like": "a record scratch, a horse neighing"
+},
+"register": {
+"want": "a cash register",
+"z": 1.53,
+"real": 0.997,
+"like": "a triangle hit, a bicycle bell"
+},
+"riseAir": {
+"want": "a rising air whoosh",
+"z": 1.63,
+"real": 0.96,
+"like": "a spray can hissing, a snare roll"
+},
+"riseCymbal": {
+"want": "a cymbal swell",
+"z": 4.5,
+"real": 0.923,
+"like": "a cymbal roll, a reverse cymbal swell"
+},
+"roar": {
+"want": "a monster roar",
+"z": 4.73,
+"real": 0.909,
+"like": "a horse neighing, a cow mooing"
+},
+"roar2": {
+"want": "a monster roar",
+"z": 5.73,
+"real": 0.953,
+"like": "a cow mooing, bubbles underwater"
+},
+"rock1": {
+"want": "a stone impact",
+"z": 4.39,
+"real": 0.979,
+"like": "a punchy impact hit, an explosion"
+},
+"rock2": {
+"want": "a stone impact",
+"z": 4.59,
+"real": 0.993,
+"like": "a punchy impact hit, a door slam"
+},
+"rocket": {
+"want": "a rocket launching",
+"z": 4.22,
+"real": 0.961,
+"like": "an explosion, fireworks exploding"
+},
+"sack1": {
+"want": "a heavy sack dropped on the ground",
+"z": 1.06,
+"real": 0.965,
+"like": "a punchy impact hit, a soft key release click"
+},
+"sack2": {
+"want": "a heavy sack dropped on the ground",
+"z": 1.18,
+"real": 0.948,
+"like": "a punchy impact hit, a fast whoosh"
+},
+"scratch1": {
+"want": "a record scratch",
+"z": 4.13,
+"real": 0.802,
+"like": "a record scratch, a snare roll"
+},
+"seal1": {
+"want": "a seal barking",
+"z": 2.26,
+"real": 0.949,
+"like": "a horse neighing, a snare roll"
+},
+"seal2": {
+"want": "a seal barking",
+"z": 1.77,
+"real": 0.95,
+"like": "a balloon squeak, a phone vibration buzz"
+},
+"shake": {
+"want": "a spray can being shaken",
+"z": 4.44,
+"real": 0.98,
+"like": "a spray can hissing, a can opening"
+},
+"shipCreak": {
+"want": "an old ship creaking",
+"z": 2.68,
+"real": 0.981,
+"like": "a phone vibration buzz, a creaking door"
+},
+"shutter": {
+"want": "a camera shutter",
+"z": 3.12,
+"real": 0.986,
+"like": "a camera shutter click, a ratchet clicking"
+},
+"sizzle": {
+"want": "water sizzling",
+"z": 2.36,
+"real": 0.878,
+"like": "a spray can hissing, crisp hi-hats"
+},
+"slapA": {
+"want": "a hand slapping water",
+"z": 2.07,
+"real": 0.997,
+"like": "a punchy impact hit, bubbles underwater"
+},
+"slapB": {
+"want": "a hand slapping water",
+"z": 3.53,
+"real": 0.997,
+"like": "a punchy impact hit, an object plunging into water"
+},
+"slapC": {
+"want": "a hand slapping water",
+"z": 3.1,
+"real": 0.991,
+"like": "a squishy wet squelch, a quick swipe"
+},
+"slapD": {
+"want": "a hand slapping water",
+"z": 3.57,
+"real": 0.994,
+"like": "a squishy wet squelch, an object plunging into water"
+},
+"slapE": {
+"want": "a hand slapping water",
+"z": 2.56,
+"real": 0.985,
+"like": "a water drop, an object plunging into water"
+},
+"sofa1": {
+"want": "sitting down on a sofa",
+"z": 3.55,
+"real": 0.815,
+"like": "cloth rustling, cloth whipping through the air"
+},
+"sofa2": {
+"want": "sitting down on a sofa",
+"z": 3.2,
+"real": 0.825,
+"like": "a body falling on the ground, cloth rustling"
+},
+"splashBig1": {
+"want": "a big water splash",
+"z": 3.99,
+"real": 0.977,
+"like": "an object plunging into water, bubbles underwater"
+},
+"splashBig2": {
+"want": "a big water splash",
+"z": 3.43,
+"real": 0.942,
+"like": "bubbles underwater, an object plunging into water"
+},
+"splashBig3": {
+"want": "a big water splash",
+"z": 4.17,
+"real": 0.994,
+"like": "an object plunging into water, water splashing"
+},
+"splashMid1": {
+"want": "a water splash",
+"z": 4.07,
+"real": 0.993,
+"like": "a squishy wet squelch, water splashing"
+},
+"splashMid2": {
+"want": "a water splash",
+"z": 3.54,
+"real": 0.951,
+"like": "bubbles underwater, a squishy wet squelch"
+},
+"splashMid3": {
+"want": "a water splash",
+"z": 3.68,
+"real": 0.988,
+"like": "an object plunging into water, a squishy wet squelch"
+},
+"splashSmall1": {
+"want": "a small water splash",
+"z": 2.87,
+"real": 0.994,
+"like": "a liquid bloop, a water drop"
+},
+"splashSmall2": {
+"want": "a small water splash",
+"z": 2.85,
+"real": 0.997,
+"like": "a squishy wet squelch, an object plunging into water"
+},
+"spray": {
+"want": "a spray can spraying",
+"z": 3.68,
+"real": 0.916,
+"like": "a spray can hissing, crisp hi-hats"
+},
+"squeak1": {
+"want": "a squeaky rubber toy",
+"z": 4.04,
+"real": 0.973,
+"like": "a balloon squeak, a finger squeaking on glass"
+},
+"squeak2": {
+"want": "a squeaky rubber toy",
+"z": 5.25,
+"real": 0.952,
+"like": "a balloon squeak, a finger squeaking on glass"
+},
+"squeak3": {
+"want": "a squeaky rubber toy",
+"z": 3.97,
+"real": 0.969,
+"like": "a balloon squeak, a creaking door"
+},
+"stampA": {
+"want": "a rubber stamp on paper",
+"z": 2.17,
+"real": 0.972,
+"like": "a box lid closing, a single mechanical keyboard key press"
+},
+"stampB": {
+"want": "a rubber stamp on paper",
+"z": 1.71,
+"real": 0.942,
+"like": "a single mechanical keyboard key press, a box lid closing"
+},
+"stampC": {
+"want": "a rubber stamp on paper",
+"z": 1.85,
+"real": 0.98,
+"like": "a single mechanical keyboard key press, a spacebar press"
+},
+"stickHit": {
+"want": "drum sticks hitting",
+"z": -0.94,
+"real": 0.661,
+"like": "a snare hit, a snare roll"
+},
+"suck": {
+"want": "a reverse suction sound",
+"z": 2.99,
+"real": 0.815,
+"like": "a fast whoosh, a swoosh passing by"
+},
+"swingCreak1": {
+"want": "a wooden swing creaking",
+"z": 4.11,
+"real": 0.972,
+"like": "a finger squeaking on glass, a printer printing"
+},
+"swingCreak2": {
+"want": "a wooden swing creaking",
+"z": 4.16,
+"real": 0.983,
+"like": "a balloon squeak, a finger squeaking on glass"
+},
+"switchSmall": {
+"want": "a light switch",
+"z": 1.13,
+"real": 0.947,
+"like": "a camera shutter click, a can opening"
+},
+"switchWall": {
+"want": "a light switch",
+"z": 1.76,
+"real": 0.979,
+"like": "a single mechanical keyboard key press, a spacebar press"
+},
+"tapeRoll": {
+"want": "a tape machine running",
+"z": 1.07,
+"real": 0.966,
+"like": "a spray can hissing, a squishy wet squelch"
+},
+"tapeStop": {
+"want": "a tape stopping",
+"z": -0.33,
+"real": 0.496,
+"like": "a sub bass drop, an error buzz"
+},
+"thunder1": {
+"want": "a thunder clap",
+"z": 4.18,
+"real": 0.947,
+"like": "a thunder clap, a thunderstorm"
+},
+"thunder2": {
+"want": "a thunder clap",
+"z": 4.29,
+"real": 0.981,
+"like": "a thunder clap, a thunderstorm"
+},
+"thunder3": {
+"want": "a thunder clap",
+"z": 2.42,
+"real": 0.954,
+"like": "a gust of wind rushing past, wind blowing"
+},
+"thunderFar": {
+"want": "distant thunder",
+"z": 2.49,
+"real": 0.75,
+"like": "a sub bass drop, a low rumble"
+},
+"tickKey": {
+"want": "a small mechanical click",
+"z": 0.95,
+"real": 0.754,
+"like": "a snare hit, keys jingling"
+},
+"tickWood": {
+"want": "a small mechanical click",
+"z": 2.25,
+"real": 0.804,
+"like": "a snare hit, a soft key release click"
+},
+"treefall": {
+"want": "a tree falling",
+"z": 2.91,
+"real": 0.986,
+"like": "a car engine starting, digging in soil"
+},
+"twigs": {
+"want": "twigs snapping",
+"z": 3.23,
+"real": 0.99,
+"like": "a camera shutter click, a branch snapping"
+},
+"ufo": {
+"want": "an alien spaceship",
+"z": 3.56,
+"real": 0.604,
+"like": "a sub bass drop, a deep sub bass"
+},
+"wh1": {
+"want": "a fast whoosh",
+"z": 4.54,
+"real": 0.966,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"wh2": {
+"want": "a fast whoosh",
+"z": 4.32,
+"real": 0.969,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"wh3": {
+"want": "a fast whoosh",
+"z": 4.3,
+"real": 0.989,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"wh4": {
+"want": "a fast whoosh",
+"z": 4.53,
+"real": 0.912,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"whAir1": {
+"want": "an airy whoosh",
+"z": 4.01,
+"real": 0.861,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"whAir2": {
+"want": "an airy whoosh",
+"z": 2.44,
+"real": 0.815,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"whLow1": {
+"want": "a deep low whoosh",
+"z": 2.65,
+"real": 0.723,
+"like": "an explosion, a deep cinematic whoosh"
+},
+"whLow2": {
+"want": "a deep low whoosh",
+"z": 2.91,
+"real": 0.923,
+"like": "a fast whoosh, a deep cinematic whoosh"
+},
+"whSpin": {
+"want": "a fast whoosh",
+"z": 4.67,
+"real": 0.979,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"whale": {
+"want": "a whale song",
+"z": 3.32,
+"real": 0.86,
+"like": "a sustained glass harp tone, a cymbal roll"
+},
+"whoosh1": {
+"want": "a fast whoosh",
+"z": 2.99,
+"real": 0.98,
+"like": "a quick swipe, a fast whoosh"
+},
+"whoosh2": {
+"want": "a fast whoosh",
+"z": 3.64,
+"real": 0.747,
+"like": "a fast whoosh, a punchy kick drum pattern"
+},
+"whoosh3": {
+"want": "a fast whoosh",
+"z": 4.58,
+"real": 0.986,
+"like": "a fast whoosh, a stick swung fast through the air"
+},
+"wolf": {
+"want": "a wolf howling",
+"z": 5.23,
+"real": 0.966,
+"like": "a sustained glass harp tone, a phone vibration buzz"
+},
+"wood1": {
+"want": "a wooden thud",
+"z": 2.87,
+"real": 0.988,
+"like": "a punchy impact hit, a kick drum"
+},
+"zip": {
+"want": "a zipper",
+"z": 3.73,
+"real": 0.953,
+"like": "a rubber stretch, a zipper"
+},
+"birds": {
+"want": "birds singing in a park",
+"z": 3.44,
+"real": 0.953,
+"like": "skylarks over a meadow, a quiet countryside morning"
+},
+"meadow": {
+"want": "a summer field at dusk with insects",
+"z": 3.13,
+"real": 0.971,
+"like": "skylarks over a meadow, birds singing in the morning"
+},
+"crickets": {
+"want": "crickets at night",
+"z": 4.33,
+"real": 0.974,
+"like": "crickets at night, a summer meadow with insects"
+},
+"frogs": {
+"want": "frogs and crickets at night",
+"z": 7.08,
+"real": 0.93,
+"like": "bubbles underwater, crickets at night"
+},
+"gulls": {
+"want": "seagulls at the beach",
+"z": 3.6,
+"real": 0.81,
+"like": "ocean waves, a gust of wind rushing past"
+},
+"jungle": {
+"want": "jungle birds and insects",
+"z": 4.44,
+"real": 0.959,
+"like": "skylarks over a meadow, a summer meadow with insects"
+},
+"city": {
+"want": "a city at night",
+"z": 3.34,
+"real": 0.841,
+"like": "a city street with traffic, a man shouting"
+},
+"harbor": {
+"want": "waves in a harbor",
+"z": 4.46,
+"real": 0.881,
+"like": "water splashing, ocean waves"
+},
+"desert": {
+"want": "desert wind",
+"z": 3.73,
+"real": 0.888,
+"like": "a gust of wind rushing past, a kettle whistling"
+},
+"arctic": {
+"want": "cold howling wind",
+"z": 3.38,
+"real": 0.776,
+"like": "a crowd cheering, a kettle whistling"
+},
+"lapping": {
+"want": "small waves lapping on a shore",
+"z": 4.97,
+"real": 0.821,
+"like": "ocean waves, water splashing"
+},
+"sea": {
+"want": "a stormy sea",
+"z": 4.18,
+"real": 0.815,
+"like": "ocean waves, a waterfall"
+},
+"cave": {
+"want": "water dripping in a cave",
+"z": 4.5,
+"real": 0.79,
+"like": "a toilet flushing, being underwater"
+},
+"rain": {
+"want": "rain falling",
+"z": 3.65,
+"real": 0.9,
+"like": "heavy rain, a thunderstorm"
+},
+"rainHeavy": {
+"want": "heavy rain",
+"z": 4.18,
+"real": 0.951,
+"like": "heavy rain, rain on a roof"
+},
+"creek": {
+"want": "a small creek flowing",
+"z": 4.87,
+"real": 0.95,
+"like": "pouring water, a stream flowing"
+},
+"bedFire": {
+"want": "a crackling campfire",
+"z": 4.12,
+"real": 0.866,
+"like": "a crackling fire, a squishy wet squelch"
+},
+"bedBar": {
+"want": "a busy cafe with people talking",
+"z": 4.03,
+"real": 0.794,
+"like": "an office ambience, a busy cafe"
+},
+"engSkiff": {
+"want": "a small outboard motor boat engine",
+"z": 3.59,
+"real": 0.989,
+"like": "a printer printing, a computer fan hum"
+},
+"engBow": {
+"want": "a motor boat engine",
+"z": 4.82,
+"real": 0.932,
+"like": "bubbles underwater, being underwater"
+},
+"engV8": {
+"want": "a v8 engine",
+"z": 2.51,
+"real": 0.928,
+"like": "a computer fan hum, a bass guitar"
+},
+"engWake": {
+"want": "a motor boat engine",
+"z": 5.9,
+"real": 0.908,
+"like": "a motorcycle revving, an electrical hum"
+},
+"engOff": {
+"want": "a loud powerboat engine",
+"z": 5.21,
+"real": 0.91,
+"like": "bubbles underwater, a waterfall"
+},
+"engJet": {
+"want": "a jet turbine engine",
+"z": 2.19,
+"real": 0.953,
+"like": "a computer fan hum, a power drill"
+},
+"engDuck": {
+"want": "a small old boat engine",
+"z": 4.26,
+"real": 0.876,
+"like": "bubbles underwater, a computer fan hum"
+},
+"railWood": {
+"want": "a skateboard sliding on wood",
+"z": 3.74,
+"real": 0.976,
+"like": "a saw cutting wood, a power drill"
+},
+"railMetal": {
+"want": "a skateboard grinding on metal",
+"z": 3.22,
+"real": 0.983,
+"like": "digging in soil, a metal scrape"
+},
+"railStone": {
+"want": "scraping on stone",
+"z": 5.31,
+"real": 0.906,
+"like": "a metal scrape, a kettle whistling"
+},
+"railIce": {
+"want": "an ice skate gliding on ice",
+"z": 2.7,
+"real": 0.985,
+"like": "digging in soil, a metal scrape"
+},
+"railPlastic": {
+"want": "plastic being dragged",
+"z": 2.32,
+"real": 0.986,
+"like": "scissors cutting, a record scratch"
+},
+"cartRun": {
+"want": "a shopping cart rolling",
+"z": 2.39,
+"real": 0.926,
+"like": "a printer printing, bubbles underwater"
+},
+"bedGale": {
+"want": "strong wind",
+"z": 3.2,
+"real": 0.888,
+"like": "a gust of wind rushing past, wind blowing"
+},
+"bedWind": {
+"want": "wind blowing",
+"z": 3.18,
+"real": 0.94,
+"like": "a gust of wind rushing past, wind blowing"
+},
+"bedFall": {
+"want": "a waterfall",
+"z": 3.48,
+"real": 0.895,
+"like": "a waterfall, heavy rain"
+},
+"bedRush": {
+"want": "water rushing past a fast boat",
+"z": 4.33,
+"real": 0.854,
+"like": "bubbles underwater, ocean waves"
+}
+}
+}

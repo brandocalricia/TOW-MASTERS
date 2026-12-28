@@ -174,5 +174,16 @@ export const ALL: ReadonlyMap<string, Moment> = new Map<string, Moment>([
   ...Object.entries(RAMPS).map(([k, v]) => ['ramp:' + k, v] as const), ...Object.entries(RAILS).map(([k, v]) => ['rail:' + k, v] as const), ...Object.entries(POWERS).flatMap(([k, v]) => [['on:' + k, v.on] as const, ['off:' + k, v.off] as const]), ...Object.entries(GAME as Record<string, Moment>).map(([k, v]) => ['game:' + k, v] as const), ...Object.entries(SHOWS).map(([k, v]) => ['show:' + k, v] as const),
   ...Object.entries(RARE).map(([k, v]) => [(k.startsWith('monster:') ? '' : 'event:') + k, v] as const), ...Object.entries(NEAR).map(([k, v]) => ['near:' + k, v] as const), ...Object.entries(WEATHER).map(([k, v]) => ['weather:' + k, v] as const), ...Object.entries(UI).map(([k, v]) => ['ui:' + k, v] as const),
 ]);
+/** Volume channels of the settings screen, 'master' aside. Every moment and every loop belongs to exactly one. */
+export type Channel = 'music' | 'engine' | 'effects' | 'reward' | 'ambience' | 'driver' | 'rider' | 'menu';
+const REWARD = new Set(['sim:coin', 'sim:power', 'sim:item', 'sim:secret', 'grade:perfect', 'game:step', 'game:bank', 'game:lost', 'game:flowfull', 'game:siglanded', 'game:record', 'game:goal', 'game:tutorialstep', 'game:tutorialdone', 'game:payout', 'game:mapopen', 'ui:unlock']);
+const MENU = new Set(['game:replayin', 'game:replayout', 'game:countdown', 'game:go', 'game:tally', 'game:stamp', 'game:photo']), OUTSIDE = new Set(['show', 'event', 'monster', 'near', 'weather']);
+/** The channel of a moment, by its name in ALL. */
+export function channelOf(name: string): Channel {
+  const kind = name.split(':')[0]; if (REWARD.has(name) || kind === 'on' || kind === 'off') return 'reward'; if (kind === 'ui' || MENU.has(name)) return 'menu';
+  return OUTSIDE.has(kind) || name === 'game:cheer' || name === 'game:ooh' ? 'ambience' : 'effects';
+}
+/** The channel of everything in LOOPS. */
+export const LOOP_CHANNEL: Record<string, Channel> = { engine: 'engine', wash: 'engine', hull: 'engine', wind: 'effects', rush: 'effects', hiss: 'effects', press: 'effects', rail: 'effects', hum: 'effects', cart: 'effects', rope: 'effects', under: 'effects', echo: 'effects', ambience: 'ambience', music: 'music' };
 /** Sample names the table needs, so that the pack holds exactly these. */
 export const NEEDED: readonly string[] = [...new Set([...ALL.values()].flatMap((m) => [...(m.play ?? []), ...('off' in m ? (m as Rail).off : [])]).flatMap((l) => l.s))].sort();

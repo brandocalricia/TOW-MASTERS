@@ -116,14 +116,14 @@ Freesound recordings are all CC0 1.0 (public domain), checked on each sound's ow
 | Stretch - Medium | NearTheAtmoshphere | CC0 1.0 | https://freesound.org/s/676987/ |
 | Creaking Wood | Breviceps | CC0 1.0 | https://freesound.org/s/456814/ |
 | shopping_cart.wav | philberts | CC0 1.0 | https://freesound.org/s/71511/ |
-| Dolphin Noise-.wav | jfournier18 | CC0 1.0 | https://freesound.org/s/456151/ |
-| FPV Drone Flight 3 | qubodup | CC0 1.0 | https://freesound.org/s/854466/ |
+| Dolphin.wav | Forpus_Prod | CC0 1.0 | https://freesound.org/s/391317/ |
+| Big Slow Heavy Drone Hovering Idle Loop | qubodup | CC0 1.0 | https://freesound.org/s/854382/ |
 | R01-71-Close up Seagull.wav | craigsmith | CC0 1.0 | https://freesound.org/s/479595/ |
 | Seabirds - Ring-billed Gull; Single Call, Take 2 | TheKingOfGeeks360 | CC0 1.0 | https://freesound.org/s/861350/ |
 | Monster Growl | JonCon_Library | CC0 1.0 | https://freesound.org/s/481642/ |
 | Monster Roar 2.wav | quadraslayer | CC0 1.0 | https://freesound.org/s/398908/ |
 | DRAGON_ROAR.wav | JoelAudio | CC0 1.0 | https://freesound.org/s/85568/ |
-| Sea Lion 1.wav | nifvimp | CC0 1.0 | https://freesound.org/s/680733/ |
+| Quick sea lion bark | RavenWolfProds | CC0 1.0 | https://freesound.org/s/503658/ |
 | Sea Lion 3.wav | nifvimp | CC0 1.0 | https://freesound.org/s/680735/ |
 | whale song | muri_kuri | CC0 1.0 | https://freesound.org/s/684188/ |
 | Hover Craft/Board Sound Effect | BRYANSMOSH | CC0 1.0 | https://freesound.org/s/261858/ |
@@ -131,6 +131,15 @@ Freesound recordings are all CC0 1.0 (public domain), checked on each sound's ow
 | Skateboard_Grinds.wav | BlackNeon1234 | CC0 1.0 | https://freesound.org/s/348326/ |
 | Dragging a Cinderblock Across Concrete | PostProdDog | CC0 1.0 | https://freesound.org/s/578488/ |
 | Rubber squeeze 7.wav | deleted_user_2104797 | CC0 1.0 | https://freesound.org/s/330248/ |
+| water_slap.wav | j1987 | CC0 1.0 | https://freesound.org/s/335758/ |
+| Wet Splat 1.mp3 | nebulasnails | CC0 1.0 | https://freesound.org/s/495118/ |
+| Water Slapping (fast) | adviseme333 | CC0 1.0 | https://freesound.org/s/679390/ |
+| Church Bell.wav | MVMTech | CC0 1.0 | https://freesound.org/s/569356/ |
+| Wooden Click | BenjaminNelan | CC0 1.0 | https://freesound.org/s/321083/ |
+| Pen Click | LexzachGames | CC0 1.0 | https://freesound.org/s/431492/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362622/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362623/ |
+| Stamp | kermite607 | CC0 1.0 | https://freesound.org/s/362624/ |
 | Birds at weston park.wav | freesoundjon01 | CC0 1.0 | https://freesound.org/s/202025/ |
 | SummerOpenFieldDusk.wav | kvgarlic | CC0 1.0 | https://freesound.org/s/135472/ |
 | AMBIENCE NIGHT FIELD CRICKET 01.wav | sengjinn | CC0 1.0 | https://freesound.org/s/175020/ |
@@ -139,8 +148,8 @@ Freesound recordings are all CC0 1.0 (public domain), checked on each sound's ow
 | Jungle, Tropical birds and insects | myrinvp | CC0 1.0 | https://freesound.org/s/423711/ |
 | Night city atmosphere | Soundkrampf | CC0 1.0 | https://freesound.org/s/237329/ |
 | AMB_Waves_Distant_Harbor.wav | cribbler | CC0 1.0 | https://freesound.org/s/443019/ |
-| Desert wind stereo | KasDonatov | CC0 1.0 | https://freesound.org/s/402710/ |
-| Wind__Artic__Cold.wav | cobratronik | CC0 1.0 | https://freesound.org/s/117136/ |
+| Looping Gentle Wind Ambience on an Open Desert Plain.wav | dhallcomposer | CC0 1.0 | https://freesound.org/s/697217/ |
+| S21-20 Blizzard wind cold.wav | craigsmith | CC0 1.0 | https://freesound.org/s/675701/ |
 | Gentle small waves lapping on shore.wav | Alex_hears_things | CC0 1.0 | https://freesound.org/s/352356/ |
 | atlantic storm.wav | bruno.auzet | CC0 1.0 | https://freesound.org/s/544119/ |
 | Water Dripping in Cave.wav | Sclolex | CC0 1.0 | https://freesound.org/s/177958/ |
@@ -156,9 +165,13 @@ Freesound recordings are all CC0 1.0 (public domain), checked on each sound's ow
 | Diesel motor on Fishing Boat.MP3 | Bansemer | CC0 1.0 | https://freesound.org/s/35499/ |
 | Scraping.mp3 | kingsrow | CC0 1.0 | https://freesound.org/s/150238/ |
 | cart_moving.wav | helenacm | CC0 1.0 | https://freesound.org/s/101691/ |
+| Strong wind blowing in the plain in Anatolia (Turkey) | felix.blume | CC0 1.0 | https://freesound.org/s/167684/ |
+| Strong wind directly on a microphone | macdaddyno1 | CC0 1.0 | https://freesound.org/s/382591/ |
+| Huge Waterfall | deleted_user_7146007 | CC0 1.0 | https://freesound.org/s/383732/ |
+| pope sailing wake.wav | bruno.auzet | CC0 1.0 | https://freesound.org/s/570926/ |
 | Grand Piano, Kawai (14 notes, for the piano ride) | Versilian Community Sample Library | CC0 1.0 | https://github.com/sgossner/VCSL |
 
-All other effects are rendered on our own machine by the earshot sound catalogue (MIT, https://github.com/Leonxlnx/earshot, designs learned from CC0 and public-domain recordings of BigSoundBank, Kenney, VCSL, VSCO-2 CE, Karoryfer and Freesound; its author asks for no credit). Designs used: applause/audience, balloon/burst, bass_drum/orchestral, boom/heavy, bow/shot, brake_drum/hit, break/crate, buzzer/deny, cafe/busy, camera/shutter, can/drop, cash_register/open, chain/rattle, clip/snap, cloth/flag, cloth/rustle, coin/bright, coin/cup, coins/floor, crowd/cheer, dial/click, door/knock, drop/sack, duck/quack, explosion/far, explosion/near, fire/camp, fire/whoosh, flick/paper, gasp/breath, gate/metal, gong/hit, heavy_drop/floor, hit/drop, hit/slap, hose/spray, ice/crack, ice_skate/glide, knock/hollow, land/wood, laugh/crowd, leather/grab, metal/drop, owl/hoot, page/turn, paper/ball, paper/rip, party_popper/pop, pass/flyby, pen/cap, plate/ceramic, pop/mouth, record/scratch, rocket/launch, sofa/sit, splash/plunge, stamp/press, sticks/count, stop/tape, stream/river, suck/in, swell/air, swell/cymbal, swing/creak, switch/push, switch/small, switch/wall, tape/roll, tick/key, tick/wood, toy/squeak, tree/fall, twigs/snap, water/plop, water/sizzle, whoosh/airy, whoosh/low, whoosh/spin, whoosh/stick, wind/gale, wind/open, wolf/howl, zipper/jacket, and single notes of marimba, harp and church bell. They are listed in `tools/audio/foley.ts`.
+All other effects are rendered on our own machine by the earshot sound catalogue (MIT, https://github.com/Leonxlnx/earshot, designs learned from CC0 and public-domain recordings of BigSoundBank, Kenney, VCSL, VSCO-2 CE, Karoryfer and Freesound; its author asks for no credit). Designs used: applause/audience, balloon/burst, bass_drum/orchestral, boom/heavy, brake_drum/hit, break/crate, buzzer/deny, cafe/busy, camera/shutter, can/drop, cash_register/open, chain/rattle, clip/snap, cloth/flag, cloth/rustle, coin/bright, coin/cup, coins/floor, crowd/cheer, dial/click, door/knock, drop/sack, duck/quack, explosion/far, explosion/near, fire/camp, fire/whoosh, flick/paper, gasp/breath, gate/metal, gong/hit, heavy_drop/floor, hit/drop, hit/slap, ice/crack, ice_skate/glide, knock/hollow, land/wood, laugh/crowd, leather/grab, metal/drop, owl/hoot, page/turn, paper/ball, paper/rip, pass/flyby, pen/cap, plate/ceramic, pop/mouth, record/scratch, rocket/launch, sofa/sit, splash/plunge, stamp/press, sticks/count, stop/tape, stream/river, suck/in, swell/air, swell/cymbal, swing/creak, switch/push, switch/small, switch/wall, tape/roll, tick/key, tick/wood, toy/squeak, tree/fall, twigs/snap, water/plop, water/sizzle, whoosh/airy, whoosh/low, whoosh/spin, whoosh/stick, wind/gale, wind/open, wolf/howl, zipper/jacket, and single notes of marimba, harp and church bell. They are listed in `tools/audio/foley.ts`.
 
 ## Voices
 

@@ -27,23 +27,23 @@ export function ambience(map: string, hour: number, weather: string): Record<str
 interface Amb { src: AudioBufferSourceNode | null; g: GainNode; k: Knob; want: number; loading: boolean; quiet: number }
 
 export class Loops {
-  private k: Core; private out: GainNode; private outK: Knob; private engine: { src: AudioBufferSourceNode[]; g: Knob; rate: Knob[]; cut: Knob; pan: Knob; all: GainNode; spec: EngineSpec } | null = null;
+  private k: Core; private out: GainNode; private outK: Knob; private outE: GainNode; private outEK: Knob; private engine: { src: AudioBufferSourceNode[]; g: Knob; rate: Knob[]; cut: Knob; pan: Knob; all: GainNode; spec: EngineSpec } | null = null;
   private knobs: Record<string, Knob> = {}; private amb = new Map<string, Amb>(); private bufs = new Map<string, Promise<AudioBuffer | null>>(); private lens: Record<string, number> = {};
   private grind: { g: Knob; f: Knob; r: Knob; src: AudioBufferSourceNode; rate: number } | null = null; private cart: Knob | null = null; private near = new Map<string, { g: GainNode; k: Knob; p: Knob; src: AudioBufferSourceNode | null; at: number; want: number }>(); private hum: { g: Knob; r: Knob[] } | null = null; private grindFor = '';
   private map = 'pine'; private ride = ''; private boat = ''; private last = -1; private ambT = 0; private rev = 0.5; private slow = 1; on = false; private built = false;
-  constructor(k: Core) { this.k = k; this.out = k.c.createGain(); this.out.gain.value = 0; this.out.connect(k.bus.effects); this.outK = new Knob(k.c, this.out.gain, 0.25); }
+  constructor(k: Core) { this.k = k; this.out = k.c.createGain(); this.out.gain.value = 0; this.out.connect(k.bus.effects); this.outK = new Knob(k.c, this.out.gain, 0.25); this.outE = k.c.createGain(); this.outE.gain.value = 0; this.outE.connect(k.bus.engine); this.outEK = new Knob(k.c, this.outE.gain, 0.25); }
   setLengths(l: Record<string, number>) { this.lens = l; }
 
   /** A recorded bed, shaped by one or two filters, whose level and tone follow the ride. */
-  private bed(name: string, file: string, type: BiquadFilterType, f: number, q: number, second?: [BiquadFilterType, number], rate = 1) {
+  private bed(name: string, file: string, type: BiquadFilterType, f: number, q: number, second?: [BiquadFilterType, number], rate = 1, out = this.out) {
     const c = this.k.c, a = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); a.type = type; a.frequency.value = f; a.Q.value = q; g.gain.value = 0;
-    void this.file(file).then((b) => { if (b) this.k.loop(b, a, 0, this.lens[file]).playbackRate.value = rate; }); if (second) { const b = c.createBiquadFilter(); b.type = second[0]; b.frequency.value = second[1]; a.connect(b).connect(g); } else a.connect(g); g.connect(p).connect(this.out);
+    void this.file(file).then((b) => { if (b) this.k.loop(b, a, 0, this.lens[file]).playbackRate.value = rate; }); if (second) { const b = c.createBiquadFilter(); b.type = second[0]; b.frequency.value = second[1]; a.connect(b).connect(g); } else a.connect(g); g.connect(p).connect(out);
     this.knobs[name] = new Knob(c, g.gain, 0.05); this.knobs[name + 'F'] = new Knob(c, a.frequency, 0.08); this.knobs[name + 'P'] = new Knob(c, p.pan, 0.08);
   }
   private build() {
     this.built = true;
     this.bed('wind', 'bedGale', 'lowpass', 900, 0.4, ['highpass', 120]); this.bed('gust', 'bedWind', 'bandpass', 1500, 0.8); this.bed('rush', 'bedRush', 'lowpass', 2400, 0.4, ['highpass', 220]); this.bed('hiss', 'bedFall', 'highpass', 1800, 0.4, ['lowpass', 9000]);
-    this.bed('wash', 'bedFall', 'lowpass', 520, 0.6, ['highpass', 80], 0.6); this.bed('press', 'bedFall', 'bandpass', 420, 0.8, undefined, 0.8); this.bed('jet', 'engJet', 'highpass', 900, 0.5, undefined, 1.5);
+    this.bed('wash', 'bedFall', 'lowpass', 520, 0.6, ['highpass', 80], 0.6, this.outE); this.bed('press', 'bedFall', 'bandpass', 420, 0.8, undefined, 0.8); this.bed('jet', 'engJet', 'highpass', 900, 0.5, undefined, 1.5);
   }
   private file(name: string): Promise<AudioBuffer | null> {
     let p = this.bufs.get(name);
@@ -63,7 +63,7 @@ export class Loops {
   }
   /** Something beside the river that keeps sounding. Call every frame while it is close; it fades out by itself. */
   place(kind: string, metres: number, pan: number) {
-    const m = NEAR[kind]; if (!m?.loop) return; const c = this.k.c; let n = this.near.get(kind);
+    const m = NEAR[kind]; if (!m?.loop || !this.k.live('ambience')) return; const c = this.k.c; let n = this.near.get(kind);
     if (!n) { const g = c.createGain(), p = c.createStereoPanner(); g.gain.value = 0; g.connect(p).connect(this.k.bus.ambience); n = { g, k: new Knob(c, g.gain, 0.25), p: new Knob(c, p.pan, 0.1), src: null, at: 0, want: 0 }; this.near.set(kind, n); const x = n, f = m.loop; void this.file(f).then((b) => { if (b) x.src = this.k.loop(b, g, 0, this.lens[f]); }); }
     const v = clamp(1 - metres / m.reach); n.want = v * v * 1.6; n.at = c.currentTime; n.p.set(pan);
   }
@@ -72,7 +72,7 @@ export class Loops {
     if (this.engine) { const old = this.engine; old.all.gain.setTargetAtTime(0, c.currentTime, 0.05); for (const s of old.src) s.stop(c.currentTime + 0.4); this.engine = null; }
     void this.file(spec.loop).then((b) => { if (!b || this.boat !== boat || this.engine) return;
       const all = c.createGain(), cut = c.createBiquadFilter(), pan = c.createStereoPanner(), g = c.createGain(); cut.type = 'lowpass'; cut.frequency.value = 800; cut.Q.value = 0.4; g.gain.value = 0;
-      cut.connect(g).connect(pan).connect(all).connect(this.out); const src = [this.k.loop(b, cut, 0, this.lens[spec.loop])]; if (spec.twin) src.push(this.k.loop(b, cut, 0, this.lens[spec.loop]));
+      cut.connect(g).connect(pan).connect(all).connect(this.outE); const src = [this.k.loop(b, cut, 0, this.lens[spec.loop])]; if (spec.twin) src.push(this.k.loop(b, cut, 0, this.lens[spec.loop]));
       this.engine = { src, g: new Knob(c, g.gain), rate: src.map((s) => new Knob(c, s.playbackRate, 0.05)), cut: new Knob(c, cut.frequency), pan: new Knob(c, pan.pan), all, spec }; });
   }
   private humNodes: { o: OscillatorNode[]; g: GainNode } | null = null;
@@ -83,20 +83,26 @@ export class Loops {
     const o = notes.map((f, i) => { const x = c.createOscillator(); x.type = ride === 'saucer' ? 'triangle' : 'sawtooth'; x.frequency.value = f; const v = c.createGain(); v.gain.value = 0.3 / (i + 1); x.connect(v).connect(l); x.start(); return x; });
     this.humNodes = { o, g }; this.hum = { g: new Knob(c, g.gain, 0.08), r: o.map((x) => new Knob(c, x.detune, 0.08)) };
   }
-  stop() { this.on = false; this.outK.set(0); for (const a of this.amb.values()) { a.want = 0; a.k.set(0, 0.4); } }
+  stop() { this.on = false; this.outK.set(0); this.outEK.set(0); for (const a of this.amb.values()) { a.want = 0; a.k.set(0, 0.4); } }
+
+  /** A short piece of a loop, for trying out a volume. */
+  sample(name: string, bus: 'engine' | 'ambience', sec: number, rate = 1) { void this.file(name).then((b) => { if (b) this.k.shot(b, { bus, trial: true, offset: 0.2, dur: sec, rate, echo: 0, gain: bus === 'engine' ? 0.6 : 0.8 }); }); }
 
   /** Called every frame, works at most 40 times a second. ear: 0 above water, 1 under. */
   update(v: View, vTop: number, slow: number) {
-    if (!this.on) return; const now = this.k.c.currentTime, dt = this.last < 0 ? 0.03 : now - this.last; if (dt < 0.025) return; this.last = now; this.outK.set(1);
+    if (!this.on) return; const now = this.k.c.currentTime, dt = this.last < 0 ? 0.03 : now - this.last; if (dt < 0.025) return; this.last = now; this.outK.set(1); this.outEK.set(1);
     const r = v.rider, K = this.knobs, s = v.speed, q = clamp((s - 8) / 14), foil = FOILS.has(this.ride), wet = r.mode === 'water' ? 1 : 0, air = r.mode === 'air' ? 1 : 0, down = r.mode === 'fall';
     this.slow += (slow - this.slow) * Math.min(1, dt * 6); const T = this.slow;
     // engine: speed sets the pitch, the pull of the rope sets the effort
-    const e = this.engine; if (e) {
+    const e = this.engine; if (e && this.k.live('engine')) {
       const load = clamp(0.3 + r.tension * 0.45 + Math.abs(r.edge) * 0.25 + (s < 7 ? 0.2 : 0)), goal = clamp(s / Math.max(12, vTop)) + load * 0.05 - (air ? 0.02 : 0); this.rev += (goal - this.rev) * Math.min(1, dt * 3.2);
       const wob = Math.sin(now * 1.7) * 0.006 + Math.sin(now * 4.9 + 1) * 0.004, rate = (e.spec.lo + (e.spec.hi - e.spec.lo) * clamp((this.rev - 0.42) / 0.6, -0.5, 1.15) + wob) * T;
       e.rate[0].set(rate); if (e.rate[1]) e.rate[1].set(rate * (e.spec.twin ?? 1)); const g = e.spec.gain * (0.42 + 0.26 * q) * (0.72 + 0.42 * load) * (e.spec.twin ? 0.72 : 1);
       e.g.set(g); e.cut.set((e.spec.cut[0] + (e.spec.cut[1] - e.spec.cut[0]) * (q * 0.6 + load * 0.4)) * T); e.pan.set(clamp(-r.u * 0.018, -0.3, 0.3)); K.wash.set(0.55 * e.spec.wash * (0.35 + q * 0.65)); K.washF.set((360 + 420 * q) * T);
     }
+    if ((this.ambT -= dt) <= 0) { this.ambT = 0.7; if (this.k.live('ambience')) this.mixAmbience(v.hour, v.weather); }
+    for (const n of this.near.values()) n.k.set(now - n.at > 0.6 ? 0 : n.want);
+    if (!this.k.live('effects')) return;
     const w = s / 20; K.wind.set(down ? 0.03 : 0.06 + 0.5 * w * w * (1 + air * 0.55 + Math.abs(r.vu) * 0.02)); K.windF.set((500 + 900 * w + air * 700 + Math.abs(r.vy) * 50) * T); K.windP.set(clamp(r.vu * 0.04, -0.5, 0.5));
     K.gust.set(down ? 0 : 0.2 * w * w * (0.6 + 0.4 * Math.sin(now * 0.9) * Math.sin(now * 0.37 + 2)) * (1 + air)); K.gustF.set((1300 + 500 * Math.sin(now * 0.6)) * T);
     const touch = foil ? wet * 0.16 : wet, edge = Math.abs(r.edge);
@@ -105,8 +111,7 @@ export class Loops {
     K.press.set(wet && r.surface ? 0.6 : 0); K.jet.set(this.ride === 'jetfoil' && !down ? 0.16 + 0.1 * edge : 0); K.jetF.set((900 + 500 * w + 300 * edge) * T);
     if (this.hum) { this.hum.g.set(down ? 0 : 0.1 + 0.05 * edge); for (const h of this.hum.r) h.set(edge * 260 + air * 160 + (T - 1) * 1400); }
     if (this.grind) { this.grind.g.set(r.mode === 'rail' ? 0.8 : 0, r.mode === 'rail' ? 0.015 : 0.05); this.grind.r.set(this.grind.rate * (0.8 + 0.25 * w) * T); }
-    this.cart?.set(this.ride === 'trolley' && !down ? wet * (0.16 + 0.2 * w) + (r.mode === 'rail' ? 0.3 : 0) : 0); for (const n of this.near.values()) n.k.set(now - n.at > 0.6 ? 0 : n.want);
-    if ((this.ambT -= dt) <= 0) { this.ambT = 0.7; this.mixAmbience(v.hour, v.weather); }
+    this.cart?.set(this.ride === 'trolley' && !down ? wet * (0.16 + 0.2 * w) + (r.mode === 'rail' ? 0.3 : 0) : 0);
   }
   private mixAmbience(hour: number, weather: string) {
     const m = ambience(this.map, hour, weather), c = this.k.c;
