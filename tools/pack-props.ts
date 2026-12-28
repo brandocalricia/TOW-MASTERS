@@ -12,9 +12,9 @@ const zig = (d: number) => { d = (d << 16) >> 16; return ((d << 1) ^ (d >> 15)) 
 interface Mesh { n: number; K: Int32Array; O: Int32Array; U: Int32Array | null; B: Int32Array; I: Int32Array }
 const normal = (m: Mesh, i: number): number[] => { let x = (m.O[i * 2] - 64) / 60, z = (m.O[i * 2 + 1] - 64) / 60; const y = 1 - Math.abs(x) - Math.abs(z); if (y < 0) { const t = x; x = (1 - Math.abs(z)) * (t < 0 ? -1 : 1); z = (1 - Math.abs(t)) * (z < 0 ? -1 : 1); } const q = 1 / Math.hypot(x, y, z); return [x * q, y * q, z * q]; };
 /** For every triangle: how often it is the nearest one seen from the front and from behind, in 26 pictures from all round, level to steep. */
-function seen(m: Mesh, s: number[]): { front: Int32Array; back: Int32Array } {
+function seen(m: Mesh, s: number[]): { front: Int32Array; back: Int32Array; open: Float64Array } {
   const S = 220, T = m.I.length / 3, front = new Int32Array(T), back = new Int32Array(T), Z = new Float64Array(S * S), W = new Int32Array(S * S), n = m.n, P = new Float64Array(n * 3); let R = 0;
-  for (let k = 0; k < 3; k++) { let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { const v = m.K[i * 3 + k] * s[k]; P[i * 3 + k] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < n; i++) P[i * 3 + k] -= (lo + hi) / 2; } for (let i = 0; i < n; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); const X = new Float64Array(n * 3), q = S / 2 / R;
+  for (let k = 0; k < 3; k++) { let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { const v = m.K[i * 3 + k] * s[k]; P[i * 3 + k] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < n; i++) P[i * 3 + k] -= (lo + hi) / 2; } for (let i = 0; i < n; i++) R = Math.max(R, Math.hypot(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); const X = new Float64Array(n * 3), q = S / 2 / R, open = new Float64Array(n), all = new Float64Array(n), nor = new Float64Array(n * 3); for (let i = 0; i < n; i++) nor.set(normal(m, i), i * 3);
   for (const [el, c] of [[4, 12], [28, 8], [60, 6]]) for (let w = 0; w < c; w++) {
     const az = (w / c) * 6.2832 + 0.17, e = (el * Math.PI) / 180, d = [Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)], x = [Math.cos(az), 0, -Math.sin(az)], y = [d[1] * x[2], d[2] * x[0] - d[0] * x[2], -d[1] * x[0]]; Z.fill(-1e9); W.fill(-1);
     for (let i = 0; i < n; i++) for (const [k, v, f, o] of [[0, x, q, S / 2], [1, y, q, S / 2], [2, d, 1, 0]] as [number, number[], number, number][]) X[i * 3 + k] = (P[i * 3] * v[0] + P[i * 3 + 1] * v[1] + P[i * 3 + 2] * v[2]) * f + o;
@@ -22,10 +22,13 @@ function seen(m: Mesh, s: number[]): { front: Int32Array; back: Int32Array } {
       const i = m.I[t * 3] * 3, j = m.I[t * 3 + 1] * 3, k = m.I[t * 3 + 2] * 3, ax = X[i], ay = X[i + 1], bx = X[j], by = X[j + 1], cx = X[k], cy = X[k + 1], A = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(A) < 1e-6) continue; const near = A > 0 ? R * 0.0015 : 0; // of two faces in one place the front one counts
       for (let v = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)), v1 = Math.min(S - 1, Math.max(ay, by, cy) - 0.5); v <= v1; v++) for (let u = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), u1 = Math.min(S - 1, Math.max(ax, bx, cx) - 0.5); u <= u1; u++) { const px = u + 0.5 - ax, py = v + 0.5 - ay, w1 = (px * (cy - ay) - py * (cx - ax)) / A, w2 = ((bx - ax) * py - (by - ay) * px) / A; if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue; const z = X[i + 2] + w1 * (X[j + 2] - X[i + 2]) + w2 * (X[k + 2] - X[i + 2]) + near; if (z > Z[v * S + u]) { Z[v * S + u] = z; W[v * S + u] = A > 0 ? t * 2 : t * 2 + 1; } }
     }
+    for (let i = 0; i < n; i++) { const c0 = nor[i * 3] * d[0] + nor[i * 3 + 1] * d[1] + nor[i * 3 + 2] * d[2]; if (c0 < 0.05) continue; all[i] += c0; const u = Math.min(S - 1, Math.floor(X[i * 3])), v = Math.min(S - 1, Math.floor(X[i * 3 + 1])); if (Z[v * S + u] - X[i * 3 + 2] < R * 0.02 + (R * 0.02) / c0) open[i] += c0; }
     for (const v of W) if (v >= 0) (v & 1 ? back : front)[v >> 1]++;
   }
-  return { front, back };
+  for (let i = 0; i < n; i++) open[i] = all[i] ? open[i] / all[i] : 0; return { front, back, open };
 }
+/** A shell built inside out was also baked inside out: its outside came out pitch dark. Where a corner sees the sky, its shade follows what it sees. */
+function shade(m: Mesh, s: number[]): number { const { open } = seen(m, s); let k = 0; for (let i = 0; i < m.n; i++) { const o = open[i], want = Math.round(36 * (0.3 + 0.7 * o)); if (o > 0.25 && m.B[i * 8 + 3] < want * 0.5) { m.B[i * 8 + 3] = want; k++; } } return k; }
 /** Turns shells that show their back the right way round, and gives sheets seen from both sides a second face. */
 function close(m: Mesh, s: number[]): number {
   let fixed = 0;
@@ -44,7 +47,7 @@ function close(m: Mesh, s: number[]): number {
 /** The near version with only so many triangle corners. Colours count, so a painted arrow does not vanish where the far version takes over. */
 function thin(m: Mesh, s: number[], want: number): Mesh {
   const n = m.n, P = new Float32Array(n * 3), A = new Float32Array(n * 10); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = m.K[i * 3 + k] * s[k]; A[i * 10 + 3 + k] = m.B[i * 8 + k] / 51; } const N = normal(m, i); for (let k = 0; k < 3; k++) A[i * 10 + k] = N[k]; A[i * 10 + 6] = m.B[i * 8 + 3] / 36; for (let k = 0; k < 3; k++) A[i * 10 + 7 + k] = m.B[i * 8 + 5 + k] / 32; }
-  const [I] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(m.I), P, 3, A, 10, [0.35, 0.35, 0.35, 1.2, 1.2, 1.2, 0.4, 0.8, 0.8, 0.8], null, Math.floor(want / 3) * 3, 0.06, ['Prune']);
+  const [I] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(m.I), P, 3, A, 10, [0.35, 0.35, 0.35, 1.2, 1.2, 1.2, 0.4, 0.8, 0.8, 0.8], null, Math.floor(want / 3) * 3, 0.012, []);
   return { ...m, I: Int32Array.from(I) };
 }
 const mend = (m: Mesh, s: number[]) => drop(m, s, close(m, s));
@@ -61,7 +64,7 @@ function drop(m: Mesh, s: number[], turned = 0): number {
   m.K = take(m.K, 3); m.O = take(m.O, 2); if (m.U) m.U = take(m.U, 2); m.B = take(m.B, 8); m.I = J; m.n = from.length; return fixed || 1;
 }
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.bin'))) {
-  const raw = readFileSync(join(dir, f)), fresh = raw.toString('latin1', 0, 4) === 'TMP1', buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer, hl = raw.readUInt32LE(4), heads = JSON.parse(raw.toString('utf8', 8, 8 + hl)), at = 8 + hl, out: Uint8Array[] = []; let fixed = 0, p2 = 0, was = 0, now = 0; if (!fresh && heads[0].mended === 2) { a += raw.length; b += raw.length; continue; } heads[0].mended = 2; const z = fresh ? null : gunzipSync(raw.subarray(at));
+  const raw = readFileSync(join(dir, f)), fresh = raw.toString('latin1', 0, 4) === 'TMP1', buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer, hl = raw.readUInt32LE(4), heads = JSON.parse(raw.toString('utf8', 8, 8 + hl)), at = 8 + hl, out: Uint8Array[] = []; let fixed = 0, p2 = 0, was = 0, now = 0, lit = 0; if (!fresh && heads[0].mended === 3) { a += raw.length; b += raw.length; continue; } heads[0].mended = 3; const z = fresh ? null : gunzipSync(raw.subarray(at));
   const plane16 = (v: Int32Array, w: number, k: number, n: number) => { const lo = new Uint8Array(n), hi = new Uint8Array(n); let p = 0; for (let i = 0; i < n; i++) { const q = zig(v[i * w + k] - p); p = v[i * w + k]; lo[i] = q; hi[i] = q >> 8; } out.push(lo, hi); };
   const plane8 = (v: Int32Array, w: number, k: number, n: number) => { const o = new Uint8Array(n); let p = 0; for (let i = 0; i < n; i++) { const q = v[i * w + k] & 255; o[i] = q - p; p = q; } out.push(o); };
   const get16 = (v: Int32Array, w: number, k: number, n: number) => { let p = 0; for (let i = 0; i < n; i++) { const q = z![p2 + i] | (z![p2 + n + i] << 8); v[i * w + k] = p = (p + ((q >> 1) ^ -(q & 1))) & 65535; } p2 += n * 2; }, get8 = (v: Int32Array, w: number, k: number, n: number) => { let p = 0; for (let i = 0; i < n; i++) v[i * w + k] = p = (p + z![p2 + i]) & 255; p2 += n; };
@@ -79,13 +82,13 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.bin'))) {
       for (let k = 0; k < 3; k++) get16(m.K, 3, k, n); get8(m.O, 2, 0, n); get8(m.O, 2, 1, n); if (m.U) for (let k = 0; k < 2; k++) get16(m.U, 2, k, n); for (let k = 0; k < 8; k++) get8(m.B, 8, k, n);
       for (let i = 0, top = 0, w = l.ni; i < w; i++) { const q = z![p2 + i] | (z![p2 + w + i] << 8) | (z![p2 + w * 2 + i] << 16); m.I[i] = top - q; if (!q) top++; } p2 += l.ni * 3;
     }
-    was += l.ni / 3; if (first && one) { m = thin(first, one.s, l.ni); l.lo = one.lo; l.s = one.s; l.us = one.us; fixed += drop(m, one.s); } else { fixed += mend(m, l.s); first = m; one = l; } now += m.I.length / 3; l.nv = m.n; l.ni = m.I.length;
+    was += l.ni / 3; if (first && one) { m = thin(first, one.s, l.ni); l.lo = one.lo; l.s = one.s; l.us = one.us; fixed += drop(m, one.s); } else { fixed += mend(m, l.s); lit += shade(m, l.s); first = m; one = l; } now += m.I.length / 3; l.nv = m.n; l.ni = m.I.length;
     for (let k = 0; k < 3; k++) plane16(m.K, 3, k, m.n); plane8(m.O, 2, 0, m.n); plane8(m.O, 2, 1, m.n); if (m.U) for (let k = 0; k < 2; k++) plane16(m.U, 2, k, m.n); for (let k = 0; k < 8; k++) plane8(m.B, 8, k, m.n);
     const c = m.I.length, x0 = new Uint8Array(c), x1 = new Uint8Array(c), x2 = new Uint8Array(c); let top = 0; for (let i = 0; i < c; i++) { const v = top - m.I[i]; if (v < 0) throw new Error(`${f} ${h.name}: vertices are not in first-use order`); if (!v) top++; x0[i] = v; x1[i] = v >> 8; x2[i] = v >> 16; } out.push(x0, x1, x2);
     for (const k of ['p', 'n', 'u', 'c', 'o', 'a', 'i', 'ext', 'um']) delete l[k];
   } }
   if (z && p2 !== z.length) throw new Error(`${f}: read ${p2} of ${z.length} bytes`);
   const head = Buffer.from(JSON.stringify(heads)), top = Buffer.alloc(8); top.write('TMP2', 'latin1'); top.writeUInt32LE(head.length, 4); const res = Buffer.concat([top, head, gzipSync(Buffer.concat(out), { level: 9 })]); writeFileSync(join(dir, f), res); a += raw.length; b += res.length;
-  console.log(f.padEnd(22), (raw.length / 1e6).toFixed(2), '->', (res.length / 1e6).toFixed(2), 'MB', fixed ? `${fixed} mended, ${was} -> ${now} triangles` : '');
+  console.log(f.padEnd(22), (raw.length / 1e6).toFixed(2), '->', (res.length / 1e6).toFixed(2), 'MB', fixed ? `${fixed} mended, ${lit} corners lit, ${was} -> ${now} triangles` : '');
 }
 console.log('total', (a / 1e6).toFixed(1), '->', (b / 1e6).toFixed(1), 'MB');
