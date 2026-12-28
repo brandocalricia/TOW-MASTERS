@@ -23,7 +23,7 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 ## Extra wishes from the owner (all must be in the finished game)
 - The rider moves like a real person in everything they do (skeletal animation, body parts moving in order, no frozen poses): in progress (motion).
 - Many songs per genre (goal 35 or more each), playlists and an exact-order queue in a player as easy as Spotify: in progress (songs, player).
-- Settings: separate switch and volume for every sound type plus master, everything covered, good looking: in progress (ui, audio).
+- Settings: an exact volume slider (0 to 100, steps of 1) for every sound type plus master, no on/off switches, everything covered, good looking: in progress (ui, audio).
 - Real songs by real artists only, never AI-made or code-made music; the chiptune punk tracks are being replaced by recorded bands: in progress (audio).
 - Custom characters only: the player builds a rider in the creator, no ready-made templates and no secret riders. Unlocks are clothes and gear for that rider; clothes are looks only: in progress (ui, rider).
 - Dynamic camera with six moves: done.
