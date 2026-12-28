@@ -95,7 +95,9 @@ export class Animator {
       case 'boardflip': { const f = smoothstep(0.1, 0.77, t); P.h += (0.66 - P.h) * e; P.open += (0.1 - P.open) * e; P.sb += (0.3 - P.sb) * e; P.hl += (1 - P.hl) * e; P.hr += (0 - P.hr) * e; P.rR += (0.95 - P.rR) * e; P.rU += (0.95 - P.rU) * e; P.rF += (0.1 - P.rF) * e; P.cr += (0 - P.cr) * e; P.sr += (1 - P.sr) * e; P.fl += (1 - P.fl) * e; P.fr += (1 - P.fr) * e; P.llR += (-0.24 - P.llR) * e; P.llU += (-0.6 - P.llU) * e; P.llF += (0.16 - P.llF) * e; P.rrR += (0.24 - P.rrR) * e; P.rrU += (-0.6 - P.rrU) * e; P.rrF += (0.16 - P.rrF) * e; P.k += (0.9 - P.k) * e; P.rf += (1 - P.rf) * e; P.gR += (0 - P.gR) * e; P.gU += (-0.98 - 0.15 * s(f * PI) - P.gU) * e; P.gF += (0.02 - P.gF) * e; P.rr += (turn(f * PI * 6) - P.rr) * e; P.rw += (turn(f * PI * 2) - P.rw) * e; P.lp += (-0.75 - P.lp) * e; P.joy += (0.6 - P.joy) * e; P.panic += (0.25 - P.panic) * e; break; }
     }
     // on its way from the feet to its place and back the board swings around the front of the body, never through it
-    if (id === 'helicopter' || id === 'airguitar') { const move = 4 * e * (1 - e); P.gF += this.H ? 2.5 * Math.pow(move, 0.42) : (id === 'helicopter' ? (this.ride.cls === 'foil' ? 2.3 : 1.6) : 1.3) * move; P.rf = Math.max(P.rf, smoothstep(0, 0.12, e)); } else if (id === 'superman' || id === 'coffin' || id === 'moonwalk') P.gU -= 0.7 * e * (1 - e);
+    if (id === 'helicopter') { // down, round the front, up over the head: an arc as wide as the ride is long
+      const w = env(t, 0.32, 0.34), size = this.H?.size, a = PI * (w - 0.5), low = -1.22 - (size ? size[1] / this.rig.legLen : 0), up = 1.24; P.gU = (up + low) / 2 + ((up - low) / 2) * Math.sin(a); P.gF = 0.05 + ((size ? size[0] + 0.75 * Math.sign(size[0]) : this.dim.l + (this.ride.cls === 'foil' ? 0.6 : 0.45)) / this.rig.legLen) * Math.pow(Math.max(0, Math.cos(a)), size ? 1 : 1.5); P.rf = smoothstep(0, 0.08, w);
+    } else if (id === 'airguitar') { const move = 4 * e * (1 - e); P.gF += this.H ? 2.5 * Math.pow(move, 0.42) : 1.3 * move; P.rf = Math.max(P.rf, smoothstep(0, 0.12, e)); } else if (id === 'superman' || id === 'coffin' || id === 'moonwalk') P.gU -= 0.7 * e * (1 - e);
   }
   private feetTo(f: readonly [P3, P3]) { for (let i = 0; i < 2; i++) this.footTo[i].set(f[i][0], f[i][1], f[i][2]); }
   /** Moves the body toward a grip or a press with weight w: hips, spine, angle of the ride. */
@@ -121,7 +123,7 @@ export class Animator {
     const e = env(t, 0.2, 0.22), f = smoothstep(0.16, 0.74, t), sole = (this.rig.ankleY + this.ride.feet.l[1]) / this.rig.legLen, foil = this.ride.cls === 'foil'; if (e <= 0) return;
     const gap = 1.7 * e * (1 - e); /* thick decks and bindings fall away further while the legs pass */ if (id === 'superman') { P.tl = P.tr = -1.05 * e; P.gU = -(0.95 + sole) * e - gap; } else if (id === 'coffin') P.gU = -(0.97 + sole) * e - gap; else if (id === 'moonwalk') P.gU += 0.7 * e * (1 - e) - gap; // the soles stand on it, they do not stick through
     if ((foil || this.ride.cls === 'hover') && id === 'airguitar') P.gF += 0.09 * e;
-    if (foil && id === 'helicopter') { P.rr = PI * e; P.gU += 0.06 * e; } // mast up, or it goes through the rider
+    if (foil && id === 'helicopter') { const w = env(t, 0.32, 0.34); P.rr = PI * smoothstep(0.1, 0.9, w); P.gU += (this.ride.id === 'jetfoil' ? 0.16 : 0.06) * w; } // mast up, or it goes through the rider
     if (foil && id === 'boardflip') { P.rr = 0; P.rw = wrapPi(f * PI * 4); P.gU = -1.12 * e - gap; } // the mast is as long as a leg: this one spins flat
     if (id === 'boardflip' && !foil) { P.rr = wrapPi(f * PI * 6); P.rw = wrapPi(f * PI * 2); P.gU = (-1.08 - 0.16 * Math.sin(f * PI)) * e - gap; }
     if (!this.duo) return; const on = smoothstep(0, 0.08, e); // a ski is strapped to each foot
