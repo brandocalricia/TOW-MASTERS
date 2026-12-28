@@ -1,5 +1,5 @@
 // The water. One camera-centred grid, exact physics waves plus wake, fine ripples from a worker, foam that stays put,
-// and its own light: Fresnel, sky and screen-space reflections, refraction with depth colour, crest glow, sun glitter.
+// and its own light: Fresnel, sky and mirrored world (mirror.ts), refraction with depth colour, crest glow, sun glitter.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import * as shared from './shared.ts';
@@ -7,6 +7,7 @@ import { MOTION, motionOf, SEA, behindColor, behindDepth, sumWaves, surfaceAt, u
 import { FoamMap } from './foam.ts';
 import { FLOW, currentAt, forward, rapidsAt, setFlow } from './flow.ts';
 import { Spray } from './spray.ts';
+import { mirrored } from './mirror.ts';
 import { WATER, type WaterLook } from '../data/waterlooks.ts';
 import { hash2 } from '../core/rng.ts';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
@@ -161,7 +162,8 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap, rapids: bo
     const alpha = rough2.mul(2).sqrt().min(0.6).toVar(), F = float(0.02).add(pow(float(1).sub(ndv), float(5).mul(exp(alpha.mul(-2.69)))).mul(0.98).div(pow(alpha, 1.5).mul(22.7).add(1))).toVar();
     const Rr = reflect(V.negate(), Nf).toVar(), R = normalize(vec3(Rr.x, abs(Rr.y).add(alpha.mul(0.35)).max(0.004), Rr.z)).toVar();
     const refl = (skyRadiance as N)(R, alpha.mul(0.75).min(0.8)).toVar();
-    if (ssr) { If(F.greaterThan(0.036).and(alpha.lessThan(0.38)), () => { const h = ssrMarch(vRel, R, waterZ, zAt).toVar(); refl.assign(mix(refl, behindColor.sample(h.xy).rgb.min(12), h.z.mul(float(1).sub(smoothstep(0.12, 0.38, alpha))).mul(smoothstep(0.036, 0.055, F)))); }); }
+    // what stands on the water and the shore, bent by the waves; steep or rough water keeps only the sky
+    if (ssr) If(F.greaterThan(0.024).and(alpha.lessThan(0.5)), () => { const h = (mirrored as N)(vRel, R).toVar(); refl.assign(mix(refl, h.rgb, h.a.mul(float(1).sub(smoothstep(0.2, 0.5, alpha))).mul(smoothstep(0.75, 0.35, slope.length())))); });
     // sun or moon glitter
     const H = normalize(L.add(V)), nh = max(dot(Nf, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
     const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(28));
@@ -213,27 +215,6 @@ const rainDots = (p: N, foot: N): N => {
   return smoothstep(0.1, 0.03, length(fract(p).sub(n.xy.mul(0.5).add(0.25)))).mul(smoothstep(0.16, 0.02, t)).mul(smoothstep(0.1, 0.03, foot));
 };
 
-/** Follow the mirrored ray across the picture. Even steps on screen with exact depth in between, so near boats and far peaks both land. Returns uv, strength. */
-const ssrMarch = (rel: N, R: N, z0: N, zAt: (uv: N) => N): N => Fn(() => {
-  const clip = (v: N, w: number) => cameraProjectionMatrix.mul(vec4((cameraViewMatrix as N).mul(vec4(v, 0)).xyz, w)), toUv = (c: N) => c.xy.div(c.w).mul(vec2(0.5, -0.5)).add(0.5);
-  const dz = (cameraViewMatrix as N).mul(vec4(R, 0)).z.negate().toVar(); // how fast the ray moves away from the camera
-  const len = dz.lessThan(-1e-3).select(z0.mul(0.9).div(dz.negate()), float(6000)).min(6000).toVar(), end = rel.add(R.mul(len)).toVar();
-  const a = toUv(clip(rel, 1)).toVar(), b = toUv(clip(end, 1)).toVar(), dir = b.sub(a).toVar();
-  // stop at the picture's edge so no step is wasted
-  const lim = min(dir.x.greaterThan(0).select(float(1).sub(a.x), a.x).div(abs(dir.x).max(1e-5)), dir.y.greaterThan(0).select(float(1).sub(a.y), a.y).div(abs(dir.y).max(1e-5))).min(1).toVar();
-  const i0 = float(1).div(z0), i1 = float(1).div(z0.add(dz.mul(len)).max(0.05)), STEPS = 8, jit = fract(fract(dot(screenCoordinate.xy.add((G.time as N).mul(60).floor().mod(16).mul(5.588)), vec2(0.06711056, 0.00583715))).mul(52.9829189)).toVar();
-  const hit = float(0).toVar(), t0 = float(0).toVar(), t1 = float(0).toVar(), prev = z0.toVar();
-  Loop(STEPS, ({ i }: N) => {
-    const q = float(i).add(jit).add(0.15).div(STEPS), t = q.mul(q.mul(0.55).add(0.45)).mul(lim).toVar(), rz = float(1).div(mix(i0, i1, t)).toVar(), sz = zAt(a.add(dir.mul(t))).toVar();
-    const thick = rz.sub(prev).mul(1.4).max(rz.mul(0.06).add(0.35));
-    If(sz.lessThan(rz).and(rz.sub(sz).lessThan(thick)).and(sz.greaterThan(0.5)), () => { hit.assign(1); t1.assign(t); Break(); });
-    t0.assign(t); prev.assign(rz);
-  });
-  If(hit.greaterThan(0.5), () => { for (let i = 0; i < 4; i++) { const m = t0.add(t1).mul(0.5).toVar(), rz = float(1).div(mix(i0, i1, m)), sz = zAt(a.add(dir.mul(m))); If(sz.lessThan(rz), () => { t1.assign(m); }).Else(() => { t0.assign(m); }); } });
-  const uv = a.add(dir.mul(t1)).toVar(), edge = min(min(uv.x, float(1).sub(uv.x)), min(uv.y, float(1).sub(uv.y)));
-  return vec3(uv, hit.mul(smoothstep(0, 0.05, edge)));
-})();
-
 export class Water implements RenderModule {
   mesh!: THREE.Mesh; floor = buildFloor(); private corner = new THREE.Vector3(); foam!: FoamMap; spray!: Spray; private worker!: Worker; private latest = 0; private pending = false; private arrived = -1; private slots: ArrayBufferLike[] = []; private back: ArrayBuffer | undefined; private fallback = false; private fresh = false; private tNew = 0; private tOld = 0; private step: Extract<ToWorker, { t: 'step' }> = { t: 'step', time: 0, slot: 0 };
   private vp = new THREE.Matrix4(); private rotV = new THREE.Matrix4(); private lastCam = new THREE.Vector3(); private hasLast = false; private look!: WaterLook; private dir = new THREE.Vector3(); private tip = new THREE.Vector3(); private level: 0 | 1 | 2 = 2;
@@ -262,7 +243,7 @@ export class Water implements RenderModule {
   }
   private make(ctx: Ctx) {
     const q = ctx.quality; this.level = q.water; this.foam?.dispose(); this.foam = new FoamMap(q.water === 0 ? 512 : 1024, nP, q.water === 0 ? 0 : this.look.whitecaps, q.water > 0, this.look.flow.streaks);
-    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr && q.water === 2, this.foam, this.look.flow.rapids > 0);
+    const geo = q.water === 0 ? buildGrid(170, 130, 50) : q.water === 1 ? buildGrid(260, 200, 70) : buildGrid(300, 240, 80), mat = buildMaterial(q.water, q.ssr, this.foam, this.look.flow.rapids > 0);
     if (this.mesh) { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.geometry = geo; this.mesh.material = mat; }
     else { this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'water'; this.mesh.matrixAutoUpdate = false; ctx.scene.add(this.mesh, this.floor); }
   }
