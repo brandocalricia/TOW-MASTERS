@@ -2,6 +2,7 @@
 // The pose is a set of goals chased by springs (motion.ts), so hips move first, shoulders follow, arms swing in last.
 import { SIDES, type Rig } from './rig.ts';
 import * as THREE from 'three/webgpu';
+import { isWide } from '../../data/outfits.ts';
 import type { RiderLook } from '../../data/look.ts';
 import type { RiderParts } from './create.ts';
 import { clamp, hash2, smoothstep } from '../../core/rng.ts';
@@ -46,7 +47,7 @@ export function idlePose(rig: Rig, parts: RiderParts, look: RiderLook, time: num
   // head: level and calm on top of it all, turned to the camera when there is one
   const gy = gaze ? clamp(gaze.yaw, -1.1, 1.1) : 0, gp = gaze ? gaze.pitch : 0; qh.setFromAxisAngle(Y, -(hy + gy * 0.62) - 0.02 * drift(6, time * 0.4)).multiply(q1.setFromAxisAngle(X, hp - pitch * 0.5 * actW + 0.012 * M(time * 1.55 - 0.7))).multiply(q1.setFromAxisAngle(Z, hr)); rig.trunk(at, q, qs, qh);
   { const j = Math.floor(time * 1.1), e = 0.035, dx = gaze ? e * (((j * 37) % 11) / 5 - 1) : 0.1 * M(j * 2.4), dy = gaze ? e * 0.6 * (((j * 53) % 7) / 3 - 1) : 0, lead = clamp((G.hy - hy) * 0.8, -0.4, 0.4); q1.setFromAxisAngle(Y, -clamp(gy * 0.38 + (gaze ? -hy * 0.75 : 0) + lead, -0.5, 0.5) - dx).multiply(qe.setFromAxisAngle(X, gp * 0.8 + dy - 0.085 - (gaze ? hp * 0.5 : 0))); for (const k of EYES) rig.q[rig.id[k]].multiply(q1); }
-  const cloth = look.outfit.full ? 0.05 : 0, hipW = Math.abs(rig.rest[rig.leg.L.up1].x);
+  const cloth = isWide(look) ? 0.05 : 0, hipW = Math.abs(rig.rest[rig.leg.L.up1].x);
   for (const side of SIDES) {
     const g = side === 'L' ? -1 : 1, L = rig.leg[side], Ar = rig.arm[side], sh = rig.pos[Ar.up1], foot = rig.rest[L.end], free = clamp(0.5 - (g * sx) / 0.1, 0, 1), heel = side === 'L' ? hL : hR; // free = this leg carries nothing: soft knee, foot out in front
     const out = 0.24 + 0.1 * (side === 'L' ? 1 : 0); q1.setFromAxisAngle(Y, -g * out).multiply(qf.setFromAxisAngle(X, -heel)); t.set(g * Math.max(0.105, hipW * 1.18), foot.y + Math.sin(heel) * 0.12, foot.z + (side === 'L' ? -0.075 : 0.045)); p.set(g * (0.3 + 0.22 * free), 0, -1).normalize(); rig.solve(L, t, p); rig.endRot(L, q1); rig.q[rig.id[side === 'L' ? 'toe2-1.L' : 'toe2-1.R']].copy(q1).multiply(qf.setFromAxisAngle(X, heel));

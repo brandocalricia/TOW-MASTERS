@@ -21,13 +21,14 @@ half = [V(p) for p in lay(.335, .95)[:26]]; top = floor(half, 14, .06, 'gel', CR
 for sx in (-1, 1):
     sp = fus(interp([(.2, .3, .06, .36, 3.5), (.8, .4, -.12, .46, 3.4), (1.8, .43, -.2, .54, 3.2), (3.0, .41, -.1, .58, 3), (4.2, .3, .16, .56, 2.6), (4.9, .17, .32, .5, 2.2), (5.2, .04, .4, .44, 2)], 26), paints=[('gel', CR) if i < 15 else ('gel', RD) if i < 18 else ('gel', NV) if i < 19 else ('tint', '#ffffff') for i in range(26)]).move(sx * 1.45, 0, 0); m.add('base', sp)
     m.add('base', box(.62, .02, .22, .006, 2, 'steel', '#aeb4b8', (sx * 1.45, .24, -.02)), ext([(-.12, 0), (.16, 0), (.1, -.3), (-.02, -.34)], .014, .005, 2, 'yz', 'steel', '#c9ced2').move(sx * 1.9 - sx * .1, .7, .0), [bolt(.008, (sx * 1.45 + a * .26, .228, .05), (0, -1, 0)) for a in (-1, -.5, 0, .5, 1)])
+    sp.skin = 'hull'
     for sd, F in (('x', False), ('-x', True)):
         if (sd == 'x') == (sx > 0): m.add('base', decal(text('7', .5, shear=.15), sp, (3, 1.75, .19), sd, .005, flip=F, step=.08).paint('gel', NV), decal(text('MISS THUNDERCLAP', .16, shear=.1, space=1.05), sp, (3, 2.95, .26), sd, .005, flip=F, step=.06).paint('gel', RD) if False else None)
 # centre fuselage: nose, cockpit, engine bay
 f = fus(interp([(-3.0, .34, .3, .56, 3), (-2.0, .44, .28, .78, 3), (-1.0, .47, .28, .86, 3), (0, .46, .3, .88, 2.9), (1.0, .43, .32, .92, 2.7), (2.0, .36, .34, .84, 2.5), (3.2, .22, .38, .68, 2.3), (3.95, .05, .47, .55, 2)], 40), paints=[('gel', CR)] * 30 + [('gel', RD)] * 4 + [('gel', NV)] + [('tint', '#ffffff')] * 5)
 f.cut(ext([(-.30, -.52), (.30, -.52), (.33, .1), (.26, .42), (-.26, .42), (-.33, .1)], 1.0, 0, 1, 'xy', 'vinyl', '#6b2a1c', at=(0, .62, 1.0))); f.cut(box(.6, 1.36, .5, 0, 1, 'plast', '#17191c', (0, -1.1, .86))); m.add('base', f)
 for sd in ('x', '-x'): m.add('base', decal(text('MISS THUNDERCLAP', .23, shear=.12, space=1.08), f, (3, 1.75, .62), sd, .005, flip=sd == '-x', step=.06).paint('gel', NV) if False else None)
-bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .19, shear=.1, space=1.05).rot(z=sx * 90), top, (sx * .8, -.62, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)])
+top.skin = 'hull'; bt = BVHTree.FromBMesh(top.bm); m.add('base', [decal(text('MISS THUNDERCLAP', .19, shear=.1, space=1.05).rot(z=sx * 90), top, (sx * .8, -.62, 3), 'z', .005, step=.1).paint('gel', NV) for sx in (-1, 1)])
 for x0, x1, c in ((1.2, 1.26, RD), (1.28, 1.31, NV)): m.add('base', mir(decal(ext([(x0 - 1.2, -1.2), (x1 - 1.2, -1.2), (x1 - 1.2 + .06, 1.4), (x0 - 1.2 + .06, 1.4)], .002, 0), top, (1.1, -1.2, 3), 'z', .005).paint('gel', c)))
 bf = BVHTree.FromBMesh(f.bm)
 # cockpit: leather rim, bucket, dials, screen
@@ -65,4 +66,4 @@ for i, (x, y, l) in enumerate(((1.0, -.9, .8), (.72, .1 + .2, .7), (1.2, -.2, .7
 rack('up_tower_1', m, -.5, -.4, 1.26, -1, ('chrome', SS)); m.add('up_tower_1', tube([(-.52, -.4, 1.32), (.52, -.4, 1.32)], .018, 10, mat='chrome', col=SS)); rack('up_tower_2', m, .5, -.4, 1.26, 1, ('chrome', SS)); board('up_tower_2', m, .62, -.4, 1.48); board('up_tower_3', m, -.62, -.4, 1.48, NV, mat='gel', stripe=CR); speaker('up_tower_4_top', m, -.18, -.4, 1.9, .085, RD, L=.24); speaker('up_tower_4_top', m, .18, -.4, 1.9, .085, RD, L=.24)
 m.add('up_tower_5_top', tube([(0, -.42, 2.16), (0, -.5, 2.95)], [.01, .004], 7, mat='chrome'), grid_rows([[(.05 * sin(i * .9) * i / 9, -.52 - i * .07, 2.88 + s * .2 - .01 * i) for i in range(10)] for s in (-1, 0)], mat='fabric', col=RD, to=(1, 0, 0), ang=80).solid(.006))
 hullkit(m, BVHTree.FromBMesh(dk.bm), 1.12, .36, zc=(.06, .24), fin=(.55, -2.75), col=('gel', NV))
-m.export('boats/hydroplane.glb')
+m.skin_big(.45); m.export('boats/hydroplane.glb')

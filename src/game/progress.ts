@@ -6,7 +6,7 @@ import { TRICK_BOOK } from '../data/tricks.ts';
 import type { BoatStat, BoatStats } from '../data/stats.ts';
 import { MAX_LEVEL, PAY, upgradePrice } from '../data/economy.ts';
 import { SHOP, forSale, shopItem } from '../data/cosmetics-shop.ts';
-import { outfit } from '../data/outfits.ts';
+import { comesWith, outfit } from '../data/outfits.ts';
 import { newLevels, type DriverId, type Levels, type Save } from './save.ts';
 import type { RunFacts } from './facts.ts';
 
@@ -42,7 +42,9 @@ export const FEATS: Feat[] = [
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.cosmetics.includes(id); }
-function give(s: Save, kind: Feat['kind'], id: string) { if (kind === 'ride') s.rides.push(id as RideId); else if (kind === 'boat') s.boats[id as BoatId] = newLevels(); else if (kind === 'driver') s.drivers.push(id as DriverId); else s.cosmetics.push(id); }
+function give(s: Save, kind: Feat['kind'], id: string) { if (kind === 'ride') s.rides.push(id as RideId); else if (kind === 'boat') s.boats[id as BoatId] = newLevels(); else if (kind === 'driver') s.drivers.push(id as DriverId); else own(s, id); }
+/** A costume brings its pieces. */
+function own(s: Save, id: string) { for (const x of [id, ...comesWith(id)]) if (!s.cosmetics.includes(x)) s.cosmetics.push(x); }
 export function claimFeats(s: Save): Unlock[] {
   const out: Unlock[] = [];
   for (const f of FEATS) if (!owns(s, f.kind, f.id) && f.done(s)) { give(s, f.kind, f.id); out.push({ kind: f.kind, id: f.id, name: f.name, why: f.hint }); }
@@ -58,7 +60,7 @@ export function buy(s: Save, o: Pick<Offer, 'kind' | 'id' | 'stat' | 'boat'>): B
   if (o.kind === 'ride') { const r = RIDES.find((x) => x.id === o.id); if (!r || r.secret) return 'locked'; if (s.rides.includes(r.id)) return 'owned'; if (!pay(s, r.price)) return 'poor'; s.rides.push(r.id); return 'ok'; }
   if (o.kind === 'boat') { const b = BOATS.find((x) => x.id === o.id); if (!b || b.secret) return 'locked'; if (s.boats[b.id]) return 'owned'; if (!pay(s, b.price)) return 'poor'; s.boats[b.id] = newLevels(); return 'ok'; }
   if (o.kind === 'upgrade') { const b = BOATS.find((x) => x.id === o.boat), l = b && s.boats[b.id]; if (!b || !l || !o.stat) return 'locked'; if (l[o.stat] >= MAX_LEVEL) return 'owned'; if (!pay(s, upgradePrice(b.upCost, l[o.stat] + 1))) return 'poor'; l[o.stat]++; return 'ok'; }
-  const i = shopItem(o.id); if (!i || !forSale(i)) return 'locked'; if (s.cosmetics.includes(i.id)) return 'owned'; if (!pay(s, i.price)) return 'poor'; s.cosmetics.push(i.id); return 'ok';
+  const i = shopItem(o.id); if (!i || !forSale(i)) return 'locked'; if (s.cosmetics.includes(i.id)) return 'owned'; if (!pay(s, i.price)) return 'poor'; own(s, i.id); return 'ok';
 }
 export function offers(s: Save): Offer[] {
   const out: Offer[] = [];

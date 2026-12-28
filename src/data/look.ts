@@ -53,7 +53,7 @@ export const PAINT_COLORS = ['#f4f4ee', '#17181a', '#e23b2e', '#ffb01f', '#25b7d
 export interface Tattoo { design: string; spot: string; color: string; size: number }
 /** An item worn in a slot, with up to three colours. */
 export interface Worn { id: string; c: string[] }
-export type SlotId = 'full' | 'suit' | 'top' | 'bottom' | 'vest' | 'gloves' | 'feet' | 'head' | 'eyes' | 'neck';
+export type SlotId = 'full' | 'suit' | 'top' | 'bottom' | 'vest' | 'gloves' | 'feet' | 'head' | 'eyes' | 'neck' | 'back';
 export interface RiderLook {
   v: number; name: string;
   /** 0..1 each */
@@ -118,7 +118,7 @@ const one = (v: unknown, list: Named[], d: string) => (list.some((x) => x.id ===
 /** Repairs anything read from a save or an import code. Unknown values fall back, numbers are clamped, old versions pass through here. */
 export function cleanLook(x: any): RiderLook {
   const d = makeLook(), o = x && typeof x === 'object' ? x : {}, map = (src: any, ids: string[]) => { const r: Record<string, number> = {}; for (const id of ids) { const v = num(src?.[id], -1, 1, 0); if (v) r[id] = v; } return r; };
-  const slots: SlotId[] = ['full', 'suit', 'top', 'bottom', 'vest', 'gloves', 'feet', 'head', 'eyes', 'neck'], outfit: RiderLook['outfit'] = {};
+  const slots: SlotId[] = ['full', 'suit', 'top', 'bottom', 'vest', 'gloves', 'feet', 'head', 'eyes', 'neck', 'back'], outfit: RiderLook['outfit'] = {};
   for (const k of slots) { const w = o.outfit?.[k]; if (w && typeof w.id === 'string') outfit[k] = { id: w.id.slice(0, 40), c: Array.isArray(w.c) ? w.c.slice(0, 3).map((c: unknown) => hex(c, '#808080')) : [] }; }
   const base = [0, 1, 2].map((i) => num(o.base?.[i], 0, 5, 0)) as [number, number, number]; if (base[0] + base[1] + base[2] < 0.01) base[2] = 1;
   return {

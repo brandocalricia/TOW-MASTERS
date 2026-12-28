@@ -19,11 +19,11 @@ import { BOAT1, BOAT10, RIDE1, RIDE10 } from '../bots/harness.ts';
 
 const root = new URL('../../public/', import.meta.url);
 globalThis.fetch = (async (u: any) => new Response(readFileSync(new URL(String(u).replace(/^\//, ''), root)))) as any;
-const EXTRA = 5, Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+const EXTRA = 8, Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 /** The skeleton of one look, with no meshes. Same numbers as buildRider in create.ts. */
 export async function skeleton(look: RiderLook): Promise<Rig> {
-  const base = await loadBase(), s = shapeBody(base, look), nb = base.bones.length, N = nb + EXTRA, id: Record<string, number> = { ...base.boneId }; ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3'].forEach((n, i) => (id[n] = nb + i));
-  const rest = new Float32Array(N * 3), parent = new Int16Array(N); rest.set(s.heads); base.bones.forEach((b, i) => (parent[i] = b.p)); parent[nb] = id.head; parent[nb + 1] = nb; parent[nb + 2] = id.root; parent[nb + 3] = nb + 2; parent[nb + 4] = nb + 3; for (let i = 0; i < EXTRA; i++) rest.set([0, 1, 0.1 * i], (nb + i) * 3);
+  const base = await loadBase(), s = shapeBody(base, look), nb = base.bones.length, N = nb + EXTRA, id: Record<string, number> = { ...base.boneId }; ['hair1', 'hair2', 'dyn1', 'dyn2', 'dyn3', 'cape1', 'cape2', 'cape3'].forEach((n, i) => (id[n] = nb + i));
+  const rest = new Float32Array(N * 3), parent = new Int16Array(N); rest.set(s.heads); base.bones.forEach((b, i) => (parent[i] = b.p)); parent[nb] = id.head; parent[nb + 1] = nb; parent[nb + 2] = id.root; parent[nb + 3] = nb + 2; parent[nb + 4] = nb + 3; parent[nb + 5] = id.spine01; parent[nb + 6] = nb + 5; parent[nb + 7] = nb + 6; for (let i = 0; i < EXTRA; i++) rest.set([0, 1, 0.1 * i], (nb + i) * 3);
   const bones = Array.from({ length: N }, () => new THREE.Bone()); return new Rig({ look, base, shaped: s, bones, rest, parent, boneId: id } as any);
 }
 export interface Shot { name: string; map?: string; warm?: number; input: (s: Sim, t: number, i: Input) => void }

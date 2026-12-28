@@ -5,6 +5,7 @@ import { BOATS, RIDES } from '../data/gear.ts';
 import { MAP_ORDER } from '../data/maps.ts';
 import type { BoatStat } from '../data/stats.ts';
 import { FREE_ITEMS, shopItem } from '../data/cosmetics-shop.ts';
+import { comesWith } from '../data/outfits.ts';
 import { LADDER } from '../data/ladder.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
@@ -17,7 +18,7 @@ export interface MapRecord { score: number; combo: number; air: number; runs: nu
 export interface Save {
   v: number; bucks: number; earned: number; spent: number;
   rides: RideId[]; boats: Partial<Record<BoatId, Levels>>; cosmetics: string[]; drivers: DriverId[];
-  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
+  pick: { map: MapId; ride: RideId; boat: BoatId; driver: DriverId; graphic: string; boatskin: string; rope: string; spray: string; hour: number | null; freeWeather: string; freeHazards: boolean };
   goals: string[]; items: Partial<Record<MapId, number[]>>; areas: string[]; seen: string[]; shows: string[];
   book: Record<string, { n: number; best: number; /** first-time bonus handed out (Free Ride landings count, but do not pay) */ paid?: boolean }>; pins: string[];
   records: Partial<Record<MapId, MapRecord>>;
@@ -38,7 +39,7 @@ export function newSave(): Save {
   return {
     v: SAVE_VERSION, bucks: 0, earned: 0, spent: 0,
     rides: ['woodskis'], boats: { skiff: newLevels() }, cosmetics: FREE_ITEMS.slice(), drivers: ['earl'],
-    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
+    pick: { map: 'pine', ride: 'woodskis', boat: 'skiff', driver: 'earl', graphic: 'graphic-stock', boatskin: 'boatskin-stock', rope: 'rope-yellow', spray: 'spray-white', hour: null, freeWeather: 'clear', freeHazards: true },
     goals: [], items: {}, areas: [], seen: [], shows: [], book: {}, pins: [], records: {},
     totals: { runs: 0, time: 0, distance: 0, coins: 0, saves: 0, tricks: 0, sigs: 0, nears: 0, perfects: 0, rails: 0, falls: 0, night: 0 },
     recent: [], clock: 18.1, look: null, slots: [], settings: {}, binds: {}, hud: {}, music: newMusic(), voice: 0.95, flags: { tutorial: false, intro: false }, bench: null,
@@ -83,12 +84,12 @@ export function repair(raw: any): Save {
   n.bucks = Math.floor(num(s.bucks, 0)); n.earned = Math.floor(num(s.earned, n.bucks)); n.spent = Math.floor(num(s.spent, 0));
   n.rides = [...new Set(['woodskis', ...strs(s.rides, rideOk)])] as RideId[];
   if (isObj(s.boats)) for (const b of BOATS) { const l = s.boats[b.id]; if (isObj(l)) { const q = newLevels(); for (const k of Object.keys(q) as BoatStat[]) q[k] = Math.min(5, Math.floor(num(l[k], 0))); n.boats[b.id] = q; } }
-  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x))])];
+  n.cosmetics = [...new Set([...n.cosmetics, ...strs(s.cosmetics, (x) => !!shopItem(x)).flatMap((x) => [x, ...comesWith(x)])])];
   n.drivers = [...new Set(['earl', ...strs(s.drivers, (x) => ['earl', 'randy', 'nigel'].includes(x))])] as DriverId[];
   if (isObj(s.pick)) {
     const p = s.pick, q = n.pick;
     if (mapOk(p.map)) q.map = p.map; if (n.rides.includes(p.ride)) q.ride = p.ride; if (n.boats[p.boat as BoatId]) q.boat = p.boat; if (n.drivers.includes(p.driver)) q.driver = p.driver;
-    for (const k of ['graphic', 'rope', 'spray'] as const) if (n.cosmetics.includes(p[k])) q[k] = p[k];
+    for (const k of ['graphic', 'boatskin', 'rope', 'spray'] as const) if (n.cosmetics.includes(p[k])) q[k] = p[k];
     q.hour = typeof p.hour === 'number' ? num(p.hour, 12, 24) : null; if (typeof p.freeWeather === 'string') q.freeWeather = p.freeWeather; q.freeHazards = p.freeHazards !== false;
   }
   n.goals = strs(s.goals); n.areas = strs(s.areas); n.seen = strs(s.seen); n.shows = strs(s.shows);
