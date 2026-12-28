@@ -41,7 +41,7 @@ export class Hud {
     this.pinIds = pins; this.fit(); this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.drawPins(new Set());
   }
   /** Sizes and places follow the window, the text size and the chosen display size. */
-  private fit() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, high = innerHeight / rem, s = hudFit(this.size, innerWidth / rem, high); for (const [id] of HUD_PARTS) this.p[id].style.scale = s.toFixed(3); this.root.style.setProperty('--hs', s.toFixed(3)); this.tight = high * 0.17 < 1.2 + 8 * s; this.long = (innerWidth / rem - 2 * (2.2 + (this.on.pins && this.pinIds.length ? 14.2 * s : 0))) / (2 * s); }
+  private fit() { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, high = innerHeight / rem, s = hudFit(this.size, innerWidth / rem, high); for (const [id] of HUD_PARTS) this.p[id].style.scale = s.toFixed(3); this.root.style.setProperty('--hs', s.toFixed(3)); this.tight = high * 0.17 < 1.2 + 8 * s; this.long = (innerWidth / rem - 2 * (2.2 + (this.on.pins && this.pinIds.length ? 14.8 * s : 0))) / (2 * s); }
   /** Letters of a trick name that fit between the pinned tricks. Longer names get smaller letters. */
   private long = 30;
   /** Goal signs reach down to the trick names: they make room while one shows. */
