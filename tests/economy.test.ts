@@ -4,7 +4,7 @@ import { newSave, type Save } from '../src/game/save.ts';
 import { Bot, SKILLS } from '../src/sim/bot.ts';
 import { NEUTRAL } from '../src/data/look.ts';
 import { OUTFITS, wear } from '../src/data/outfits.ts';
-import { bestNextBuy, buy, claimFeats, claimGoals, claimSponsor, discover, FEATS, finishRun, goalMet, mapOpen, offers, rideSetup, sponsorOf, starsOf } from '../src/game/progress.ts';
+import { advice, bestNextBuy, buy, claimFeats, claimGoals, claimSponsor, discover, FEATS, finishRun, goalMet, mapOpen, offerName, offers, rideSetup, sponsorOf, starsOf } from '../src/game/progress.ts';
 import { FactTracker, bookIds, type RunFacts } from '../src/game/facts.ts';
 import { Scorer } from '../src/sim/score.ts';
 import { GOALS, goalsOf } from '../src/data/goals.ts';
@@ -96,4 +96,8 @@ test('looks that are prizes: won by counting, never sold', () => {
 test('prices: a more special look costs more, a part costs less than its costume, a better ride or boat costs more than the one before', () => {
   let was = 0; for (let w = 600; w <= 9600; w += 10) { assert.ok(lookPrice(w) >= was); was = lookPrice(w); } for (const o of OUTFITS) if (o.of && o.price) { const c = OUTFITS.find((x) => x.id === o.of)!; if (c.price) assert.ok(o.price < c.price, o.id); }
   for (const l of [RIDES, BOATS]) for (const t of [2, 3, 4, 5]) assert.ok(Math.min(...l.filter((x) => x.tier === t && x.price).map((x) => x.price)) > Math.max(...l.filter((x) => x.tier === t - 1).map((x) => x.price)), `tier ${t}`); for (let i = 1; i < BOATS.length - 1; i++) assert.ok(BOATS[i].upCost > BOATS[i - 1].upCost);
+});
+test('buying advice: the first line can be paid right now, the second is a ride or boat to save for', () => {
+  const s = newSave(); s.bucks = 260; const a = advice(s); assert.ok(a.now && a.now.price <= 260, 'something for 260'); assert.ok(a.save && a.save.price > 260 && a.save.kind !== 'upgrade');
+  s.bucks = 0; const b = advice(s); assert.equal(b.now, null); assert.ok(b.save); assert.equal(offerName({ kind: 'upgrade', id: 'x', name: 'Skiff ballast 2', price: 1 }), 'Skiff, ballast level 2');
 });

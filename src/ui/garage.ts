@@ -10,7 +10,7 @@ import { BOATSKINS, CLOTHES, forSale, GRAPHICS, ROPES, shopItem, SPRAYS, type Sh
 import { comesWith, isBasic, outfit, randomOutfit } from '../data/outfits.ts';
 import type { RiderLook, SlotId } from '../data/look.ts';
 import { MIX_MAX } from '../game/save.ts';
-import { bestNextBuy, boatStats, buy, claimSponsor, FEATS, levelsOf, type Offer } from '../game/progress.ts';
+import { advice, boatStats, buy, claimSponsor, FEATS, levelsOf, type Offer } from '../game/progress.ts';
 import { MAX_LEVEL, upgradePrice } from '../data/economy.ts';
 
 type Tab = 'rides' | 'boats' | 'clothes' | 'colours';
@@ -39,7 +39,7 @@ export const garageAt = (id: string, home?: () => void) => (a: App): Screen => {
 export function garage(a: App): Screen {
   const s = a.save, el = h('div', { class: 'page garage' }), list = h('div', { class: 'scroll', style: 'flex:1' }), kinds = h('div', { class: 'kinds' }), filter = h('div', { class: 'show' }), info = h('div', { class: 'info tm-panel' }), top = h('div'); let armed = '', cur = '', rt = 0, before: RiderLook['outfit'] | null = null;
   a.stage.offset = 0.012; const has = (id: string) => s.cosmetics.includes(id);
-  const purseEl = () => el.querySelector('.purse')!.replaceWith(purse(s.bucks)), best = () => (a.v.nextBuy ? bestNextBuy(s) : null);
+  const purseEl = () => el.querySelector('.purse')!.replaceWith(purse(s.bucks)), best = () => (a.v.nextBuy ? advice(s) : null);
   const news = () => { const up = claimSponsor(s); if (up) { a.sound('unlock'); note(`${up.name} sponsors you now. ${up.why}`); } };
   const tryBuy = (o: Offer, then: () => void) => {
     if (o.price > s.bucks) { a.sound('deny'); return note(`You need ${(o.price - s.bucks).toLocaleString('en-US')} more Tow Bucks.`); }
@@ -49,7 +49,7 @@ export function garage(a: App): Screen {
   const msg = h('p', { class: 'warn', style: 'display:none', role: 'status' }); let mt = 0; const note = (t: string) => { msg.textContent = t; msg.style.display = ''; clearTimeout(mt); mt = window.setTimeout(() => { msg.style.display = 'none'; }, 2600); };
   const tail = (id: string, price: number, owned: boolean, on: boolean, feat = ''): Kid => (owned ? (on ? h('span', { class: 'stamp' }, 'In use') : h('span', { class: 'tick' }, icon('check'))) : feat ? icon('lock') : armed === id ? h('span', { class: 'stamp' }, 'Enter to buy') : buck(price, price > s.bucks));
   const row = (id: string, name: Kid, end: Kid, see: () => void, act: () => void, lead?: Kid) => h('button', { class: 'row', 'data-row': id, onfocus: () => { if (cur !== id) { if (armed && armed !== id) { armed = ''; } cur = id; } if (s.fresh.includes(id)) { s.fresh = s.fresh.filter((x) => x !== id); marks(); } see(); }, onclick: act }, lead, h('b', { class: 'grow' }, name), end);
-  const hint = (id: string) => (best()?.id === id ? h('span', { class: 'stamp', style: 'align-self:flex-start' }, 'Best next buy') : null);
+  const hint = (id: string) => { const b = best(), t = b?.now?.id === id ? 'Best next buy' : b?.save?.id === id ? 'Worth saving for' : ''; return t ? h('span', { class: 'stamp', style: 'align-self:flex-start' }, t) : null; };
   /** Small button in the info card. The keyboard has a key for each, so the arrows skip them. */
   const act = (label: string, key: string, f: () => void) => h('button', { class: 'act', tabindex: '-1', 'data-hover': 'no', 'data-act': key, onclick: () => { f(); } }, label, h('span', { class: 'key' }, key));
 

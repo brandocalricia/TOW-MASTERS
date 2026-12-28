@@ -23,7 +23,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(t: K, a: Record<string, any> 
 export async function openCreator(host: HTMLElement, start: RiderLook | null, onDone: (l: RiderLook | null) => void, opt: CreatorOptions = {}): Promise<{ close(): void; set(l: RiderLook): void; look(): RiderLook }> {
   let look = cleanLook(start ?? NEUTRAL), tab: Tab = 'Body', closed = false;
   const undo: string[] = [], redo: string[] = [], owned = opt.owned ?? (() => true), slots: any[] = Array.from({ length: 6 }, (_, i) => opt.slots?.[i] ?? null);
-  const canvas = el('canvas', { tabindex: 0, 'aria-label': 'Your rider. Arrow keys turn, plus and minus zoom.' }), busy = el('div', { class: 'tmc-busy tm-panel', role: 'status' }, 'Fitting...'), tabs = el('div', { class: 'tm-tabs', role: 'tablist' }), body = el('div', { class: 'tmc-body', role: 'tabpanel' }), tools = el('div', { class: 'tmc-tools' }), foot = el('div', { class: 'tmc-row tmc-foot' }), name = el('input', { type: 'text', maxlength: 24, 'aria-label': 'Rider name', placeholder: 'Name (optional)' }), lead = el('p', { class: 'tmc-lead' });
+  const canvas = el('canvas', { tabindex: 0, 'aria-label': 'Your rider. Arrow keys turn, plus and minus zoom.' }), busy = el('div', { class: 'tmc-busy tm-panel', role: 'status' }, 'Fitting...'), tabs = el('div', { class: 'tm-tabs', role: 'tablist' }), body = el('div', { class: 'tmc-body', role: 'tabpanel' }), tools = el('div', { class: 'tmc-tools' }), foot = el('div', { class: 'tmc-row tmc-foot', 'data-line': 1 }), name = el('input', { type: 'text', maxlength: 24, 'aria-label': 'Rider name', placeholder: 'Name (optional)' }), lead = el('p', { class: 'tmc-lead' });
   const root = el('div', { class: 'tmc' }, el('style', {}, CSS), el('div', { class: 'tmc-view' }, canvas, busy, tools), el('div', { class: 'tmc-side tm-panel' }, el('div', { class: 'tmc-head' }, el('h2', {}, opt.title ?? 'Your rider'), name), tabs, lead, body, foot)); host.append(root); if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; if (!host.clientHeight) host.style.minHeight = '640px';
 
   // ---------- live view
@@ -102,7 +102,7 @@ export async function openCreator(host: HTMLElement, start: RiderLook | null, on
     Clothes: outfitPage,
     Attitude: () => [h('Stance'), pick([{ id: 'r', name: 'Regular (left foot first)' }, { id: 'g', name: 'Goofy (right foot first)' }], () => (look.goofy ? 'g' : 'r'), (id) => (look.goofy = id === 'g')), h('Celebration'), pick(CELEBRATIONS, () => look.celebration, (id) => { look.celebration = id; act = 2.6; }), h('Wipeout'), pick(WIPEOUTS, () => look.wipeout, (id) => (look.wipeout = id)), h('Voice'), voicePick()],
   };
-  const tabBtns = TABS.map((t) => el('button', { class: 'tm-btn', type: 'button', role: 'tab', id: `tmc-${t}`, onclick: () => go(t) }, LABEL[t] ?? t)); tabs.append(...tabBtns);
+  const tabBtns = TABS.map((t) => el('button', { class: 'tm-btn', type: 'button', role: 'tab', id: `tmc-${t}`, onclick: () => go(t) }, LABEL[t] ?? t)); tabs.append(...tabBtns); root.querySelector('.tmc-lead')!.after(el('p', { class: 'tmc-qe', 'aria-hidden': 'true' }, el('span', { class: 'key' }, 'Q'), el('span', { class: 'key' }, 'E'), ' Next part'));
   const go = (t: Tab, focus = false) => { tab = t; zoom = 1; draw(); body.scrollTop = 0; if (focus) tabBtns[TABS.indexOf(t)].focus(); };
   const ctl = 'button,input,select';
   function draw() {
