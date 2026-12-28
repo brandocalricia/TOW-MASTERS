@@ -1,13 +1,30 @@
 // Which module draws what. Finished modules replace the grey ones here; ?grey=1 forces the plain shapes.
 import type { ModuleSet } from './game.ts';
+import { loadout } from './loadout.ts';
+import { LandModule } from '../render/land.ts';
+import { Water } from '../render/water.ts';
 import { Boat } from '../render/boat.ts';
 import { Rider } from '../render/rider/rider.ts';
 import { Driver } from '../render/rider/drivers.ts';
+import { BOARD_GRAPHICS } from '../render/rides.ts';
 import { GreyBoat, GreyProps, GreyRider, GreyWater } from '../render/greybox.ts';
+import { Props } from '../render/props.ts';
+import { Showpieces } from '../render/showpieces.ts';
+import { Wildlife } from '../render/wildlife.ts';
+import { EventDirector } from '../render/events.ts';
+import { SeaMonster } from '../render/monster.ts';
+import { Areas } from '../render/areas.ts';
 
 export const greyModules: ModuleSet = [
   { name: 'water', make: () => new GreyWater() }, { name: 'props', make: () => new GreyProps() },
   { name: 'boat', make: () => new GreyBoat() }, { name: 'rider', make: () => new GreyRider() },
 ];
-export const modules: ModuleSet = greyModules.map((m) => (m.name === 'boat' ? { name: 'boat', make: () => new Boat() } : m.name === 'rider' ? { name: 'rider', make: () => new Rider() } : m));
-modules.push({ name: 'driver', make: () => new Driver() });
+/** Boat and rider are made again whenever `loadout` changes, the rest stays for the whole map. */
+export const modules: ModuleSet = [
+  { name: 'land', make: () => new LandModule() }, { name: 'water', make: () => new Water() },
+  { name: 'props', make: () => new Props() }, { name: 'shows', make: () => new Showpieces() }, { name: 'areas', make: () => new Areas() },
+  { name: 'wildlife', make: () => new Wildlife() }, { name: 'events', make: () => new EventDirector() }, { name: 'monster', make: () => new SeaMonster() },
+  { name: 'boat', make: () => new Boat({ id: loadout.boat, levels: loadout.levels }) },
+  { name: 'rider', make: () => new Rider({ look: loadout.look ?? undefined, secret: loadout.secret ?? undefined, ride: loadout.ride, graphic: loadout.graphic ? BOARD_GRAPHICS[loadout.graphic % BOARD_GRAPHICS.length].id : undefined, rope: loadout.rope }) },
+  { name: 'driver', make: () => new Driver({ id: loadout.driver }) },
+];

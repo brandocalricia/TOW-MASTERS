@@ -18,6 +18,7 @@ export class GreyWater implements RenderModule {
 export class GreyProps implements RenderModule {
   group = new THREE.Group(); private items: { f: Feature; o: THREE.Object3D }[] = [];
   async init(ctx: Ctx) { ctx.scene.add(this.group); }
+  reset() { this.items.length = 0; this.group.clear(); }
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
       let g: THREE.BufferGeometry, c = 0xffffff;

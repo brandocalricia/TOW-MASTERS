@@ -7,6 +7,7 @@ import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
 import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
 import { World, type Feature, type PowerId, intensity } from './world.ts';
+import { Monster } from './monster.ts';
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
@@ -32,7 +33,10 @@ export type SimEvent =
   | { t: 'surface'; id: SurfaceId; time: number; spot: string } | { t: 'railon'; spot: string } | { t: 'railoff'; time: number; fell: boolean; spot: string }
   | { t: 'grab'; id: GrabId } | { t: 'pass' } | { t: 'sig'; id: string } | { t: 'coin'; n: number } | { t: 'power'; id: PowerId }
   | { t: 'item'; variant: number } | { t: 'secret'; area: string } | { t: 'show'; id: string } | { t: 'near'; skin: string; gap: number }
-  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string };
+  | { t: 'shield' } | { t: 'fall'; why: FallWhy; skin: string } | { t: 'respawn' } | { t: 'switch' } | { t: 'saved' } | { t: 'smash'; skin: string }
+  | { t: 'monster'; phase: 'tease' | 'chase' | 'end'; survived?: boolean };
+/** Soft ceiling on take-off speed: huge, never silly. */
+const softCap = (v: number) => (v > 9 ? 9 + (v - 9) * 0.32 : v);
 export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
 
 export interface SimOptions {
@@ -61,10 +65,14 @@ export class Sim {
   rail: Feature | null = null; railB = 0; railBV = 0; railT = 0;
   flow = 0; power: PowerId | null = null; powerT = 0; shield = false; invuln = 0; slow = 0;
   foilH = 0.45; fallT = 0; fallV = { x: 0, y: 0, d: 0 }; crouch = 0; landImpact = 0;
-  latePop = 0; popBuf = 0; spunAt = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
+  latePop = 0; popBuf = 0; spunAt = 0; launchRaw = 0; popTiming = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
   distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
   private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
+  private ls: WaveSample = { y: 0, sx: 0, sd: 0 };
   private predicted = 1;
+  /** The sea monster, once summoned. */
+  monster: Monster | null = null;
+  summon() { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(this.world.seed + Math.floor(this.bd)); }
 
   constructor(o: SimOptions) {
     this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;
@@ -102,7 +110,14 @@ export class Sim {
     if (rp) return Math.max(w, this.rampTop(rp, d));
     return w;
   }
-  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t); }
+  /** Where the sea is big, ramps and rails float: they rise and tip with the swell under their centre. Slope is left in liftSlope. */
+  liftSlope = 0;
+  liftOf(f: Feature, d: number): number {
+    if (this.map.sea.swell < 0.6) { this.liftSlope = 0; return 0; }
+    sampleWaves(this.waves, this.path.centre(f.d) + f.u, f.d, this.t, this.swellAmt, 0, this.ls);
+    this.liftSlope = this.ls.sd; return this.ls.y + this.ls.sd * (d - f.d);
+  }
+  rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t) + this.liftOf(f, d); }
   private rampUnder(u: number, d: number): Feature | null {
     for (const f of this.world.features) {
       if (f.d - 12 > d) break;
@@ -138,6 +153,7 @@ export class Sim {
     if (this.mode !== 'fall') { this.place(); this.collide(); }
     this.wasJump = inp.jump; this.wasAlt = inp.alt; this.wasSig = inp.sig;
     const f = this.world.ensure(this.bd); for (const x of f) this.fresh.push(x);
+    if (this.monster) this.monster.step(this);
   }
 
   private stepBoat(dt: number) {
@@ -210,12 +226,13 @@ export class Sim {
     if (this.popBuf > 0) {
       this.popBuf -= dt;
       const rising = this.surfV > 0.9 && this.surfV >= prevV - 0.02;
-      if (!rising || this.popBuf <= 0) { this.launch(Math.max(this.surfV, 0), this.popPower(), !!rp, rp?.spot ?? ''); return; }
+      if (!rising || this.popBuf <= 0) { const sweet = this.surfV > 1.4 && this.popBuf > 0.055; this.popTiming = sweet ? 1 : 0; this.launch(Math.max(this.surfV, 0), this.popPower() * (sweet ? 1.14 : 1), !!rp, rp?.spot ?? ''); return; }
     } else if (!inp.jump) this.load = 0;
     // Riding off the end of a ramp, or fast over the wake crest, throws you even with no pop.
     const nextRamp = this.rampUnder(this.u, this.d + this.speed * dt * 1.5);
     if (rp && !nextRamp && this.d > rp.d) { this.launch(Math.max(this.surfV, this.speed * rp.h / rp.len * 0.95), 0, true, rp.spot); return; }
-    if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp) this.launch(prevV, 0, false, '');
+    // Knees soak up the wake unless the rider is loading a jump, so crossing it is a choice, never an accident.
+    if (prevV > 1.9 && this.surfV < prevV - 0.12 && !rp && this.loading && this.load > 0.3) this.launch(prevV, 0, false, '');
   }
 
   private popPower() { return this.tun.popV * (0.55 + 0.45 * Math.max(this.load, 0.25)) * (1 + 0.35 * this.tension) * (this.cls === 'heavy' ? 0.92 : 1) * (this.power === 'boost' ? 1.12 : 1); }
@@ -223,14 +240,15 @@ export class Sim {
   private launch(surfV: number, pop: number, ramp: boolean, spot: string) {
     this.endSurface(null);
     const raw = surfV * this.tun.launchGain + pop + (this.foil ? this.foilH * 1.6 : 0);
-    const v = raw > 9 ? 9 + (raw - 9) * 0.32 : raw; // soft ceiling: huge, never silly
+    const v = softCap(raw);
+    this.launchRaw = raw;
     if (v < 1.2) { this.popBuf = 0; this.load = 0; return; }
     this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
     this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
     this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
     this.yaw = 0; this.yawV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabs = []; this.passes = 0; this.sig = null; this.sigT = 0;
     this.stretch = 0; this.spunAt = 0;
-    if (pop > 0) { this.emit({ t: 'pop', v, perfect: surfV > 2 && this.load > 0.8 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
+    if (pop > 0) { this.emit({ t: 'pop', v, perfect: this.popTiming > 0 }); this.load = 0; this.loading = false; } else this.emit({ t: 'takeoff', v });
   }
 
   gravity() { return G * this.tun.glideG * this.tun.ropeG * (this.power === 'slowmo' ? 0.86 : 1); }
@@ -246,7 +264,7 @@ export class Sim {
     this.vy -= this.gravity() * dt;
     if (this.latePop > 0) {
       this.latePop -= dt;
-      if (this.wasJump && !inp.jump) { const p = this.popPower(); this.vy += p; this.latePop = 0; this.load = 0; this.loading = false; this.emit({ t: 'pop', v: this.vy, perfect: false }); }
+      if (this.wasJump && !inp.jump) { const sweet = this.airT < 0.075, p = this.popPower() * (sweet ? 1.14 : 1); this.vy += softCap(this.launchRaw + p) - softCap(this.launchRaw); this.launchRaw += p; this.latePop = 0; this.load = 0; this.loading = false; this.emit({ t: 'pop', v: this.vy, perfect: sweet && this.airTop > 0 }); }
       else if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
     } else { this.loading = false; this.load = 0; }
     this.y += this.vy * dt;
@@ -282,7 +300,8 @@ export class Sim {
     if (this.vy < 2.2) for (const f of this.world.features) {
       if (f.d - 20 > this.d) break;
       if (f.kind !== 'rail' || this.d < f.d - f.len / 2 - 0.3 || this.d > f.d + f.len / 2 - 2) continue;
-      if (Math.abs(this.u - f.u) < 1.15 && this.y < f.h + 0.4 && this.y > f.h - 0.75) { this.mountRail(f); return; }
+      if (Math.abs(this.u - f.u) >= 1.15) continue;
+      const top = f.h + this.liftOf(f, this.d); if (this.y < top + 0.4 && this.y > top - 0.75) { this.mountRail(f); return; }
     }
     this.place();
     const surf = this.surfaceAt(this.u, this.r, this.d);
@@ -364,7 +383,7 @@ export class Sim {
     const ease = 1 - 0.45 * clamp((this.tun.landClean / DEG - 24) / 14, 0, 1);
     this.railBV += (this.railB * 3.6 * ease + lean * 1.3 * ease + steer * 6.5 - this.railBV * 2.2) * dt;
     this.railB += this.railBV * dt;
-    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + (this.foil ? 0.3 : 0.02), 22, dt);
+    this.u = damp(this.u, f.u, 14, dt); this.y = damp(this.y, f.h + this.liftOf(f, this.d) + (this.foil ? 0.3 : 0.02), 22, dt);
     this.yaw = damp(this.yaw, (inp.gLeft ? -1 : inp.gRight ? 1 : 0.9) * PI / 2, 8, dt);
     if (inp.jump) { this.loading = true; this.load = clamp(this.load + dt / 0.32, 0, 1); }
     const done = this.d > f.d + f.len / 2 - 0.1;
@@ -409,7 +428,7 @@ export class Sim {
         if (gap < 0 && !over && !hover) {
           if (this.invuln > 0 || this.mode === 'rail') continue;
           f.done = true;
-          if (this.cls === 'shark' && f.r < 1.2) { this.emit({ t: 'smash', skin: f.skin }); continue; }
+          if ((this.cls === 'shark' && f.r < 1.2) || (this.cls === 'heavy' && f.r <= 1.35 && f.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; continue; }
           if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); continue; }
           this.fall('solid', f.skin); return;
         }

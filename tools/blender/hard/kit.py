@@ -212,10 +212,10 @@ def rev(prof, seg=24, axis='z', mat='plast', col='#777777', ang=34, arc=tau, pai
     return q
 def cyl(r, h, axis='z', b=.006, seg=20, r2=None, mat='plast', col='#777777', at=(0, 0, 0)):
     """Capped cylinder or cone with rounded rims, centred."""
-    r2 = r if r2 is None else r2; b = min(b, h * .45, max(r, r2) * .5); k = .3 * b
-    pr = [(0, -h / 2), (max(0, r - b), -h / 2), (r - k, -h / 2 + k), (r, -h / 2 + b), (r2, h / 2 - b), (r2 - k, h / 2 - k), (max(0, r2 - b), h / 2), (0, h / 2)] if b > 0 else [(0, -h / 2), (r, -h / 2), (r2, h / 2), (0, h / 2)]
+    seg = min(seg, max(8, int(300 * max(r, r2 or 0)) + 7)); r2 = r if r2 is None else r2; b = min(b, h * .45, max(r, r2) * .5); k = .3 * b
+    pr = ([(0, -h / 2), (max(0, r - b), -h / 2), (r - k, -h / 2 + k), (r, -h / 2 + b), (r2, h / 2 - b), (r2 - k, h / 2 - k), (max(0, r2 - b), h / 2), (0, h / 2)] if max(r, r2) > .06 else [(0, -h / 2), (max(0, r - b), -h / 2), (r, -h / 2 + b), (r2, h / 2 - b), (max(0, r2 - b), h / 2), (0, h / 2)]) if b > 0 else [(0, -h / 2), (r, -h / 2), (r2, h / 2), (0, h / 2)]
     return rev(pr, seg, axis, mat, col).move(*at)
-def pipe(ro, ri, h, axis='z', seg=24, b=.003, **k): return rev([(ri, -h / 2 + b), (ri + b, -h / 2), (ro - b, -h / 2), (ro, -h / 2 + b), (ro, h / 2 - b), (ro - b, h / 2), (ri + b, h / 2), (ri, h / 2 - b), (ri, -h / 2 + b)], seg, axis, **k)
+def pipe(ro, ri, h, axis='z', seg=24, b=.003, **k): return rev([(ri, -h / 2), (ro - b, -h / 2), (ro, -h / 2 + b), (ro, h / 2 - b), (ro - b, h / 2), (ri, h / 2), (ri, -h / 2)], min(seg, max(10, int(200 * ro) + 8)), axis, **k)
 def ball(r, seg=16, rings=10, mat='plast', col='#777777', at=(0, 0, 0), s=(1, 1, 1)):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r); return P(bm, mat, col, 80).boxuv().scale(*s).move(*at)
 def torus(R, r, seg=32, rs=10, axis='z', arc=tau, a0=0, **k):
@@ -226,7 +226,7 @@ def torus(R, r, seg=32, rs=10, axis='z', arc=tau, a0=0, **k):
     return t
 def tube(pts, r, seg=10, closed=False, mat='steel', col='#c8ccd0', flat_=1., caps=True, up=None):
     """Swept pipe. r is a number or one radius per point."""
-    p = [V(q) for q in pts]; n = len(p); rs = r if isinstance(r, (list, tuple)) else [r] * n; rows = []; nrm = None; frames = []
+    p = [V(q) for q in pts]; n = len(p); rs = r if isinstance(r, (list, tuple)) else [r] * n; seg = min(seg, 5 if max(rs) < .009 else 6 if max(rs) < .0145 else 8 if max(rs) < .022 else seg); rows = []; nrm = None; frames = []
     for i in range(n):
         t = (p[(i + 1) % n] - p[i - 1]) if closed or 0 < i < n - 1 else (p[1] - p[0] if i == 0 else p[-1] - p[-2]); t.normalize()
         if up: nrm = V(up) - t * t.dot(V(up))
@@ -268,12 +268,13 @@ def ext(poly, d, b=.004, seg=2, plane='xy', mat='plast', col='#777777', at=(0, 0
     if plane == 'yz': p.xf(Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
     return p.move(*at)
 def cushion(sx, sy, sz, r=.04, puff=.02, pleats=0, axis='x', mat='vinyl', col='#eeeeee', pipe_col=None, n=3, at=(0, 0, 0), tuft=None):
+    if min(sx, sy, sz) < .14 and not pleats: n = 2
     """Upholstered block: rounded, slightly inflated, optional pleats across `axis` and buttons."""
     h = (sx / 2, sy / 2, sz / 2); r = min(r, min(h) * .98)
     def ax(k, m):
         e = [-h[k], -h[k] + r * .3, -h[k] + r]; return e[:2] + [lerp(-h[k] + r, h[k] - r, i / m) for i in range(m + 1)] + [h[k] - r * .3, h[k]]
     m = [max(1, n if d > .18 else 1) for d in (sx, sy, sz)]
-    if pleats: m[0 if axis == 'x' else 1] = pleats * 3
+    if pleats: m[0 if axis == 'x' else 1] = pleats * 2
     A = [ax(k, m[k]) for k in range(3)]; p = P(ang=60); bm = p.bm; dic = {}
     def vert(q):
         k = tuple(round(x, 5) for x in q)
@@ -384,10 +385,10 @@ def prop(R=.19, blades=3, mat='chrome', col='#d8dadd', hub=.045, pitch=32):
     q.rot(x=0)
     for b in range(blades):
         rows = []
-        for i in range(7):
-            t = i / 6; r = lerp(hub * .8, R, t); c = R * (.75 + .55 * sin(pi * min(1, t * .95 + .12))) * (1 if t < .97 else .62); a = math.radians(lerp(pitch + 28, pitch - 8, t)); sk = .35 * t * t
+        for i in range(6):
+            t = i / 5; r = lerp(hub * .8, R, t); c = R * (.75 + .55 * sin(pi * min(1, t * .95 + .12))) * (1 if t < .97 else .62); a = math.radians(lerp(pitch + 28, pitch - 8, t)); sk = .35 * t * t
             ringp = []
-            for u, w in airfoil(c, .05 * (1.3 - t), 5, .03):
+            for u, w in airfoil(c, .05 * (1.3 - t), 4, .03):
                 g = u * cos(a) - w * sin(a); y = u * sin(a) + w * cos(a); th = g / r * .85 + sk; ringp.append((r * sin(th), y, r * cos(th)))
             rows.append(ringp)
         q.add(grid_rows(rows, True, False, mat, col, None, 'out', 50, capb=True).rot(y=360 * b / blades))

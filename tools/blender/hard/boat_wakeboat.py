@@ -34,9 +34,8 @@ m.piv['tower'] = V((0, 0, .9)); TC = ('gel', '#1c1f23')
 def arm(sx, dy, r, pts): m.add('tower', tube(spline([(sx * x, y + dy, z) for x, y, z in pts], 16), r, 12, mat=TC[0], col=TC[1], flat_=1.75, up=(1, 0, 0) if False else None))
 for sx in (-1, 1):
     m.add('tower', tube(spline([(sx * 1.17, .75, .92), (sx * 1.12, .35, 1.35), (sx * 1.02, -.1, 1.8), (sx * .86, -.36, 2.04), (sx * .5, -.41, 2.1), (0, -.41, 2.1)], 22), .036, 12, mat=TC[0], col=TC[1]), tube(spline([(sx * 1.18, -.95, .9), (sx * 1.13, -.8, 1.3), (sx * 1.04, -.52, 1.75), (sx * .92, -.4, 1.98)], 14), .032, 12, mat=TC[0], col=TC[1]))
-    m.add('tower', grid_rows([[V((sx * 1.135, .4, 1.28)), V((sx * 1.07, .05, 1.66)), V((sx * .985, -.2, 1.9))], [V((sx * 1.125, -.0, 1.3)), V((sx * 1.07, -.22, 1.62)), V((sx * .985, -.32, 1.86))], [V((sx * 1.128, -.72, 1.32)), V((sx * 1.05, -.55, 1.7)), V((sx * .97, -.44, 1.88))]][:2], mat='tint', col='#ffffff', to=(sx, 0, 0)).solid(.016))
     m.add('base', box(.1, .24, .035, .012, 3, 'steel', '#8f979c', (sx * 1.17, .75, .915)), box(.1, .22, .035, .012, 3, 'steel', '#8f979c', (sx * 1.18, -.95, .9)))
-m.add('tower', box(1.5, .09, .035, .012, 3, 'gel', '#1c1f23', (0, -.35, 1.96)), box(1.1, .02, .012, .004, 1, 'lens', '#eaf6ff', (0, -.4, 1.948))); towtop(m, col='#c9ced2')
+m.add('tower', box(1.78, .09, .035, .012, 3, 'gel', '#1c1f23', (0, -.35, 1.96)), box(1.1, .02, .012, .004, 1, 'lens', '#eaf6ff', (0, -.4, 1.948))); towtop(m, col='#c9ced2')
 m.add('base', mir(cleat((1.13, -2.85, .87)), cleat((1.14, -.0, .89)), cleat((.62, 3.2, 1.12), 30)), [box(.36, .02, .05, .01, 2, 'steel', '#8f979c', (0, 3.78, .98))], [torus(.085, .012, 22, 7, 'x', mat='steel', col='#8f979c').move(sx * 1.215, -1.6, .55) for sx in ()])
 for sx in (-1, 1):
     for y in (-2.0, -1.2, 1.4, 2.3): p = V((sx * (xat(S, y) - .1), y, zat(S, y) + .062)); m.add('base', torus(.043, .006, 20, 6, mat='lens', col='#25e0c0').move(*p), cyl(.04, .004, 'z', 0, 18, mat='plast', col='#08090a', at=p))

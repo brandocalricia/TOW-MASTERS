@@ -64,7 +64,7 @@ def boot(col='#1c1e22', acc='#e8e8e8', liner='#2c2f35', zb=.02, straps=2, laces=
         sb = grid_rows(rows, False, True, 'rubber', acc if not laces else '#101114', None, 'out', 40, c=(x, 0, zc)); bmesh.ops.recalc_face_normals(sb.bm, faces=sb.bm.faces); q.add(sb)
         d = V((lean * .7, -.72, .7)).normalized(); h = bv.ray_cast(V((x, 0, zc)) + d * .4, -d)
         if h[0]: q.add(box(w * .95, .036, .01, .003, 2, 'steel', '#c9ced2').add(box(w * .5, .05, .006, .002, 1, 'plast', '#17191d', (0, .004, .007))).aim(h[1]).move(*(h[0] + h[1] * .011)))
-    pull = tube(fillet([(-.128, 0, high - .06), (-.158, 0, high - .035), (-.158, 0, high + .01), (-.13, 0, high + .018)], .015), .006, 6, mat='rubber', col=acc, flat_=1.6); q.add(pull)
+    pull = tube(fillet([(-.128, 0, high - .06), (-.158, 0, high - .035), (-.158, 0, high - .002), (-.122, 0, high - .004)], .015), .006, 6, mat='rubber', col=acc, flat_=1.6); q.add(pull)
     return q
 def _hit(bv, f, y): # looking at the instep from the ankle centre, f = angle above the toes
     c = V((-.055, y, .085)); d = V((cos(f), 0, sin(f))); h = bv.ray_cast(c + d * .4, -d); return h if h[0] else (c + d * .08, d)

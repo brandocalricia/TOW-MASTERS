@@ -9,9 +9,9 @@ import { assemble, loadKit, materialSet, type Assembly } from './hard.ts';
 import type { Ctx, RenderModule, View } from './types.ts';
 
 export type Levels = Record<BoatStat, number>;
-export interface BoatOptions { id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation }
+export interface BoatOptions { id: BoatId; /** upgrades bought per stat, 0..5 */ levels?: Partial<Levels>; color?: THREE.ColorRepresentation; /** exact tow eye height; default follows the tower level */ towY?: number }
 const WEAR: Record<BoatId, number> = { skiff: 0.85, bowrider: 0.14, eighties: 0.12, wakeboat: 0.04, offshore: 0.05, hydroplane: 0.08, duckboat: 0.05 };
-const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xd4202a, hydroplane: 0xffb21a, duckboat: 0xffc61a };
+const TINT: Record<BoatId, number> = { skiff: 0xd89a2a, bowrider: 0x1f5f8f, eighties: 0xb4481a, wakeboat: 0x12c2b0, offshore: 0xc80f1a, hydroplane: 0xffb21a, duckboat: 0xffb808 };
 /** Tow eye height for a tower stat of 1..10. Same line as Game.fillView. */
 export const towHeight = (id: BoatId, level: number) => { const b = boatDef(id); return 2.15 + (0.6 * (Math.min(10, b.base.tower + b.perLevel * level) - 1)) / 9; };
 const wants = (lv: Levels) => (n: string) => { const m = /^up_(\w+?)_(\d)(?:_(\d))?(?:_top|_mast)?$/.exec(n); if (!m) return true; const l = lv[m[1] as BoatStat] ?? 0; return l >= +m[2] && (m[3] === undefined || l <= +m[3]); };
@@ -26,15 +26,15 @@ export interface BoatModel {
 /** A finished boat, for the game and for menus. Lights follow G.night on their own once animate runs. */
 export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
   const src = await loadKit(`boats/${o.id}`), lv: Levels = { engine: 0, ballast: 0, tower: 0, hull: 0, ...o.levels }, mats = materialSet({ tint: new THREE.Color(o.color ?? TINT[o.id]), wear: WEAR[o.id], waterline: true });
-  const y0 = src.getObjectByName('tower')?.position.y ?? 0.6, rise = towHeight(o.id, lv.tower) - 2.15, stretch = (2.15 + rise - y0) / (2.15 - y0), S = new THREE.Matrix4();
-  const a: Assembly = assemble(src, mats, wants(lv), (n, m) => { if (n === 'tower' || n.endsWith('_mast')) m.multiply(S.makeScale(1, stretch, 1)); else if (n === 'towerTop' || n.endsWith('_top') || n === 'spot') m.premultiply(S.makeTranslation(0, rise, 0)); }, (s) => (s === 'fabric' ? 'vinyl' : undefined));
+  const y0 = src.getObjectByName('tower')?.position.y ?? 0.6, rise = (o.towY ?? towHeight(o.id, lv.tower)) - 2.15, stretch = (2.15 + rise - y0) / (2.15 - y0), S = new THREE.Matrix4();
+  const a: Assembly = assemble(src, mats, wants(lv), (n, m) => { if (n === 'tower' || n.endsWith('_mast')) m.multiply(S.makeScale(1, stretch, 1)); else if (n === 'towerTop' || n.endsWith('_top') || (n === 'spot' && m.elements[14] < 1.5)) m.premultiply(S.makeTranslation(0, rise, 0)); }, (s) => (s === 'fabric' ? 'vinyl' : undefined));
   // `_mast` nodes are modelled around the same pivot height as the tower
   const g = a.group, props: THREE.Object3D[] = [], wheel = a.node('wheel'), seat = a.node('driverSeat') ?? new THREE.Object3D(), stern = a.node('stern')?.position ?? new THREE.Vector3(0, 0, 3.2); 
   for (const c of g.children) if (/^prop/.test(c.name)) props.push(c); g.name = `boat-${o.id}`;
-  const lamp = new THREE.PointLight(0x35d8ff, 0, 11, 1.6), spot = new THREE.SpotLight(0xfff1d6, 0, 60, 0.2, 0.55, 1.1), from = a.node('spot')?.position ?? new THREE.Vector3(0, 2.1, 0.5); // underwater wake lights, and one lamp on the tower
-  lamp.position.copy(stern).add(new THREE.Vector3(0, 0.35, 1.1)); spot.position.copy(from); spot.castShadow = false; spot.target.position.set(from.x, 0, 14); g.add(lamp, spot, spot.target);
-  const on = uniform(0), cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.9, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
-  { const m = cone.material as THREE.MeshBasicNodeMaterial, edge = (normalView as any).dot(positionViewDirection).abs(); m.colorNode = vec3(1, 0.93, 0.8); m.opacityNode = (edge.pow(2.2) as any).mul((uv() as any).y.pow(2.4)).mul(on).mul(float(0.13)); cone.position.copy(from); cone.scale.z = 13; cone.userData.fx = true; cone.renderOrder = 6; g.add(cone); }
+  const lamp = new THREE.PointLight(0x35d8ff, 0, 7, 1.8), spot = new THREE.SpotLight(0xfff1d6, 0, 60, 0.2, 0.55, 1.1), from = a.node('spot')?.position ?? new THREE.Vector3(0, 2.1, 0.5); // underwater wake lights, and one lamp on the tower
+  lamp.position.copy(stern).add(new THREE.Vector3(0, 0.3, 1.9)); spot.position.copy(from); spot.castShadow = false; spot.target.position.set(from.x, 0, 14); g.add(lamp, spot, spot.target);
+  const on = uniform(0), cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.9, 1, 72, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  { const m = cone.material as THREE.MeshBasicNodeMaterial, edge = (normalView as any).dot(positionViewDirection).abs(); m.colorNode = vec3(1, 0.93, 0.8); m.opacityNode = (edge.pow(2.2) as any).mul((uv() as any).y.pow(2.4)).mul(on).mul(float(0.06)); cone.position.copy(from); cone.scale.z = 13; cone.userData.fx = true; cone.renderOrder = 6; g.add(cone); }
   const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), gm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowMat); // light spilling up through the churn behind the transom
   { const q = (uv() as any).sub(0.5).mul(2).length().oneMinus().clamp(0, 1); glowMat.colorNode = vec3(0.12, 0.75, 1); glowMat.opacityNode = q.pow(2).mul(on).mul(0.5); gm.scale.set(3.6, 1, 3.4); gm.position.copy(stern).add(new THREE.Vector3(0, 0.1, 1.2)); gm.userData.fx = true; gm.renderOrder = 4; g.add(gm); }
   let w = 0; const q0 = wheel?.quaternion.clone(), qt = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), inv = new THREE.Vector3();
@@ -42,7 +42,7 @@ export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
     group: g, driverSeat: seat, wheel,
     animate(dt, speed, steer = 0) {
       const n = G.night.value as number; for (let i = 0; i < props.length; i++) props[i].rotation.z += dt * (6 + speed * 3.1) * (i & 1 ? -1 : 1); if (wheel) { w += (steer * 1.6 - w) * Math.min(1, dt * 5); wheel.quaternion.copy(q0!).multiply(qt.setFromAxisAngle(UP, -w)); }
-      lamp.intensity = n * 14; spot.intensity = n * 420; on.value = n; cone.visible = gm.visible = n > 0.01;
+      lamp.intensity = n * 7; spot.intensity = n * 420; on.value = n; cone.visible = gm.visible = n > 0.01;
     },
     aim(x, y, z) { g.worldToLocal(inv.set(x, y, z)); spot.target.position.copy(inv); cone.lookAt(x, y, z); cone.scale.z = Math.min(18, inv.distanceTo(from)); },
     dispose() { a.dispose(); mats.dispose(); lamp.dispose(); spot.dispose(); cone.geometry.dispose(); (cone.material as THREE.Material).dispose(); gm.geometry.dispose(); glowMat.dispose(); },
@@ -54,7 +54,8 @@ export class Boat implements RenderModule {
   constructor(o: Partial<BoatOptions> = {}) { this.opts = { id: 'skiff', ...o }; }
   get driverSeat() { return this.model.driverSeat; }
   get wheel() { return this.model.wheel; }
-  async init(ctx: Ctx) { this.model = await makeBoat(this.opts); ctx.scene.add(this.model.group); }
+  async init(ctx: Ctx) { this.model = await makeBoat({ ...this.opts, towY: 2.15 + (0.6 * (1 - ctx.sim.tun.ropeG)) / 0.24 }); // the rope starts exactly at the tow eye
+    ctx.scene.add(this.model.group); }
   update(v: View) {
     const m = this.model, g = m.group; g.position.copy(v.boat.pos); g.quaternion.copy(v.boat.quat); g.updateMatrixWorld();
     if (v.dt > 0) this.steer += (Math.max(-1, Math.min(1, ((v.boat.yaw - this.lastYaw) / v.dt) * 8)) - this.steer) * Math.min(1, v.dt * 4); this.lastYaw = v.boat.yaw;

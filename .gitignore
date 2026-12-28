@@ -5,3 +5,5 @@ dist
 .wrangler
 .scratch
 *.blend1
+.vite-cache
+docs/shots/check
