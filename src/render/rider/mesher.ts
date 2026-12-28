@@ -9,7 +9,7 @@ export class Mesher {
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
   /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = []; /** hair only: strand direction, and [kind, cut] */ tan: number[] = []; hk: number[] = [];
-  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number>; /** armour */ stiff?: boolean; /** thick enough to hide the chest below */ thick?: boolean; /** covers the seat: spans it like cloth */ span: boolean; /** tight cloth: how much each point goes along with loose cloth next to it */ by?: Map<number, number> }[] = []; rim = new Map<number, [number, number]>();
+  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number>; /** armour */ stiff?: boolean; /** thick enough to hide the chest below */ thick?: boolean; /** covers the seat: spans it like cloth */ span: boolean; /** worn under a vest */ slim?: boolean; }[] = []; rim = new Map<number, [number, number]>();
   constructor(base: Base) { this.base = base; }
   /** Drops everything after vertex n and index i (parts that depend on the exact shape are added again). */
   cut(n: number, i: number) { this.b.length = this.w.length = this.o.length = n * 3; this.uv.length = n * 2; this.k.length = this.off.length = this.bone.length = this.own.length = this.weld.length = this.expr.length = n; this.idx.length = i; }
@@ -27,13 +27,11 @@ export class Mesher {
     }
     return out;
   }
-  /** Loose cloth over the hips moves as one piece, and so does tight cloth where it touches loose cloth: both take the same evened bone weights from the skin below. */
+  /** Everything over the hips moves as one piece, clothes and the skin between them: all take the same evened bone weights. */
   private drape(si: Uint16Array, sw: Float32Array) {
-    if (!this.smooth.some((g) => g.span || g.by?.size)) return; const { bones, slot, A } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
-    const skin = this.smooth.some((g) => g.span) ? [{ start: 0, end: this.n, span: true, by: undefined as Map<number, number> | undefined, bare: true }] : []; // the skin that shows above a loose waistband has to bend with it
-    for (const { start, end, span, by, bare } of [...this.smooth.map((g) => ({ start: g.start, end: g.end, span: g.span, by: g.by, bare: false })), ...skin]) for (let i = start; i < end; i++) {
-      if (bare && !this.own[i]) continue;
-      let t = span ? 1 : by?.get(i) ?? 0; if (t) t *= Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue;
+    if (!this.smooth.length) return; const { bones, slot, A, pure } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
+    for (let i = 0; i < this.n; i++) { // cloth, and the skin that shows above a waistband or below a hem
+      let t = Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0, own = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; own += w * pure[k]; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue; t *= Math.min(1, Math.max(0, own * 4 - 3));
       tmp.clear(); for (let q = 0; q < 4; q++) if (sw[i * 4 + q]) tmp.set(si[i * 4 + q], sw[i * 4 + q] * (1 - t)); for (let b = 0; b < K; b++) if (acc[b] > 1e-4) tmp.set(bones[b], (tmp.get(bones[b]) ?? 0) + (acc[b] / tot) * t);
       const top = [...tmp].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((x, y) => x + y[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / sum; }
     }
@@ -65,7 +63,7 @@ export class Mesher {
   }
 }
 /** Bone weights of the hips evened out over the skin, so both halves of a loose seat do not pull apart in a crouch. The same for everybody, worked out once. */
-let evened: { bones: number[]; slot: Int32Array; A: Float32Array } | null = null;
+let evened: { bones: number[]; slot: Int32Array; A: Float32Array; /** share of the spine and the legs */ pure: Float32Array } | null = null;
 function even(B: Base) {
   if (evened) return evened; const V = B.v, slot = new Int32Array(B.nv).fill(-1), ids: number[] = [], free: number[] = [], bones: number[] = [], lane = new Map<number, number>(), E: number[] = [];
   for (let i = 0; i < 13380; i++) { const y = V[i * 3 + 1], z = V[i * 3 + 2]; if (B.armT[i] >= 0 || y < -1.8 || y > 3.6) continue; slot[i] = ids.length; ids.push(i); const low = Math.min(1, Math.max(0, (0.7 - y) / 0.6)) * Math.min(1, Math.max(0, (1.3 - Math.abs(V[i * 3])) / 0.6)); /* the point between the legs */ free.push(Math.min(1, Math.max(0, (y + 1.7) / (0.9 - 0.5 * low))) * Math.min(1, Math.max(0, (3.4 - y) / 1)) * Math.min(1, Math.max(0, (0.5 + 1.2 * low - z) / 0.6))); for (let q = 0; q < 4; q++) { const b = B.skinI[i * 4 + q]; if (B.skinW[i * 4 + q] > 0 && !lane.has(b)) { lane.set(b, bones.length); bones.push(b); } } }
@@ -75,8 +73,9 @@ function even(B: Base) {
   for (let r = 0; r < 40; r++) { S.fill(0); for (let e = 0; e < E.length; e += 2) { const a = E[e] * K, b = E[e + 1] * K; for (let k = 0; k < K; k++) { S[a + k] += A[b + k]; S[b + k] += A[a + k]; } } for (let i = 0; i < n; i++) if (C[i]) for (let k = 0; k < K; k++) A[i * K + k] += (S[i * K + k] / C[i] - A[i * K + k]) * free[i] * 0.9; }
   // Never more than four bones per point: the place along the spine as two neighbours, and one bone per thigh. Dropping the smallest of five would make neighbours jump apart.
   const id = B.boneId, SP = [id.root, id.spine05, id.spine04, id.spine03, id.spine02, id.spine01], R4 = [...SP, id['upperleg01.L'], id['upperleg01.R']], O = new Float32Array(n * 8);
-  for (let i = 0; i < n; i++) { let c = 0, at = 0, l = 0, r = 0; bones.forEach((b, k) => { const w = A[i * K + k], q = SP.indexOf(b); if (q >= 0) { c += w; at += w * q; } else if (b >= id['upperleg01.R']) r += w; else l += w; }); at /= c || 1; const f = Math.min(4, Math.floor(at)); O[i * 8 + f] = c * (1 - at + f); O[i * 8 + f + 1] = c * (at - f); O[i * 8 + 6] = l; O[i * 8 + 7] = r; }
-  return (evened = { bones: R4, slot, A: O });
+  const limb = (b: number) => /leg|foot|toe|pelvis/.test(B.bones[b].n), pure = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let c = 0, at = 0, l = 0, r = 0; bones.forEach((b, k) => { const w = A[i * K + k], q = SP.indexOf(b); if (q < 0 && !limb(b)) return; /* shoulders keep their own weights, see pure */ pure[i] += w; if (q >= 0) { c += w; at += w * q; } else if (b >= id['upperleg01.R']) r += w; else l += w; }); at /= c || 1; const f = Math.min(4, Math.floor(at)); O[i * 8 + f] = c * (1 - at + f); O[i * 8 + f + 1] = c * (at - f); O[i * 8 + 6] = l; O[i * 8 + 7] = r; const p = pure[i]; if (p > 0) for (let k = 0; k < 8; k++) O[i * 8 + k] /= p; }
+  return (evened = { bones: R4, slot, A: O, pure });
 }
 function addFaceW(n: Float32Array, p: Float32Array, a: number, b: number, c: number, wa: number, wb: number, wc: number) {
   a *= 3; b *= 3; c *= 3; const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
