@@ -24,6 +24,10 @@ export class Land {
     if (this.map === 'pine' || this.map === 'glacier') w += 75 * sstep(0.12, 0.75, noise(d / 640, 3.1, k + 7)); // bays
     return Math.max(this.map === 'redrock' ? 21 : 24, w);
   }
+  /** Cabin in this 128 m cell on this side, if there is one: distance and metres inland of its middle. */
+  site(cell: number, side: number): { d: number; s: number } | null {
+    if (this.map !== 'pine' || rnd2(cell, side, this.sd + 3) > 0.42 || cell < 0) return null; const d = cell * 128 + 24 + rnd2(cell, side, this.sd + 4) * 80, s = 11.5; if (Math.abs(this.height(d + 5, side, s) - this.height(d - 5, side, s)) > 1.6 || this.height(d, side, s) > 3.6) return null; return { d, s };
+  }
   T(x: number, z: number): number {
     const t = this.tile; if (!t) return 0; const M = TILE_N - 1, u = (x * RC - z * RS) * TILE_N - 0.5, v = (x * RS + z * RC) * TILE_N - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, h = t.h, i = (b & M) * TILE_N, j = ((b + 1) & M) * TILE_N, c = a & M, e = (a + 1) & M;
     return (h[i + c] * (1 - f) + h[i + e] * f) * (1 - g) + (h[j + c] * (1 - f) + h[j + e] * f) * g;

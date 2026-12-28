@@ -25,7 +25,7 @@ const glow = (col: N, ao: N): N => { const v: N = normalize(positionWorld.sub(ca
 const hueShift = (c: N, h: N): N => c.mul(mix(vec3(0.66, 0.78, 0.8), vec3(1.16, 1.14, 0.86), h));
 
 /** Leaves scatter light instead of mirroring it: almost no highlight, so low sun does not bleach a forest. */
-class LeafMaterial extends THREE.MeshStandardNodeMaterial { override setupSpecular() { (specularColor as N).assign(vec3(0.02)); (specularColorBlended as N).assign(vec3(0.02)); (specularF90 as N).assign(0.12); } }
+export class LeafMaterial extends THREE.MeshStandardNodeMaterial { override setupSpecular() { (specularColor as N).assign(vec3(0.02)); (specularColorBlended as N).assign(vec3(0.02)); (specularF90 as N).assign(0.12); } }
 interface Pool { near: THREE.InstancedBufferGeometry; mid: THREE.InstancedBufferGeometry; nA: THREE.InstancedBufferAttribute; nB: THREE.InstancedBufferAttribute; mA: THREE.InstancedBufferAttribute; mB: THREE.InstancedBufferAttribute; nn: number; mn: number; shape: TreeShape }
 interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float32Array; far: THREE.Mesh | null; tufts: THREE.Mesh | null }
 const inst = (base: THREE.BufferGeometry, cap: number) => {

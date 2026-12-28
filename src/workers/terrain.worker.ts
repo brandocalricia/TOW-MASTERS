@@ -58,10 +58,11 @@ export function plants(d0: number, outer: boolean) {
   const b = land.biome, r = mulberry32(hash2(land.seed * 3 + (outer ? 9 : 1), Math.round(d0 / 128))), trees: number[] = [], small: number[] = [], rocks: number[] = [], len = outer ? 512 : 128, isle = b.land === 'islets', can = b.land === 'canyon';
   let total = 0; for (const t of b.trees) total += t.share;
   const steep = (d: number, side: number, q: number) => { const e = outer ? 6 : 1.5, h = land.height(d, side, q); return Math.hypot(land.height(d + e, side, q) - h, land.height(d, side, q + e) - h) / e; };
+  const home = [-1, 1].map((k) => (outer ? null : land.site(Math.round(d0 / 128), k))), clear = (d: number, side: number, q: number) => { const h = home[side < 0 ? 0 : 1]; return h !== null && ((Math.abs(d - h.d) < 7.5 && q < h.s + 7.5) || (d - h.d) ** 2 + (q - h.s) ** 2 < 90); };
   if (total) {
     const step = outer ? b.farTreeStep : b.treeStep, q0 = outer ? 206 : isle ? 0 : 3, q1 = outer ? 1500 : 206;
     for (let side = -1; side < 2; side += 2) for (let d = d0; d < d0 + len; d += step) for (let q = q0; q < q1; q += step * (outer ? 1 + q / 1500 : 1 + q / 400)) {
-      const dd = d + r() * step, qq = q + r() * step, k1 = r(), k2 = r(), k3 = r(), k4 = r(), k5 = r(); land.place(dd, side, qq, sp); if (sp.veg < 0.04 || k1 > sp.veg * (qq < 14 && !outer ? 0.75 : 1)) continue;
+      const dd = d + r() * step, qq = q + r() * step, k1 = r(), k2 = r(), k3 = r(), k4 = r(), k5 = r(); if (clear(dd, side, qq)) continue; land.place(dd, side, qq, sp); if (sp.veg < 0.04 || k1 > sp.veg * (qq < 14 && !outer ? 0.75 : 1)) continue;
       const s = sp.s, veg = sp.veg, y = land.height(dd, side, qq); if (y < (isle ? 0.9 : 0.55) || y > b.treeLine * (0.72 + 0.5 * k2) + 60 * noise(dd / 200, qq / 200, 4)) continue; if (steep(dd, side, qq) > (can ? 0.8 : 0.95)) continue;
       const gr = noise(dd / 46, (qq / 46) * side, land.seed + 61); let pick = k3 * total, kind = 0; for (; kind < b.trees.length - 1; kind++) { pick -= b.trees[kind].share * (kind > 2 ? Math.max(0.05, 1 + gr * 2.6) : 1); if (pick <= 0) break; }
       const z = b.trees[kind].size, high = Math.max(0.45, 1 - Math.max(0, y - b.treeLine * 0.45) / b.treeLine), sc = (z[0] + (z[1] - z[0]) * Math.pow(k4, 0.8)) * (0.72 + 0.28 * veg) * high * (outer ? 1.12 : 1);
@@ -72,7 +73,7 @@ export function plants(d0: number, outer: boolean) {
     for (const m of b.small) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
-        const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * Math.pow(r(), m.wet ? 1 : 1.35), a = r(), c = r(), e = r(), cl = fbm(d / 13, q / 13, land.seed + m.cell * 7, 2); if (cl < m.clump - 0.25 + a * 0.25) continue;
+        const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * Math.pow(r(), m.wet ? 1 : 1.35), a = r(), c = r(), e = r(), cl = fbm(d / 13, q / 13, land.seed + m.cell * 7, 2); if (cl < m.clump - 0.25 + a * 0.25 || (clear(d, side, q) && a > 0.3)) continue;
         land.place(d, side, q, sp); if (isle && sp.veg < 0.1 + a * 0.5) continue; const s = sp.s, y = land.height(d, side, q); if (m.wet ? y < -1.1 || y > 0.35 : y < 0.42) continue; if (!m.wet && steep(d, side, q) > 0.9) continue;
         small.push(land.x(d, side, s), y - 0.05, -d, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.75 + cl * 0.5), c * 6.283, e, m.cell, a);
       }
@@ -80,7 +81,7 @@ export function plants(d0: number, outer: boolean) {
     for (const m of b.rocks) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
-        const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * r(), a = r(), c = r(), e = r(); if (noise(d / 22, q / 22, land.seed + 5) < -0.15 + 0.3 * e) continue;
+        const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * r(), a = r(), c = r(), e = r(); if (noise(d / 22, q / 22, land.seed + 5) < -0.15 + 0.3 * e || clear(d, side, q)) continue;
         land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
       }
     }
