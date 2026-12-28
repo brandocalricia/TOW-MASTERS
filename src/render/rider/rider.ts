@@ -2,14 +2,13 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, float, length, max, mix, normalize, positionLocal, sin, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { ride as rideDef, type RideDef, type RideId } from '../../data/gear.ts';
-import { PRESETS, type RiderLook } from '../../data/look.ts';
+import { NEUTRAL, type RiderLook } from '../../data/look.ts';
 import type { SimEvent } from '../../sim/rider.ts';
 import { damp } from '../../core/rng.ts';
 import type { Ctx, RenderModule, View } from '../types.ts';
 import { loadRide } from '../rides.ts';
 import { BOARD_GRAPHICS } from '../rides.ts';
 import { buildRider, type RiderParts } from './create.ts';
-import { buildSecret, SECRET_LOOKS } from './secrets.ts';
 import { Animator, type AnimState } from './pose.ts';
 import { Flyer, Ragdoll } from './ragdoll.ts';
 import { Rig } from './rig.ts';
@@ -18,9 +17,9 @@ import { rideDims } from './board.ts';
 type N = any;
 /** What the garage last equipped, when the ui part is present. */
 const LOADOUT = Object.values(import.meta.glob('../../game/loadout.ts', { eager: true }) as Record<string, any>)[0]?.loadout as { ride: RideId; look: RiderLook | null; graphic: number; rope: { color: number; color2: number } } | undefined;
-/** Test switches: ?ride=couch&preset=3&secret=yeti */
+/** Test switches: ?ride=couch */
 const URLP = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-export interface RiderOptions { look?: RiderLook; /** 'yeti', 'diver' or 'skeleton' replace the look */ secret?: string; ride?: RideId; graphic?: string; rope?: { color: number; color2: number } }
+export interface RiderOptions { look?: RiderLook; ride?: RideId; graphic?: string; rope?: { color: number; color2: number } }
 
 /** A chain of soft links (hair, tails) that lag behind the body, feel the wind and hang down. World space, no allocation. */
 export class Chain {
@@ -58,13 +57,13 @@ export class Rider implements RenderModule {
   parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
   private st!: AnimState; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private s = new THREE.Vector3(1, 1, 1); private hq = new THREE.Quaternion(); private look: RiderLook; private seed = 1; private shift = 0; private extra: ((v: View, r: Rider) => void) | null = null;
   /** World position of the body, also during a wipeout. The camera and the driver can follow it. */ readonly where = new THREE.Vector3();
-  constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('secret')) o.secret ??= URLP.get('secret')!; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? (URLP.has('preset') ? PRESETS[Number(URLP.get('preset'))] : null) ?? LOADOUT?.look ?? PRESETS[0]; if (o.secret && SECRET_LOOKS[o.secret]) this.look = SECRET_LOOKS[o.secret]; }
+  constructor(o: RiderOptions = {}) { this.opts = o; if (URLP.has('ride')) o.ride ??= URLP.get('ride') as RideId; this.look = o.look ?? LOADOUT?.look ?? NEUTRAL; }
   async init(ctx: Ctx) {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
-    const [parts, ride] = await Promise.all([this.opts.secret ? buildSecret(this.opts.secret, { hash: ctx.quality.taa }) : buildRider(this.look, { hash: ctx.quality.taa }), loadRide(id, { graphic: this.opts.graphic ?? BOARD_GRAPHICS[LOADOUT?.graphic ?? -1]?.id })]);
+    const [parts, ride] = await Promise.all([buildRider(this.look, { hash: ctx.quality.taa }), loadRide(id, { graphic: this.opts.graphic ?? BOARD_GRAPHICS[LOADOUT?.graphic ?? -1]?.id })]);
     this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
     this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2); this.rope = new Rope(rope.color, rope.color2); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
-    const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130)]; if (parts.look.outfit.full || this.opts.secret) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
+    const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130)]; if (parts.look.outfit.full) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
     this.extra = (parts as any).tick ?? null;
     if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
   }

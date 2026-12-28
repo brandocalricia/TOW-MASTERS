@@ -40,7 +40,7 @@ export class Nav {
   private adjust(el: HTMLElement, by: number, big: boolean): boolean { if (!el.dataset.adjust) return false; el.dispatchEvent(new CustomEvent('adjust', { detail: by * (big ? 5 : 1) })); this.onMove(); return true; }
   focus(el: HTMLElement | undefined) { if (!el) return; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior }); this.onMove(); }
   move(dir: 'up' | 'down' | 'left' | 'right') {
-    const l = this.list(), cur = document.activeElement as HTMLElement; if (!cur || !l.includes(cur)) { this.focus(l[0]); return; }
+    const l = this.list().filter((x) => x.tagName !== 'CANVAS'), cur = document.activeElement as HTMLElement; /* a 3D view keeps the arrow keys for itself, so only Tab goes there */ if (!cur || !l.includes(cur)) { this.focus(l[0]); return; }
     const a = cur.getBoundingClientRect(), v = dir === 'up' || dir === 'down', sg = dir === 'up' || dir === 'left' ? -1 : 1; let best: HTMLElement | undefined, bd = 1e9, wrap: HTMLElement | undefined, wd = 1e9;
     for (const x of l) {
       if (x === cur) continue; const b = x.getBoundingClientRect();
