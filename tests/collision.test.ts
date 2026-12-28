@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cases, play, worldCheck } from '../tools/bots/collide.ts';
 import { railSides } from '../tools/bots/railside.ts';
-import { Sim, type RideClass } from '../src/sim/rider.ts';
+import { BODY, Sim, railHalf, type RideClass } from '../src/sim/rider.ts';
 import { Bot, SKILLS } from '../src/sim/bot.ts';
-import { MAPS, type MapId } from '../src/data/maps.ts';
+import { MAPS, MAP_ORDER, type MapId } from '../src/data/maps.ts';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 
 const sample = (kind: string, every: number) => { let n = 0, k = 0; const bad: string[] = []; for (const c of cases(kind)) { if (k++ % every) continue; n++; const t = play(c); if (t.issues.size) bad.push(`${c.cls} ${c.what} ${[...t.issues]}`); } return { n, bad }; };
 test('ramps: up the foot, against the side, off the edge, from the air, with every kind of ride', () => { const r = sample('ramp', 5); assert.ok(r.n > 400); assert.deepEqual(r.bad, []); });
@@ -38,5 +39,16 @@ test('a falling body does not slide through or under a rail', async () => {
     s.world.features.push({ id: 5, kind: 'rail', skin: 'pontoon', d: s.d + 6, u: side * 1.1, y: 0, len: 30, w: 0.9, h: 1.2, r: 0, rate: 0, variant: 0, spot: '', done: false }); s.vu = side * vu; s.fall('wobble', '');
     const v = new THREE.Vector3(), w = new THREE.Vector3(), c = { trip: 0, yaw: 0, flip: 0 }; grp.position.set(s.path.centre(s.d), s.y, -s.d); grp.quaternion.identity(); fallStart(seed, 'wobble', s, v, w, c); const doll = new Ragdoll(); doll.start(rig, grp, v, w, seed, 'flail', c); const b = new Bumpers(); b.gather(s); doll.bump = b; let over = false;
     for (let i = 0; i < 240; i++) { doll.step(1 / 60, () => 0); const d = -doll.cm(2), u = doll.cm(0) - s.path.centre(d) - side * 1.1; if (doll.cm(1) > 1.2) over = true; if (Math.abs(d - s.d - 6) < 15 && !over) assert.ok(u * side < 0.1, `vu ${vu}, seed ${seed}: ${(u * side).toFixed(2)} m past the middle after ${(i / 60).toFixed(2)} s`); }
+  }
+});
+test('a rail is as wide on the water as it is drawn', () => {
+  for (const map of MAP_ORDER) {
+    const raw = readFileSync(`public/models/props/${map}.bin`), hl = raw.readUInt32LE(4), heads = JSON.parse(raw.toString('utf8', 8, 8 + hl)), b = gunzipSync(raw.subarray(8 + hl)); let at = 0;
+    for (const h of heads) h.lod.forEach((l: any, li: number) => {
+      const n = l.nv, P = new Float64Array(n * 3), I = new Int32Array(l.ni); for (let k = 0; k < 3; k++) { let p = 0; for (let i = 0; i < n; i++) { const z = b[at + i] | (b[at + n + i] << 8); p = (p + ((z >> 1) ^ -(z & 1))) & 65535; P[i * 3 + k] = l.lo[k] + p * l.s[k]; } at += n * 2; }
+      at += n * (h.tri ? 10 : 14); for (let i = 0, top = 0; i < l.ni; i++) { const q = b[at + i] | (b[at + l.ni + i] << 8) | (b[at + l.ni * 2 + i] << 16); I[i] = top - q; if (!q) top++; } at += l.ni * 3; const m = /^rail_(\w+)_m\d$/.exec(h.name); if (li || !m) return;
+      let wide = 0; for (let t = 0; t < l.ni; t += 3) for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6 - u; v++) { let x = 0, y = 0; [u / 6, v / 6, 1 - (u + v) / 6].forEach((w, k) => { x += P[I[t + k] * 3] * w; y += P[I[t + k] * 3 + 1] * w; }); if (y < -0.9 && y > -1.3) wide = Math.max(wide, Math.abs(x)); }
+      assert.ok(railHalf(m[1], 1.2) + BODY.ski >= wide + 0.25, `${map} ${h.name} is ${wide.toFixed(2)} m wide at the water, the solid part ${railHalf(m[1], 1.2).toFixed(2)} m`);
+    });
   }
 });

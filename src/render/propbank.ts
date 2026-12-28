@@ -1,7 +1,7 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
-import { G, rimLight, skyIrradiance } from './shared.ts';
+import { G, nightFill, rimLight, skyIrradiance } from './shared.ts';
 import { areaGlow } from './areaLight.ts';
 
 type N = any;
@@ -84,6 +84,9 @@ export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-lay
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 /** mesh.userData.lit scales the lamps of one object (hidden areas wake up this way). */
 const litU = uniform(1).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.lit ?? 1; }) as N;
+/** mesh.userData.fill: how much of the soft night light an object takes (1 = like the rider). mesh.userData.guide = [r, g, b, half]: a line of light after dark, on the top of a rail (half = -1) or along both edges of a deck that is 2 x half wide. */
+const fillU = uniform(0).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.fill ?? 0; }) as N;
+const guideU = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: any, self: any) => { const g = object.userData.guide; if (g) self.value.fromArray(g); else self.value.set(0, 0, 0, 0); }) as N;
 const BLACK = new THREE.Color(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
 /** mesh.userData.tint multiplies the colours of one object, for hazards that would melt into their map (tools/hazard-contrast.ts). */
 const tintU = uniform(new THREE.Color(1, 1, 1)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.tint ?? WHITE); }) as N;
@@ -122,7 +125,9 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   m.aoNode = tint.a.mul(tint.a);
   const fres = float(1).sub(dot(normalView as N, positionViewDirection as N).abs()).pow(4).mul(float(1).sub(smoothstep(0.55, 0.92, (normalWorld as N).y).mul(float(0.85).sub(smoothstep(0.5, 1.5, rimColor.r).mul(0.85))))); // not on decks: seen flat they would glow all over, like glass (hazards may)
   const lamp = base.mul(e.x).mul((G.night as N).mul(4.6).add(0.35)).mul(lampBoost).mul(litU);
-  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.05)).mul(tint.a)).add((rimLight as N)(normalWorld, positionWorld).mul(tint.a).mul(0.35));
+  let em: N = lamp.add(rimColor.mul(fres).mul((G.night as N).mul(0.05).add(0.05)).mul(tint.a)).add((rimLight as N)(normalWorld, positionWorld).mul(tint.a).mul(0.35)).add((nightFill as N)(colour, normalWorld, positionWorld).mul(fillU));
+  const ax = lp.x.abs(), side = guideU.w, deck = smoothstep(side.sub(0.2), side.sub(0.15), ax).mul(float(1).sub(smoothstep(side.sub(0.04), side.add(0.01), ax))), rail = smoothstep(-0.07, -0.02, lp.y).mul(float(1).sub(smoothstep(0.3, 0.42, ax)));
+  em = em.add((guideU.xyz as N).mul(side.lessThan(0).select(rail, deck)).mul(smoothstep(0.35, 0.7, (normalWorld as N).y)).mul((G.night as N).smoothstep(0.05, 0.6)));
   if (o.ice) {
     const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
     const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));

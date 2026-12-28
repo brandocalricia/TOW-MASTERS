@@ -36,7 +36,7 @@ What this rule hides:
 
 ## How a run pays
 
-Score pay is `165 x (score / map average) ^ 0.69`: a ten times better score pays about 4.9 times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: 319, 317, 363, 634, 745 Tow Bucks.
+Score pay is `165 x (score / map average) ^ 0.69`: a ten times better score pays about 4.9 times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: 266, 317, 325, 714, 780 Tow Bucks.
 
 Where an average player's money comes from: sponsor pays 62%, map pays 20%, score 10%, goal 3%, change of scenery 2%, coins 2%, mixed it up 1%, sightseeing 1%, hidden places 0%, different ride 0%, new best score 0%, new map 0%, first-time tricks 0%, first-time trick 0%.
 
@@ -66,41 +66,32 @@ Prices follow it. A look worth 600 in the shop lists costs 230, one worth 1,000 
 - 0.2 h  map Coral Cay
 - 0.2 h  driver Randy
 - 0.2 h  ride Slalom Ski (350)
-- 0.2 h  sponsor Gus’s Bait Shop
-- 0.2 h  ride Trick Skis (2300)
-- 0.4 h  map Redrock Run
-- 0.4 h  cosmetic Sun Visor (230)
-- 0.4 h  cosmetic Slides with Socks (230)
-- 0.4 h  cosmetic Shark Mitts (230)
-- 0.4 h  cosmetic Shark Slippers (230)
-- 0.4 h  cosmetic Pool Lane Blue (240)
-- 0.4 h  driver Captain Nigel
-- 0.4 h  sponsor Lakeside Snack Bar
-- 0.6 h  ride Kneeboard (5800)
+- 0.3 h  sponsor Gus’s Bait Shop
+- 0.3 h  cosmetic Sun Visor (230)
+- 0.3 h  cosmetic Shark Mitts (230)
+- 0.6 h  ride Trick Skis (2300)
+- 0.6 h  cosmetic Slides with Socks (230)
+- 0.7 h  sponsor Lakeside Snack Bar
 - 0.7 h  cosmetic Lifeguard Red (240)
-- 0.8 h  map Neon Harbor
+- 0.8 h  cosmetic Shark Slippers (230)
+- 0.8 h  cosmetic Stem Shoes (160)
 - 0.8 h  cosmetic High-Vis Vest (240)
-- 0.8 h  cosmetic Neck Bandana (240)
-- 0.9 h  map Glacier Fjord
-- 0.9 h  sponsor Soggy Sock Laundry
-- 1.0 h  ride Beginner Wakeboard (7500)
-- 1.0 h  cosmetic Stem Shoes (160)
-- 1.0 h  cosmetic Backwards Cap (250)
-- 1.0 h  cosmetic Racing Goggles (240)
-- 1.0 h  cosmetic Garden Hose (260)
+- 0.9 h  cosmetic Pool Lane Blue (240)
+- 0.9 h  cosmetic Racing Goggles (240)
 - 1.0 h  cosmetic Rope Gloves (250)
-- 1.0 h  cosmetic Mesh Top (260)
-- 1.1 h  cosmetic Shell Necklace (260)
-- 1.1 h  cosmetic Foam Clogs (270)
-- 1.2 h  cosmetic Beanie (270)
+- 1.1 h  map Redrock Run
+- 1.2 h  cosmetic Neck Bandana (240)
+- 1.2 h  cosmetic Garden Hose (260)
+- 1.2 h  cosmetic Backwards Cap (250)
 - 1.2 h  cosmetic Neoprene Boots (260)
-- 1.2 h  cosmetic Fingerless Gloves (280)
-- 1.2 h  cosmetic Pool Party (270)
-- 1.3 h  cosmetic Bucket Hat (300)
-- 1.3 h  cosmetic Eye Patch (300)
-- 1.3 h  cosmetic Rain Boots (310)
-- 1.3 h  cosmetic Flower Lei (310)
-- 1.4 h  sponsor Big Dave’s Boat Repair
+- 1.4 h  driver Captain Nigel
+- 1.4 h  cosmetic Mesh Top (260)
+- 1.4 h  cosmetic Shell Necklace (260)
+- 1.4 h  cosmetic Pool Party (270)
+- 1.4 h  sponsor Soggy Sock Laundry
+- 1.4 h  ride Borrowed Saucer
+- 1.4 h  cosmetic Fingerless Gloves (280)
+- 1.4 h  cosmetic Grey Sweats (290)
 - 1.4 h  cosmetic Tidal (300)
 - 1.4 h  cosmetic Lobster Feet (310)
 - 1.4 h  cosmetic Bubblegum (320)
