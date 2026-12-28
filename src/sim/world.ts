@@ -11,6 +11,8 @@ export interface Feature {
   /** sideways metres per metre of boat travel (movers only) */
   rate: number;
   variant: number; spot: string; done: boolean;
+  /** taken out of play by an event; the picture sinks away */
+  hidden?: boolean;
 }
 
 /** How far behind the boat the rider usually is. Movers are timed around this. */
@@ -113,6 +115,7 @@ export class World {
       out.push(this.f('show', this.map.showpiece.id, d0 + 50, 0, { len: 90, w: 24 }));
       out.push(this.f('ramp', this.map.ramp, d0 + 46, side * 6.2, { len: 9, w: 6, h: 2.6, spot: this.map.showpiece.name }));
       this.coins(out, d0 + 55, side * 6.2, side * 6.2, 7, 3.6, 2.2);
+      if (this.map.id === 'neon') out.push(this.f('rail', 'cable', d0 + 66, -side * 6.2, { len: 34, w: 0.9, h: 1.35, spot: this.map.showpiece.name }));
       return out.sort((a, b) => a.d - b.d);
     }
     // two half-sections per chunk
@@ -154,7 +157,7 @@ export class World {
     if (ci % 5 === 2 && ci > 2) out.push(this.f('power', POWERS[Math.floor(r() * POWERS.length)], d0 + 48, (r() * 2 - 1) * 9, { y: 1.1, r: 1.1 }));
     if (ci % 4 === 1 && ci > 3) out.push(this.f('item', 'item', d0 + 92, (r() < 0.5 ? -1 : 1) * (10 + r() * 2.5), { y: 1.1, r: 1.1, variant: Math.floor(ci / 4) % 5 }));
     // Hidden areas: a marker far out past two obstacles, needing a late, hard cut.
-    if (ci % 13 === 9) {
+    if (ci % 13 === (showEvery % 1300 === 0 ? 5 : 9)) { // never the chunk the showpiece takes
       const a = Math.floor(ci / 13) % 2, sg = a ? 1 : -1;
       out.push(this.f('secret', this.map.areas[a], d0 + 74, sg * 13.4, { y: 1.2, r: 1.5, variant: a }));
       if (danger) out.push(this.solid(r, d0 + 60, sg * 9.4));
