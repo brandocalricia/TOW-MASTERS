@@ -255,7 +255,6 @@ Every song is a recording by the named artist, under the licence shown. Changes 
 | My Life: Rastafari | Demo Delgado | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1496468 |
 | Jah Love | Stonefacepriest | 2018 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1560899 |
 | Introduction (Feat Baboune et CBS) | Caméléon | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1379374 |
-| Lou Bouquet Dub | Luz | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/874055 |
 | So Long | Steves J. Bryan | 2017 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1418065 |
 | Have Some More Tea | Humdrm | 2016 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://www.jamendo.com/track/1349822 |
 | Dub Atao | DuBoLoGy | 2011 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freemusicarchive.org/music/DuBoLoGy/Dub_Lab/1_-_DuBoLoGy_-_Dub_Atao |
