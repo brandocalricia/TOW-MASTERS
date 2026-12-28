@@ -37,3 +37,8 @@ test('no trick puts the board through the rider', async () => {
       for (const s of ['L', 'R'] as const) { const L = g.leg[s], R = g.arm[s]; seg(L.up1, L.lo1); seg(L.lo1, L.end, 0.8); seg(R.up1, R.lo1); seg(R.lo1, R.end, 0.8); } seg(g.id.root, g.id.head); if (hit) n++; }
     assert.ok(n <= most, `${d}: board inside the body in ${n} frames`); }
 });
+test('riding on the water, regular or switch, the head never jumps against the board', async () => {
+  const { Vector3 } = await import('three/webgpu'), h = [new Vector3(), new Vector3(), new Vector3()]; let same = 0, worst = 0, at = '', sw = 0;
+  for (const gear of ['mid', 'end']) for await (const f of run({ bot: 'strong', gear })) { if (f.t > 100) break; const g = f.rig; h[0].copy(h[1]); h[1].copy(h[2]); h[2].copy(g.pos[g.id.head]).applyQuaternion(f.anim.groupQ).add(f.anim.groupP).sub(f.st.r.pos); same = f.sim.mode === 'water' ? same + 1 : 0; if (same < 4 || f.t < 0.5) continue; if (f.sim.switched) sw++; const k = h[2].clone().addScaledVector(h[1], -2).add(h[0]).length(); if (k > worst) { worst = k; at = `${gear} ${f.t.toFixed(2)}`; } }
+  assert.ok(sw > 300, 'some of it switch'); assert.ok(worst < 0.16, `${worst.toFixed(2)} m in one frame at ${at}`); // it was 0.8 m
+});
