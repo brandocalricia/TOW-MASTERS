@@ -4,7 +4,8 @@ import { Fn, attribute, cameraPosition, float, mix, normalize, positionGeometry,
 import { G } from './shared.ts'; import { areaGlow } from './areaLight.ts'; import { A_MAX, TILE, TILE_ROT } from './landHeight.ts'; import type { Biome } from '../data/biomes.ts'; import means from '../data/land-means.json';
 type N = any;
 export interface LandTextures { col: THREE.DataArrayTexture; nrm: THREE.DataArrayTexture; macro: THREE.DataTexture; bands: THREE.DataTexture }
-export const landU = { camD: uniform(0), range: [170, 700, 1e9, 1536, 1e9] };
+/** ease: where the vertices of fine and middle blocks start and finish sliding (metres, set from the view distance) */
+export const landU = { camD: uniform(0), range: [170, 700, 1e9, 1536, 1e9], ease: [170, 700].map((r) => uniform(new THREE.Vector2(r * 0.72, r * 0.97))) };
 /** Smoothstep that may run either way (shader languages leave a > b undefined). */
 export const soft = (a: N, b: N, x: N): N => { const lo: N = float(a), t: N = float(x).sub(lo).div(float(b).sub(lo)).clamp(0, 1); return t.mul(t).mul(float(3).sub(t.mul(2))); };
 const S = texture as N, at = attribute as N, sst = soft;
@@ -17,11 +18,11 @@ export function bandTexture(): THREE.DataTexture {
 }
 /** kind picks the distance at which vertices slide onto the next coarser grid. caustics(worldPos) may return light to add on the bed. */
 export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N) => N): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, cheap = kind >= 2, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind];
+  const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, cheap = kind >= 2, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind], ease = landU.ease[kind] as N, from: N = ease ? ease.x : float(R * 0.72), to: N = ease ? ease.y : float(R * 0.97);
   m.userData.worldStatic = true;
   m.positionNode = Fn(() => {
     if (R > 1e8) return positionGeometry;
-    const k = sst(R * 0.72, R * 0.97, (positionGeometry as N).z.negate().sub(landU.camD).abs()), p = mix(positionGeometry as N, at('morph', 'vec3'), k); (positionPrevious as N).assign(p); return p;
+    const k = sst(from, to, (positionGeometry as N).z.negate().sub(landU.camD).abs()), p = mix(positionGeometry as N, at('morph', 'vec3'), k); (positionPrevious as N).assign(p); return p;
   })();
   const P = positionWorld as N, n0: N = varying(at('nrm', 'vec4')), aux: N = varying(at('aux', 'vec4')), dist: N = P.sub(cameraPosition).length();
   const c = Math.cos(TILE_ROT), s = Math.sin(TILE_ROT), muv: N = vec2(P.x.mul(c).sub(P.z.mul(s)), P.x.mul(s).add(P.z.mul(c))).div(TILE);
