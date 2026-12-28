@@ -31,7 +31,7 @@ const U = {
   blend: uniform(0), offA: uniform(new THREE.Vector2()), offB: uniform(new THREE.Vector2()), offP: uniform(new THREE.Vector2()), camY: uniform(2), yaw: uniform(new THREE.Vector2(1, 0)),
   absorb: uniform(new THREE.Vector3(0.5, 0.2, 0.2)), scatter: uniform(new THREE.Vector3(0.01, 0.05, 0.05)), sss: uniform(new THREE.Vector3(0.1, 0.4, 0.3)), glow: uniform(new THREE.Vector3(0, 0.5, 1)), foamTint: uniform(new THREE.Vector3(1, 1, 1)),
   murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1),
-  vpNow: uniform(new THREE.Matrix4()), vpOld: uniform(new THREE.Matrix4()), camMove: uniform(new THREE.Vector3()), pix: uniform(0.001), 
+  vpNow: uniform(new THREE.Matrix4()), vpOld: uniform(new THREE.Matrix4()), camMove: uniform(new THREE.Vector3()), board: uniform(new THREE.Vector3()) as N, pix: uniform(0.001), 
 };
 const ROT = [Math.cos(0.41), Math.sin(0.41)], rot = (p: N): N => vec2(p.x.mul(ROT[0]).sub(p.y.mul(ROT[1])), p.x.mul(ROT[1]).add(p.y.mul(ROT[0])));
 
@@ -62,7 +62,9 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, foam: FoamMap): THREE.Mes
     const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))));
     // Under the hull the water is pressed down so it never shows inside the boat.
     const hull = float(1).sub(smoothstep(0.72, 1.0, abs(S.u))).mul(smoothstep(-6.1, -5.2, S.r)).mul(float(1).sub(smoothstep(-0.5, -0.05, S.r)));
-    const rel = vec3(S.X.x, S.y.sub(hull.mul(0.55)).sub(U.camY), S.X.y).toVar();
+    // and a hand's breadth under the board, which planes on the surface instead of cutting through it
+    const bd = S.X.sub(U.board.xy), dip = exp(dot(bd, bd).mul(-2.2)).mul(U.board.z);
+    const rel = vec3(S.X.x, S.y.sub(hull.mul(0.55)).sub(dip).sub(U.camY), S.X.y).toVar();
     vRel.assign(rel); vP.assign(p); vW.assign(vec4(S.u, S.r, S.bend, S.lane)); vH.assign(vec2(S.swellY, S.wake));
     now.assign((U.vpNow as N).mul(vec4(rel, 1))); old.assign((U.vpOld as N).mul(vec4(rel.add(U.camMove).sub(S.vel.mul(G.dt)), 1)));
     return cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(rel, 0)).xyz, 1));
@@ -215,7 +217,7 @@ export class Water implements RenderModule {
     // motion vectors, measured from the camera so they stay exact far down the river
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); U.vpOld.value.copy(this.hasLast ? U.vpNow.value : this.vp); U.vpNow.value.copy(this.vp);
     U.camMove.value.copy(c); if (this.hasLast) U.camMove.value.sub(this.lastCam); else U.camMove.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
-    this.ripples(v); this.foam.update(v, ctx); this.spray.update(v, ctx);
+    U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.foam.update(v, ctx); this.spray.update(v, ctx);
   }
   private ripples(v: View) {
     const t = v.time;

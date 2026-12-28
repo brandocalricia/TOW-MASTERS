@@ -80,6 +80,7 @@ export class Spray {
   /** Splash: poured out over a sixth of a second along the board's path, so it opens like a real one instead of popping. */
   private crown(x: number, y: number, z: number, k: number, fwd: number, _h: number) {
     this.cr.k = Math.max(k, this.cr.t > 0 ? this.cr.k * 0.7 : 0); this.cr.t = 0.17; this.cr.y = y; this.cr.f = fwd; this.foam.burst(x, z, 0.9 + 2.3 * k, 0.55 + 0.45 * k);
+    const lens = (G as N).lensWet; if (lens && k > 0.55) lens.value = Math.max(lens.value, (k - 0.45) * 0.9);
   }
   private pour(x: number, z: number, dt: number) {
     const R = this.rnd, c = this.cr, k = c.k, y = c.y, late = 1 - c.t / 0.17, n = this.rate(7, (500 + 2900 * k) * (1.25 - 0.7 * late), dt); c.t -= dt;
@@ -104,6 +105,8 @@ export class Spray {
       if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
       if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }
       if (this.cr.t > 0) this.pour(r.pos.x, r.pos.z, dt);
+      // Water runs off the edges of wet ramps
+      const fs = sim.world.features; for (let i = 0; i < fs.length; i++) { const f = fs[i]; if (f.kind !== 'ramp' || f.d < r.d - 4 || f.d > r.d + 38 || R() > 28 * dt * this.amount) continue; const s = R() < 0.5 ? -1 : 1, t = R(), d = f.d + (t - 0.5) * f.len, x = sim.path.centre(d) + f.u + s * f.w * 0.5, top = sim.rampTop(f, d), y = ctx.waterY(x, -d); this.put(BEADS, x, Math.max(y + 0.05, top - 0.05), -d, s * 0.25, -0.2, 0, 0.7, 0.05, 0.1, 0.7, 0.2, y); }
       // Propeller boil and a low rooster tail, kept under the rope so the way ahead stays clear
       const n = this.rate(3, (90 + 130 * size) * run, dt); for (let i = 0; i < n; i++) { const q = R(); this.put(q < 0.35 ? SHEET : q < 0.8 ? DROPS : MIST, bx + (R() - 0.5) * 0.6, by - 0.05, bz + R() * 0.9, (R() - 0.5) * 1.5, 0.8 + R() * 1.7 * (0.7 + size * 0.4), -sp * (0.25 + 0.35 * R()), 0.35 + R() * 0.35, 0.1, 0.38, q < 0.8 ? 0.5 : 0.12, 1.5, by - 0.1); }
       // Hull spray peeling off both sides
@@ -125,8 +128,9 @@ export class Spray {
       b[q] = this.vel[j]; b[q + 1] = this.vel[j + 1]; b[q + 2] = this.vel[j + 2]; b[q + 3] = this.al[i] * fade; c[q] = kd; c[q + 1] = this.seed[i]; c[q + 2] = above; c[q + 3] = kd === MIST ? 0 : kd === SHEET ? 0.7 : 0.15; n++;
     }
     this.n = n; this.geo.instanceCount = n; this.mesh.visible = n > 0; if (!n) return;
-    for (const t of [this.A, this.B, this.C]) { t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
+    this.send(this.A, n); this.send(this.B, n); this.send(this.C, n);
   }
+  private send(t: THREE.InstancedBufferAttribute, n: number) { t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
   get count() { return this.n; }
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); }
 }
