@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { G, skyIrradiance, aerial } from './shared.ts';
 import { mulberry32 } from '../core/rng.ts';
-import { behindDepth } from './wakeNode.ts';
+import { behindDepth, motionOf } from './wakeNode.ts';
 import type { FoamMap } from './foam.ts';
 import type { Ctx, Quality, View } from './types.ts';
 import type { SimEvent } from '../sim/rider.ts';
@@ -60,7 +60,7 @@ export class Spray {
       const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
       return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
     })().toVar();
-    m.colorNode = col.rgb; m.opacityNode = col.a; (m as N).mrtNode = mrt({ velocity: vec4(0, 0, 0, 0) }); return m;
+    m.colorNode = col.rgb; m.opacityNode = col.a; const [vn, vp] = motionOf(A.xyz, B.xyz), now = varying(vn) as N, old = varying(vp) as N; (m as N).mrtNode = mrt({ velocity: vec4(now.xy.div(now.w).sub(old.xy.div(old.w)), 0, col.a) }); return m;
   }
 
   private put(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, alpha: number, drag: number, wy: number) {
@@ -80,7 +80,7 @@ export class Spray {
   /** Splash: poured out over a sixth of a second along the board's path, so it opens like a real one instead of popping. */
   private crown(x: number, y: number, z: number, k: number, fwd: number, _h: number) {
     this.cr.k = Math.max(k, this.cr.t > 0 ? this.cr.k * 0.7 : 0); this.cr.t = 0.17; this.cr.y = y; this.cr.f = fwd; this.foam.burst(x, z, 0.9 + 2.3 * k, 0.55 + 0.45 * k);
-    const lens = (G as N).lensWet; if (lens && k > 0.55) lens.value = Math.max(lens.value, (k - 0.45) * 0.9);
+    const lens = (G as N).lensWet; if (lens && k > 0.55) lens.value = Math.max(lens.value, (k - 0.5) * 0.4);
   }
   private pour(x: number, z: number, dt: number) {
     const R = this.rnd, c = this.cr, k = c.k, y = c.y, late = 1 - c.t / 0.17, n = this.rate(7, (500 + 2900 * k) * (1.25 - 0.7 * late), dt); c.t -= dt;

@@ -55,7 +55,8 @@ export class Post {
   }
   build(ctx: Ctx, q: Quality) {
     this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
-    const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT(mrt({ output, velocity: new (MotionNode as N)() })); p.setResolutionScale(q.scale);
+    const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: new (MotionNode as N)() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
+    p.setResolutionScale(q.scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
     let lit: N = colour;
     if (q.ao) { // contact shading, only close to the camera so it never dirties the haze

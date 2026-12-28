@@ -9,7 +9,7 @@ import { WAKE } from '../sim/wake.ts';
 import { STERN } from '../sim/rider.ts';
 
 type N = any;
-const { uniform, uniformArray, float, vec2, vec3, exp, abs, smoothstep, Fn, viewportSharedTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
+const { uniform, uniformArray, float, vec2, vec3, vec4, exp, abs, smoothstep, Fn, viewportSharedTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
 /** The picture and its depth as they were before the water went on. One node each: every extra one costs a copy. */
 export const behindColor = viewportSharedTexture(), behindDepth = viewportDepthTexture();
 const SWELLS = 4; // makeWaves lists the long swells first, then the chop
@@ -19,6 +19,10 @@ export const SEA = {
   /** amplitude (weather included), steepness, angular speed, wavelength */ b: uniformArray(Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()), 'vec4') as N,
   /** r (distance behind the stern) at the origin */ r0: uniform(0),
 };
+/** View-projection of this frame and the last with the camera at zero, and how far the camera moved: motion vectors for water and spray. */
+export const MOTION = { now: uniform(new THREE.Matrix4()) as N, old: uniform(new THREE.Matrix4()) as N, cam: uniform(new THREE.Vector3()) as N };
+/** Screen motion of a point `rel` metres from the camera that moves at `vel`. */
+export const motionOf = (rel: N, vel: N): [N, N] => [MOTION.now.mul(vec4(rel, 1)), MOTION.old.mul(vec4(rel.add(MOTION.cam).sub(vel.mul(G.dt)), 1))];
 const TAU = Math.PI * 2;
 /** Call after the game has uploaded the sea for this frame. */
 export function updateSea(ox: number, oz: number, boatD: number) {
