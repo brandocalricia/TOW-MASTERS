@@ -54,7 +54,7 @@ function talk(tag: LineTag, delay = 0, sure = false) {
   if (!core || !run) return; const t = now(), p = dir.ask(tag, t, sure); if (!p) return;
   const c = core, mine = ++token; if (p.interrupt) hush(); dir.playing(t, delay + 3); // the real length follows
   void getPack(dir.driver).then(async (pack) => {
-    const b = pack && (await c.clip(pack, p.id)); if (!b || mine !== token || !run) return; const at = Math.max(c.c.currentTime, t + delay);
+    const b = pack && (await c.clip(pack, p.id)); if (mine !== token || !run) return; if (!b) { if (subtitles) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, 2.5); return; } const at = Math.max(c.c.currentTime, t + delay);
     const s = c.c.createBufferSource(), g = c.c.createGain(); s.buffer = b; s.connect(g).connect(c.bus.driver); s.start(at); speech = { src: s, g, end: at + b.duration }; dir.playing(at, b.duration); talkEnd = at + b.duration; s.onended = () => { if (speech?.src === s) speech = null; g.disconnect(); };
     if (subtitles) setTimeout(() => { if (mine === token) audio.onSubtitle(p.text, DRIVERS[dir.driver].name, b.duration + 0.4); }, Math.max(0, (at - c.c.currentTime) * 1000));
   });
@@ -77,7 +77,7 @@ export const audio = {
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900);
   },
-  stopRun(): void { run = null; token++; hush(); loops?.stop(); },
+  stopRun(): void { run = null; token++; hush(); loops?.stop(); under = 0; if (core) { if (!paused) core.muffle(0); music.mix(0, false, 0, false, paused); } },
   update(v: View, score: { score: number; combo: number; mult: number }): void {
     if (!core || !run || core.c.state !== 'running' || paused) { if (core) music.mix(0, false, 0, now() < talkEnd, paused); return; }
     const k = core, t = now(), r = v.rider, dt = Math.min(0.1, v.dt), slowmo = r.power === 'slowmo', sim = run.sim;

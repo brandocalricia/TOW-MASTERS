@@ -30,7 +30,7 @@ for (const [out, src, artist, title, licence, source] of T) {
   if (!existsSync(file)) {
     const log = spawnSync('ffmpeg', ['-hide_banner', '-i', RAW + src, '-map', '0:a', '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const I = Number([...log.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].at(-1)![1]);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', RAW + src, '-map', '0:a', '-map_metadata', '-1', '-af', `volume=${(-14 - I).toFixed(2)}dB,aresample=176400,alimiter=limit=0.84:attack=4:release=60:level=0,aresample=44100`, '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', file]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', RAW + src, '-map', '0:a', '-map_metadata', '-1', '-af', `volume=${(-14 - I).toFixed(2)}dB,aresample=176400,alimiter=limit=${out.includes("tremelo") ? 0.6 : 0.84}:attack=${out.includes("tremelo") ? 0.5 : 4}:release=60:level=0,aresample=44100`, '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', file]);
   }
   sum += statSync(file).size;
   credits[`${out}.m4a`] = { artist, title, licence, source: source === KM ? `https://incompetech.com/music/royalty-free/index.html?isrc=${isrc[title]}` : source };
