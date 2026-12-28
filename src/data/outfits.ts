@@ -12,10 +12,18 @@ export interface Outfit {
   earn?: string;
   /** These slots are hidden while this item is worn. */
   covers?: SlotId[];
+  rarity: Rarity;
+  /** Full costumes only: the items it is made of. Each is an item id and its colours: a number picks one of the costume's own. */
+  pieces?: [id: string, ...colors: (number | string)[]][];
+  /** Part of this costume. Owning the costume means owning its parts. */
+  of?: string;
 }
-const o = (slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => ({ id, name, blurb, slot, price, colors, ...x });
-const BODY: SlotId[] = ['suit', 'top', 'bottom', 'vest', 'neck'], ALL: SlotId[] = [...BODY, 'gloves', 'feet', 'head', 'eyes'];
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+const o = (slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => ({ id, name, blurb, slot, price, colors, rarity: x.secret ? 'legendary' : x.earn || slot === 'full' ? 'epic' : price >= 1500 ? 'epic' : price >= 1000 ? 'rare' : price >= 750 ? 'uncommon' : 'common', ...x });
+const BODY: SlotId[] = ['suit', 'top', 'bottom', 'vest', 'neck', 'back'], ALL: SlotId[] = [...BODY, 'gloves', 'feet', 'head', 'eyes'];
 const K = '#16191e', W = '#f4f1e8';
+
+const p = (of: string, slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => o(slot, id, name, price, blurb, colors, { of, silly: true, rarity: of.startsWith('secret') ? 'legendary' : price ? (price >= 1800 ? 'epic' : 'rare') : 'epic', ...x });
 
 export const OUTFITS: Outfit[] = [
   // bottoms
@@ -86,30 +94,92 @@ export const OUTFITS: Outfit[] = [
   o('neck', 'bandana', 'Neck Bandana', 620, 'Doubles as a flag.', ['#d8342a', W]),
   o('neck', 'bowtie', 'Bow Tie', 880, 'Black tie optional. Tie not optional.', [K], { silly: true }),
   // silly full outfits
-  o('full', 'sharksuit', 'Shark Suit', 4800, 'The food chain, rearranged.', ['#5d7485', '#eef0ee'], { silly: true, covers: ALL }),
-  o('full', 'tuxedo', 'Tuxedo', 4200, 'Shaken, stirred, soaked.', [K, W, '#b3162c'], { silly: true, covers: BODY }),
-  o('full', 'astronaut', 'Moon Suit', 7600, 'One small hop for a wake.', ['#eceae4', '#e2632a', '#e8b62c'], { silly: true, covers: ALL }),
-  o('full', 'dinosaur', 'Inflatable Dinosaur', 9600, 'Extinct. Then this happened.', ['#5b8f3a', '#d9c98a'], { silly: true, covers: ALL }),
-  o('full', 'knight', 'Knight Armour', 0, 'Rust never sleeps.', ['#a9b0b8', '#8c1d2b', '#d9ae45'], { silly: true, covers: ALL, earn: 'Finish all 8 goals in Sunken City.' }),
-  o('full', 'banana', 'Banana', 3400, 'Peels out of every turn.', ['#ffd52e', '#6b4a1a'], { silly: true, covers: BODY }),
-  o('full', 'lobster', 'Lobster', 5800, 'Best served fast.', ['#cf2f1f', '#ff8f5a'], { silly: true, covers: ALL }),
-  o('full', 'discosuit', 'Disco Fever', 0, 'Collars built for lift.', ['#f7f2e6', '#d6338a', '#e8b62c'], { silly: true, covers: BODY, earn: 'Finish all 8 goals in Neon Harbor.' }),
-  o('full', 'wrestler', 'Masked Wrestler', 3800, 'The Tidal Terror enters the ring.', ['#1f49c4', '#ffd23e', '#e23b2e'], { silly: true, covers: [...BODY, 'head', 'eyes', 'feet'] }),
-  o('full', 'penguin', 'Penguin', 6200, 'Already dressed for the water.', ['#1a1d24', '#f6f4ee', '#ff9c1f'], { silly: true, covers: ALL }),
+  o('full', 'sharksuit', 'Shark Suit', 4800, 'The food chain, rearranged.', ['#5d7485', '#eef0ee'], { silly: true, covers: ALL, pieces: [['sharkhood', 0, 1], ['sharktop', 0, 1], ['sharktail', 0, 1], ['sharkmitts', 0], ['sharkfeet', 0, 1]] }),
+  o('full', 'tuxedo', 'Tuxedo', 4200, 'Shaken, stirred, soaked.', [K, W, '#b3162c'], { silly: true, covers: BODY, pieces: [['tuxjacket', 0, 1, 2], ['tuxtrousers', 0, 2], ['bowtie', 2], ['dressshoes', 0]] }),
+  o('full', 'astronaut', 'Moon Suit', 7600, 'One small hop for a wake.', ['#eceae4', '#e2632a', '#e8b62c'], { silly: true, covers: ALL, pieces: [['moonhelmet', 0, 1], ['moontop', 0, 1, 2], ['moonlegs', 0, 1], ['moongloves', '#b3b5ba', 1], ['moonboots', '#9ea1a8', 1], ['moonpack', 0, 1]] }),
+  o('full', 'dinosaur', 'Inflatable Dinosaur', 9600, 'Extinct. Then this happened.', ['#5b8f3a', '#d9c98a'], { silly: true, covers: ALL, pieces: [['dinohead', 0, 1], ['dinotop', 0, 1], ['dinolegs', 0, 1], ['dinofeet', 0, 1]] }),
+  o('full', 'knight', 'Knight Armour', 0, 'Rust never sleeps.', ['#a9b0b8', '#8c1d2b', '#d9ae45'], { silly: true, covers: ALL, earn: 'Finish all 8 goals in Sunken City.', pieces: [['knighthelm', 0, 1, 2], ['breastplate', 0, 1, 2], ['legplates', 0, 1, 2], ['gauntlets', 0, 2], ['sabatons', 0, 1, 2]] }),
+  o('full', 'banana', 'Banana', 3400, 'Peels out of every turn.', ['#ffd52e', '#6b4a1a'], { silly: true, covers: [...BODY, 'head'], pieces: [['bananapeel', 0, 1], ['bananalegs', 0, 1], ['bananashoes', 1]] }),
+  o('full', 'lobster', 'Lobster', 5800, 'Best served fast.', ['#cf2f1f', '#ff8f5a'], { silly: true, covers: ALL, pieces: [['lobsterhood', 0, 1], ['lobstershell', 0, 1], ['lobstertail', 0, 1], ['lobsterclaws', 0, 1], ['lobsterfeet', 0, 1]] }),
+  o('full', 'discosuit', 'Disco Fever', 0, 'Collars built for lift.', ['#f7f2e6', '#d6338a', '#e8b62c'], { silly: true, covers: BODY, earn: 'Finish all 8 goals in Neon Harbor.', pieces: [['discojacket', 0, 1, 2], ['discoflares', 0, 1, 2], ['discoshoes', 1, 2], ['chain', 2], ['aviators', '#c9a24a', '#8a5a1c']] }),
+  o('full', 'wrestler', 'Masked Wrestler', 3800, 'The Tidal Terror enters the ring.', ['#1f49c4', '#ffd23e', '#e23b2e'], { silly: true, covers: [...BODY, 'head', 'eyes', 'feet'], pieces: [['luchamask', 0, 1], ['luchatights', 0, 1, 2], ['luchaboots', 2, 1], ['luchacape', 0, 1]] }),
+  o('full', 'penguin', 'Penguin', 6200, 'Already dressed for the water.', ['#1a1d24', '#f6f4ee', '#ff9c1f'], { silly: true, covers: ALL, pieces: [['penguinhood', 0, 1, 2], ['penguintop', 0, 1, 2], ['penguinlegs', 0, 1, 2], ['penguinfeet', 2]] }),
   // found, never sold: ??? in the garage until then
-  o('full', 'secret_yeti', 'Yeti Suit', 0, 'Came down for the weekend. Never left.', [], { silly: true, covers: ALL, secret: 'Something big left prints where the snow meets the water.' }),
-  o('full', 'secret_diver', 'Old Diving Suit', 0, 'Made in 1924. Still mostly dry inside.', [], { silly: true, covers: ALL, secret: 'An air hose trails off into deep, dark water.' }),
-  o('full', 'secret_skeleton', 'Skeleton Suit', 0, 'The party outlived the last owner.', [], { silly: true, covers: ALL, secret: 'Dance until midnight, then a little longer.' }),
+  o('full', 'secret_yeti', 'Yeti Suit', 0, 'Came down for the weekend. Never left.', [], { silly: true, covers: ALL, secret: 'Something big left prints where the snow meets the water.', pieces: [['yetihood'], ['yeticoat'], ['yetilegs'], ['yetipaws'], ['yetiboots', '#7f9cb3', '#20232b'], ['yetiscarf']] }),
+  o('full', 'secret_diver', 'Old Diving Suit', 0, 'Made in 1924. Still mostly dry inside.', [], { silly: true, covers: ALL, secret: 'An air hose trails off into deep, dark water.', pieces: [['diverhelmet'], ['divertop'], ['diverlegs'], ['divergloves'], ['diverboots']] }),
+  o('full', 'secret_skeleton', 'Skeleton Suit', 0, 'The party outlived the last owner.', [], { silly: true, covers: ALL, secret: 'Dance until midnight, then a little longer.', pieces: [['bonetop'], ['boneleggings'], ['bonegloves'], ['bonefeet', '#0c0c0e', '#f0ecdc']] }),
+  // the costumes in pieces: wear one with anything, or all of them for the whole thing
+  p('sharksuit', 'head', 'sharkhood', 'Shark Hood', 1500, 'Your head is in its mouth. You did this.', ['#5d7485', '#eef0ee']),
+  p('sharksuit', 'top', 'sharktop', 'Shark Top', 1300, 'Dorsal fin included. Theme music is not.', ['#5d7485', '#eef0ee']),
+  p('sharksuit', 'bottom', 'sharktail', 'Shark Tail Pants', 1400, 'Steers itself.', ['#5d7485', '#eef0ee']),
+  p('sharksuit', 'gloves', 'sharkmitts', 'Shark Mitts', 600, 'Hand fins. Finger fins sold nowhere.', ['#5d7485']),
+  p('sharksuit', 'feet', 'sharkfeet', 'Shark Slippers', 600, 'Quiet on the approach.', ['#5d7485', '#eef0ee']),
+  p('tuxedo', 'top', 'tuxjacket', 'Tuxedo Jacket', 2100, 'Goes with a flower, or with swim shorts.', [K, W, '#b3162c']),
+  p('tuxedo', 'bottom', 'tuxtrousers', 'Tuxedo Trousers', 1300, 'Pressed once. Never again.', [K, '#b3162c']),
+  p('tuxedo', 'feet', 'dressshoes', 'Dress Shoes', 900, 'Polished by lake water.', ['#15161a']),
+  p('astronaut', 'head', 'moonhelmet', 'Moon Helmet', 2400, 'Gold visor. No bugs in your teeth.', ['#eceae4', '#e2632a']),
+  p('astronaut', 'top', 'moontop', 'Moon Suit Top', 1900, 'Buttons that do nothing, proudly.', ['#eceae4', '#e2632a', '#e8b62c']),
+  p('astronaut', 'bottom', 'moonlegs', 'Moon Suit Trousers', 1500, 'Tested in a vacuum cleaner.', ['#eceae4', '#e2632a']),
+  p('astronaut', 'gloves', 'moongloves', 'Moon Gloves', 800, 'Built for rocks and ropes.', ['#b3b5ba', '#e2632a']),
+  p('astronaut', 'feet', 'moonboots', 'Moon Boots', 1100, 'One giant squelch.', ['#9ea1a8', '#e2632a']),
+  p('astronaut', 'back', 'moonpack', 'Life Support Pack', 1900, 'Mostly sandwiches.', ['#eceae4', '#e2632a']),
+  p('dinosaur', 'head', 'dinohead', 'Dinosaur Head', 3600, 'You look out through the neck.', ['#5b8f3a', '#d9c98a']),
+  p('dinosaur', 'top', 'dinotop', 'Dinosaur Belly', 3000, 'Inflated with lake air.', ['#5b8f3a', '#d9c98a']),
+  p('dinosaur', 'bottom', 'dinolegs', 'Dinosaur Tail', 3300, 'Sixty kilos of swagger.', ['#5b8f3a', '#d9c98a']),
+  p('dinosaur', 'feet', 'dinofeet', 'Dinosaur Feet', 1500, 'Three toes. Zero grip.', ['#5b8f3a', '#d9c98a']),
+  p('knight', 'head', 'knighthelm', 'Knight Helmet', 0, 'Plume dries in an hour.', ['#a9b0b8', '#8c1d2b', '#d9ae45']),
+  p('knight', 'top', 'breastplate', 'Breastplate', 0, 'Stops arrows, not water.', ['#a9b0b8', '#8c1d2b', '#d9ae45']),
+  p('knight', 'bottom', 'legplates', 'Leg Plates', 0, 'Clanks on every landing.', ['#a9b0b8', '#8c1d2b', '#d9ae45']),
+  p('knight', 'gloves', 'gauntlets', 'Gauntlets', 0, 'Throw one down.', ['#a9b0b8', '#d9ae45']),
+  p('knight', 'feet', 'sabatons', 'Steel Shoes', 0, 'Not a flotation device.', ['#a9b0b8', '#8c1d2b', '#d9ae45']),
+  p('banana', 'top', 'bananapeel', 'Banana Peel', 3000, 'One size fits all fruit.', ['#ffd52e', '#6b4a1a'], { covers: ['head', 'vest', 'neck', 'back'] }),
+  p('banana', 'bottom', 'bananalegs', 'Banana Tights', 800, 'A little bruised.', ['#ffd52e', '#6b4a1a']),
+  p('banana', 'feet', 'bananashoes', 'Stem Shoes', 500, 'Brown, but still good.', ['#6b4a1a']),
+  p('lobster', 'head', 'lobsterhood', 'Lobster Hood', 1700, 'Feelers feel everything.', ['#cf2f1f', '#ff8f5a']),
+  p('lobster', 'top', 'lobstershell', 'Lobster Shell', 1300, 'Market price.', ['#cf2f1f', '#ff8f5a']),
+  p('lobster', 'bottom', 'lobstertail', 'Lobster Tail', 1600, 'Butter not included.', ['#cf2f1f', '#ff8f5a']),
+  p('lobster', 'gloves', 'lobsterclaws', 'Lobster Claws', 2000, 'Firm handshake.', ['#cf2f1f', '#ff8f5a']),
+  p('lobster', 'feet', 'lobsterfeet', 'Lobster Feet', 700, 'Eight fewer than usual.', ['#cf2f1f', '#ff8f5a']),
+  p('discosuit', 'top', 'discojacket', 'Disco Jacket', 0, 'Open to the navel. By law.', ['#f7f2e6', '#d6338a', '#e8b62c']),
+  p('discosuit', 'bottom', 'discoflares', 'Disco Flares', 0, 'Each leg has its own spray.', ['#f7f2e6', '#d6338a', '#e8b62c']),
+  p('discosuit', 'feet', 'discoshoes', 'Platform Shoes', 0, 'Taller, wobblier, better.', ['#d6338a', '#e8b62c']),
+  p('wrestler', 'head', 'luchamask', 'Wrestling Mask', 1300, 'Nobody must know. Everybody knows.', ['#1f49c4', '#ffd23e']),
+  p('wrestler', 'bottom', 'luchatights', 'Champion Tights', 1200, 'The belt was a gift. From you.', ['#1f49c4', '#ffd23e', '#e23b2e']),
+  p('wrestler', 'feet', 'luchaboots', 'Ring Boots', 900, 'Laced for drama.', ['#e23b2e', '#ffd23e']),
+  p('wrestler', 'back', 'luchacape', 'Champion Cape', 1500, 'Enter every wake like a legend.', ['#1f49c4', '#ffd23e']),
+  p('penguin', 'head', 'penguinhood', 'Penguin Hood', 1900, 'Beak forward, dignity behind.', ['#1a1d24', '#f6f4ee', '#ff9c1f']),
+  p('penguin', 'top', 'penguintop', 'Penguin Top', 2100, 'Flightless. Until the ramp.', ['#1a1d24', '#f6f4ee', '#ff9c1f']),
+  p('penguin', 'bottom', 'penguinlegs', 'Penguin Pants', 1500, 'Waddle comes free.', ['#1a1d24', '#f6f4ee', '#ff9c1f']),
+  p('penguin', 'feet', 'penguinfeet', 'Penguin Feet', 1100, 'Six toes, all orange.', ['#ff9c1f']),
+  p('secret_yeti', 'head', 'yetihood', 'Yeti Hood', 0, 'Horns are real. Do not ask.', []),
+  p('secret_yeti', 'top', 'yeticoat', 'Yeti Fur Coat', 0, 'Drips for a week.', []),
+  p('secret_yeti', 'bottom', 'yetilegs', 'Yeti Fur Legs', 0, 'Shaved never.', []),
+  p('secret_yeti', 'gloves', 'yetipaws', 'Yeti Paws', 0, 'High fives hurt.', []),
+  p('secret_yeti', 'feet', 'yetiboots', 'Yeti Boots', 0, 'These left the prints.', ['#7f9cb3', '#20232b']),
+  p('secret_yeti', 'neck', 'yetiscarf', 'Yeti Scarf', 0, 'Knitted by its grandmother.', []),
+  p('secret_diver', 'head', 'diverhelmet', 'Diving Helmet', 0, 'Window opens for snacks.', [], { covers: ['neck'] }),
+  p('secret_diver', 'top', 'divertop', 'Canvas Diving Top', 0, 'Lead in the chest pocket.', []),
+  p('secret_diver', 'bottom', 'diverlegs', 'Canvas Diving Trousers', 0, 'Belt goes down first.', []),
+  p('secret_diver', 'gloves', 'divergloves', 'Diving Gloves', 0, 'Smell of 1924.', []),
+  p('secret_diver', 'feet', 'diverboots', 'Brass-Toe Boots', 0, 'Nine kilos each. Allegedly.', []),
+  p('secret_skeleton', 'top', 'bonetop', 'Bone Top', 0, 'Count your ribs.', []),
+  p('secret_skeleton', 'bottom', 'boneleggings', 'Bone Leggings', 0, 'Good for a rattle.', []),
+  p('secret_skeleton', 'gloves', 'bonegloves', 'Bone Gloves', 0, 'All twenty-seven of them.', []),
+  p('secret_skeleton', 'feet', 'bonefeet', 'Bone Feet', 0, 'Ticklish to the core.', ['#0c0c0e', '#f0ecdc']),
 ];
+for (const x of OUTFITS) { const f = x.of && OUTFITS.find((q) => q.id === x.of); if (f) { if (f.earn) x.earn = f.earn; if (f.secret) x.secret = f.secret; } } // a piece of a prize is a prize too
 /** Yours from the first minute. */
 export const isBasic = (x: Outfit) => x.price === 0 && !x.secret && !x.earn;
 export const outfit = (id: string): Outfit | undefined => OUTFITS.find((x) => x.id === id);
 export const wear = (id: string): Worn => ({ id, c: [...(outfit(id)?.colors ?? [])] });
 export const inSlot = (s: SlotId) => OUTFITS.filter((x) => x.slot === s);
-/** What the builder really draws, after full outfits and suits hide what is under them. */
+/** Everything that comes with an item: the pieces of a costume, or nothing. */
+export const comesWith = (id: string): string[] => (outfit(id)?.pieces ?? []).map((x) => x[0]);
+/** What the builder really draws: costumes taken apart into their pieces, and nothing that is hidden under something else. */
 export function visibleOutfit(l: RiderLook): Partial<Record<SlotId, Worn>> {
-  const r = { ...l.outfit }, f = r.full && outfit(r.full.id);
-  if (f) for (const k of f.covers ?? []) delete r[k];
+  const r = { ...l.outfit }, hide = (id: string) => { for (const k of outfit(id)?.covers ?? []) delete r[k]; }, full = r.full, f = full && outfit(full.id);
+  if (full && f?.pieces) { hide(f.id); delete r.full; for (const [id, ...c] of f.pieces) { const q = outfit(id)!; r[q.slot] ??= { id, c: c.map((x) => (typeof x === 'number' ? full.c[x] ?? f.colors[x] : x)) }; } }
+  for (const [k, w] of Object.entries(r)) if (r[k as SlotId]) hide(w.id);
   if (r.suit) { delete r.top; delete r.bottom; }
   if (!r.full && !r.suit && !r.bottom) r.bottom = wear('boardshorts');
   if (!r.full && !r.suit && !r.top && l.body.gender < 0.5) r.top = wear('bikinitop');
@@ -119,6 +189,8 @@ export function randomOutfit(r: Rng, owned?: (id: string) => boolean): RiderLook
   const get = (s: SlotId, chance: number): Worn | undefined => { if (r() > chance) return undefined; const a = inSlot(s).filter((x) => (owned ? owned(x.id) : !x.secret)); if (!a.length) return undefined; const x = a[Math.floor(r() * a.length) % a.length]; return wear(x.id); };
   const wild = r() < 0.05, out: RiderLook['outfit'] = {}, put = (s: SlotId, c: number) => { const w = get(s, c); if (w) out[s] = w; };
   put('full', wild ? 1 : 0); if (!out.full) { put('suit', 0.45); if (!out.suit) { put('top', 0.8); put('bottom', 1); } put('vest', out.suit ? 0.25 : 0.1); }
-  put('gloves', 0.2); put('feet', 0.2); put('head', wild ? 1 : 0.16); put('eyes', 0.14); put('neck', 0.08);
+  put('gloves', 0.2); put('feet', 0.2); put('head', wild ? 1 : 0.16); put('eyes', 0.14); put('neck', 0.08); put('back', 0.05);
   return out;
 }
+/** Clothes that hold the arms away from the body. */
+export const isWide = (l: RiderLook) => { const v = visibleOutfit(l); return !!v.full || /^(sharktop|moontop|dinotop|penguintop|breastplate|bananapeel|yeticoat|divertop)$/.test(v.top?.id ?? ''); };

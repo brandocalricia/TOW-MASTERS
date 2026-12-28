@@ -9,7 +9,7 @@ export class Mesher {
   /** distance along the body normal, metres */ off: number[] = []; uv: number[] = []; bone: number[] = []; idx: number[] = [];
   /** 1 = keep the body's own normal (skin), 0 = compute from the triangles */ own: number[] = []; weld: number[] = []; expr: number[] = [];
   /** optional: second bone and its share, fixed normals (rider axes), vertex colours */ bone2: number[] = []; mix2: number[] = []; cn: number[] = []; col: number[] = []; /** hair only: strand direction, and [kind, cut] */ tan: number[] = []; hk: number[] = [];
-  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number> }[] = []; rim = new Map<number, [number, number]>();
+  /** garments to smooth after placing, and the inner edge of their hems */ smooth: { start: number; end: number; it: number; min: number; edge: Set<number>; /** tight cloth: how much each point goes along with loose cloth next to it */ by?: Map<number, number> }[] = []; rim = new Map<number, [number, number]>();
   constructor(base: Base) { this.base = base; }
   /** Drops everything after vertex n and index i (parts that depend on the exact shape are added again). */
   cut(n: number, i: number) { this.b.length = this.w.length = this.o.length = n * 3; this.uv.length = n * 2; this.k.length = this.off.length = this.bone.length = this.own.length = this.weld.length = this.expr.length = n; this.idx.length = i; }
@@ -27,19 +27,15 @@ export class Mesher {
     }
     return out;
   }
-  /** Loose cloth over the hips moves as one piece: its bone weights are evened out, so both halves of the seat do not pull apart in a crouch. */
+  /** Loose cloth over the hips moves as one piece, and so does tight cloth where it touches loose cloth: both take the same evened bone weights from the skin below. */
   private drape(si: Uint16Array, sw: Float32Array) {
-    const V = this.base.v, { weld, idx } = this;
-    for (const { start, end, it } of this.smooth) {
-      if (it < 20) continue; const slot = new Map<number, number>(), ids: number[] = [], free: number[] = [], bones: number[] = [], lane = new Map<number, number>();
-      for (let i = start; i < end; i++) { if (weld[i] !== i || this.bone[i] >= 0) continue; let y = 0, z = 0; for (let t = 0; t < 3; t++) { const q = this.b[i * 3 + t] * 3, w = this.w[i * 3 + t]; y += V[q + 1] * w; z += V[q + 2] * w; } const f = Math.min(1, Math.max(0, (y + 1.5) / 0.9)) * Math.min(1, Math.max(0, (3.4 - y) / 1)) * Math.min(1, Math.max(0, (0.5 - z) / 0.6)); if (y < -1.8 || y > 3.6) continue; slot.set(i, ids.length); ids.push(i); free.push(f); for (let q = 0; q < 4; q++) if (sw[i * 4 + q] > 0 && !lane.has(si[i * 4 + q])) { lane.set(si[i * 4 + q], bones.length); bones.push(si[i * 4 + q]); } }
-      const K = bones.length, n = ids.length; if (!n) continue; let A = new Float32Array(n * K); const E: number[] = []; ids.forEach((i, k) => { for (let q = 0; q < 4; q++) if (sw[i * 4 + q] > 0) A[k * K + lane.get(si[i * 4 + q])!] += sw[i * 4 + q]; });
-      for (let t = 0; t < idx.length; t += 3) { if (idx[t] < start || idx[t] >= end) continue; const a = slot.get(weld[idx[t]]), b = slot.get(weld[idx[t + 1]]), c = slot.get(weld[idx[t + 2]]); if (a !== undefined && b !== undefined) E.push(a, b); if (b !== undefined && c !== undefined) E.push(b, c); if (c !== undefined && a !== undefined) E.push(c, a); }
-      for (let r = 0; r < 40; r++) { const S = new Float32Array(n * K), C = new Float32Array(n); for (let e = 0; e < E.length; e += 2) { const a = E[e], b = E[e + 1]; C[a]++; C[b]++; for (let k = 0; k < K; k++) { S[a * K + k] += A[b * K + k]; S[b * K + k] += A[a * K + k]; } } for (let i = 0; i < n; i++) if (C[i]) for (let k = 0; k < K; k++) A[i * K + k] += (S[i * K + k] / C[i] - A[i * K + k]) * free[i] * 0.9; }
-      ids.forEach((i, k) => { const top = bones.map((b, q): [number, number] => [b, A[k * K + q]]).sort((x, y) => y[1] - x[1]).slice(0, 4), tot = top.reduce((s, x) => s + x[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / tot; } });
-      for (let i = start; i < end; i++) { const w = weld[i]; if (w !== i && slot.has(w)) for (let q = 0; q < 4; q++) { si[i * 4 + q] = si[w * 4 + q]; sw[i * 4 + q] = sw[w * 4 + q]; } }
+    if (!this.smooth.some((g) => g.it >= 20 || g.by?.size)) return; const { bones, slot, A } = even(this.base), K = bones.length, acc = new Float32Array(K), tmp = new Map<number, number>();
+    for (const { start, end, it, by } of this.smooth) for (let i = start; i < end; i++) {
+      let t = it >= 20 ? 1 : by?.get(i) ?? 0; if (t) t *= Math.min(1, Math.max(0, (3.6 - this.base.v[this.b[i * 3] * 3 + 1]) / 0.8)); if (!t || this.bone[i] >= 0) continue; acc.fill(0); let tot = 0; for (let q = 0; q < 3; q++) { const w = this.w[i * 3 + q], k = slot[this.b[i * 3 + q]]; if (w > 0 && k >= 0) { tot += w; for (let b = 0; b < K; b++) acc[b] += A[k * K + b] * w; } } if (tot < 0.99) continue;
+      tmp.clear(); for (let q = 0; q < 4; q++) if (sw[i * 4 + q]) tmp.set(si[i * 4 + q], sw[i * 4 + q] * (1 - t)); for (let b = 0; b < K; b++) if (acc[b] > 1e-4) tmp.set(bones[b], (tmp.get(bones[b]) ?? 0) + (acc[b] / tot) * t);
+      const top = [...tmp].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((x, y) => x + y[1], 0) || 1; for (let q = 0; q < 4; q++) { si[i * 4 + q] = top[q]?.[0] ?? 0; sw[i * 4 + q] = (top[q]?.[1] ?? 0) / sum; }
     }
-    for (const [q, [i]] of this.rim) { const w = weld[i]; for (let k = 0; k < 4; k++) { si[q * 4 + k] = si[w * 4 + k]; sw[q * 4 + k] = sw[w * 4 + k]; } } // hems turn with their edge
+    for (const [q, [i]] of this.rim) { const w = this.weld[i]; for (let k = 0; k < 4; k++) { si[q * 4 + k] = si[w * 4 + k]; sw[q * 4 + k] = sw[w * 4 + k]; } } // hems turn with their edge
   }
   geometry(s: Shaped, pos = this.positions(s), ao = false): THREE.BufferGeometry {
     const n = this.n, g = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), acc = new Float32Array(n * 3), { idx, weld } = this;
@@ -65,6 +61,20 @@ export class Mesher {
     if (this.col.length) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), this.col.length / n));
     return g;
   }
+}
+/** Bone weights of the hips evened out over the skin, so both halves of a loose seat do not pull apart in a crouch. The same for everybody, worked out once. */
+let evened: { bones: number[]; slot: Int32Array; A: Float32Array } | null = null;
+function even(B: Base) {
+  if (evened) return evened; const V = B.v, slot = new Int32Array(B.nv).fill(-1), ids: number[] = [], free: number[] = [], bones: number[] = [], lane = new Map<number, number>(), E: number[] = [];
+  for (let i = 0; i < 13380; i++) { const y = V[i * 3 + 1], z = V[i * 3 + 2]; if (B.armT[i] >= 0 || y < -1.8 || y > 3.6) continue; slot[i] = ids.length; ids.push(i); free.push(Math.min(1, Math.max(0, (y + 1.5) / 0.9)) * Math.min(1, Math.max(0, (3.4 - y) / 1)) * Math.min(1, Math.max(0, (0.5 - z) / 0.6))); for (let q = 0; q < 4; q++) { const b = B.skinI[i * 4 + q]; if (B.skinW[i * 4 + q] > 0 && !lane.has(b)) { lane.set(b, bones.length); bones.push(b); } } }
+  const K = bones.length, n = ids.length, A = new Float32Array(n * K); ids.forEach((i, k) => { let t = 0; for (let q = 0; q < 4; q++) t += B.skinW[i * 4 + q]; for (let q = 0; q < 4; q++) if (B.skinW[i * 4 + q] > 0) A[k * K + lane.get(B.skinI[i * 4 + q])!] += B.skinW[i * 4 + q] / t; });
+  for (let t = 0; t < B.idx0.length; t += 3) for (let e = 0; e < 3; e++) { const a = slot[B.rv[B.idx0[t + e]]], b = slot[B.rv[B.idx0[t + ((e + 1) % 3)]]]; if (a >= 0 && b >= 0) E.push(a, b); }
+  const S = new Float32Array(n * K), C = new Float32Array(n); for (let e = 0; e < E.length; e += 2) { C[E[e]]++; C[E[e + 1]]++; }
+  for (let r = 0; r < 40; r++) { S.fill(0); for (let e = 0; e < E.length; e += 2) { const a = E[e] * K, b = E[e + 1] * K; for (let k = 0; k < K; k++) { S[a + k] += A[b + k]; S[b + k] += A[a + k]; } } for (let i = 0; i < n; i++) if (C[i]) for (let k = 0; k < K; k++) A[i * K + k] += (S[i * K + k] / C[i] - A[i * K + k]) * free[i] * 0.9; }
+  // Never more than four bones per point: the place along the spine as two neighbours, and one bone per thigh. Dropping the smallest of five would make neighbours jump apart.
+  const id = B.boneId, SP = [id.root, id.spine05, id.spine04, id.spine03, id.spine02, id.spine01], R4 = [...SP, id['upperleg01.L'], id['upperleg01.R']], O = new Float32Array(n * 8);
+  for (let i = 0; i < n; i++) { let c = 0, at = 0, l = 0, r = 0; bones.forEach((b, k) => { const w = A[i * K + k], q = SP.indexOf(b); if (q >= 0) { c += w; at += w * q; } else if (b >= id['upperleg01.R']) r += w; else l += w; }); at /= c || 1; const f = Math.min(4, Math.floor(at)); O[i * 8 + f] = c * (1 - at + f); O[i * 8 + f + 1] = c * (at - f); O[i * 8 + 6] = l; O[i * 8 + 7] = r; }
+  return (evened = { bones: R4, slot, A: O });
 }
 function addFaceW(n: Float32Array, p: Float32Array, a: number, b: number, c: number, wa: number, wb: number, wc: number) {
   a *= 3; b *= 3; c *= 3; const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
