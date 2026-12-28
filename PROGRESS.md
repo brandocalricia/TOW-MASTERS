@@ -8,7 +8,7 @@ All seven maps, boats, rides, rider, menus and showpieces run together on `main`
 | water | both rounds merged, with flow mapping |
 | sky | both rounds merged, with god rays; now cutting GPU cost |
 | machines | both rounds joined on `integ`: lighter boats, visible upgrades, softer spotlight, open font |
-| land | first round merged; world dressing in progress |
+| land | three rounds joined on `integ`: a scene every 128 m, night fires and lamps, pine from 1.69M to 0.48M triangles |
 | props | first round merged; second round in progress |
 | rider | first round merged; faces, hair and clothing in progress |
 | ui | first round merged; second round in progress |
@@ -29,11 +29,11 @@ Second-round merges, 60 fps on every map, Safari check, faster start-up, fresh-e
 - Dynamic camera with six moves: done.
 - God rays: merged. Weak in a closed storm.
 - Flow mapping on the water: merged.
-- World dressing on all 7 maps, seen from the ride camera: in progress (land).
+- World dressing on all 7 maps, seen from the ride camera: done, round 3 on `integ`. Coral is still the emptiest.
 - Sound effects at every moment that needs one, checked with the earshot listening tool: in progress (audio).
 
 ## Known issues
-- Speed: the full pine map took 18 to 20 ms of GPU time per picture on a busy Mac; the limit is 16.7 and the target 12. No clean measurement yet.
+- Speed: pine about 20 ms of GPU time per picture on a busy Mac, even with all land hidden, so the cost is mostly elsewhere (water, reflections, rays, post). Limit 16.7, target 12.
 - God rays cost about 1.2 ms against a budget of 0.6.
 - Glacier: average survival not timed again since its obstacle density was lowered.
 - GitHub Pages copy: the ripple fallback without shared memory is untested.
