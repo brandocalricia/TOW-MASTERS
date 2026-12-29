@@ -200,6 +200,7 @@ export class App {
   private options(): RunOptions {
     const s = this.save, p = s.pick, f = !!this.run.free, w = MAPS[p.map].weather, teach = !!this.run.tutorial || !!this.run.trick;
     if (p.hour !== null && !teach) { s.clock = p.hour; p.hour = null; }
+    const d = this.run.dare; if (d) return { map: d.map, seed: d.seed, ...rideSetup(s), freeRide: false, hazards: true, weather: w.find((x) => x === d.weather) ?? w[0], landHelp: Number(this.v.landHelp), hour: s.clock };
     return this.lesson({ map: p.map, seed: this.nextSeed(p.map), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock });
   }
   /** A lesson has its own light, weather and boat; the player's clock and choices stay as they are. */
