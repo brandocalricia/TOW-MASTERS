@@ -29,7 +29,7 @@ export function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'w
   r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
 }
 const noRider = (): View['rider'] => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false });
-export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
+export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look' | 'calm'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
 /** Numbers of a simulation that the server's picture of a rider can stand in for, when somebody watches. */
 const SEEN = ['bd', 'u', 'y', 'd', 'r', 'by', 'vu', 'vy', 'yaw', 'flip', 'edge', 'crouch', 'load', 'tension', 'airT', 'landImpact', 'foilH', 'waterY', 'fallT', 'wobble', 'wobbleDir', 'railB', 'grabT', 'surfaceT', 'sigT', 'passAnim', 'speed', 'bpitch', 'broll', 'mode', 'switched', 'shield', 'grab', 'surface', 'sig', 'power'] as const;
 
@@ -40,7 +40,7 @@ export class Game {
   sim!: Sim; score!: Scorer; ctx!: Ctx; bot: Bot | null = null; input: Input = noInput();
   modules: { name: string; m: RenderModule }[] = []; cam = new ChaseCam();
   view: View; hour = 12; dayMinutes = 60; timePaused = false; timeScale = 1; paused = false; private acc = 0; private a = snap(); private b = snap();
-  private ws = { y: 0, sx: 0, sd: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
+  private ws = { y: 0, sx: 0, sd: 0, side: 0 }; onEvent: (e: SimEvent) => void = () => {}; freeCam = false; opts!: RunOptions; fallWhy: View['rider']['fallWhy'] = null;
   readonly renderer: THREE.WebGPURenderer; readonly set: ModuleSet;
   recorder = new Recorder(); replay: ReplayPlayer | null = null; onReplayEnd: () => void = () => {};
   /** cost in ms per part of the frame, for the debug overlay */
@@ -169,14 +169,15 @@ export class Game {
   private placeGhosts(dt: number) {
     const N = this.net!, p = this.sim.path; for (const g of this.ghosts) {
       const R = N.others.get(g.slot); if (!R || g.slot === this.follow) { g.shown = false; continue; } const s = R.at(N.time, dt), r = g.rider, hr = -Math.atan(p.slope(s.d)), hb = -Math.atan(p.slope(s.bd)); g.shown = N.time > -HZ_WAIT && !(s.out && s.fallT > 2.5); g.stale = R.stale || !s.here; g.speed = s.speed;
-      g.boat.yaw = hb; g.boat.pos.set(p.centre(s.bd), s.by, -s.bd); g.boat.quat.setFromAxisAngle(Y, hb).multiply(q1.setFromAxisAngle(X, s.bpitch)).multiply(q2.setFromAxisAngle(Z, s.broll)); g.boat.tow.set(0, 2.4, 0.4).applyQuaternion(g.boat.quat).add(g.boat.pos);
-      r.d = s.d; r.u = s.u; r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = s.edge; r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = s.yaw; r.flip = s.flip; r.airT = s.airT; r.ttl = s.mode === 'air' ? Math.max(0, (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 21 * Math.max(0, s.y - s.waterY)))) / 10.6) : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0; r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? 'solid' : null; r.power = s.power; r.shield = s.shield;
-      pose(r, s, N.time / 120, p.centre(s.d) + s.u, s.y, s.d, hr);
+      const up = this.sim.seaGap(s.u, s.d, s.bd, g.calm ?? 0), upB = this.sim.seaGap(0, s.bd, s.bd, g.calm ?? 0); // onto the water of this picture
+      g.boat.yaw = hb; g.boat.pos.set(p.centre(s.bd), s.by + upB, -s.bd); g.boat.quat.setFromAxisAngle(Y, hb).multiply(q1.setFromAxisAngle(X, s.bpitch)).multiply(q2.setFromAxisAngle(Z, s.broll)); g.boat.tow.set(0, 2.4, 0.4).applyQuaternion(g.boat.quat).add(g.boat.pos);
+      r.d = s.d; r.u = s.u; r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = s.edge; r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = s.yaw; r.flip = s.flip; r.airT = s.airT; r.ttl = s.mode === 'air' ? Math.max(0, (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 21 * Math.max(0, s.y - s.waterY)))) / 10.6) : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0; r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY + up; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? 'solid' : null; r.power = s.power; r.shield = s.shield;
+      pose(r, s, N.time / 120, p.centre(s.d) + s.u, s.y + up, s.d, hr);
     }
   }
   private uploadSea() {
     const s = this.sim, v = this.view;
-    G.time.value = v.time; G.dt.value = v.dt; G.swellAmt.value = s.swellAmt; G.chopAmt.value = s.chopAmt; G.laneSmooth.value = s.tun.laneSmooth; G.wakeH.value = s.wakeH(); G.boatSpeed.value = s.speed; G.boatD.value = v.boat.d;
+    G.time.value = v.time; G.dt.value = v.dt; G.swellAmt.value = s.swellAmt; G.chopAmt.value = s.chopAmt; G.laneSmooth.value = s.tun.laneSmooth; G.laneSwell.value = s.tun.laneSwell; G.wakeH.value = s.wakeH(); G.boatSpeed.value = s.speed; G.boatD.value = v.boat.d;
     G.stern.value.copy(v.boat.stern); G.rider.value.copy(v.rider.pos); G.focus.value.set(v.rider.pos.x, 0, v.rider.pos.z);
     s.waves.forEach((w, i) => { (G.waveA as any).array[i].set(w.dx, -w.dd, w.k, (w.ph - w.w * s.t) % (Math.PI * 2)); (G.waveB as any).array[i].set(w.a, w.q, w.chop, 0); });
     const p = s.path as any; for (let i = 0; i < 4; i++) (G.pathA as any).array[i].set(p.a[i], p.k[i], p.p[i], Math.sin(p.p[i]));

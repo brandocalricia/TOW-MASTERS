@@ -22,8 +22,8 @@ export function makeWaves(sea: SeaDef, seed: number): Wave[] {
   return out;
 }
 
-export interface WaveSample { y: number; sx: number; sd: number }
-const tmp: WaveSample = { y: 0, sx: 0, sd: 0 };
+export interface WaveSample { y: number; sx: number; sd: number; /** sideways slope of the long swell alone */ side: number }
+const tmp: WaveSample = { y: 0, sx: 0, sd: 0, side: 0 };
 
 /** Height and slope above a fixed point. Gerstner moves water sideways, so solve for the source point first. */
 export function sampleWaves(ws: readonly Wave[], x: number, d: number, t: number, swellAmt: number, chopAmt: number, out: WaveSample = tmp): WaveSample {
@@ -37,14 +37,14 @@ export function sampleWaves(ws: readonly Wave[], x: number, d: number, t: number
     }
     px = x - ox; pd = d - od;
   }
-  let y = 0, sx = 0, sd = 0;
+  let y = 0, sx = 0, sd = 0, side = 0;
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i], s = w.chop ? chopAmt : swellAmt;
     const p = w.k * (w.dx * px + w.dd * pd) - w.w * t + w.ph;
     y += w.a * s * Math.sin(p);
     const g = w.a * s * w.k * Math.cos(p);
-    sx += w.dx * g; sd += w.dd * g;
+    sx += w.dx * g; sd += w.dd * g; if (!w.chop) side += w.dx * g;
   }
-  out.y = y; out.sx = sx; out.sd = sd;
+  out.y = y; out.sx = sx; out.sd = sd; out.side = side;
   return out;
 }

@@ -15,14 +15,16 @@ export const BOAT_STAT_INFO: Record<BoatStat, { name: string; what: string }> = 
   engine: { name: 'Engine', what: 'Top speed. Faster runs pay more.' },
   ballast: { name: 'Ballast', what: 'Wake size. Bigger wake, bigger jumps.' },
   tower: { name: 'Tower', what: 'Higher rope point. You hang in the air longer.' },
-  hull: { name: 'Hull', what: 'Smoother water behind the boat, even in storms.' },
+  hull: { name: 'Hull', what: 'Calmer water and a steadier line. Rough seas push you around less.' },
 };
 
 const n = (v: number) => (v - 1) / 9;
 export interface Tuning {
   cutMax: number; cutRate: number; popV: number; spinRate: number; flipRate: number;
   landClean: number; landSketchy: number; glideG: number; launchGain: number;
-  vStart: number; vTop: number; wakeH: number; ropeG: number; laneSmooth: number;
+  vStart: number; vTop: number; wakeH: number; ropeG: number;
+  /** hull: share of the chop, and of the long swell, that is gone inside the lane */ laneSmooth: number; laneSwell: number;
+  /** hull: how much the boat pitches and rolls with the waves, and how much a wave's side pushes the rider off his line */ boatSway: number; drift: number;
 }
 
 /** A high tower pulls from above, so even slow rides can finish a 1440 behind the best boats. Degrees per second; below tower 6 it does nothing. */
@@ -44,5 +46,8 @@ export function tune(r: RideStats, b: BoatStats): Tuning {
     wakeH: 0.5 + 0.85 * n(b.ballast),
     ropeG: 1 - 0.24 * n(b.tower),
     laneSmooth: 0.72 + 0.25 * n(b.hull),
+    laneSwell: 0.45 * n(b.hull),
+    boatSway: 0.85 - 0.6 * n(b.hull),
+    drift: 2.4 - 1.8 * n(b.hull),
   };
 }

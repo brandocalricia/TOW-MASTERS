@@ -4,7 +4,7 @@ import { tune, type BoatStats, type RideStats, type Tuning } from '../data/stats
 import type { MapDef } from '../data/maps.ts';
 import { GRABS, SIGNATURES, type GrabId, type Signature, type SurfaceId } from '../data/tricks.ts';
 import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
-import { laneFactor, wakeHeight, wakeWall } from './wake.ts';
+import { laneFactor, swellLane, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
 import { SOLID_SHAPE, World, type Feature, type PowerId, intensity } from './world.ts';
 import { Monster } from './monster.ts';
@@ -12,6 +12,7 @@ import { FLOATS, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts'
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
+const GAP: WaveSample = { y: 0, sx: 0, sd: 0, side: 0 };
 /** How early a trick key may come. */
 const EARLY = 0.25;
 /** How long after the signature key its direction may still arrive. */
@@ -97,8 +98,8 @@ export class Sim {
   foilH = 0.45; fallT = 0; fallV = { x: 0, y: 0, d: 0 }; crouch = 0; landImpact = 0;
   latePop = 0; popBuf = 0; spunAt = 0; launchRaw = 0; popTiming = 0; wasJump = false; wasAlt = false; wasSig = false; prevSurf = 0; surfV = 0; lastAirSince = 9; swellAmt = 1; chopAmt = 1;
   distance = 0; topSpeed = 0; stretch = 0; waterY = 0; brakeT = 0; signatureOK = true; eventsOn = true; shipLift = 0;
-  private ws: WaveSample = { y: 0, sx: 0, sd: 0 };
-  private ls: WaveSample = { y: 0, sx: 0, sd: 0 };
+  private ws: WaveSample = { y: 0, sx: 0, sd: 0, side: 0 };
+  private ls: WaveSample = { y: 0, sx: 0, sd: 0, side: 0 };
   private predicted = 1;
   /** The sea monster, once summoned. */
   monster: Monster | null = null;
@@ -128,8 +129,15 @@ export class Sim {
   waterAt(u: number, r: number, d: number): number {
     const x = this.path.centre(d) + u;
     const lane = laneFactor(u, r) * this.tun.laneSmooth;
-    sampleWaves(this.waves, x, d, this.t, this.swellAmt, this.chopAmt * (1 - lane), this.ws);
+    sampleWaves(this.waves, x, d, this.t, this.swellAt(u, r), this.chopAmt * (1 - lane), this.ws);
     return this.ws.y + wakeHeight(u, r, this.wakeH());
+  }
+  /** How high the swell stands here, 1 = open sea on a normal day: a good hull flattens it behind the boat. */
+  private swellAt(u: number, r: number) { return this.swellAmt * (1 - swellLane(u, r) * this.tun.laneSwell); }
+  /** Another rider's water was calmed by their own hull. This is how far to move them up or down so they stand on the sea of this ride. */
+  seaGap(u: number, d: number, theirBd: number, theirSwell: number): number {
+    const mine = this.swellAt(u, this.bd - STERN - d), theirs = this.swellAmt * (1 - swellLane(u, theirBd - STERN - d) * theirSwell); if (Math.abs(mine - theirs) < 1e-3) return 0;
+    const x = this.path.centre(d) + u, y = sampleWaves(this.waves, x, d, this.t, mine, 0, GAP).y; return y - sampleWaves(this.waves, x, d, this.t, theirs, 0, GAP).y;
   }
   wakeH() { return this.tun.wakeH * (0.86 + 0.14 * smoothstep(9, 18, this.speed)); }
   /** The ramp the rider is on or above, and the one whose side he is against. */
@@ -137,7 +145,7 @@ export class Sim {
   /** Water plus any ramp under this point. A ramp only carries what comes over its foot, a low edge or from above; everything else meets its side. */
   private surfaceAt(u: number, r: number, d: number): number {
     const w = this.waterAt(u, r, d);
-    this.waterY = w; this.beside = null;
+    this.waterY = w; this.sideSlope = this.ws.side; this.beside = null;
     const f = this.rampUnder(u, d);
     if (!f) { this.over = null; return w; }
     const top = this.rampTop(f, d), side = Math.abs(u - f.u) - f.w / 2;
@@ -146,13 +154,15 @@ export class Sim {
     if (side > 0.12) { this.over = null; return w; }
     this.over = f; return Math.max(w, top);
   }
+  /** How steep the swell under the rider is, sideways. */
+  private sideSlope = 0;
   /** What hangs below the board right now. */
   private under() { return this.cls === 'foil' ? 0.6 : this.cls === 'hover' ? 0.3 : 0; }
   /** Where the sea is big, ramps and rails float: they rise and tip with the swell under their centre. Slope is left in liftSlope. */
   liftSlope = 0;
   liftOf(f: Feature, d: number): number {
     if (this.map.sea.swell < 0.6) { this.liftSlope = 0; return 0; }
-    sampleWaves(this.waves, this.path.centre(f.d) + f.u, f.d, this.t, this.swellAmt, 0, this.ls);
+    sampleWaves(this.waves, this.path.centre(f.d) + f.u, f.d, this.t, this.swellAt(f.u, this.bd - STERN - f.d), 0, this.ls);
     this.liftSlope = this.ls.sd; return this.ls.y + this.ls.sd * (d - f.d);
   }
   rampTop(f: Feature, d: number) { const t = clamp((d - (f.d - f.len / 2)) / f.len, 0, 1); return f.h * (0.35 * t + 0.65 * t * t) + this.liftOf(f, d); }
@@ -211,8 +221,8 @@ export class Sim {
     const h = this.surfaceBoat();
     this.bvy = damp(this.bvy, (h - this.by) * 7, 9, dt);
     this.by += this.bvy * dt;
-    this.bpitch = damp(this.bpitch, clamp(this.ws.sd, -0.3, 0.3) * 0.6 + 0.05, 4, dt);
-    this.broll = damp(this.broll, clamp(-this.ws.sx, -0.3, 0.3) * 0.6 - this.path.slope(this.bd) * 0.5, 4, dt);
+    this.bpitch = damp(this.bpitch, clamp(this.ws.sd, -0.3, 0.3) * this.tun.boatSway + 0.05, 4, dt);
+    this.broll = damp(this.broll, clamp(-this.ws.sx, -0.3, 0.3) * this.tun.boatSway - this.path.slope(this.bd) * 0.5, 4, dt);
   }
 
   private stepWater(inp: Input, dt: number) {
@@ -227,6 +237,7 @@ export class Sim {
     const target = this.edge * T.cutMax * clamp(lim, -0.4, 1.5) * lean * heavy * (0.8 + 0.2 * clamp(this.speed / 14, 0, 1.3));
     const rate = T.cutRate * (this.cls === 'heavy' ? 0.6 : this.foil ? 0.8 : 1) * (steer ? 1 : 0.62);
     this.vu = damp(this.vu, steer ? target : -this.u * 0.2, rate, dt);
+    if (!this.over) this.vu -= this.sideSlope * G * T.drift * dt; // down the side of a swell; nothing on calm water
     if (Math.abs(this.u) > U_MAX) this.vu -= Math.sign(this.u) * (Math.abs(this.u) - U_MAX) * 60 * dt;
     // Tension builds while cutting away from the boat and stays for a moment on the way back in.
     const cutting = Math.abs(this.edge) * clamp(Math.abs(this.vu) / T.cutMax, 0, 1);

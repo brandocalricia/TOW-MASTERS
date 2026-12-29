@@ -61,7 +61,7 @@ export const G = share({
   waveB: uniformArray(Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()), 'vec4') as N, // amp, q, chop?1:0, 0
   swellAmt: uniform(1), chopAmt: uniform(1),
   /** Boat stern (world x, y, z), and the numbers the wake shape needs. */
-  stern: uniform(new THREE.Vector3()), wakeH: uniform(0.5), laneSmooth: uniform(0.8), boatSpeed: uniform(0), boatD: uniform(0),
+  stern: uniform(new THREE.Vector3()), wakeH: uniform(0.5), laneSmooth: uniform(0.8), laneSwell: uniform(0), boatSpeed: uniform(0), boatD: uniform(0),
   /** Boat line: x = sum a*(sin(k*d+p)-sin(p)) * smoothstep(-20,160,d), d = -z. Same as sim/path.ts. */
   pathA: uniformArray(Array.from({ length: 4 }, () => new THREE.Vector4()), 'vec4') as N, // a, k, p, sin(p)
   rider: uniform(new THREE.Vector3()), focus: uniform(new THREE.Vector3()),

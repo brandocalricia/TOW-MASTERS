@@ -33,7 +33,7 @@ export interface View {
 export interface Ghost {
   slot: number; name: string; /** 0xrrggbb, also different in brightness */ colour: number; /** same side as you in a team match */ mate: boolean;
   /** not drawn at all: not there yet, out, or gone */ shown: boolean; /** connection broken for a moment */ stale: boolean;
-  rider: View['rider']; boat: { pos: THREE.Vector3; quat: THREE.Quaternion; yaw: number; tow: THREE.Vector3 }; speed: number; ride: string; boatId: string; look: unknown;
+  rider: View['rider']; boat: { pos: THREE.Vector3; quat: THREE.Quaternion; yaw: number; tow: THREE.Vector3 }; speed: number; ride: string; boatId: string; look: unknown; /** how much their hull calms the swell: Tuning.laneSwell */ calm?: number;
 }
 
 export interface Ctx {

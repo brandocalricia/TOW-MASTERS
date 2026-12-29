@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { G, pathCentre } from './shared.ts';
 import { MAX_WAVES } from '../sim/waves.ts';
-import { WAKE } from '../sim/wake.ts';
+import { SWELL_LANE, WAKE } from '../sim/wake.ts';
 import { STERN } from '../sim/rider.ts';
 
 type N = any;
@@ -87,21 +87,33 @@ export const laneFactorN = Fn(([u, r]: N[]) => {
   return float(1).sub(smoothstep(wall.mul(0.92), wall.add(2.4), abs(u))).mul(smoothstep(-3, 2, r)).mul(exp((r as N).sub(24).max(0).div(55).negate()));
 });
 
+/** Same as sim/wake.ts swellLane. */
+export const swellLaneN = Fn(([u, r]: N[]) => {
+  const wall = wakeWallN(r).toVar();
+  return float(1).sub(smoothstep(wall.mul(SWELL_LANE.inner), wall.add(SWELL_LANE.outer), abs(u))).mul(smoothstep(SWELL_LANE.from, SWELL_LANE.to, r)).mul(exp((r as N).sub(24).max(0).div(55).negate()));
+});
+
 /** Sideways and lengthways wake coordinates (u, r) plus the path slope, at an offset from the origin. */
 export function wakeCoords(X: N): { u: N; r: N; bend: N } {
   const d = SEA.origin.y.add(X.y).negate().toVar(), c = (pathCentre as N)(d).toVar();
   return { u: X.x.add(SEA.origin.x).sub(c), r: SEA.r0.add(X.y), bend: (pathCentre as N)(d.add(0.5)).sub((pathCentre as N)(d.sub(0.5))) };
 }
 
-export interface Surface { S: WaveSum; X: N; y: N; vel: N; u: N; r: N; bend: N; lane: N; wake: N; swellY: N }
+export interface Surface { S: WaveSum; X: N; y: N; vel: N; u: N; r: N; bend: N; lane: N; wake: N; swellY: N; /** what is left of the swell here, 0..1 */ swell: N }
 /** Where the water that rests at source point p is right now, wake and calm lane included. X and p are xz offsets from the origin. */
 export function surfaceAt(p: N, fade?: (len: N) => N, swellSlope = false): Surface {
-  const S = sumWaves(p, false, { geom: true, slope: swellSlope }), C = sumWaves(p, true, { geom: true }, fade), base = p.add(S.D).toVar();
-  const w0 = wakeCoords(base.add(C.D.mul(0.5))), u0 = w0.u.sub(C.D.x.mul(0.5)).sub(w0.bend.mul(C.D.y).mul(0.5)).toVar(), r0 = w0.r.sub(C.D.y.mul(0.5)).toVar(), bend = w0.bend.toVar(), k = float(1).toVar();
-  // The calm lane scales the chop, and the chop moves the point in the lane: settle it in three short steps.
-  for (let i = 0; i < 3; i++) k.assign(float(1).sub((laneFactorN as N)(u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)), r0.add(C.D.y.mul(k))).mul(G.laneSmooth)));
-  const X = base.add(C.D.mul(k)).toVar(), u = u0.add(C.D.x.add(bend.mul(C.D.y)).mul(k)).toVar(), r = r0.add(C.D.y.mul(k)).toVar(), wake = (wakeHeightN as N)(u, r, G.wakeH).toVar();
-  return { S, X, y: S.y.add(C.y.mul(k)).add(wake), vel: S.vel.add(C.vel.mul(k)), u, r, bend, lane: float(1).sub(k), wake, swellY: S.y };
+  const S = sumWaves(p, false, { geom: true, slope: swellSlope }), C = sumWaves(p, true, { geom: true }, fade), mid = float(1).sub((G.laneSwell as N).mul(0.5)).toVar();
+  const w0 = wakeCoords(p.add(S.D.mul(mid)).add(C.D.mul(0.5))), bend = w0.bend.toVar(), wu = w0.u.toVar(), wr = w0.r.toVar(), k = float(1).toVar(), q = float(1).toVar(), off = vec2(0).toVar(), u = wu.toVar(), r = wr.toVar();
+  // The calm lane scales the waves, and the waves move the point in the lane: settle it in a few short steps.
+  const at = () => { off.assign(S.D.mul(q.sub(mid)).add(C.D.mul(k.sub(0.5)))); u.assign(wu.add(off.x).add(bend.mul(off.y))); r.assign(wr.add(off.y)); };
+  for (let i = 0; i < 4; i++) { at(); k.assign(float(1).sub((laneFactorN as N)(u, r).mul(G.laneSmooth))); q.assign(float(1).sub((swellLaneN as N)(u, r).mul(G.laneSwell))); }
+  at(); const X = p.add(S.D.mul(q)).add(C.D.mul(k)).toVar(), wake = (wakeHeightN as N)(u, r, G.wakeH).toVar(), swellY = S.y.mul(q).toVar();
+  return { S, X, y: swellY.add(C.y.mul(k)).add(wake), vel: S.vel.mul(q).add(C.vel.mul(k)), u, r, bend, lane: float(1).sub(k), wake, swellY, swell: q };
+}
+/** Slope of the swell in world x and z with the calm lane in it: lower waves, and the way up to the open sea at its edges. Needs a surface with `swellSlope`. */
+export function swellSlope(s: Surface): N {
+  const l = (a: N, b: N) => (swellLaneN as N)(a, b), E = 0.5, du = l(s.u.add(E), s.r).sub(l(s.u.sub(E), s.r)).toVar(), dr = l(s.u, s.r.add(E)).sub(l(s.u, s.r.sub(E)));
+  return s.S.slope.mul(s.swell).sub(vec2(du, dr.add(du.mul(s.bend))).mul(s.S.y).mul(G.laneSwell));
 }
 /** Slope of the wake alone in world x and z. */
 export function wakeSlope(u: N, r: N, bend: N): N {
