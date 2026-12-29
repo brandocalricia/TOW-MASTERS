@@ -4,6 +4,8 @@ import { Online, type Account, type Answer, type Hooks } from '../net/client.ts'
 import type { Card, Kit, Note, Notice, RoomState, Seat } from '../net/lobby.ts';
 import type { Mode, Place } from '../net/match.ts';
 import { NetRide } from '../net/ride.ts';
+import { gearOf } from '../net/kit.ts';
+import { tune } from '../data/stats.ts';
 import { newGhost } from './game.ts';
 import type { Ghost } from '../render/types.ts';
 import type { OthersMode } from '../render/ghostFade.ts';
@@ -11,6 +13,7 @@ import type { Payout } from './progress.ts';
 import type { Store } from './save.ts';
 import type { App } from './app.ts';
 
+const calmOf = (k: Kit) => { const g = gearOf(k); return g ? tune(g.ride, g.boat).laneSwell : 0; };
 const KEY = 'tm.online', RECENT = 'tm.online.recent', LIVE = 'https://tow-masters.brandocalricia.workers.dev';
 /** One colour per place in the room. They differ in brightness too, so they can be told apart without seeing colours. */
 export const COLOURS = [0x3d7dff, 0xffe14a, 0xff6a3d, 0x9dffe0] as const;
@@ -113,7 +116,7 @@ export class NetPlay {
   }
   private async load(r: RoomState, key: string) {
     this.key = key; this.stage = 'loading'; this.places = null; this.pay = null; this.follow = -1; this.outAt = 0; this.mode = r.course!.mode; for (const s of r.seats) if (!s.bot && s.slot !== this.slot) this.met(s);
-    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here && s.id === this.wish) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; const me = r.seats.find((s) => s.slot === this.slot); this.ghosts = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: called(s), colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look })); try { ok = await a_load(this.app, r, seat.kit, this.slot < 0, this.ghosts, () => this.key === key); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
+    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here && s.id === this.wish) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; const me = r.seats.find((s) => s.slot === this.slot); this.ghosts = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: called(s), colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look, calm: calmOf(s.kit) })); try { ok = await a_load(this.app, r, seat.kit, this.slot < 0, this.ghosts, () => this.key === key); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
     if (this.key !== key) return; if (!ok) { this.key = ''; this.stage = 'off'; setTimeout(() => this.sync(), 300); return; } this.stage = 'ready'; if (this.slot >= 0) this.on.act({ t: 'loaded' }); else this.follow = seat.slot; this.sync();
   }
   private start(r: RoomState) {

@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import * as shared from './shared.ts';
-import { MOTION, motionOf, SEA, behindColor, behindDepth, sumWaves, surfaceAt, updateSea, wakeSlope, wakeWallN } from './wakeNode.ts';
+import { MOTION, motionOf, SEA, behindColor, behindDepth, sumWaves, surfaceAt, swellSlope, updateSea, wakeSlope, wakeWallN } from './wakeNode.ts';
 import { FoamMap } from './foam.ts';
 import { FLOW, currentAt, forward, rapidsAt, setFlow } from './flow.ts';
 import { Spray } from './spray.ts';
@@ -84,7 +84,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
   const vRel = varyingProperty('vec3', 'wRel'), vP = varyingProperty('vec2', 'wSrc'), vW = varyingProperty('vec4', 'wWake'), vH = varyingProperty('vec2', 'wHigh'), now = varyingProperty('vec4', 'wNow'), old = varyingProperty('vec4', 'wOld'), vSw = varyingProperty('vec4', 'wSwell'), vSx = varyingProperty('float', 'wSwellX');
   m.vertexNode = Fn(() => {
     const g = attribute('position', 'vec3'), p = vec2(g.x.mul(U.yaw.x).sub(g.z.mul(U.yaw.y)), g.x.mul(U.yaw.y).add(g.z.mul(U.yaw.x))).toVar();
-    const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))), true); vSw.assign(vec4(S.S.slope, S.S.jxx, S.S.jzz)); vSx.assign(S.S.jxz); // the long swell is smooth enough to be worked out per corner
+    const S = surfaceAt(p, (len) => float(1).sub(smoothstep(0.2, 0.45, g.y.div(len))), true); vSw.assign(vec4(swellSlope(S), S.S.jxx.mul(S.swell), S.S.jzz.mul(S.swell))); vSx.assign(S.S.jxz.mul(S.swell)); // the long swell is smooth enough to be worked out per corner
     // Under the hull the water is pressed down so it never shows inside the boat.
     const hull = float(1).sub(smoothstep(0.72, 1.0, abs(S.u))).mul(smoothstep(-6.1, -5.2, S.r)).mul(float(1).sub(smoothstep(-0.5, -0.05, S.r)));
     // and a hand's breadth under the board, which planes on the surface instead of cutting through it

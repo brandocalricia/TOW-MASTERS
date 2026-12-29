@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { BOATSKINS, GRAPHICS, LOOK_PRIZES, ROPES, SHOP, SPRAYS, shopItem } from '../src/data/cosmetics-shop.ts';
 
 test('every board graphic in the shop points at its own drawing', () => {
-  const ids = ['src/render/rides.ts', 'src/render/graphics.ts'].flatMap((f) => [...readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').matchAll(/^ {2}\{ id: '(\w+)', name: '/gm)].map((m) => m[1])); ids.push(ids[0]);
+  const ids = ['src/render/rides.ts', 'src/render/graphics.ts'].flatMap((f) => [...readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').matchAll(/^ {2}\{ id: '(\w+)', name: '/gm)].map((m) => m[1])); ids.push(ids[0], ...[...readFileSync(new URL('../src/render/rides.ts', import.meta.url), 'utf8').matchAll(/again\('(\w+)', '/g)].map((m) => m[1]));
   assert.equal(new Set(GRAPHICS.map((g) => g.index)).size, GRAPHICS.length); assert.ok(GRAPHICS.length >= 36); for (const g of GRAPHICS) assert.ok(ids[g.index!], `${g.name} has no drawing`);
   for (const g of GRAPHICS.filter((x) => (x.index ?? 0) >= 12)) assert.equal('graphic-' + ids[g.index!], g.id, `${g.name} shows the wrong drawing`);
 });

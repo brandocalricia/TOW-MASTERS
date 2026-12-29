@@ -54,7 +54,32 @@ export const BOARD_GRAPHICS: BoardGraphic[] = [
   } },
   ...MORE_GRAPHICS,
 ];
+/** The same drawing in another colour: prizes that are found or ridden for. */
+const again = (id: string, name: string, like: string, color: string): BoardGraphic => ({ ...BOARD_GRAPHICS.find((g) => g.id === like)!, id, name, color });
 BOARD_GRAPHICS.push(BOARD_GRAPHICS[0]); // Ember, sold from the last place
+/** Old paintings on a sandstone wall: animals, hands and a sun, drawn with a thumb. */
+const cave = (p: Pen) => {
+  const { c, h } = p, red = '#5e160b', dot = (x: number, y: number, r: number, k = red) => { c.fillStyle = k; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }; bg(p, p.a);
+  for (let i = 0; i < 34; i++) { c.fillStyle = ['rgba(150,72,34,.32)', 'rgba(238,186,128,.34)', 'rgba(96,40,20,.2)'][i % 3]; c.beginPath(); c.ellipse(p.rnd() * 1000, p.rnd() * h, 60 + p.rnd() * 130, h * (0.05 + p.rnd() * 0.13), 0, 0, 7); c.fill(); }
+  c.lineCap = c.lineJoin = 'round'; c.strokeStyle = red; const s = h / 300, line = (w: number, ...q: number[]) => { c.lineWidth = w * s; c.beginPath(); for (let i = 0; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); c.stroke(); };
+  const deer = (x: number, y: number) => { const a = (dx: number, dy: number) => [x + dx * s, y + dy * s]; line(34, ...a(-52, 0), ...a(40, -6)); line(18, ...a(40, -8), ...a(72, -52), ...a(98, -46)); for (const d of [-56, -38, 28, 44]) line(10, ...a(d, 8), ...a(d - 6, 74)); line(7, ...a(74, -58), ...a(60, -104), ...a(38, -118)); line(7, ...a(80, -58), ...a(92, -108), ...a(116, -118)); line(6, ...a(64, -88), ...a(42, -92)); line(6, ...a(88, -88), ...a(110, -92)); };
+  const hand = (x: number, y: number) => { dot(x, y, 30 * s); for (let i = 0; i < 5; i++) { const q = -2.5 + i * 0.47; line(13, x + Math.cos(q) * 26 * s, y + Math.sin(q) * 26 * s, x + Math.cos(q) * 62 * s, y + Math.sin(q) * 62 * s); } };
+  for (let x = 130, i = 0; x < 960; x += 235 * Math.max(0.6, s), i++) { if (i % 3 === 1) hand(x, h * 0.6); else if (i % 3 === 0) deer(x, h * 0.56); else { dot(x, h * 0.42, 26 * s); for (let k = 0; k < 9; k++) { const q = k * 0.698; line(8, x + Math.cos(q) * 40 * s, h * 0.42 + Math.sin(q) * 40 * s, x + Math.cos(q) * 64 * s, h * 0.42 + Math.sin(q) * 64 * s); } } for (let k = 0; k < 5; k++) dot(x + (100 + k * 9) * s, h * (0.88 - k * 0.012), 5 * s); }
+};
+/** Deep blue ice: broken sheets, bubbles and white cracks. */
+const ice = (p: Pen) => {
+  const { c, h } = p, k = ['#0b3a6e', '#125a96', '#1f86c4', '#3fb0de', '#0a2c58']; bg(p, '#0d4680');
+  for (let i = 0; i < 70; i++) { const x = p.rnd() * 1000, y = p.rnd() * h, r = h * (0.12 + p.rnd() * 0.24), q: number[] = []; for (let a = 0; a < 5; a++) q.push(x + Math.cos(a * 1.257 + i) * r * (0.6 + p.rnd() * 0.9), y + Math.sin(a * 1.257 + i) * r * (0.4 + p.rnd() * 0.5)); c.globalAlpha = 0.7; poly(c, q, k[i % 5]); } c.globalAlpha = 1;
+  for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(190,235,255,.55)'; c.beginPath(); c.arc(p.rnd() * 1000, p.rnd() * h, h * (0.004 + p.rnd() * 0.013), 0, 7); c.fill(); }
+  c.lineJoin = 'round'; for (let i = 0; i < 9; i++) { let x = p.rnd() * 1000, y = i % 2 ? 0 : h; const d = i % 2 ? 1 : -1; c.strokeStyle = '#eafaff'; c.lineWidth = h * (0.008 + p.rnd() * 0.012); c.beginPath(); c.moveTo(x, y); for (let n = 0; n < 7; n++) { x += (p.rnd() - 0.4) * h * 0.4; y += d * h * 0.16; c.lineTo(x, y); } c.stroke(); }
+};
+/** Cut sunstone: dark amber and red facets round a bright core, with gold seams. */
+const sunstone = (p: Pen) => {
+  const { c, h } = p, k = ['#4a0a12', '#7a1010', '#b02608', '#d4500a', '#e88a10'], n = 13, m = 4, P: number[][] = [];
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) P.push([(i / n) * 1000 + (i % n ? (p.rnd() - 0.5) * 58 : 0), (j / m) * h + (j % m ? (p.rnd() - 0.5) * h * 0.16 : 0)]);
+  c.lineJoin = 'round'; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const o = j * (n + 1) + i, a = P[o], b = P[o + 1], d = P[o + n + 1], e = P[o + n + 2]; for (const t of [[a, b, d], [b, e, d]]) { const q = 1 - Math.abs((t[0][0] + t[1][0] + t[2][0]) / 3 - 500) / 500; poly(c, t.flat(), k[Math.max(0, Math.min(4, Math.round(q * 4.2 - 0.6 + (p.rnd() - 0.5) * 2)))]); c.strokeStyle = '#ffc545'; c.lineWidth = h * 0.007; c.stroke(); } }
+};
+BOARD_GRAPHICS.push({ ...again('ochre', 'Red Ochre', 'camo', '#c9824a'), draw: cave }, { ...again('oldice', 'Old Ice', 'prism', '#1f7fc0'), draw: ice }, again('goldkoi', 'Golden Carp', 'koi', '#ffb81f'), { ...again('sunstone', 'Sunstone', 'prism', '#c23a0a'), draw: sunstone });
 const DEFAULT: Partial<Record<RideId, string>> = { slalom: 'racer', trickskis: 'flannel', kneeboard: 'fade', beginnerboard: 'tidal', wakeskate: 'lake', proboard: 'ember', hydrofoil: 'topo', racefoil: 'bolt', jetfoil: 'camo', hoverboard: 'arcade' };
 /** length / width of the printed deck */
 const ASPECT: Partial<Record<RideId, number>> = { slalom: 10, trickskis: 4.5, kneeboard: 2.3, beginnerboard: 3.2, wakeskate: 2.6, proboard: 3.3, hydrofoil: 2.7, racefoil: 3, jetfoil: 2.8, hoverboard: 3.1 };

@@ -6,7 +6,7 @@ import { OUTFITS, comesWith, isBasic, outfit, visibleOutfit, wear } from '../src
 import { mulberry32 } from '../src/core/rng.ts';
 
 test('the wardrobe is big enough and ids are unique', () => {
-  assert.ok(OUTFITS.length >= 60); assert.ok(HAIR.length >= 20); assert.equal(OUTFITS.filter((o) => o.secret && !o.of).length, 3); assert.ok(OUTFITS.filter(isBasic).length >= 12);
+  assert.ok(OUTFITS.length >= 60); assert.ok(HAIR.length >= 20); assert.equal(OUTFITS.filter((o) => o.secret && o.slot === 'full').length, 3); assert.ok(OUTFITS.filter(isBasic).length >= 12);
   assert.equal(new Set(OUTFITS.map((o) => o.id)).size, OUTFITS.length); assert.ok(OUTFITS.filter((o) => o.slot === 'full').length >= 10);
 });
 /** a slider that is missing means 0, so both spellings are the same rider */

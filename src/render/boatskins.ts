@@ -57,6 +57,11 @@ export const BOAT_SKINS: BoatSkin[] = [
     side(s) { space(s, 200); }, deck(s) { space(s, 380); } },
   { id: 'gold', tint: 0xffc648, ink: 0x3a2404, rough: 0.2, metal: 1, coat: 0, fx: 'mirror',
     side({ c }) { fill(c, '#ffc03a', 200); under(c, '#e09a1c', () => 150, 200); line(c, 4, '#fff0b8', 0, 96, 700, 90, 1000, 58); }, deck({ c }) { fill(c, '#ffc03a', 380); for (const s of [-1, 1]) line(c, 6, '#c98a1c', 0, 190 + s * 130, 540, 190 + s * 124, 960, 190); } },
+  { id: 'pilot', tint: 0x2f8dff, ink: 0xe8f6ff, rough: 0.28, metal: 0, coat: 1,
+    side({ c }) { fill(c, '#0e1220', 200); flames(c, 200, 660, 5, '#1b2f9c', 0.9); flames(c, 200, 550, 5, '#2f8dff', 0.9); flames(c, 200, 420, 5, '#7fe0ff', 0.9); flames(c, 200, 270, 5, '#f2fcff', 0.9); },
+    deck({ c }) { fill(c, '#0e1220', 380); flames(c, 380, 580, 8, '#1b2f9c', 1.7); flames(c, 380, 480, 8, '#2f8dff', 1.7); flames(c, 380, 360, 8, '#7fe0ff', 1.7); } },
+  { id: 'lowtide', tint: 0x4f7a72, ink: 0xf0e6cc, rough: 0.75, metal: 0, coat: 0,
+    side(s) { camo(s, 200, '#4f7a72', ['#365a56', '#7fa89a', '#b0683a', '#28403f']); under(s.c, '#7a3f1e', () => 158, 200); line(s.c, 4, '#d8cfae', 0, 158, 1000, 158); for (let i = 0; i < 60; i++) disc(s.c, s.rnd() * 1000, 150 + s.rnd() * 46, 3 + s.rnd() * 5, '#cfc8ae'); }, deck(s) { camo(s, 380, '#4f7a72', ['#365a56', '#7fa89a', '#b0683a', '#28403f']); } },
 ];
 function space(s: Sheet, h: number) { const { c } = s; fill(c, '#070817', h); for (let i = 0; i < 46; i++) { const x = s.rnd() * 1000, y = s.rnd() * h, r = 50 + s.rnd() * 110, g = c.createRadialGradient(x, y, 0, x, y, r), k = ['#7a4bff', '#ff4fa0', '#2a7bff', '#17c8d8'][i % 4]; g.addColorStop(0, k + '50'); g.addColorStop(1, k + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } }
 /** Draws one scheme. The caller disposes it with the boat. */

@@ -22,3 +22,11 @@ export function laneFactor(u: number, r: number): number {
   const inside = 1 - smoothstep(wall * 0.92, wall + 2.4, Math.abs(u));
   return inside * smoothstep(-3, 2, r) * Math.exp(-Math.max(0, r - 24) / 55);
 }
+
+/** How much of the lane reaches the long swell: 1 in the middle, gone well outside the wake. It lets go more softly than laneFactor and starts
+ *  farther behind the boat, because a swell is metres high: a sharp edge would be a step in the sea. The swell is multiplied by (1 - this * laneSwell). */
+export const SWELL_LANE = { inner: 0.8, outer: 7, from: 1, to: 13 };
+export function swellLane(u: number, r: number): number {
+  if (r <= SWELL_LANE.from) return 0; const wall = wakeWall(r);
+  return (1 - smoothstep(wall * SWELL_LANE.inner, wall + SWELL_LANE.outer, Math.abs(u))) * smoothstep(SWELL_LANE.from, SWELL_LANE.to, r) * Math.exp(-Math.max(0, r - 24) / 55);
+}

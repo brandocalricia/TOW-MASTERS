@@ -25,7 +25,7 @@ Done:
 - An exact slider from 0 to 100 for every kind of sound; subtitles and driver can be switched in the pause menu.
 - Three male drivers, three language levels (Clean, Medium, Unhinged 18+), driver unlocks shown plainly.
 - Map quests in plain words that starter gear can finish; hidden places keep their mystery.
-- Money that grows with maps and sponsors: 30 hours in all, no wait over 90 minutes.
+- Money that grows with maps and sponsors: about 31 hours in all, no wait over 90 minutes (100 careers checked).
 - Real songs by real artists only, in a player with playlists and an exact queue.
 - Collisions follow what is drawn (docs/COLLISION_AUDIT.md).
 
@@ -39,7 +39,7 @@ Done:
 - The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and holds 60.
 - Safari 26 on macOS 15 has no WebGPU: the game runs there with the older graphics path, without errors, but slowly.
 - Storm Front: ramps, rails and mines are hard to see from 60 m, often behind waves.
-- After all big prizes are won, average players have 5 to 13 hours left with only small things to buy.
+- Weak players (about 43 hours) still wait longer than 90 minutes at times; the 90-minute rule is checked for average players only.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
 - GitHub Pages copy: the ripple fallback without shared memory is untested.
