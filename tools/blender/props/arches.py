@@ -27,4 +27,4 @@ def arch(name, seed, U=560, V=190, tris=17000, far=False):
     for i in range(9):  # tall boulders beside the legs, sunk deep, since the shore under an arch is never at the same height
         g = 1 if i % 2 else -1; s = r.uniform(3.6, 6.4); h = r.uniform(6, 8.5); m.t(rock(seed * 20 + i, s, s * r.uniform(.75, 1.1), h, 2 if far else 3, 26, .56, .07), 'plain', (.5, .5, .5), m=T(g * r.uniform(37, 50), r.choice((-1, 1)) * r.uniform(16, 22), -13) @ Rot(r.uniform(-.3, .3), r.uniform(-.3, .3), r.random() * 6), jit=0, wear=0)
     a = [round(min(v.co[i] for v in m.bm.verts), 1) for i in range(3)]; b = [round(max(v.co[i] for v in m.bm.verts), 1) for i in range(3)]; print('BOX', name, a, b, 'old (-52.6, -18, -19) (52.6, 18, 51)'); return m
-if __name__ == '__main__': p = Pack('arches.bin'); [p.add(arch(n, s, tris=4200 if f else 17000, far=f), lods=(1,), sharp=.62, ao=9) for n, s in (('arch0', 3), ('arch1', 10)) for f in (False, True)]; p.save()
+if __name__ == '__main__': p = Pack('arches.bin'); [p.add(arch(n, s, tris=3000 if f else 17000, far=f), lods=(1,), sharp=.62, ao=9) for n, s in (('arch0', 3), ('arch1', 10)) for f in (False, True)]; p.save()
