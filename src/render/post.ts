@@ -107,11 +107,11 @@ export class Post {
       if (q.motionBlur) {
         const T: N = this.taa?.boxA ? this.taa : null, cell = T ? ivec2(at.mul(vec2(colour.size()))) : null, near = float(1).toVar(), v0 = (T ? vec2(T.boxA.load(cell).w, T.boxB.load(cell).w) : vel.sample(at).xy).toVar(), lp = vec2(1).div(vec2(colour.size()));
         if (!T) near.assign(depth.sample(at).r); if (!T) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const s = at.add(lp.mul(vec2(x, y))), z = depth.sample(s).r.toVar(); If(z.lessThan(near), () => { near.assign(z); v0.assign(vel.sample(s).xy); }); } // the closest surface decides, so the blur stops at the rider's outline
-        const mv = v0.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
+        const mv = v0.mul(vec2(0.5, -0.5)).mul(this.shutter).mul(float(1).sub(vel.sample(at).z.clamp(0, 1))).toVar() /* warning signs carry a 1 here and stay sharp to read */, len = mv.length().toVar(); mv.mulAssign(min(float(1), float(0.022).div(len.max(1e-6))));
         If(len.greaterThan(0.0012), () => {
           const sum = col.toVar(), w = float(1).toVar(), j = interleavedGradientNoise(screenCoordinate).sub(0.5), n = 7;
           Loop(n, ({ i }: N) => {
-            const s = at.add(mv.mul(float(i).add(0.5).add(j).div(n).sub(0.5))), sv = vel.sample(s).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).length(), k = smoothstep(0.2, 0.7, sv.div(len)); // things that hold still in the picture (rider, boat) never bleed into the blur
+            const s = at.add(mv.mul(float(i).add(0.5).add(j).div(n).sub(0.5))), sm = vel.sample(s).toVar(), sv = sm.xy.mul(vec2(0.5, -0.5)).mul(this.shutter).length(), k = smoothstep(0.2, 0.7, sv.div(len)).mul(float(1).sub(sm.z.clamp(0, 1))); // things that hold still in the picture (rider, boat) never bleed into the blur
             sum.addAssign(img.sample(s).rgb.mul(k)); w.addAssign(k);
           });
           col.assign(sum.div(w));
