@@ -291,7 +291,7 @@ export class App {
   /** The shared ride is over: the server's points are paid out and the table is shown. */
   netEnd(mine: Place | null, n: number, mode: Mode): Payout | null {
     const g = this.game; let pay: Payout | null = null; if (mine && this.state === 'run' && !this.ending) { this.ending = true; g.score.finish(); this.tracker.pull(); pay = payOnline(this.save, this.tracker.f, mine, n, mode); this.persist(true); }
-    this.unjoin(); g.paused = true; this.clear(); this.payout = pay; this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(O.results, true); return pay;
+    this.unjoin(); g.paused = true; this.clear(); this.payout = this.net.pay = pay; this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(O.results, true); return pay;
   }
   /** The server counts the wins; here they only open clothes. */
   onlineWins(n: number) { if (n <= this.save.wins) return; this.save.wins = n; for (const u of claimFeats(this.save)) this.notices.say(`New outfit: ${u.name}. Put it on in the garage.`, false); this.persist(); }
