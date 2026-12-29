@@ -73,7 +73,7 @@ const ice = (p: Pen) => {
   for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(190,235,255,.55)'; c.beginPath(); c.arc(p.rnd() * 1000, p.rnd() * h, h * (0.004 + p.rnd() * 0.013), 0, 7); c.fill(); }
   c.lineJoin = 'round'; for (let i = 0; i < 9; i++) { let x = p.rnd() * 1000, y = i % 2 ? 0 : h; const d = i % 2 ? 1 : -1; c.strokeStyle = '#eafaff'; c.lineWidth = h * (0.008 + p.rnd() * 0.012); c.beginPath(); c.moveTo(x, y); for (let n = 0; n < 7; n++) { x += (p.rnd() - 0.4) * h * 0.4; y += d * h * 0.16; c.lineTo(x, y); } c.stroke(); }
 };
-BOARD_GRAPHICS.push({ ...again('ochre', 'Red Ochre', 'camo', '#c9824a'), draw: cave }, { ...again('oldice', 'Old Ice', 'prism', '#1f7fc0'), draw: ice }, again('goldkoi', 'Golden Carp', 'koi', '#ffb81f'));
+BOARD_GRAPHICS.push({ ...again('ochre', 'Red Ochre', 'camo', '#c9824a'), draw: cave }, { ...again('oldice', 'Old Ice', 'prism', '#1f7fc0'), draw: ice }, again('goldkoi', 'Golden Carp', 'koi', '#ffb81f'), again('sunstone', 'Sunstone', 'prism', '#d8206a'));
 const DEFAULT: Partial<Record<RideId, string>> = { slalom: 'racer', trickskis: 'flannel', kneeboard: 'fade', beginnerboard: 'tidal', wakeskate: 'lake', proboard: 'ember', hydrofoil: 'topo', racefoil: 'bolt', jetfoil: 'camo', hoverboard: 'arcade' };
 /** length / width of the printed deck */
 const ASPECT: Partial<Record<RideId, number>> = { slalom: 10, trickskis: 4.5, kneeboard: 2.3, beginnerboard: 3.2, wakeskate: 2.6, proboard: 3.3, hydrofoil: 2.7, racefoil: 3, jetfoil: 2.8, hoverboard: 3.1 };
