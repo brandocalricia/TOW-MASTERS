@@ -3,14 +3,14 @@
 Things that do not meet the bar yet, each with its numbers, what was tried and what to try next. `npm run verify:release` accepts a failing check only if its [id] stands here, in square brackets. At the moment none does.
 
 ## High falls below 60 pictures a second on a hot Mac without a fan
-- **Measured:** about 47 a second after ten minutes of rain on Pine Hollow (21.2 ms per picture). Automatic, the default, holds 58 to 59 on all maps, which is accepted (DECISIONS.md 27). A warm chip needs 14.7 to 16.2 ms for a picture on High (PERFORMANCE.md), so there is no room for heat.
+- **Measured:** about 47 a second after ten minutes of rain on Pine Hollow (21.2 ms per picture). That was an earlier version; High was not ridden for ten minutes again. Automatic, the default, holds 60 on all maps on a quiet Mac. A warm chip needs 14.7 to 16.2 ms for a picture on High (PERFORMANCE.md), so there is no room for heat.
 - **Tried:** a smaller inner picture in small steps, mirror, sky and far shadows drawn less often, a lighter level after a hot ride (with a floor, because Low gained almost nothing), a shorter picture queue, shaders prepared in the menu, buffers no longer sent again for every picture.
 - **Next:** the water on Storm Front (3.7 ms, budget 3.0) and sun rays with fog in rain (1.7 ms) are the largest single costs.
 
 ## 60 pictures a second without one late picture
-- **Measured:** 1.4 to 2.6 % of the pictures in the ten-minute rides came one screen beat late, on every map. The spec asked for none.
-- **Tried:** the same as above. The rest has no single cause; part of it is other programs on the Mac.
-- **Next:** measure on a Mac with a fan, to tell the game's share from the heat.
+- **Measured:** 38 of 247801 pictures in the ten-minute rides came late, 2 to 12 on each map; the longest stop was 66.7 ms. The average is 60 on every map. The spec asked for no late picture at all.
+- **Tried:** the same as above. What is left has no single cause that was found.
+- **Next:** measure on a Mac with a fan, to tell the game's share from the rest.
 
 ## Safari on macOS 15
 - **Measured:** about 47 pictures a second in a short ride, ready after 13.4 s, no errors. Safari 26 there has no WebGPU, so the older graphics path is used.

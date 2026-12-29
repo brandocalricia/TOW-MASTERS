@@ -1,6 +1,6 @@
 # Performance
 
-Measured on a MacBook Air M4 (no fan), 2880x1864, visible Chrome, 29 December 2026. The target is 60 pictures a second (16.7 ms each); on a hot Mac 58 is accepted.
+Measured on a MacBook Air M4 (no fan), 2880x1864, visible Chrome, 29 and 30 December 2026. The target is 60 pictures a second (16.7 ms each); on a hot Mac 58 is accepted.
 
 ## In short
 - A cool Mac had plenty to spare on High in an earlier version: about 7 ms per picture on Pine Lake in rain. A warm one takes about 15 now.
@@ -70,33 +70,37 @@ Graphics memory in the same runs: 680 to 810 MB, of that 630 to 740 MB pictures,
 
 ## Ten-minute rides
 
-All seven maps, one after the other, ten minutes each, on Automatic, in a visible Chrome window of 3372x1936, plugged in. The fastest boat, every weather of the map, a full day and night.
+Measured in the night of 30 December 2026 with exactly the published code. All seven maps, one after the other, ten minutes each, on Automatic, in a visible Chrome window of about 3400x1950, plugged in, nothing else working on the Mac. The fastest boat, every weather of the map, a full day and night.
 
 | Map | Pictures a second | Middle ms | 99 % under ms | Worst ms | Late (over 25 ms) | Late in first / last minute | Page errors |
 |---|---|---|---|---|---|---|---|
-| Pine Hollow | 58.85 | 16.67 | 33.33 | 81.9 | 679 of 34958 (1.9 %) | 61 / 46 | 0 |
-| Coral Cay | 58.59 | 16.67 | 33.33 | 82.2 | 830 of 34843 (2.4 %) | 189 / 84 | 0 |
-| Redrock Run | 58.55 | 16.67 | 33.33 | 52 | 855 of 34776 (2.5 %) | 338 / 23 | 0 |
-| Neon Harbor | 59.19 | 16.67 | 32.97 | 49.5 | 477 of 34851 (1.4 %) | 81 / 23 | 0 |
-| Glacier Fjord | 58.41 | 16.67 | 33.33 | 515.7 | 898 of 34423 (2.6 %) | 363 / 0 | 0 |
-| Sunken City | 58.74 | 16.67 | 33.33 | 66.7 | 739 of 34654 (2.1 %) | 175 / 6 | 0 |
-| Storm Front | 58.5 | 16.67 | 33.33 | 50.1 | 876 of 34418 (2.5 %) | 147 / 74 | 0 |
+| Pine Hollow | 59.98 | 16.67 | 18.65 | 35.3 | 12 of 35564 (0.03 %) | 0 / 0 | 0 |
+| Coral Cay | 59.99 | 16.67 | 18.64 | 50 | 5 of 35470 (0.01 %) | 2 / 0 | 0 |
+| Redrock Run | 59.99 | 16.67 | 18.65 | 33.3 | 5 of 35392 (0.01 %) | 2 / 0 | 0 |
+| Neon Harbor | 60 | 16.66 | 18.66 | 33.4 | 2 of 35394 (0.01 %) | 0 / 0 | 0 |
+| Glacier Fjord | 60 | 16.67 | 18.58 | 31.5 | 2 of 35180 (0.01 %) | 0 / 0 | 0 |
+| Sunken City | 59.98 | 16.67 | 18.64 | 66.7 | 9 of 35589 (0.03 %) | 1 / 0 | 0 |
+| Storm Front | 60 | 16.67 | 18.67 | 35.2 | 3 of 35212 (0.01 %) | 1 / 0 | 0 |
 
-**All seven maps meet the owner's rule: 58 or more on a hot Mac** (DECISIONS.md 27). Two to three pictures in a hundred still come one screen beat late (33 ms). The original rule of the spec, 59.5 and not one late picture, is not met on any map. Glacier had one single stop of half a second (515 ms) in ten minutes, cause unknown.
+**Every map holds 60 pictures a second** (59.98 to 60), above the spec's 59.5 and the accepted 58 (DECISIONS.md 27). 38 of 247801 pictures came late, about one in 6500. The spec's "not one late picture" is therefore still not met. The longest single stop was 66.7 ms, on Sunken City.
+
+The rides of the day before, on an older version, gave 58.4 to 59.2 with 1.4 to 2.6 % late. Both the game and the load on the Mac were different, so how much of the gain belongs to the game is not known. On a Mac that is busy or hot, expect numbers between the two.
 
 Seconds spent on each picture level in those ten minutes:
 
-- Pine Hollow: High 99, High, softer shadows 101, High, lighter clouds 398
-- Coral Cay: High 100, High, lighter spray 100, High, lighter clouds 398
-- Redrock Run: High 101, High, softer shadows 101, High, lighter clouds 397
-- Neon Harbor: High 63, High, softer shadows 88, High, lighter clouds 447
-- Glacier Fjord: High 102, High, softer shadows 69, High, lighter clouds 101, Medium 302, Low plus 29
-- Sunken City: High 101, High, softer shadows 102, High, lighter clouds 398
-- Storm Front: High 100, High, softer shadows 54, High, lighter clouds 447
+- Pine Hollow: High 402, High, softer shadows 198
+- Coral Cay: High 600
+- Redrock Run: High 202, High, softer shadows 401
+- Neon Harbor: High 191, High, softer shadows 408
+- Glacier Fjord: High 101, High, softer shadows 500
+- Sunken City: High 302, High, softer shadows 300
+- Storm Front: High 601
 
-Heat alone never takes Automatic below "High, lighter clouds": reflections, sun rays, fog, glow and shadows stay. An earlier round had no such floor and ended as low as the Low level; that gained only about 0.25 pictures a second on Glacier. A ride slower than 50 pictures a second may still go lower. Glacier did so in this round because of one short stop, not because it was slow; that has been corrected since and will be measured again with the new models.
+Automatic never went below "High, softer shadows" in these rides. Heat alone never takes it below "High, lighter clouds": reflections, sun rays, fog, glow and shadows stay. A ride slower than 50 pictures a second may still go lower.
 
 ## Automatic against High on a hot Mac
+Measured on an earlier version.
+
 Pine Lake in rain, ten minutes, 2880x1864: High 21.2 ms on average, about 47 pictures a second. Automatic 17.2 ms, about 58.
 
 What the steps of Automatic save, one by one, of 10.4 ms for the graphics chip: 0.3, 0.7, 1.9, 2.3, 2.4 and 2.6 ms. The last step (0.75 of the sharpness) was not checked for shimmer; 0.8 looked fine.

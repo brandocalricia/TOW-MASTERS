@@ -1,6 +1,6 @@
 # Progress
 
-## Now (29 Dec 2026, evening)
+## Now (30 Dec 2026)
 Riding online is built: accounts without email, friends, messages, parties with a code or link, finding opponents, three modes, solo or two against two, bots for free places, map votes, watching, boards, dares, ghost riders, live table, pay, four outfits that can only be won online, block and report. The server works out every ride itself; pages that agree with it are never corrected (docs/MULTIPLAYER.md, DECISIONS.md 31 to 36).
 
 Checked: four riders at once at 150 ms, all three modes, Safari, a restart of the server in the middle of a ride, a pulled cable, hostile messages, the seams between riding alone and together. The server was reviewed three times and the game's side once by fresh eyes; what they found is fixed.
@@ -37,10 +37,10 @@ Done:
 
 ## Known issues
 What falls short of the bar, with numbers and the next step, is in PARKED.md. In short:
-- The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and holds 58 to 59.
+- The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and held 60 in the ten-minute rides.
 - Safari 26 on macOS 15 has no WebGPU: the game runs there with the older graphics path, without errors, but slowly.
 - Weak players (about 43 hours) still wait longer than 90 minutes at times; the 90-minute rule is checked for average players only.
-- 1.4 to 2.6 % of the pictures in the ten-minute rides come one screen beat late.
+- 38 of 247801 pictures in the ten-minute rides came late (2 to 12 on each map); the average is 60 a second everywhere.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; some tricks brush the ride for a few frames; the shorts have a ragged inner hem on the heaviest bodies; faces with the darkest skins sink into shadow in the studio; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
 - The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.
