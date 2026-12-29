@@ -7,7 +7,7 @@ export const SPEEDS: [string, number][] = [['low', 9.5], ['normal', 14.5], ['top
 export interface Case { what: string; map: MapId; cls: RideClass; speed: number; f: Partial<Feature> & { kind: Feature['kind']; skin: string }; /** where the rider is when it reaches the front of the object, from its middle */ u: number; /** sideways speed on the way in */ vu: number; /** in the air: height above the water at that moment and fall speed */ y?: number; vy?: number; /** metres along the object at which that is true */ at?: number; seed?: number }
 export interface Trace { issues: Set<string>; end: string; mode: string[]; hit: boolean; maxY: number; note: string }
 const stats = { edge: 5, pop: 6, spin: 6, stability: 6, glide: 5 }, boat = { engine: 5, ballast: 5, tower: 5, hull: 5 };
-const grids = new Map<string, Uint32Array>(), G = 0.1, GN = 80, SL = 0.25;
+const grids = new Map<string, Uint32Array>(), G = 0.1, GN = 108, SL = 0.25;
 /** What the model fills, seen from above: a 0.1 m grid, one bit for every 0.25 m of height from the water up. */
 function grid(map: string, skin: string, v: number): Uint32Array | null { const k = `${map}${skin}${v}`; let g = grids.get(k); if (g) return g; const m = solidModel(map, skin, v); if (!m) return null; g = new Uint32Array(GN * GN); const p = points(m, 0.07); for (let i = 0; i < p.length; i += 3) { const a = Math.floor(p[i] / G + GN / 2), b = Math.floor(p[i + 2] / G + GN / 2), h = Math.floor(p[i + 1] / SL); if (h >= 0 && a >= 0 && b >= 0 && a < GN && b < GN) g[b * GN + a] |= (1 << Math.min(31, h)) >>> 0; } grids.set(k, g); return g; }
 /** Is the drawn model somewhere between heights y0 and y1, `du` to the right and `dd` ahead of its middle? */

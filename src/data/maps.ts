@@ -41,7 +41,7 @@ export const MAPS: Record<MapId, MapDef> = {
     id: 'neon', name: 'Neon Harbor', tagline: 'The city never sleeps. Neither does the ferry.', needGoals: 4,
     path: { amp: 36, len: 820 }, shore: { half: 44, vary: 10, bed: -9 },
     sea: { swell: 0.18, swellLen: 22, chop: 0.2, dir: 1.2, steep: 0.7 },
-    solids: [['channelmark', 4], ['container', 3], ['buoy', 2], ['jetski', 1]], movers: ['jetski', 'container', 'ferry'], ramp: 'steel', rail: 'barge',
+    solids: [['channelmark', 4], ['container', 3], ['buoy', 2], ['jetski', 1]], movers: ['jetski', 'container', 'jetski', 'container', 'ferry'], ramp: 'steel', rail: 'barge',
     density: 1.06, startHour: 21.5, weather: ['clear', 'rain', 'fog'], showpiece: { id: 'bridge', name: 'Bridge Cable', every: 1500 }, areas: ['Drydock Nine', 'Rooftop Canal'],
   },
   glacier: {

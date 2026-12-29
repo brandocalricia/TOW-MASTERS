@@ -64,5 +64,5 @@ test('the ferry of Neon Harbor: slow, on the water all the way, clear of landing
       const y = solidYaw(f); assert.ok(probe(f, y, f.r - 0.2, 0, 0.5) < 0 && probe(f, y, -f.r + 0.2, 0, 0.5) < 0 && probe(f, y, 0, 1.5, 0.5) < 0); assert.ok(probe(f, y, f.r + 0.3, 0, 0.5) > 0 && probe(f, y, f.r - 0.3, 1.5, 0.5) > 0.3, 'its round bow is no square corner');
     }
   }
-  assert.ok(n > 60, `${n} ferries`); assert.ok(SOLID_SHAPE.ferry.h > 4);
+  assert.ok(n > 40, `${n} ferries`); assert.ok(SOLID_SHAPE.ferry.h > 4);
 });

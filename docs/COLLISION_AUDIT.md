@@ -100,7 +100,7 @@ Neon Harbor's ferry (`ferry`, 9.4 x 3.5 m, 6.3 m to the masthead) is the longest
 - It lies straight across the river and never turns (`SQUARE` in `src/sim/solid.ts`). Drawing, rider, falling body and the checks use the same place and turn.
 - Its outline is a long box with round ends. The ends hold few points, so `shapes.ts --write` trims less there than for other solids.
 - It starts slowly from its side and is never more than about 26 m from the boat's line, so it does not touch the quay (at least 6.6 m of water, 400 km checked).
-- When the rider arrives, its bow is just over the calm lane: 12.6 m or more are free behind it. It keeps out of the landings of ramps and rails, and only one crosses at a time.
+- When the rider arrives, its bow is just over the calm lane: 12.6 m or more are free behind it. It keeps out of the landings of ramps and rails, and only one crosses at a time. About one every two kilometres.
 - The boats never meet it: `node tools/bots/collide.ts world`. The rules are tested in `tests/collision.test.ts`.
 
 ## Autopilot rides before and after

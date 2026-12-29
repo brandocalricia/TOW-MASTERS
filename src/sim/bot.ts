@@ -37,8 +37,8 @@ export class Bot {
     for (const f of s.world.features) {
       if (f.kind !== 'solid' || f.done || f.d < s.d - 1) continue;
       const tt = (f.d - s.d) / s.speed;
-      if (tt > k.dodge + 0.5) break;
-      if (tt > k.dodge) continue;
+      if (tt > k.dodge + 0.6) break;
+      if (tt > k.dodge + (f.skin === 'ferry' ? 0.6 : 0)) continue; // nobody overlooks a lit ferry, and going round it takes longer
       if (!this.seen.has(f.id)) { this.seen.add(f.id); if (this.r() < k.miss) this.ignored.add(f.id); }
       if (this.ignored.has(f.id)) continue;
       const fu = World.offsetAt(f, f.d + 20), need = f.r + 1.3;
