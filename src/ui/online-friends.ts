@@ -85,7 +85,7 @@ export function panel(a: App): Screen {
   };
   const again = btn('Try again', () => on.connect(), 'small', { 'data-go': 'again' }), acc = on.account, off = n.listen({ change: () => draw(), note: () => talk.draw(), history: () => talk.draw(), chat: () => draw() });
   const el = h('div', { class: 'dialog friends' }, h('div', { class: 'tm-panel sheet' }, h('header', null, h('h2', null, 'Friends'), acc && copyBtn(`${acc.name}#${acc.tag}`, () => `${acc.name}#${acc.tag}`, 'small me', { title: 'Copy your name for a friend', 'data-go': 'mytag' }), h('span', { class: 'grow' }), msg, again, btn('Your account', () => a.over(account), 'small', { 'data-go': 'account' }), btn('Close', () => a.back(), 'small', { 'data-go': 'close' })), h('div', { class: 'cols' }, h('div', { class: 'col' }, left, h('div', { class: 'write' }, add, btn('Add', plus, 'small', { 'data-go': 'add' }))), right)));
-  el.addEventListener('pointerdown', (e) => { if (e.target === el) a.back(); }); on.connect(); draw(true); requestAnimationFrame(() => { talk.log.scrollTop = talk.log.scrollHeight; });
+  el.addEventListener('pointerdown', (e) => { if (e.target === el) a.back(); }); on.connect(); a.notices.quiet(); draw(true); requestAnimationFrame(() => { talk.log.scrollTop = talk.log.scrollHeight; });
   return { el, name: 'friends', first: (left.querySelector('.news .yes') ?? left.querySelector('.frow .one') ?? left.querySelector('[data-go=party]')) as HTMLElement, back: () => a.back(), closed: off };
 }
 
