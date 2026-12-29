@@ -3,9 +3,9 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3, vec4, atan, normalGeometry, positionLocal, normalize as nz, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
 import { areaGlow } from './areaLight.ts';
-import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, withShadowShape, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import { treeLod } from '../data/viewdist.ts'; import { VIEW } from './viewDist.ts'; import means from '../data/land-means.json';
+import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, growWeed, withShadowShape, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import { treeLod, weedReach } from '../data/viewdist.ts'; import { VIEW } from './viewDist.ts'; import means from '../data/land-means.json'; import type { WeedKind } from '../data/biomes.ts';
 type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = soft;
-const LOD = { near: uniform(46), mid: uniform(118), small: uniform(105), far: uniform(1e9) }, BAND = 0.16;
+const LOD = { near: uniform(46), mid: uniform(118), small: uniform(105), far: uniform(1e9), weed: uniform(52) }, BAND = 0.16;
 const url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promise<THREE.Texture> {
   const im = await createImageBitmap(await (await fetch(url(file))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(im as any); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
@@ -28,7 +28,7 @@ const hueShift = (c: N, h: N): N => c.mul(mix(vec3(0.66, 0.78, 0.8), vec3(1.16, 
 /** Leaves scatter light instead of mirroring it: almost no highlight, so low sun does not bleach a forest. */
 export class LeafMaterial extends THREE.MeshStandardNodeMaterial { override setupSpecular() { (specularColor as N).assign(vec3(0.02)); (specularColorBlended as N).assign(vec3(0.02)); (specularF90 as N).assign(0.12); } }
 interface Pool { near: THREE.InstancedBufferGeometry; mid: THREE.InstancedBufferGeometry; nA: THREE.InstancedBufferAttribute; nB: THREE.InstancedBufferAttribute; mA: THREE.InstancedBufferAttribute; mB: THREE.InstancedBufferAttribute; nn: number; mn: number; cast: number; shape: TreeShape }
-interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float32Array; far: THREE.Mesh | null; tufts: THREE.Mesh | null }
+interface Patch { d0: number; outer: boolean; trees: Float32Array; rocks: Float32Array; weeds: Float32Array; far: THREE.Mesh | null; tufts: THREE.Mesh | null }
 /** The shadow maps are three squares of 9, 42 and 200 m. Nothing of the land stands in the smallest one. */
 export const ringOf = (cam: any): number => (cam.right < 12 ? 0 : cam.right < 60 ? 1 : 2);
 const inst = (base: THREE.BufferGeometry, cap: number) => {
@@ -36,10 +36,10 @@ const inst = (base: THREE.BufferGeometry, cap: number) => {
 };
 /** Stones under this radius (metres) are cobbles: plainer shape, gone sooner. */
 const SMALL_R = 0.55;
-const FAR_CAP = 1300, OUT_CAP = 7000, SMALL_CAP = 3400, VIEWS = 8, ELEV = [0.07, 0.62];
+const WEED_CAP = [2600, 1100, 700], FAR_CAP = 1300, OUT_CAP = 7000, SMALL_CAP = 3400, VIEWS = 8, ELEV = [0.07, 0.62];
 
 export class Foliage implements RenderModule {
-  group = new THREE.Group(); private host: LandHost; private pools: Pool[] = []; private patches = new Map<string, Patch>(); private rock: { small?: boolean; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }[] = [];
+  group = new THREE.Group(); private host: LandHost; private pools: Pool[] = []; private patches = new Map<string, Patch>(); private rock: { small?: boolean; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }[] = []; private weed: ({ g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; m: THREE.Mesh; n: number } | null)[] = [null, null, null];
   private freeFar: THREE.Mesh[] = []; private freeOut: THREE.Mesh[] = []; private freeSmall: THREE.Mesh[] = []; private atlas!: THREE.Texture; private bark!: THREE.Texture; private mats: THREE.Material[] = []; private targets: THREE.RenderTarget[] = [];
   private farBase!: THREE.BufferGeometry; private tuft!: THREE.BufferGeometry; private farMat!: THREE.Material; private smallMat!: THREE.Material; private lastX = NaN; private lastZ = NaN; private dirty = true; private amount = 1; private inbox: PlantMsg[] = []; private seed = 0; private ready = false; private casters = 0; private castFrom: (Float32Array | null)[] = new Array(900).fill(null); private castAt = new Int32Array(900); private viewPlane = new THREE.Vector3(); private lastDir = new THREE.Vector3();
   constructor(host: LandHost) { this.host = host; host.onPlants = (p) => this.inbox.push(p); }
@@ -49,6 +49,7 @@ export class Foliage implements RenderModule {
     for (const t of b.trees) this.makePool(growTree(t.kind)); if (this.pools.length) this.bake(ctx);
     if (b.small.length) { this.tuft = growTuft(); this.smallMat = this.smallMaterial(); }
     if (b.rocks.length) for (const det of [5, 2, 1]) for (let i = 0; i < 3; i++) { const { g, a, b: bb } = inst(growRock(i + 1, det), det === 5 ? 90 : 420), m = new THREE.Mesh(g, this.rockMaterial(det)); m.frustumCulled = false; m.castShadow = det === 5; m.receiveShadow = true; m.name = 'boulders'; m.renderOrder = 4; this.group.add(m); const rk = { g, a, b: bb, n: 0 }; this.rock.push(rk); m.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { g.instanceCount = ringOf(cam) ? rk.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rk.n; }; }
+    for (const w of b.weeds ?? []) { if (this.weed[w.kind]) continue; const { g, a, b: bb } = inst(growWeed(w.kind), WEED_CAP[w.kind]), m = new THREE.Mesh(g, this.weedMaterial(w.kind)); m.name = 'weeds'; m.frustumCulled = false; m.userData.noMirror = true; m.renderOrder = 4; this.group.add(m); this.weed[w.kind] = { g, a, b: bb, m, n: 0 }; }
     this.ready = true;
   }
   /** Instance lists are rebuilt as the camera moves, so motion vectors must treat plants as standing still. */
@@ -102,6 +103,16 @@ export class Foliage implements RenderModule {
     m.positionNode = Fn(() => { const c: N = iB.x.cos(), s: N = iB.x.sin(), g: N = positionGeometry, wide: N = cell.equal(12).select(float(1.7), float(1)), q: N = g.mul(vec3(wide, grow, wide)).mul(iA.w), p: N = vec3(q.x.mul(c).add(q.z.mul(s)), q.y, q.z.mul(c).sub(q.x.mul(s))).toVar(); const w: N = grow.lessThan(0.02).select(vec3(iA.xyz), sway(p, iA.xyz, g.y, g.y, iB.w.mul(6), 0.16).add(iA.xyz)); (positionPrevious as N).assign(w); return w; })();
     const tuv: N = varying(vec2(cell.mod(4).add(u.x), floor(cell.div(4)).add(u.y)).div(4)), t: N = S(this.atlas, tuv).bias(-0.8).toVar(), hue: N = varying(iB.y), grass: N = cell.equal(12), tone: N = varying(grass.select(mix(vec3(0.3, 0.42, 0.3), vec3(0.78, 0.6, 0.5), iB.y.mul(iB.y)), vec3(0.72))), c: N = hueShift(t.rgb, hue).mul(varying(info.x).mul(0.75).add(0.25)).mul(tone).toVar(), ao: N = varying(info.x); m.colorNode = c; m.roughnessNode = float(0.7); const rim: N = u.x.sub(0.5).mul(2.05), round: N = rim.mul(rim).add(u.y.oneMinus().mul(u.y.oneMinus()).mul(0.72)).lessThan(1); m.maskNode = t.a.greaterThan(0.3).and(varying(cell).notEqual(14).or(round)); m.aoNode = ao; m.emissiveNode = glow(c, ao); m.normalNode = transformNormalToView(vec3(0, 1, 0).add(varying(turn(normalGeometry as N, iB)).mul(0.8)).normalize()) as N; this.keep(m); return m;
   }
+  /** Plants under water: they lean with the current and swing slowly, all together in long waves. The water shader above them adds its colour, the light nets and the bending. */
+  private weedMaterial(kind: WeedKind): THREE.Material {
+    const m = new LeafMaterial({ side: kind === 2 ? THREE.FrontSide : THREE.DoubleSide }), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), info: N = at('info', 'vec4'), [c0, c1] = this.host.biome.weedTint![kind], swing = [0.2, 0.13, 0.1][kind];
+    m.positionNode = Fn(() => { const d: N = iA.xyz.sub(cameraPosition).length(), grow: N = sst(LOD.weed, (LOD.weed as N).mul(0.7), d.add(iB.y.mul(10))), t: N = G.time, wave: N = iA.x.mul(0.22).add(iA.z.mul(0.31)), k: N = info.w.mul(info.w).mul(swing), ph: N = info.y;
+      const p: N = place(positionGeometry, vec4(iA.xyz, iA.w.mul(grow)), iB).toVar(), s1: N = t.mul(0.85).add(wave).sin(), s2: N = t.mul(1.9).add(wave.mul(2.3)).add(ph).sin(), h: N = iA.w.mul(grow); p.x.addAssign(k.mul(h).mul(s1.mul(0.9).add(s2.mul(0.25)).add(0.5))); p.z.addAssign(k.mul(h).mul(t.mul(0.6).add(wave.mul(1.4)).add(ph.mul(0.3)).sin().mul(0.7).add(s2.mul(0.2)))); p.y.subAssign(k.mul(h).mul(s1.abs()).mul(0.12));
+      const w: N = p.add(iA.xyz); (positionPrevious as N).assign(w); return w; })();
+    const hue: N = varying(iB.y), tall: N = varying(sst(2.6, 3.6, iA.w)) /* stems from a deep bed: their tops are pale young leaves, all one sees of them */, up: N = varying(info.x), tone: N = varying(info.z), warm: N = kind === 2 ? sst(0.55, 0.62, hue) : hue; // coral comes in two colours, weed in every shade between
+    const base: N = mix(vec3(...c0), vec3(...c1), warm).mul(kind === 2 ? fract(hue.mul(7.3)).mul(0.5).add(0.7) : tone.mul(0.5).add(0.7)), c: N = kind === 2 ? mix(base, base.add(0.12), sst(0.72, 1, tone)) : mix(base, base.mul(vec3(1.35, 1.12, 0.8)), up.mul(up).mul(0.6)).mul(kind === 1 ? tall.mul(up.pow(5)).mul(1.35).add(1) : 1); m.colorNode = c; m.roughnessNode = float(0.8);
+    m.aoNode = up.mul(0.7).add(0.3); m.emissiveNode = glow(c, up.mul(0.8)); m.normalNode = transformNormalToView(normalize(varying(turn(normalGeometry as N, iB)))) as N; this.keep(m); return m;
+  }
   private rockMaterial(det: number): THREE.Material {
     const near = det === 5, b = this.host.biome, l = b.layers![3], m = new THREE.MeshStandardNodeMaterial(), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), tex = this.host.tex, tn: N = normalize(varying(turn(normalGeometry as N, iB))).toVar(), P: N = positionWorld, sc = b.land === 'canyon' ? 5 : 3.2;
     m.positionNode = Fn(() => { const q: N = place(positionGeometry, iA, vec4(iB.x, 0, 0, 1)).add(iA.xyz); (positionPrevious as N).assign(q); return q; })();
@@ -121,14 +132,14 @@ export class Foliage implements RenderModule {
   }
   private drop(p: Patch) { if (p.far) { p.far.visible = false; (p.outer ? this.freeOut : this.freeFar).push(p.far); } if (p.tufts) { p.tufts.visible = false; this.freeSmall.push(p.tufts); } }
   private accept(m: PlantMsg) {
-    const key = (m.outer ? 'o' : 'n') + m.d0, old = this.patches.get(key); if (old) this.drop(old); const p: Patch = { d0: m.d0, outer: m.outer, trees: m.trees, rocks: m.rocks, far: null, tufts: null };
+    const key = (m.outer ? 'o' : 'n') + m.d0, old = this.patches.get(key); if (old) this.drop(old); const p: Patch = { d0: m.d0, outer: m.outer, trees: m.trees, rocks: m.rocks, weeds: m.weeds, far: null, tufts: null };
     if (m.trees.length) { const cap = m.outer ? OUT_CAP : FAR_CAP; p.far = this.pooled(m.outer ? this.freeOut : this.freeFar, this.farBase, cap, this.farMat, m.outer ? 'trees-far' : 'trees-far-near'); this.fill(p.far, m.trees, cap, m.d0, m.outer, Math.min(1, this.amount)); }
     if (m.small.length) { p.tufts = this.pooled(this.freeSmall, this.tuft, SMALL_CAP, this.smallMat, 'tufts'); this.fill(p.tufts, m.small, SMALL_CAP, m.d0, false, Math.min(1, this.amount)); }
     this.patches.set(key, p); this.dirty = true;
   }
   /** Sorts trees and boulders around the camera into the near and mid draw lists. */
   private gather(cam: THREE.Camera) {
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, f = this.viewPlane, R0 = (LOD.near.value * (1 + BAND)) ** 2, R1 = (LOD.mid.value * (1 + BAND)) ** 2, back = 34, R2 = 78 * 78, half = Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360) * (cam as THREE.PerspectiveCamera).aspect * 1.12; for (const p of this.pools) p.nn = p.mn = p.cast = 0; this.casters = 0; for (const r of this.rock) r.n = 0; const thin = Math.min(1, this.amount);
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, f = this.viewPlane, R0 = (LOD.near.value * (1 + BAND)) ** 2, R1 = (LOD.mid.value * (1 + BAND)) ** 2, back = 34, R2 = 78 * 78, half = Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360) * (cam as THREE.PerspectiveCamera).aspect * 1.12; for (const p of this.pools) p.nn = p.mn = p.cast = 0; this.casters = 0; for (const r of this.rock) r.n = 0; for (const w of this.weed) if (w) w.n = 0; const wr = LOD.weed.value + 2; const thin = Math.min(1, this.amount);
     const reach = LOD.far.value * (1 + BAND), ahead = -cz;
     for (const p of this.patches.values()) {
       if (p.far) p.far.visible = (p.far.geometry as THREE.InstancedBufferGeometry).instanceCount > 0 && p.d0 - ahead < reach; // pictures of trees beyond the view distance cost nothing
@@ -138,10 +149,11 @@ export class Foliage implements RenderModule {
         if (q < R0 && seen && P.nn < 260) put(P.nA, P.nB, P.nn++, t, i); else if (q < R2 && this.casters < 900) { this.castFrom[this.casters] = t; this.castAt[this.casters++] = i; }
         if (seen && q > (LOD.near.value * (1 - BAND)) ** 2 && w > -8 && P.mn < 1500) put(P.mA, P.mB, P.mn++, t, i);
       } }
+      if (p.weeds.length && near < wr) { const t = p.weeds; let acc = 0; for (let i = 0; i < t.length; i += 8) { const z = t[i + 2] - cz; if (z > wr) continue; if (z < -wr) break; /* they are sorted by distance */ acc += thin; if (acc < 1) continue; acc -= 1; const x = t[i] - cx; if (x * x + z * z > wr * wr) continue; const q = x * f.x + z * f.z; if (q < -4 || Math.abs(x * f.z - z * f.x) > Math.max(0, q) * half + 5) continue; const W = this.weed[t[i + 6]]; if (W && W.n < WEED_CAP[t[i + 6]]) put(W.a, W.b, W.n++, t, i); } }
       if (this.rock.length && near < 700) { const t = p.rocks; for (let i = 0; i < t.length; i += 8) { const x = t[i] - cx, z = t[i + 2] - cz, q = Math.sqrt(x * x + z * z), r = t[i + 3], k = t[i + 6] % 3, tiny = r < SMALL_R, lim = r * 18 + (tiny ? 2 : 15); if (q > (r * 190 + (tiny ? 24 : 90)) * 1.2 || x * f.x + z * f.z < -back) continue; const a = this.rock[k], b = this.rock[k + (tiny ? 6 : 3)]; if (q < lim * (1 + BAND) * 1.05 && a.n < 90) put(a.a, a.b, a.n++, t, i); if (q > lim * (1 - BAND) * 0.95 && b.n < 420) put(b.a, b.b, b.n++, t, i); } }
     }
     for (const p of this.pools) p.cast = p.nn; for (let i = 0; i < this.casters; i++) { const t = this.castFrom[i]!, o = this.castAt[i], P = this.pools[t[o + 6]]; if (P.cast < 420) put(P.nA, P.nB, P.cast++, t, o); }
-    for (const p of this.pools) { p.near.instanceCount = p.nn; p.mid.instanceCount = p.mn; send(p.nA, p.cast); send(p.nB, p.cast); send(p.mA, p.mn); send(p.mB, p.mn); } for (const r of this.rock) { r.g.instanceCount = r.n; send(r.a, r.n); send(r.b, r.n); }
+    for (const p of this.pools) { p.near.instanceCount = p.nn; p.mid.instanceCount = p.mn; send(p.nA, p.cast); send(p.nB, p.cast); send(p.mA, p.mn); send(p.mB, p.mn); } for (const r of this.rock) { r.g.instanceCount = r.n; send(r.a, r.n); send(r.b, r.n); } for (const w of this.weed) if (w) { w.g.instanceCount = w.n; w.m.visible = w.n > 0; send(w.a, w.n); send(w.b, w.n); }
   }
   get waiting(): number { return this.inbox.length; }
   update(_v: View, ctx: Ctx) {
@@ -154,7 +166,7 @@ export class Foliage implements RenderModule {
   }
   setQuality(q: Quality, _ctx: Ctx) { this.amount = q.foliage; this.lod(); }
   private view = NaN;
-  private lod() { this.view = VIEW.now; const l = treeLod(this.amount, VIEW.now); LOD.near.value = l.near; LOD.mid.value = l.mid; LOD.small.value = l.small; LOD.far.value = l.far; this.dirty = true; }
+  private lod() { this.view = VIEW.now; const l = treeLod(this.amount, VIEW.now); LOD.near.value = l.near; LOD.mid.value = l.mid; LOD.small.value = l.small; LOD.far.value = l.far; LOD.weed.value = weedReach(VIEW.now); this.dirty = true; }
   reset(ctx: Ctx) { if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.inbox.length = 0; for (const p of this.patches.values()) this.drop(p); this.patches.clear(); } this.dirty = true; }
   bakeList() { let tris = 0, draws = 0; const parts: Record<string, number> = {}; for (const o of this.group.children as THREE.Mesh[]) { const g = o.geometry as THREE.InstancedBufferGeometry; if (!o.visible || !g.instanceCount) continue; const t = (Math.min(g.index!.count, g.drawRange.count) / 3) * g.instanceCount; tris += t; draws++; parts[o.name] = (parts[o.name] ?? 0) + t; } return { name: 'foliage', tris, draws, parts }; }
   dispose() { this.group.removeFromParent(); for (const o of this.group.children as THREE.Mesh[]) o.geometry.dispose(); for (const m of this.mats) m.dispose(); for (const t of this.targets) t.dispose(); this.atlas?.dispose(); this.bark?.dispose(); }

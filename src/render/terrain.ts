@@ -6,7 +6,7 @@ import { Land } from './landHeight.ts'; import { bandTexture, landMaterial, land
 interface Slot { mesh: THREE.Mesh; kind: BlockKind; d0: number; busy: boolean; shown: boolean }
 interface Cell { d0: number; cur: Slot | null; want: number }
 const AHEAD = 8800, FINE = 1536, url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
-export interface PlantMsg { d0: number; outer: boolean; trees: Float32Array; small: Float32Array; rocks: Float32Array }
+export interface PlantMsg { d0: number; outer: boolean; trees: Float32Array; small: Float32Array; rocks: Float32Array; /** plants under water, nearest first */ weeds: Float32Array }
 /** Texture arrays shared by the ground, boulders and ruins. */
 export class LandHost {
   workers: Worker[] = []; gen = 0; tex!: LandTextures; biome!: Biome; land!: Land; inbox: any[] = []; onPlants: (p: PlantMsg) => void = () => {}; private turn = 0; private pending = 0; private idle: (() => void) | null = null;

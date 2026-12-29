@@ -1,7 +1,7 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, Fn } from 'three/tsl';
-import { G, nightFill, rimLight, skyIrradiance } from './shared.ts';
+import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, output, Fn } from 'three/tsl';
+import { G, nightFill, rimLight, standOut, skyIrradiance } from './shared.ts';
 import { areaGlow } from './areaLight.ts';
 
 type N = any;
@@ -79,7 +79,7 @@ const bendNormal = (grad: N[], coords: N[]): N => {
   return normalize(nv.add(o.mul(l.max(1e-20).inverseSqrt()).mul(faceDirection)));
 };
 
-export interface PropMaterialOptions { tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean; /** lit by the hidden area's own lamp (areaLight) */ glow?: boolean }
+export interface PropMaterialOptions { /** things one can hit are among them: see standU */ stand?: boolean; tri?: boolean; /** blue parts of snow-layer models scatter light like glacier ice */ ice?: boolean; /** for things that leave the water: no wet band at local height 0 */ noWaterline?: boolean; /** lit by the hidden area's own lamp (areaLight) */ glow?: boolean }
 /** Colour of the rim light on each object: hazards warm, ramps and rails cool. Set mesh.userData.rim (Color). */
 const rimColor = uniform(new THREE.Color(0, 0, 0)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.rim ?? BLACK); }) as N;
 /** mesh.userData.lit scales the lamps of one object (hidden areas wake up this way). */
@@ -87,6 +87,8 @@ const litU = uniform(1).onObjectUpdate(({ object }: any, self: any) => { self.va
 /** mesh.userData.fill: how much of the soft night light an object takes (1 = like the rider). mesh.userData.guide = [r, g, b, half]: a line of light after dark, on the top of a rail (half = -1) or along both edges of a deck that is 2 x half wide. */
 const fillU = uniform(0).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.fill ?? 0; }) as N;
 const guideU = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: any, self: any) => { const g = object.userData.guide; if (g) self.value.fromArray(g); else self.value.set(0, 0, 0, 0); }) as N;
+/** mesh.userData.stand: how strongly standOut() sets an object apart from the haze behind it (hazards). */
+const standU = uniform(0).onObjectUpdate(({ object }: any, self: any) => { self.value = object.userData.stand ?? 0; }) as N;
 const BLACK = new THREE.Color(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
 /** mesh.userData.tint multiplies the colours of one object, for hazards that would melt into their map (tools/hazard-contrast.ts). */
 const tintU = uniform(new THREE.Color(1, 1, 1)).onObjectUpdate(({ object }: any, self: any) => { self.value.copy(object.userData.tint ?? WHITE); }) as N;
@@ -143,6 +145,6 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   }
   if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
   if (o.glow) em = em.add(areaGlow(colour, normalWorld).mul(tint.a));
-  m.emissiveNode = em;
+  m.emissiveNode = em; if (o.stand) m.outputNode = vec4((standOut as N)(output.rgb, positionWorld, standU), (output as N).a) as N;
   return m;
 }

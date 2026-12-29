@@ -23,7 +23,7 @@ const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.
 /** Share of the soft night light (shared.ts nightFill). Coins shine by themselves. */
 const FILL = { solid: 1.05, ride: 0.95, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
-const TINT: Record<string, [number, number, number]> = { sunken_column: [1.4, 1.32, 1.18], sunken_statue: [2.3, 2.25, 2.15], pine_rock: [0.72, 0.7, 0.74], redrock_log: [1.55, 1.45, 1.25], glacier_icefloe: [0.72, 0.86, 1.02], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], neon_channelmark: [1.35, 1.3, 1.25], neon_buoy: [0.6, 0.42, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
+const TINT: Record<string, [number, number, number]> = { sunken_column: [1.4, 1.32, 1.18], sunken_statue: [2.3, 2.25, 2.15], pine_rock: [0.72, 0.7, 0.74], pine_dock: [0.6, 0.56, 0.54], redrock_log: [1.55, 1.45, 1.25], glacier_icefloe: [0.72, 0.86, 1.02], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], neon_channelmark: [1.35, 1.3, 1.25], neon_buoy: [0.6, 0.42, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
 const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon', ferry: 'ferry' };
 
@@ -52,7 +52,7 @@ export class Props implements RenderModule {
     this.map = ctx.map.id;
     const need = new Set<string>([ctx.map.id]); for (const [s] of ctx.map.solids) if (PACK[s]) need.add(PACK[s]); for (const s of ctx.map.movers) if (PACK[s]) need.add(PACK[s]);
     const names = [...need]; const got = await Promise.all([...names.map((f) => loadPack(f + '.bin')), loadPack('pickups.bin')]); names.forEach((f, i) => this.packs.set(f, got[i])); this.packs.set('pickups', got[got.length - 1]);
-    this.uvMat = makePropMaterial(); this.triMat = makePropMaterial({ tri: true, ice: ctx.map.id === 'glacier' });
+    this.uvMat = makePropMaterial({ stand: true }); this.triMat = makePropMaterial({ stand: true, tri: true, ice: ctx.map.id === 'glacier' });
     for (let i = 0; i < MAX; i++) this.items.push({ f: null, b: null, x: 0, z: 0, yaw: 0, tilt: 0, y: 0, sx: 1, sz: 1, kind: 0, gone: -1, ph: 0, mark: 0, h: 0, pitch: 0, roll: 0, seen: false, mx: 0, my: NaN });
     const skins = [...new Set([...ctx.map.solids.map((s) => s[0]), ...ctx.map.movers])];
     for (const s of skins) for (let v = 0; v < 3; v++) this.make(this.packs.get(ctx.map.id)!.has(`solid_${s}_${v}`) ? ctx.map.id : PACK[s] ?? ctx.map.id, `solid_${s}_${v}`, 32, RIM.solid, true, TINT[`${ctx.map.id}_${s}`]);
@@ -65,7 +65,7 @@ export class Props implements RenderModule {
     this.marks = ctx.map.sea.swell > ROUGH ? new Signs(ctx.map.sea.swell) : new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
   }
   private make(pack: string, name: string, cap: number, rim: THREE.Color, shadow: boolean, tint?: [number, number, number]) {
-    let m = this.packs.get(pack)?.get(name); if (!m) return; if (pack === 'pickups') m = { ...m, lods: pickupLods(this.map, name, m.lods, layerBank().names.indexOf('plain')) }; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
+    let m = this.packs.get(pack)?.get(name); if (!m) return; if (pack === 'pickups') m = { ...m, lods: pickupLods(this.map, name, m.lods, layerBank().names.indexOf('plain')) }; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (rim === RIM.solid) x.userData.stand = 1.3; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
   }
   reset() { for (let i = 0; i < this.n; i++) this.items[i].f = null; this.n = 0; }
   setHazardMarkers(v: HazardMarkers) { this.markers = v; }

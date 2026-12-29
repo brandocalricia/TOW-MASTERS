@@ -27,7 +27,7 @@ export class GodRays {
       // near: things that throw shadows
       const n = 12, end = dist.min(fog ? 420 : 260).toVar(), prevN = float(0).toVar(), sum = float(0).toVar(), lit = float(0).toVar(), tau = float(0).toVar();
       // drifting banks: billows some 70 m across, thinner upward, pushed along by the wind
-      const bank = (p: N): N => { const q = p.sub(vec3(G.wind.x, 0, G.wind.y).mul(G.time.mul(1.6))), k = (texture3D as N)(sky.clouds.noise, vec3(q.x.div(290), q.y.div(110).add(G.time.mul(0.004)), q.z.div(290)), 0).rg.toVar(); return smoothstep(0.28, 0.85, k.r.mul(0.75).add(k.g.mul(0.35))).mul(2.1).add(0.12).mul(exp(p.y.max(0).div(this.bank.y).negate())).mul(this.bank.x); };
+      const bank = (p: N): N => { const q = p.sub(vec3((G.drift as N).x, 0, (G.drift as N).y).mul(1.6)), k = (texture3D as N)(sky.clouds.noise, vec3(q.x.div(290), q.y.div(110).add(G.time.mul(0.004)), q.z.div(290)), 0).rg.toVar(); return smoothstep(0.28, 0.85, k.r.mul(0.75).add(k.g.mul(0.35))).mul(2.1).add(0.12).mul(exp(p.y.max(0).div(this.bank.y).negate())).mul(this.bank.x); };
       {
         Loop(n, ({ i }: N) => {
           const f1 = float(i).add(1).div(n), t = end.mul(f1.mul(f1).mul(0.7).add(f1.mul(0.3))).toVar(), w = t.sub(prevN).toVar(), p = this.cam.add(dir.mul(prevN.add(w.mul(j)))).toVar(), s = this.toMap.mul(vec4(p, 1)).xyz.toVar(), q = vec2(s.x, s.y.oneMinus()), inside = this.has.greaterThan(0.5).and(s.x.sub(0.5).abs().max(s.y.sub(0.5).abs()).lessThan(0.495).and(s.z.lessThan(1))), clear = float(1).toVar();

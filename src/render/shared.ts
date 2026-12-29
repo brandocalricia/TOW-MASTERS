@@ -36,10 +36,13 @@ export const G = share({
   trueSunDir: uniform(new THREE.Vector3(0.3, 0.5, -0.6).normalize()), moonDir: uniform(new THREE.Vector3(-0.3, 0.5, 0.6).normalize()),
   /** 0 = day, 1 = full night. Lamps, neon, plankton and fireflies follow this. */
   night: uniform(0), wet: uniform(0), rain: uniform(0), snow: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
+  /** How far the wind has carried things since the start: the sum of wind over time. Patterns that travel use this, never wind times time, which would jump whenever the wind changes. */ drift: uniform(new THREE.Vector2()),
   fogDensity: uniform(0.00022), fogHeight: uniform(180), fogTint: uniform(new THREE.Color(1, 1, 1)),
   cloudCover: uniform(0.4),
   /** Brightness of the haze far away. Below 1 where a dark wall stands behind it (Storm Front), or ships at the horizon turn into white ghosts. */
   farHaze: uniform(1),
+  /** How much the air hides right now, 0.5 in clear weather, 1 in thick or closed weather. standOut() answers it. Set by daynight.ts. */
+  veil: uniform(0.5),
   /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
   airScatter: uniform(new THREE.Vector3(9e-6, 20e-6, 46e-6)),
   /** Sunlight that reaches the ground through the clouds, a square map around the rider. Use cloudShadow(). */
@@ -113,8 +116,15 @@ export const aerial = Fn(([col, wpos]: N[]) => {
   const dy: N = v.y.div(G.fogHeight), sdy: N = dy.abs().max(1e-3).mul(dy.lessThan(0).select(-1, 1)); // fog thins out with height
   const layer = float(1).sub(exp(sdy.negate().clamp(-20, 20))).div(sdy).mul(exp(cameraPosition.y.max(0).div(G.fogHeight).negate()));
   const f = vec3(1).sub(exp(vec3(G.airScatter).add(G.fogDensity.mul(layer)).mul(dist).negate()));
-  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint).mul(mix(float(1), G.farHaze, dist.smoothstep(500, 3200)));
-  return mix(col, inscatter, f);
+  return mix(col, airLight(dir, dist), f);
+});
+/** The colour of the air that far away, which is also about the colour of the sea near the horizon. */
+const airLight = (dir: N, dist: N): N => (skyRadiance as N)(normalize(vec3(dir.x, dir.y.mul(0.6).max(0.035), dir.z)), float(0.1)).mul(G.fogTint).mul(mix(float(1), G.farHaze, dist.smoothstep(500, 3200)));
+/** For what a rider can hit: pushes a finished, fogged colour away from the colour of the air behind it, so that it is dark against a bright haze and light against a dark one.
+ * Nothing close by changes; from 15 to 45 m it grows with G.veil. Use as outputNode. Checked by tools/hazard-contrast.ts. */
+export const standOut = Fn(([col, wpos, amount]: N[]) => {
+  const v = (wpos as N).sub(cameraPosition), dist = length(v) as N, air = airLight(normalize(v), dist).toVar() as N, off = col.sub(air).toVar() as N, far = length(off).div(length(air).max(1e-3)).mul(3) as N;
+  return col.add(off.mul(dist.smoothstep(15, 45).mul(G.veil).mul(amount)).div(far.mul(far).add(1))).max(0); // what differs clearly by itself is left as it is
 });
 
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
