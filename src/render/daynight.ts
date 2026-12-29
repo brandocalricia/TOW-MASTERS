@@ -43,7 +43,7 @@ export const WEATHER: Record<string, Weather> = {
   haze: W({ rays: 1.4, cover: 0.3, base: 1.1, thick: 1.2, cirrus: 0.4, gloom: 0.12, sun: 0.85, fog: 5, haze: 4, wind: 0.4, tint: [1.04, 1.01, 0.94] }),
   downpour: W({ rays: 0.8, cover: 0.97, base: 0.6, thick: 2.4, dense: 1.4, cirrus: 0, gloom: 0.86, sun: 0.1, fog: 3.4, haze: 1.5, rain: 1, wet: 1, wind: 1.8, tint: [0.95, 0.99, 0.99], sat: 0.9 }),
   storm: W({ rays: 1.6, cover: 0.92, base: 0.65, thick: 3.6, dense: 1.6, cirrus: 0, gloom: 0.74, sun: 0.18, fog: 2.2, haze: 1.3, rain: 0.9, wet: 1, wind: 3.4, tint: [0.94, 1, 1.02], sat: 0.93, bolts: 1 }),
-  squall: W({ rays: 0.8, cover: 0.98, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.84, sun: 0.12, fog: 3.5, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.94, bolts: 0.6 }),
+  squall: W({ rays: 0.8, cover: 0.98, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.76, sun: 0.17, fog: 2.6, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.94, bolts: 0.6 }),
   eye: W({ rays: 1.5, cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
 };
 const KEYS = (Object.keys(WEATHER.clear) as (keyof Weather)[]).filter((k) => k !== 'tint'), mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -136,6 +136,6 @@ export class DayNight {
     this.bank = s.bank[0] * id * Math.min(2.2, 0.6 + 0.4 * Math.sqrt(w.fog)); this.bankH = s.bank[1] * (1 + 0.15 * Math.min(6, w.fog - 1));
     // camera and grade
     const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.035 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = (1 + 0.9 * w.gloom) * (1.9 + 3.6 * night + 1.6 * dusk + 7 * smoothstep(-0.05, -0.13, y) * smoothstep(-0.24, -0.15, y)); // under a closed sky the eye opens further and sees harder edges, so nothing drowns in grey; the eye opens furthest between the last of the sun and the moon
-    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con * (1 + 0.16 * w.gloom);
+    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con * (1 + 0.23 * w.gloom);
   }
 }
