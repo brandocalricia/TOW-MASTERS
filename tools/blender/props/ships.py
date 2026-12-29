@@ -278,7 +278,7 @@ def rig():
     sg = letters('HALLOWAY  7', 2.0, cut=0); m.t(sg, 'plain', (.68, .67, .62), m=face(-6, -20.42, 31.1, '-y') @ T(0, 0, 0), wear=0); m.t(letters('HALLOWAY  7', 2.0, cut=0), 'plain', (.68, .67, .62), m=face(6, 20.42, 31.1, 'y'), wear=0)
     fit(m, (-42.3, -23, -15), (51.4, 27, 84)); return m
 # ------------------------------------------------------------------ small things on the open sea
-def container(m, M, L=6.06, own=True, tint=(1, 1, 1), name='BRISK & SONS', code='BSKU 417 306 2', dents=0):
+def container(m, M, L=6.06, own=True, tint=(1, 1, 1), code='417 306 2', dents=0):
     """A real container: folded walls, corner castings, door gear, floor beams. Long side along y, doors toward +y."""
     W, H = 2.44, 2.59; K = dict(own=own) if own else dict(tint=tint); L0 = L
     def ribs(length, d=.036):
@@ -287,7 +287,7 @@ def container(m, M, L=6.06, own=True, tint=(1, 1, 1), name='BRISK & SONS', code=
         o.append((length / 2, 0)); return o
     def side(length, h, seed=0, rows=(0, .25, .5, .75, 1)):
         o = ribs(length); hit = lambda x, z: dents * .11 * max(0, n3((x * .9, z * 1.1, seed), 1, 4)) * (1 - abs(z / h * 2) ** 4)
-        return sheet([[(x, y * -1 + hit(x, -h / 2 + h * k) + .036, -h / 2 + h * k) for x, y in o] for k in rows], lambda i, j: suv('box', (o[i][0] / length + .5) * min(1, length / 12.2) * .98, .06 + .88 * rows[j]), lambda c: (0, -1, 0))
+        return sheet([[(x, y * -1 + hit(x, -h / 2 + h * k) + .036, -h / 2 + h * k) for x, y in o] for k in rows], lambda i, j: suv('box', .5 + o[i][0] / 12.2 * .98 if length > 3 else (o[i][0] / length + .5) * .2, .06 + .88 * rows[j]), lambda c: (0, -1, 0))
     for s in (-1, 1): m.p(side(L - .3, H - .28, s * 3), rough=.9, m=M @ T(s * (W / 2 - .04), 0, 0) @ Rot(z=s * pi / 2), **K)
     m.p(side(W - .3, H - .28, 9), rough=.9, m=M @ T(0, -L / 2 + .04, 0), **K); o = ribs(L - .3, .02); m.p(sheet([[(x, y, H / 2 - .06 + d) for y, d in o] for x in (-W / 2 + .1, 0, W / 2 - .1)], lambda i, j: suv('roof', o[i][0] / 13 + .5, j / 2 * .6), UP), rough=1.1, m=M, **K)
     m.p(sheet([[(x, y, -H / 2 + .02) for y in (-L / 2, 0, L / 2)] for x in (-1.2, 1.2)], lambda i, j: suv('wreckhull', i * .05, j * .2), lambda c: (0, 0, -1)), (.2, .13, .09), m=M); n = int(L / .6); [m.t(box(W, .1, .13, 0), 'rust', (.2, .13, .09), m=M @ T(0, -L / 2 + (i + .5) * L / n, -H / 2 + .02), wear=.4) for i in range(n)]
@@ -303,7 +303,6 @@ def container(m, M, L=6.06, own=True, tint=(1, 1, 1), name='BRISK & SONS', code=
         for q in (.26, .8): x = s * q; m.t(poly_tube([(x, -.1, -H / 2 + .1), (x, -.1, H / 2 - .1)], .02, 7), 'steel', (.5, .5, .48), m=D, wear=.4); [m.t(box(.1, .07, .07, .012), 'steel', (.42, .42, .4), m=D @ T(x, -.09, z), wear=.6) for z in (-1.1, -.55, .3, 1.1)]; m.t(box(.4, .025, .045, .008), 'steel', (.5, .5, .48), m=D @ T(x - s * .16, -.13, -.18 - .1 * (q > .5)), wear=.6)
         for z in (-.95, -.32, .32, .95): m.t(box(.12, .05, .1, .01), 'paintrust', m=D @ T(s * 1.12, -.05, z), **K)
     INK = (.6, .59, .55)
-    for s in (-1, 1): m.t(letters(name, .62, 1.08, cut=0), 'plain', INK, m=M @ T(s * (W / 2 + .012), -.2, .5) @ Rot(z=s * pi / 2), wear=.6)
     m.t(letters(code, .15, cut=0), 'plain', INK, m=D @ T(-.52, -.045, .88), wear=0); m.p(panel(.3, .22, 'bolts'), (.55, .55, .5), m=D @ T(.5, -.05, -.62))
 def adrift():
     """A lost container, one corner down in the water. Colour from the copy's seed."""
