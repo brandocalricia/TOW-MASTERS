@@ -103,7 +103,7 @@ export class NetPlay {
   }
   private finish(r: RoomState) { this.places = r.places; this.sides = r.sides; this.stage = 'done'; const mine = r.places?.find((p) => p.slot === this.slot) ?? null; this.pay = this.app.netEnd(mine, r.places?.length ?? 1, this.mode); this.ride = null; this.tell((e) => e.change?.()); }
   /** The shared ride is gone: back to the menu. */
-  private stop() { this.stage = 'off'; this.ride = null; this.key = ''; this.app.netStop(); }
+  private stop() { const r = this.on.room; if (this.stage === 'riding' && r && r.phase === 'wait') { const free = this.mode === 'free'; this.tell((e) => e.say?.(free ? 'The ride is over. You are back in the party.' : 'The ride was cut short. You are back in the party.', !free)); } this.stage = 'off'; this.ride = null; this.key = ''; this.app.netStop(); }
   /** "Last one riding": out. After a moment the picture goes to somebody who still rides. */
   fell() { this.outAt = performance.now(); }
   /** Looks over the shoulder of another rider. */
