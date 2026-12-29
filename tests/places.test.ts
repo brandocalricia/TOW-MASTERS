@@ -23,5 +23,5 @@ test('the river stays open: no shore nearer than 20 m to the boat line, and pock
 
 test('the words of the day fit the sky of every map', async () => {
   const { SUN_PATH, sunHeight, timesOf } = await import('../src/data/daylight.ts');
-  for (const map of Object.keys(SUN_PATH) as (keyof typeof SUN_PATH)[]) { const t = new Map(timesOf(map)), y = (w: string) => sunHeight(map, t.get(w)!); assert.ok(y('Dusk') < 0 && y('Dusk') > -0.08, `${map}: dusk is sunset, not night`); assert.ok(y('Dawn') < 0 && y('Dawn') > -0.08); assert.ok(y('Golden hour') > 0.08 && y('Golden hour') < 0.2); assert.ok(y('Morning') >= 0.19); assert.ok(y('Night') < -0.2 && y('Midnight') < -0.2); assert.ok(t.get('Dawn')! < t.get('Morning')! && t.get('Golden hour')! < t.get('Dusk')! && t.get('Dusk')! < 22); }
+  for (const map of Object.keys(SUN_PATH) as (keyof typeof SUN_PATH)[]) { const t = new Map(timesOf(map)), y = (w: string) => sunHeight(map, t.get(w)!); assert.ok(y('Dusk') > 0 && y('Dusk') < 0.06, `${map}: at dusk the sun is just above the horizon`); assert.ok(y('Dawn') > 0 && y('Dawn') < 0.06); assert.ok(y('Golden hour') > 0.08 && y('Golden hour') < 0.2); assert.ok(y('Morning') >= 0.19); assert.ok(y('Night') < -0.2 && y('Midnight') < -0.2); assert.ok(t.get('Dawn')! < t.get('Morning')! && t.get('Golden hour')! < t.get('Dusk')! && t.get('Dusk')! < 22); }
 });
