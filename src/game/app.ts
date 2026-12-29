@@ -295,7 +295,7 @@ export class App {
   }
   /** The server counts the wins; here they only open clothes. */
   onlineWins(n: number) { if (n <= this.save.wins) return; this.save.wins = n; for (const u of claimFeats(this.save)) this.notices.say(`New outfit: ${u.name}. Put it on in the garage.`, false); this.persist(); }
-  netStop() { if (this.state === 'boot') return; if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } this.toMenu(); }
+  netStop() { if (this.state === 'boot') return; if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } const p = this.net.on.party; this.toMenu(p ? O.online : S.menu); }
   netFailed() { this.unjoin(); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.show(S.failed(() => this.toMenu(), () => this.toMenu())); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }

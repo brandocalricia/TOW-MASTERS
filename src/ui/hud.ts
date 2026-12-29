@@ -88,7 +88,7 @@ export class Hud {
     const s: Record<string, () => Kid[]> = {
       water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), 'Hold, then let go to jump'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
       waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Grab')],
-      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
+      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */
