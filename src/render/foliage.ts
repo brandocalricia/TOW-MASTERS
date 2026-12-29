@@ -44,7 +44,7 @@ export class Foliage implements RenderModule {
   private farBase!: THREE.BufferGeometry; private tuft!: THREE.BufferGeometry; private farMat!: THREE.Material; private smallMat!: THREE.Material; private lastX = NaN; private lastZ = NaN; private dirty = true; private amount = 1; private inbox: PlantMsg[] = []; private seed = 0; private ready = false; private casters = 0; private castFrom: (Float32Array | null)[] = new Array(900).fill(null); private castAt = new Int32Array(900); private viewPlane = new THREE.Vector3(); private lastDir = new THREE.Vector3();
   constructor(host: LandHost) { this.host = host; host.onPlants = (p) => this.inbox.push(p); }
   async init(ctx: Ctx) {
-    ctx.scene.add(this.group); this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return; this.setQuality(ctx.quality, ctx);
+    ctx.scene.add(this.group); this.group.userData.farShadow = true; this.seed = ctx.seed; const b = this.host.biome; if (!b.layers) return; this.setQuality(ctx.quality, ctx);
     if (b.trees.length || b.small.length) { this.atlas = await loadTexture('leaves.webp', true, 4); this.bark = await loadTexture((b.trees[0]?.kind === 'palm' ? 'palm_tree_bark' : 'pine_bark') + '_c.webp', true); }
     for (const t of b.trees) this.makePool(growTree(t.kind)); if (this.pools.length) this.bake(ctx);
     if (b.small.length) { this.tuft = growTuft(); this.smallMat = this.smallMaterial(); }

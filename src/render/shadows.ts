@@ -25,6 +25,15 @@ interface Ring { light: Caster; node: N; centre: N; r: number; ahead: number; ev
 const SIZES = [{ r: 9, ahead: 0, every: 1, back: 90 }, { r: 42, ahead: 30, every: 2, back: 180 }, { r: 200, ahead: 165, every: 3, back: 420 }];
 const right = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), rel = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
+/** Groups marked userData.farShadow draw nothing into the nearest map, but each of their meshes was still prepared for it in every frame: they are left out of that pass. */
+function skipScenery(node: N) {
+  const draw = node.renderShadow, off: THREE.Object3D[] = [];
+  node.renderShadow = function (this: N, frame: N) {
+    off.length = 0; for (const o of frame.scene.children as THREE.Object3D[]) if (o.visible && o.userData.farShadow) { o.visible = false; off.push(o); }
+    draw.call(this, frame); for (const o of off) o.visible = true;
+  };
+}
+
 export class RingShadowNode extends (THREE as any).ShadowBaseNode {
   rings: Ring[] = []; private frame = 0; readonly level: 0 | 1 | 2; readonly raw: boolean;
   constructor(light: THREE.DirectionalLight, scene: THREE.Object3D, level: 0 | 1 | 2, raw = true) {
@@ -36,6 +45,7 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
       const texel = (2 * s.r) / px; sh.normalBias = texel * 1.6; sh.bias = -(texel * 0.6) / cam.far; sh.radius = i === 0 ? 2.2 : 1.4; if (raw && level === 2 && i < 2) (sh as N).filterNode = softening(texel, cam.far, i === 0 ? 11 : 6, i === 0 ? 9 : 6, i === 0 ? 18 : 9); sh.autoUpdate = s.every === 1; sh.needsUpdate = true;
       l.shadow = sh as any; scene.add(l, l.target);
       this.rings.push({ light: l, node: (shadow as N)(l, sh), centre: uniform(new THREE.Vector3()).setGroup(renderGroup), r: s.r, ahead: s.ahead, every: s.every, back: s.back, anchor: new THREE.Vector3() });
+      if (s.r < 12) skipScenery(this.rings[i].node);
     });
   }
   /** Takes the rings along to a new map. New ones would have new numbers in every lit shader, and the browser would build the boat, the rider and everything else again. */
