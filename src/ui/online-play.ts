@@ -54,7 +54,7 @@ export function online(a: App): Screen {
     const m = mode(), r = on.party; title.textContent = m === 'party' ? 'Your party' : 'Ride online'; body.className = 'body ' + m;
     fill(tools, m === 'party' && r && [h('span', { class: 'codetag', title: 'The party code' }, r.code), copyBtn('Copy link', () => n.link(r.code), 'small', { 'data-go': 'copylink' }), on.lines.party.link !== 'open' && h('span', { class: 'stamp' }, 'Connecting...')]);
     fill(body, m === 'search' ? search() : m === 'party' && r ? party(r) : start()); if (m === 'party') { body.append(chat); talk.show('party', ''); }
-    if (a.top?.el === el && !el.contains(document.activeElement)) (body.querySelector('.go:not([disabled])') as HTMLElement | null)?.focus({ preventScroll: true });
+    if (a.top?.el === el && !el.contains(document.activeElement)) ((body.querySelector('.go:not([disabled])') ?? body.querySelector('button:not([disabled])')) as HTMLElement | null)?.focus({ preventScroll: true });
   });
   const tick = () => { if (n.searching) clock.textContent = minutes((Date.now() - n.since) / 1000); }, t = window.setInterval(tick, 500); tick();
   const el = h('div', { class: 'page online scrim' }, h('header', null, title, tools), pal.el, body, feet); draw(true); n.open(); n.geared();
