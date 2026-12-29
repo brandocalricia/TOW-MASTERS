@@ -68,8 +68,8 @@ export function growTree(k: TreeKind): TreeShape {
     case 'juniper': return two((q, n) => crown(q, { H: 4.6, bare: 0.12, spread: 1.7, cells: [6, 1], clumps: n ? 22 : 11, cards: n ? 6 : 4, leaf: n ? 1.0 : 1.5, trunk: 0.2, flat: 1.0, lean: 1.4, seg: n ? 7 : 4 }));
     case 'jungle': return two((q, n) => crown(q, { H: 19, bare: 0.36, spread: 6.4, cells: [5], clumps: n ? 48 : 24, cards: n ? 8 : 5, leaf: n ? 2.9 : 4.2, trunk: 0.45, flat: 0.95, lean: 3, seg: n ? 9 : 5, vines: n ? 3 : 5 }));
     case 'jungle2': return two((q, n) => crown(q, { H: 14, bare: 0.2, spread: 5.2, cells: [5, 6], clumps: n ? 44 : 22, cards: n ? 8 : 5, leaf: n ? 2.5 : 3.7, trunk: 0.38, flat: 1.05, lean: 4, seg: n ? 9 : 5, vines: n ? 4 : 7 }));
-    case 'palm': return two((q, n) => palm(q, 11, 2.6, n ? 31 : 20, n ? 6 : 3, n ? 9 : 5), 1);
-    case 'palm2': return two((q, n) => palm(q, 8, 4.2, n ? 29 : 19, n ? 6 : 3, n ? 9 : 5), 1);
+    case 'palm': return two((q, n) => palm(q, 11, 2.6, n ? 27 : 17, n ? 6 : 3, n ? 9 : 5), 1);
+    case 'palm2': return two((q, n) => palm(q, 8, 4.2, n ? 25 : 16, n ? 6 : 3, n ? 9 : 5), 1);
   }
 }
 /** One geometry holding the near tree and, behind it, the plain one that only casts its shadow. */

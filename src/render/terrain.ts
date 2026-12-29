@@ -23,9 +23,9 @@ export class LandHost {
       }
       b.layers!.forEach((l, i) => { this.workers[i % n].postMessage({ t: 'image', id: i, url: url(l[0] + '_c.webp') }); this.workers[(i + 1) % n].postMessage({ t: 'image', id: i + 5, url: url(l[0] + '_n.webp') }); });
     });
-    const arr = (px: Uint8Array, srgb: boolean) => { const t = new THREE.DataArrayTexture(px as any, size, size, 5); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+    const arr = (px: Uint8Array, srgb: boolean) => { const t = new THREE.DataArrayTexture(px as any, size, size, 5); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = srgb ? 4 : 2; /* colours show it, bumps do not */ t.needsUpdate = true; return t; };
     const half = new Uint16Array(macro!.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(macro![i]);
-    const mt = new THREE.DataTexture(half, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 4; mt.needsUpdate = true;
+    const mt = new THREE.DataTexture(half, 1024, 1024, THREE.RGBAFormat, THREE.HalfFloatType); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.magFilter = THREE.LinearFilter; mt.minFilter = THREE.LinearMipmapLinearFilter; mt.generateMipmaps = true; mt.anisotropy = 2; mt.needsUpdate = true;
     this.tex = { col: arr(col, true), nrm: arr(nrm, false), macro: mt, bands: bandTexture() };
   }
   // The opening of the next run is built while this one is ridden, one piece at a time, so a new run starts with its land in place.
