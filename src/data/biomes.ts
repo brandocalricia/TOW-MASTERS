@@ -40,7 +40,7 @@ export const BIOMES: Record<MapId, Biome> = {
     rock: [0.42, 0.62], cap: [1e6, 1, 0], beach: [1.5, 2.3], bedTint: [1, 1, 1], forest: [0.024, 0.048, 0.011], wetDark: 0.72,
     trees: [{ kind: 'palm', share: 3, size: [0.55, 1.4] }, { kind: 'palm2', share: 2.4, size: [0.5, 1.25] }, { kind: 'jungle2', share: 0.22, size: [0.35, 0.55] }], treeStep: 7.4, farTreeStep: 10, treeLine: 300,
     small: [{ cell: 12, per: 0.3, s: [0, 60], h: [0.4, 0.9], clump: 0.25 }, { cell: 6, per: 0.13, s: [0, 60], h: [0.9, 2.4], clump: 0.05 }, { cell: 7, per: 0.05, s: [0, 60], h: [0.8, 1.6], clump: 0.2 }],
-    weeds: [{ kind: 0, per: 0.85, h: [0.35, 0.95], depth: [0.9, 4], clear: 0.65, clump: 0.1 }, { kind: 2, per: 0.12, h: [0.45, 1.25], depth: [1.1, 4], clear: 0.65, clump: 0.12 }], weedTint: { 0: [[0.05, 0.12, 0.022], [0.17, 0.23, 0.05]], 1: [[0, 0, 0], [0, 0, 0]], 2: [[0.34, 0.07, 0.42], [0.75, 0.38, 0.06]] },
+    weeds: [{ kind: 0, per: 2.1, h: [0.45, 1.15], depth: [0.9, 4], clear: 0.65, clump: 0.17 }, { kind: 2, per: 0.16, h: [0.55, 1.5], depth: [1.1, 4], clear: 0.65, clump: 0.12 }], weedTint: { 0: [[0.05, 0.12, 0.022], [0.17, 0.23, 0.05]], 1: [[0, 0, 0], [0, 0, 0]], 2: [[0.34, 0.07, 0.42], [0.75, 0.38, 0.06]] },
     rocks: [{ per: 0.0022, s: [-30, 60], r: [0.5, 2.4] }, { per: 0.02, s: [-12, 30], r: [0.13, 0.5] }], rockTint: [0.2, 0.17, 0.13], moss: 0.15,
   },
   redrock: {
