@@ -94,8 +94,9 @@ export class Land {
         if (q < 0) { o.B = bed * (1 - Math.exp(q / 9)); break; }
         const f = Math.max(pk, sstep(-0.12, 0.2, noise(d / 520, side * 2.4, S + 1)) * sstep(0.45, 0.08, this.reach(d, side))), top = 3 + f * (30 + 14 * noise(d / 150, 4, S + 2)); // wall height: low snowy shore to tall ice front
         const base = (1 - f) * 7, w = q - base; if (w < 0) { o.B = 0.6 * (1 - Math.exp(-q)) + q * 0.1; o.veg = 0; break; }
-        const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -9 * Math.pow(1 - Math.abs(noise(d / 11 + 0.35 * noise(h / 13, d / 30, S), h / 60, S + 5)), 6) - 4 * Math.pow(1 - Math.abs(noise(d / 4.3, h / 19, S + 15)), 5), serac = noise(Math.floor(d / 6.5 + 0.5 * noise(h / 9, 1, S)) * 3.7, h / 16, S + 6) * 2.6 + noise(d / 3.4, h / 5, S + 7) * 0.7;
-        o.s = base + Math.max(0.2, f * (but + 13 - crack * 0.6 + serac) + h * (0.12 + (1 - f) * 2.2)); o.B = 0.5 + h; o.wet = Math.min(1, -crack / 8) * f; o.veg = f; // veg = how much is ice, for the shader
+        // the front breaks off in shells: hollows of 15, 6 and 3 m with sharp ridges between them, some deep cracks, a lip where the water eats in
+        const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -8 * Math.pow(1 - Math.abs(noise(d / 17 + 0.5 * noise(h / 13, d / 30, S), h / 70, S + 5)), 9) - 2.5 * Math.pow(1 - Math.abs(noise(d / 6.3 + 0.3 * noise(h / 7, 3, S), h / 25, S + 15)), 8), lie = d / 40, shell = 5.2 * shells(d / 15.5, h / 12 + lie, S + 6) + 2.5 * shells(d / 6.4 + 0.2 * noise(h / 6, 5, S), h / 5 + lie * 2, S + 7) + 0.9 * shells(d / 3.1, h / 2.7, S + 9), k = Math.min(1, f * 1.8);
+        o.s = base + Math.max(0.2, f * (but + 11 - crack * 0.6) + k * (shell - 3.2 + 1.6 * Math.exp(-Math.pow((h - 1.2) / 1.1, 2))) + h * (0.1 + (1 - f) * 2.2)); o.B = 0.5 + h; o.wet = Math.min(1, -crack / 8) * f; o.veg = f; // veg = how much is ice, for the shader
         if (w > top) { const e = w - top; o.s += e; const cre = Math.pow(1 - Math.abs(noise(d / 23 + e / 60, e / 15, S + 8)), 9); o.B += f * (-9 * cre * sstep(3, 12, e) * (1 - sstep(160, 420, e)) + 4 * fbm(d / 24, e / 24, S + 9, 3)) + e * 0.055 + 90 * sstep(60, 900, e); o.A = 1350 * (0.66 + 0.5 * noise(d / 1700, side * 3.3, S + 10)) * Math.pow(sstep(50, 1500, e), 1.1); o.veg = f * (1 - sstep(120, 480, e)); }
         break;
       }
@@ -114,6 +115,8 @@ export class Land {
   /** Ground height at a distance and an offset inland. Mountains included. */
   height(d: number, side: number, q: number): number { const o = this.place(d, side, q, tmp); return o.B + o.A * this.T(this.x(d, side, o.s), -d); }
 }
+/** Shell-shaped breaks: about 0 on the sharp ridges between them, up to 1 deep in the hollows. */
+function shells(a: number, b: number, s: number): number { const ia = Math.floor(a), ib = Math.floor(b); let best = 9; for (let i = ia - 1; i <= ia + 1; i++) for (let j = ib - 1; j <= ib + 1; j++) { const da = a - i - 0.15 - 0.7 * rnd2(i, j, s), db = b - j - 0.15 - 0.7 * rnd2(i, j, s + 31), q = da * da + db * db + 0.4 * rnd2(i, j, s + 62) + 0.6 * (da * (rnd2(i, j, s + 93) - 0.5) + db * (rnd2(i, j, s + 124) - 0.5)); if (q < best) best = q; } return 1 - best; }
 /** Steps a smooth hill into cliff bands with scree between. */
 const mesa = (h: number) => { const q = h / 52, k = Math.floor(q), f = q - k; return 52 * (k + 0.3 * f + 0.7 * sstep(0.42, 0.62, f)); };
 const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
