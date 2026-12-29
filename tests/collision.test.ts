@@ -52,3 +52,17 @@ test('a rail is as wide on the water as it is drawn', () => {
     });
   }
 });
+test('the ferry of Neon Harbor: slow, on the water all the way, clear of landings, always room to pass, hit where it is drawn', async () => {
+  const { World, SOLID_SHAPE } = await import('../src/sim/world.ts'), { Land } = await import('../src/render/landHeight.ts'), { probe, solidYaw, driftYaw } = await import('../src/sim/solid.ts'); let n = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const w = new World(MAPS.neon, seed), land = new Land('neon', seed), F = w.ensure(8000);
+    for (const f of F) { if (f.skin !== 'ferry') continue; n++; const at = `seed ${seed} at ${f.d} m`;
+      assert.ok(Math.abs(f.rate) < 0.42, `${at}: ${f.rate} m across for every metre of river`); assert.ok(f.r > 4 && f.r < 5 && f.len > 3 && f.len < 4, 'it lies across the river');
+      for (let bd = f.d - 430; bd < f.d + 40; bd += 4) { const u = World.offsetAt(f, bd); assert.ok(land.shore(f.d, Math.sign(u) || 1) - Math.abs(u) - f.r > 4, `${at}: into the quay`); assert.ok((World.offsetAt(f, bd + 1) - u) * f.rate > 0, 'never stops or turns back'); }
+      assert.ok(Math.max(14.2 - f.u - f.r, 14.2 + f.u - f.r) > 11, `${at}: a wide way round`); assert.equal(driftYaw(f, f.d - 200), 0);
+      for (const p of F) if ((p.kind === 'ramp' || p.kind === 'rail') && f.d > p.d && f.d < p.d + p.len / 2 + 22) assert.ok(Math.abs(f.u - p.u) > f.r + 1, `${at}: in the landing of a ${p.kind}`);
+      const y = solidYaw(f); assert.ok(probe(f, y, f.r - 0.2, 0, 0.5) < 0 && probe(f, y, -f.r + 0.2, 0, 0.5) < 0 && probe(f, y, 0, 1.5, 0.5) < 0); assert.ok(probe(f, y, f.r + 0.3, 0, 0.5) > 0 && probe(f, y, f.r - 0.3, 1.5, 0.5) > 0.3, 'its round bow is no square corner');
+    }
+  }
+  assert.ok(n > 60, `${n} ferries`); assert.ok(SOLID_SHAPE.ferry.h > 4);
+});

@@ -25,7 +25,7 @@ The simulation runs at a fixed 120 steps a second, so at top speed (23 m/s) a ri
 | Ramp, small, big and showpiece (6.5 x 4.4 x 1.6, 8.5 x 4.4 x 2.3, 9 x 6 x 2.6 m), and the monster's back | all maps | Ride up from the foot, thrown off the end by speed and slope; the side is a wall: low part steps up, otherwise glance or crash by speed and angle; riding off the side drops, not snaps |
 | Rail, 16 to 34 m, 0.95 to 1.4 m high (own skin per map, cable, monster) | all maps | From above: locks on smoothly, slides the whole length, lets go at the end. From the water: its side turns you away or trips you, its end stops you |
 | Solids that stand: buoy, log, rock, dock, canoe, sandbar, pillar, boulder, container, channel mark, reef pole, iceberg, ice floe, column, statue, tree, wreck, mine, spout | per map | Hit what you see, miss what you do not see. Head-on crash, graze along the side glances. Can be jumped if you are above its real top |
-| Solids that drift: duck, log, catamaran, jet ski, ice floe, container and others | per map | The same, at the place it is drawn. Never through the boat |
+| Solids that drift: duck, log, catamaran, jet ski, ice floe, container, harbor ferry and others | per map | The same, at the place it is drawn. Never through the boat |
 | Hover and heavy and shark specials | all | Hover glides over low things, couch, piano, bathtub and shark smash small things |
 | Showpieces, hidden areas, guides, shores, islands, bed | all maps | Stay outside 14.2 m from the boat's line, so nobody can reach them |
 | Events (whale, sea monster's leaps, wildlife) | all maps | Picture only, kept off the rider's path by `src/render/eventPaths.ts` and its test |
@@ -94,6 +94,14 @@ The rope itself passes through tall things by design: a rope that catches would 
 
 ## Nobody gets through a rail
 `node tools/bots/railside.ts`: 9 kinds of rail, 18 rides, slow to top speed, from both sides, on the water and in low air, on the water with the key held toward the rail. 43,740 tries, 0 through. Whoever trips ends on the side he came from, and a falling body cannot slide under. A foil's edge overlaps the drawn rail by up to 0.24 m for a moment. Pictures from the game, two rows per rail (from the left, from the right): `docs/shots/rails/sides.jpg`; in the first Glacier row the rail itself is not drawn yet, because the picture script runs ahead of the browser. The sea monster's back has numbers only, no picture.
+
+## The harbor ferry (added 29 Dec 2026)
+Neon Harbor's ferry (`ferry`, 9.4 x 3.5 m, 6.3 m to the masthead) is the longest thing that drifts, so it has rules of its own:
+- It lies straight across the river and never turns (`SQUARE` in `src/sim/solid.ts`). Drawing, rider, falling body and the checks use the same place and turn.
+- Its outline is a long box with round ends. The ends hold few points, so `shapes.ts --write` trims less there than for other solids.
+- It starts slowly from its side and is never more than about 26 m from the boat's line, so it does not touch the quay (at least 6.6 m of water, 400 km checked).
+- When the rider arrives, its bow is just over the calm lane: 12.6 m or more are free behind it. It keeps out of the landings of ramps and rails, and only one crosses at a time.
+- The boats never meet it: `node tools/bots/collide.ts world`. The rules are tested in `tests/collision.test.ts`.
 
 ## Autopilot rides before and after
 Measured before the last two changes (rail sides, trick keys). Median time and score of 40 runs per cell, so single cells swing by a third (160 runs each: Glacier average 160 to 176 s, Sunken average 182 to 177 s).

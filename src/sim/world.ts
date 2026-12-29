@@ -182,6 +182,7 @@ export class World {
     const near = this.features.filter((p) => p.d + p.len / 2 > d0 - 50 && p.kind !== 'coin'), keep: Feature[] = [];
     const clash = (o: Feature, p: Feature) => {
       const long = (o.len + p.len) / 2, dd = Math.abs(o.d - p.d);
+      if (o.skin === 'ferry' && (p.kind === 'ramp' || p.kind === 'rail') && o.d > p.d && o.d < p.d + p.len / 2 + (p.kind === 'ramp' ? 32 : 26) && Math.abs(o.u - p.u) < o.r + p.w / 2 + 1.4) return true; // too long to steer round after a landing
       if (p.kind === 'ramp') return o.rate ? dd < long + 1 : Math.abs(o.u - p.u) < p.w / 2 + o.r + 1.4 && o.d > p.d - 12 && o.d < p.d + 34;
       if (p.kind === 'rail') return o.rate ? dd < long + 1 : Math.abs(o.u - p.u) < o.r + 2 && o.d > p.d - p.len / 2 - 14 && o.d < p.d + p.len / 2 + 25 + o.len / 2;
       if (p.kind === 'secret') return Math.abs(o.u - p.u) < o.r + 1.6 && dd < 8;

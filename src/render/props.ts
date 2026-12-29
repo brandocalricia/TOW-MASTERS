@@ -96,12 +96,12 @@ export class Props implements RenderModule {
       const near = dd < NEAR;
       if (i.kind === K.solid) {
         if (i.tilt && (dd < 150 || !i.seen || ((this.frame + k) & 7) === 0)) {
-          const w = ctx.waterY(x, i.z), a = i.seen ? (dd < 150 ? sm : 0.5) : 1; i.pitch += (w - i.pitch) * a; // pitch holds the smoothed water height for floaters
-          if (near) { const sx = ctx.waterY(x + 1, i.z) - w, sz = ctx.waterY(x, i.z + 1) - w; i.roll += (sx - i.roll) * a; i.ph += (sz - i.ph) * a; } i.seen = true;
+          const square = SQUARE.has(f.skin), w = ctx.waterY(x, i.z), a = i.seen ? (dd < 150 ? sm : 0.5) : 1; i.pitch += (w - i.pitch) * a; // pitch holds the smoothed water height for floaters
+          if (near) { const sx = ctx.waterY(x + 1, i.z) - w, sz = ctx.waterY(x, i.z + 1) - w; i.roll += (sx - i.roll) * a; i.ph += (sz - i.ph) * a; if (square) this.lie(i, x, w, a, ctx); } i.seen = true;
         }
         y += i.pitch; const sway = i.tilt ? 0.035 * Math.sin(t * 1.3 + f.variant) : 0;
         if (f.skin === 'spout') i.ph = i.roll = 0; if (f.skin === 'mine' && this.dark > 0.02 && dd < 110 && dd > -4) this.glow.put(x, y + 1.25, i.z, 2.7, 4, this.dark * Math.min(1, (110 - dd) / 25)); // its lamp: a floating mine sits so low that the swell hides the rest
-        e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
+        if (SQUARE.has(f.skin)) { const b = i.yaw < 0 ? 1 : -1; e.set(i.roll * b * 0.7, i.yaw, i.ph * b * 0.3 + sway * 0.5); } else e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
         if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
@@ -114,6 +114,8 @@ export class Props implements RenderModule {
     }
     for (const b of this.bat.values()) b.end(warm); this.marks.end(); this.glow.end();
   }
+  /** A long hull lying across the river rests on the water under its whole length, not on one wave. */
+  private lie(i: Item, x: number, w: number, a: number, ctx: Ctx) { const r = ctx.waterY(x + 3.2, i.z), l = ctx.waterY(x - 3.2, i.z); i.pitch += ((r + l - 2 * w) / 3) * a; i.roll += ((r - l) / 6.4 - ctx.waterY(x + 1, i.z) + w) * a; }
   setQuality(_q: Quality) {}
   dispose() { this.group.removeFromParent(); for (const b of this.bat.values()) { b.near.dispose(); b.far.dispose(); } this.uvMat.dispose(); for (const m of this.extra) m.dispose(); this.triMat.dispose(); this.marks.dispose(); this.glow.dispose(); }
 }

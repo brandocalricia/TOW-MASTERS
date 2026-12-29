@@ -37,7 +37,7 @@ let map = ''; let speech: { src: AudioBufferSourceNode; g: GainNode; at: number;
 // per-run memory
 let lastSpin = 0, lastU = 0, lastBoatY = 0, lastBoatV = 0, creakT = 0, farT = 9, thunderT = 8, thunderOutside = -999, lastTrick = 0, fillerT = 12, fillers: LineTag[] = [], coinN = 0, coinT = -9, lastMult = 0, lastFlow = 0, saidRecord = false, under = 0, fallAt = -1, fallFly = 1, splashed = false, chord = 0, note = 0, cheerT = -9, wasWobble = 0, scanT = 0, lastHour = 12, airCheer = false, wasMode = 'water';
 let railSkin = 'lograil', rampId = -1, lastPower: PowerId | null = null, vt = 0, pace = 1, slowCam = false, lostNow = false, cheerAt = -9, chasing = false, roarT = 5, kickT = -9, crowd: { kind: string; m: number; pan: number; at: number } | null = null; const nearT = new Map<string, number>();
-const warned = new Set<number>();
+const warned = new Set<number>(); let ferryHorn = -1;
 const now = () => core?.c.currentTime ?? 0, rnd = Math.random, pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 const getPack = (who: string) => (voicePack[who] ??= core!.pack('voice/' + who).catch(() => { delete voicePack[who]; return null; }));
@@ -126,7 +126,7 @@ export const audio = {
   },
   /** Call at the start of every run, restarts included. */
   startRun(r: RunSound): void {
-    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; const k = ready(); if (!k.awake) void this.unlock(); if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); // a joke about the last fall may finish over the new start
+    stopMeet(); run = r = { ...r, riderVoice: r.riderVoice in RIDER_VOICE_NAMES ? r.riderVoice : 'chill' }; const k = ready(); if (!k.awake) void this.unlock(); if (dir.driver !== r.driver) { token++; hush(); } dir.driver = r.driver; map = r.map; warned.clear(); ferryHorn = -1; // a joke about the last fall may finish over the new start
     k.place(...(ECHO[r.map] ?? ECHO.pine)); loops!.start(r.map, r.boat, r.ride); void fetchAhead(); if (k.live('rider') && !riderBufs[r.riderVoice]) void loadRider(r.riderVoice);
     lastSpin = 0; creakT = 1; farT = 6 + rnd() * 10; thunderT = 4 + rnd() * 6; lastTrick = now(); fillerT = 11 + rnd() * 8; lastMult = 0; saidRecord = false; under = 0; fallAt = -1; chord = 0; note = 0; lastHour = -1; airCheer = false; wasMode = 'water';
     fillers = []; const later = () => { if (run === r) talk('start', 0, true); }; setTimeout(later, 900); play(GAME.runstart); lastPower = null; slowCam = false; pace = 1; rampId = -1; crowd = null; chasing = false; lostNow = false;
@@ -181,6 +181,7 @@ export const audio = {
   remarks(v: View): LineTag[] { const o: LineTag[] = [('map:' + run!.map) as LineTag], w = REMARK[v.weather], h = v.hour; if (w) o.push(w); if (h > 20.6 || h < 5) o.push('night'); else if ((h > 17.2 && h < 20) || (h > 5.4 && h < 7.2)) o.push('golden'); return o.filter((x) => RULES[x]); },
   lookAhead(sim: Sim): void {
     if (sim.mode !== 'water' || sim.invuln > 0) return;
+    for (const f of sim.world.features) { if (f.d > sim.d + sim.speed * 4.5) break; if (f.skin === 'ferry' && !f.done && f.d > sim.d + sim.speed * 2 && ferryHorn !== f.id) { ferryHorn = f.id; play(NEAR.horn, 0.8, clamp((World.offsetAt(f, sim.bd) - sim.u) * 0.02, -0.7, 0.7), 1.25, 1.3); } } // the ferry gives one blast before it crosses
     for (const f of sim.world.features) { if (f.d > sim.d + sim.speed * 3) break; if (f.kind !== 'solid' || f.done || warned.has(f.id)) continue; const s = (f.d - sim.d) / Math.max(5, sim.speed); if (s < 1.5) continue;
       const at = World.offsetAt(f, f.d + sim.bd - sim.d), du = at - (sim.u + sim.vu * Math.min(0.5, s * 0.3)); if (Math.abs(du) > f.r + 1.5) continue; warned.add(f.id); talk(Math.abs(du) < 0.6 ? 'hazard' : du < 0 ? 'hazardL' : 'hazardR'); return; }
   },
