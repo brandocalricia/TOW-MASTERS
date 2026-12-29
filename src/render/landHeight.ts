@@ -55,12 +55,15 @@ export class Land {
     return (h[i + c] * (1 - f) + h[i + e] * f) * (1 - g) + (h[j + c] * (1 - f) + h[j + e] * f) * g;
   }
   x(d: number, side: number, s: number) { return this.path.centre(d) + side * (this.shore(d, side) + s); }
+  /** Metres the waterline moves in and out: small coves and tongues of ground. Fades out a few metres to both sides. */
+  private edge(d: number, side: number, q: number): number { const k = sstep(-9, -1.5, q) * sstep(6, 1.5, q); return k > 0 ? k * (1.5 * noise(d / 11.5, side * 7.3, this.sd + 71) + 0.75 * noise(d / 4.6, side * 5.1, this.sd + 72)) * (1 - 0.6 * this.reach(d, side)) : 0; }
   /** Column q to a place. For most land q is s; walls (canyon, ice, quay) use q as a length along the profile. */
   place(d: number, side: number, q: number, o: Spot, shore = this.shore(d, side)): Spot {
     const bed = MAPS[this.map].shore.bed, S = this.sd + (side > 0 || q < 0 || this.biome.land === 'islets' ? 31 : 77); /* one seed for the bed, so both halves meet */ o.s = q; o.A = 0; o.veg = 0; o.wet = 0; o.B = 0;
     const X = side * (shore + q), P = placeLand(this.map, d, side, q), pk = P.k, lift = P.lift;
     switch (this.biome.land) {
       case 'mountain': {
+        q += this.edge(d, side, q);
         if (q < 0) { o.B = bed * (1 - Math.exp(q / 13)) + (bed * 0.12) * noise(d / 17, X / 17, S) * sstep(0, -9, q) + 0.12 * noise(d / 3.1, X / 3.1, S) * sstep(0, -2, q); break; }
         const flat = 1 - 0.92 * this.reach(d, side) * sstep(48, 17, q), knoll = flat * sstep(0.1, 0.62, noise(d / 84, side * q / 95 + 9, S + 1)), hill = fbm(d / 130, X / 130, S + 2, 3);
         o.B = 0.95 * (1 - Math.exp(-q / 3.2)) + q * 0.035 + (0.5 + 0.5 * hill) * 9 * flat * sstep(4, 80, q) + knoll * (3 + 13 * eroded(d / 34, X / 34, S + 3, 4) + 9) * sstep(1.5, 22, q) * (1 - sstep(110, 190, q)) + 0.3 * noise(d / 6, X / 6, S) * sstep(0.5, 6, q) + sstep(70, 1100, q) * 170 + eroded(d / 420, X / 420, S + 5, 4) * 80 * sstep(90, 600, q);
@@ -76,6 +79,7 @@ export class Land {
         o.veg = sstep(0.05, 0.16, isle); o.wet = reef * (1 - k); break;
       }
       case 'canyon': {
+        if (q < 4) q += this.edge(d, side, q) * sstep(4, 2, q);
         if (q < 0) { o.B = bed * (1 - Math.exp(q / 7)) + 0.35 * noise(d / 5, X / 5, S) * sstep(0, -5, q); break; }
         const bar = (4 + 15 * sstep(-0.25, 0.6, noise(d / 105, side * 3, S + 1))) * (1 - 0.82 * pk); // sand bank before the wall
         if (q < bar) { o.B = 0.7 * (1 - Math.exp(-q / 1.6)) + q * 0.11 + 0.35 * noise(d / 7, X / 7, S); o.veg = sstep(1.5, 5, q); break; }
@@ -91,8 +95,8 @@ export class Land {
         break;
       }
       case 'ice': {
-        if (q < 0) { o.B = bed * (1 - Math.exp(q / 9)); break; }
         const f = Math.max(pk, sstep(-0.12, 0.2, noise(d / 520, side * 2.4, S + 1)) * sstep(0.45, 0.08, this.reach(d, side))), top = 3 + f * (30 + 14 * noise(d / 150, 4, S + 2)); // wall height: low snowy shore to tall ice front
+        if (f < 0.5) q += this.edge(d, side, q) * (1 - 2 * f) * sstep(5, 3, q); if (q < 0) { o.B = bed * (1 - Math.exp(q / 9)); break; }
         const base = (1 - f) * 7, w = q - base; if (w < 0) { o.B = 0.6 * (1 - Math.exp(-q)) + q * 0.1; o.veg = 0; break; }
         // the front breaks off in shells: hollows of 15, 6 and 3 m with sharp ridges between them, some deep cracks, a lip where the water eats in
         const h = Math.min(w, top), but = 12 * noise(d / 62, h / 160, S + 3) + 6 * noise(d / 21, h / 80, S + 4), crack = -8 * Math.pow(1 - Math.abs(noise(d / 17 + 0.5 * noise(h / 13, d / 30, S), h / 70, S + 5)), 9) - 2.5 * Math.pow(1 - Math.abs(noise(d / 6.3 + 0.3 * noise(h / 7, 3, S), h / 25, S + 15)), 8), lie = d / 40, shell = 5.2 * shells(d / 15.5, h / 12 + lie, S + 6) + 2.5 * shells(d / 6.4 + 0.2 * noise(h / 6, 5, S), h / 5 + lie * 2, S + 7) + 0.9 * shells(d / 3.1, h / 2.7, S + 9), k = Math.min(1, f * 1.8);
@@ -106,6 +110,7 @@ export class Land {
       }
       case 'ruins': {
         const mound = noise(d / 62, X / 52, S + 1), flood = noise(d / 150, X / 110 + 4, S + 2);
+        q += this.edge(d, side, q);
         o.B = q < 0 ? bed * (1 - Math.exp(q / 9)) + 0.5 * noise(d / 9, X / 9, S) * sstep(0, -8, q) : 0.8 * (1 - Math.exp(-q / 2.6)) + mound * 1.9 * sstep(1, 16, q) - 2.6 * sstep(0.15, 0.5, flood) * sstep(4, 18, q) * (1 - sstep(120, 260, q)) + sstep(60, 420, q) * 34 + 20 * fbm(d / 190, X / 190, S + 3, 4) * sstep(60, 300, q) + 0.25 * noise(d / 5, X / 5, S) + lift;
         o.A = 330 * sstep(200, 1500, q); o.veg = q > 0 ? sstep(-0.5, 0.05, fbm(d / 80, X / 80, S + 8, 3)) * sstep(0.5, 6, q) : 0; break;
       }
@@ -114,15 +119,39 @@ export class Land {
   }
   /** Ground height at a distance and an offset inland. Mountains included. */
   height(d: number, side: number, q: number): number { const o = this.place(d, side, q, tmp); return o.B + o.A * this.T(this.x(d, side, o.s), -d); }
+  private cols: number[] | null = null; private grid = new Map<number, Float64Array>();
+  /** One corner of the finest ground mesh: where it stands across the river and how high. Kept, because neighbours ask again. */
+  private corner(i: number, j: number, side: number, o: Float64Array, at: number) {
+    const C = this.cols!, n = C.length, rows = nearRows(this.biome.land), b = Math.floor(i / rows), key = b * 2 + (side > 0 ? 1 : 0); let g = this.grid.get(key);
+    if (!g) { if (this.grid.size > 12) this.grid.delete(this.grid.keys().next().value!); this.grid.set(key, (g = new Float64Array(rows * n * 2).fill(NaN))); }
+    const k = ((i - b * rows) * n + j) * 2; if (g[k] !== g[k]) { const d = (i * 128) / rows, sh = this.shore(d, side), q = C[j] < 0 ? C[j] * sh : C[j]; this.place(d, side, q, tmp, sh); const x = this.path.centre(d) + side * (sh + tmp.s); g[k] = x; g[k + 1] = tmp.B + tmp.A * this.T(x, -d); }
+    o[at] = g[k]; o[at + 1] = g[k + 1];
+  }
+  /** Ground height as it is really drawn: on the triangles of the finest mesh, which cut the tops off small bumps. Whatever stands on the ground uses this one. */
+  drawn(d: number, side: number, q: number): number {
+    if (this.biome.land === 'none') return this.height(d, side, q); if (!this.cols) { const c = columns(this.biome.land); this.cols = [...c.bed.map((b) => -b), ...c.near]; }
+    const C = this.cols, sh = this.shore(d, side), want = this.place(d, side, q, tmp, sh), x = this.path.centre(d) + side * (sh + want.s), exact = want.B + want.A * this.T(x, -d); if (q >= C[C.length - 1] - 2) return exact;
+    const rows = nearRows(this.biome.land), v = (d * rows) / 128, i = Math.floor(v), f = v - i; let j = 0; while (j < C.length - 2 && (C[j + 1] < 0 ? C[j + 1] * sh : C[j + 1]) <= q) j++;
+    let best = exact, gap = 1e9; for (let k = Math.max(0, j - 2); k <= Math.min(C.length - 2, j + 2); k++) {
+      this.corner(i, k, side, box, 0); this.corner(i, k + 1, side, box, 2); this.corner(i + 1, k, side, box, 4); this.corner(i + 1, k + 1, side, box, 6);
+      const ax = box[0] + (box[4] - box[0]) * f, ay = box[1] + (box[5] - box[1]) * f, bx = box[2] + (box[6] - box[2]) * f, by = box[3] + (box[7] - box[3]) * f, mx = box[2] + (box[4] - box[2]) * f, my = box[3] + (box[5] - box[3]) * f;
+      for (let t = 0; t < 2; t++) { const px = t ? mx : ax, py = t ? my : ay, qx = t ? bx : mx, qy = t ? by : my, u = (x - px) / (qx - px || 1e-9); if (u < -1e-6 || u > 1 + 1e-6) continue; const y = py + (qy - py) * u, e = Math.abs(y - exact); if (e < gap) { gap = e; best = y; } }
+    }
+    return best;
+  }
 }
 /** Shell-shaped breaks: about 0 on the sharp ridges between them, up to 1 deep in the hollows. */
 function shells(a: number, b: number, s: number): number { const ia = Math.floor(a), ib = Math.floor(b); let best = 9; for (let i = ia - 1; i <= ia + 1; i++) for (let j = ib - 1; j <= ib + 1; j++) { const da = a - i - 0.15 - 0.7 * rnd2(i, j, s), db = b - j - 0.15 - 0.7 * rnd2(i, j, s + 31), q = da * da + db * db + 0.4 * rnd2(i, j, s + 62) + 0.6 * (da * (rnd2(i, j, s + 93) - 0.5) + db * (rnd2(i, j, s + 124) - 0.5)); if (q < best) best = q; } return 1 - best; }
 /** Steps a smooth hill into cliff bands with scree between. */
 const mesa = (h: number) => { const q = h / 52, k = Math.floor(q), f = q - k; return 52 * (k + 0.3 * f + 0.7 * sstep(0.42, 0.62, f)); };
+/** Rows of the finest mesh in 128 m. */
+export const nearRows = (land: Land['biome']['land']): number => (land === 'canyon' || land === 'ice' ? 112 : 96);
+const box = new Float64Array(8);
 const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 /** Column positions of the near strip (metres), from mid-river to far inland, then the outer blocks. Lengths are 4n+1. */
 export function columns(land: Land['biome']['land']): { bed: number[]; near: number[]; outer: number[] } {
-  const bed = [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
+  // sand bars lie anywhere between the shores of Coral, so there the bed is as fine as a beach
+  const bed = land === 'islets' ? [1, 0.9, 0.8, 0.71, 0.63, 0.56, 0.5, 0.44, 0.385, 0.335, 0.29, 0.245, 0.2, 0.16, 0.12, 0.085, 0.055, 0.025] : [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
   const wall = land === 'canyon' || land === 'ice'; let step = land === 'quay' ? 0.65 : 0.5; const reach = land === 'canyon' ? 330 : land === 'ice' ? 260 : 210;
   while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.3 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
   while ((near.length + bed.length - 1) % 4) near.push(near[near.length - 1] + step);

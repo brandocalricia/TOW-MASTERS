@@ -53,7 +53,7 @@ function crown(r: Rng, o: { H: number; bare: number; spread: number; cells: numb
 function this_(m: Mesh, q: THREE.Vector3, side: THREE.Vector3, L: number, u0: number, v0: number, r: Rng) { const w = L * 0.32, s = m.p.length / 3, n = V(-side.z, 0.3, side.x).normalize(), p = V(); for (const [k, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { p.copy(q).addScaledVector(side, k * w); p.y -= t * L; m.vert(p, n, u0 + (0.02 + (k * 0.5 + 0.5) * 0.94) / 4, v0 + (0.01 + t * 0.98) / 4, 0.7, r() * 6, 0, t); } m.ix.push(s, s + 2, s + 1, s + 1, s + 2, s + 3); return s; }
 function palm(r: Rng, H: number, lean: number, n: number, segs: number, seg: number): THREE.BufferGeometry {
   const m = new Mesh(), a0 = r() * 6.28, pts: THREE.Vector3[] = [], rad: number[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(V(Math.cos(a0) * lean * t * t, H * t * (1 - 0.04 * lean * t * 0.3), Math.sin(a0) * lean * t * t)); rad.push(0.15 + 0.13 * Math.pow(1 - t, 5) - 0.03 * t); } m.tube(pts, rad, seg, 1.1, 0.9); const c = pts[8], core = V(c.x, c.y - 1.6, c.z);
-  for (let i = 0; i < n; i++) { const a = i * 2.39996 + r() * 0.3, g = i / n, pitch = 1.15 - g * 1.75 + (r() - 0.5) * 0.15, d = V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)), L = 3.7 + r() * 1.1; m.card(V(c.x, c.y + 0.1, c.z), d, V(0, 1, 0).addScaledVector(V(Math.cos(a), 0, Math.sin(a)), -0.4).normalize(), L, 1.75, 8, segs, 0.42, 0.42 + 0.22 * (pitch > 0 ? pitch : 0) + g * 0.12, core, 0.6, i, 2, 0.47); }
+  for (let i = 0; i < n; i++) { const a = i * 2.39996 + r() * 0.3, g = i / n, pitch = 1.15 - g * 1.75 + (r() - 0.5) * 0.15, d = V(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)), L = 3.7 + r() * 1.1; m.card(V(c.x, c.y + 0.1, c.z), d, V(0, 1, 0).addScaledVector(V(Math.cos(a), 0, Math.sin(a)), -0.4).normalize(), L, 1.4, 8, segs, 0.5, 0.42 + 0.22 * (pitch > 0 ? pitch : 0) + g * 0.12, core, 0.6, i, 2, 0.47); }
   for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.4, o = V(c.x + Math.cos(a) * 0.24, c.y - 0.28, c.z + Math.sin(a) * 0.24); if (seg > 5) m.tube([V(o.x, o.y + 0.15, o.z), V(o.x, o.y + 0.06, o.z), V(o.x, o.y - 0.08, o.z), V(o.x, o.y - 0.16, o.z)], [0.02, 0.12, 0.12, 0.02], 6, 0.6, 0.5); }
   return m.geo();
 }
@@ -68,8 +68,8 @@ export function growTree(k: TreeKind): TreeShape {
     case 'juniper': return two((q, n) => crown(q, { H: 4.6, bare: 0.12, spread: 1.7, cells: [6, 1], clumps: n ? 22 : 11, cards: n ? 6 : 4, leaf: n ? 1.0 : 1.5, trunk: 0.2, flat: 1.0, lean: 1.4, seg: n ? 7 : 4 }));
     case 'jungle': return two((q, n) => crown(q, { H: 19, bare: 0.36, spread: 6.4, cells: [5], clumps: n ? 48 : 24, cards: n ? 8 : 5, leaf: n ? 2.9 : 4.2, trunk: 0.45, flat: 0.95, lean: 3, seg: n ? 9 : 5, vines: n ? 3 : 5 }));
     case 'jungle2': return two((q, n) => crown(q, { H: 14, bare: 0.2, spread: 5.2, cells: [5, 6], clumps: n ? 44 : 22, cards: n ? 8 : 5, leaf: n ? 2.5 : 3.7, trunk: 0.38, flat: 1.05, lean: 4, seg: n ? 9 : 5, vines: n ? 4 : 7 }));
-    case 'palm': return two((q, n) => palm(q, 11, 2.6, n ? 24 : 15, n ? 6 : 3, n ? 9 : 5), 1);
-    case 'palm2': return two((q, n) => palm(q, 8, 4.2, n ? 22 : 14, n ? 6 : 3, n ? 9 : 5), 1);
+    case 'palm': return two((q, n) => palm(q, 11, 2.6, n ? 27 : 17, n ? 6 : 3, n ? 9 : 5), 1);
+    case 'palm2': return two((q, n) => palm(q, 8, 4.2, n ? 25 : 16, n ? 6 : 3, n ? 9 : 5), 1);
   }
 }
 /** One geometry holding the near tree and, behind it, the plain one that only casts its shadow. */

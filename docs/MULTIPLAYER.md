@@ -1,6 +1,6 @@
 # Multiplayer plan (saved for later)
 
-**Status: planned, nothing built.** The owner wants single player or multiplayer once single player is finished (28 Dec 2026). Start only when the owner says so: the models and textures round comes first (29 Dec 2026). Then build it from this file with as little input from them as possible.
+**Status: approved, nothing built yet.** Work starts without another question once single player is proven: models done, rides smooth, every release check passed (decided 29 Dec 2026). Build it from this file with as little input from the owner as possible.
 
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 
@@ -124,6 +124,6 @@ Second round of answers (29 Dec 2026). Where they differ from the text above, th
 - Players must be 18 or older: a clear question before the first online match, and the same line on the page. Single player keeps its own 18+ question for the Unhinged driver.
 - First a test by the owner and a few friends by invite link, then everyone.
 
-Still needed before building: the owner's "go". Publishing the server to their Cloudflare account was named in the plan they answered; say it once more when it is about to happen.
+Approved to build on 29 Dec 2026, after single player is proven smooth. The server goes to the same Cloudflare account as the game, on the free plan.
 
 Everything else: decide, write it in `DECISIONS.md`, carry on.
