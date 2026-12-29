@@ -3,6 +3,16 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 R = random.Random(11)
 
+def runner(x, y0, y1, z, w, t, rise, bend, col, stripe, edge='#aeb4b8'):
+    """A real ski to glide on: tip swept up in a curve, round nose and tail, crowned deck with a stripe, steel edges. z is the underside."""
+    S_ = [(-1, .3), (-.99, .62), (-.9, .84), (-.42, .98), (-.34, 1), (.34, 1), (.42, .98), (.9, .84), (.99, .62), (1, .3), (.96, .06), (.3, 0), (0, .07), (-.3, 0), (-.96, .06)]; ya = y1 - bend; ys = [y0 + w * .5 * k for k in (0, .06, .2, .45, .75, 1)] + [lerp(y0 + w * .5, ya, k / 3) for k in (1, 2, 3)] + [lerp(ya, y1, 1 - (1 - k / 16) ** 1.35) for k in range(1, 17)]
+    zf = lambda y: z + rise * max(0, (y - ya) / bend) ** 1.9; C_ = []
+    for i, y in enumerate(ys):
+        d = V((0, zf(y + .004) - zf(y - .004), .0)); d = V((0, .008, d.y)).normalized(); up = V((0, -d.z, d.y)); e = min(1, (y - y0) / (w * .5)); f = min(1, (y1 - y) / (w * .75)); hw = w / 2 * math.sqrt(max(0, 1 - (1 - e) ** 2)) ** .8 * math.sqrt(max(0, 1 - (1 - f) ** 2)); th = t * min(1, .35 + 2.2 * min(e, 1), .5 + f)
+        C_.append([V((x + a * hw, y, zf(y))) + up * (b * th if hw > 1e-6 else th * .4) for a, b in S_])
+    sk = grid_rows([[c[j] for c in C_] for j in range(len(S_))], loop=True, mat='gel', col=col, to='out', c=(x, (y0 + y1) / 2, z + t / 2), ang=42, paints=[('steel', edge), None, None, None, ('gel', stripe), None, None, None, ('steel', edge), None, None, None, None, None, ('steel', edge)])
+    bmesh.ops.remove_doubles(sk.bm, verts=sk.bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(sk.bm, edges=sk.bm.edges, dist=1e-6); bmesh.ops.recalc_face_normals(sk.bm, faces=sk.bm.faces); return sk
+
 def couch():
     m = Model(); W = 1.86; F = '#ffffff'  # tinted fabric comes through the vinyl/fabric colour below
     c1, c2, pp = '#a34a33', '#94402b', '#5c2417'
@@ -26,7 +36,9 @@ def couch():
     b.paint(None, '#c22a26', lambda f: int((math.atan2(f.calc_center_median().y, f.calc_center_median().x) + pi) / tau * 20) % 2 == 0 and f.calc_center_median().z < .159); b.add([ball(.014, 6, 4, 'fabric', '#f3e3ad', (R.uniform(-.045, .045), R.uniform(-.045, .045), .15 + R.uniform(0, .022)), (1, 1.2, .9)) for _ in range(26)]); m.add('base', b.move(-.885, .14, .632))
     m.add('base', cyl(.052, .012, 'z', .003, 20, mat='wood', col='#5a3319', at=(.885, .16, .641)), cyl(.032, .115, 'z', .008, 20, mat='steel', col='#d23a30', at=(.885, .16, .704)), cyl(.026, .004, 'z', .001, 18, mat='steel', col='#d8dadd', at=(.885, .16, .763)), torus(.005, .002, 10, 5, mat='steel').move(.885, .17, .767))
     # skis bolted underneath: how it glides
-    for sx in (-1, 1): m.add('base', ext(fillet([(-.62, 0), (.5, 0), (.66, .1), (.64, .115), (.49, .02), (-.62, .02)], .03, 5, True), .16, .006, 2, 'yz', 'gel', '#e9e4d6', at=(sx * .62, 0, -.045)))
+    for sx in (-1, 1):
+        m.add('base', runner(sx * .62, -.64, .67, -.045, .17, .024, .1, .3, '#e9e4d6', '#2f6f73'))
+        for y in (-.3, .27): m.add('base', box(.1, .13, .008, .003, 2, 'steel', '#aeb4b8', (sx * .62, y, -.018)), box(.12, .15, .008, .003, 2, 'steel', '#aeb4b8', (sx * .62, y, .087)), [cyl(.013, .1, 'z', .002, 12, mat='steel', col='#aeb4b8', at=(sx * .62, y + q, .034)) for q in (-.03, .03)], [bolt(.007, (sx * .62 + a, y + b, -.014)) for a in (-.036, .036) for b in (-.05, .05)])
     return m
 
 def shark():
@@ -129,7 +141,7 @@ def piano():
     # turned legs with brass casters, pedal lyre
     for x, y in ((-.6, -.72), (.6, -.72), (-.28, .8)): m.add('base', rev([(0, .62), (.085, .62), (.085, .56), (.06, .545), (.072, .5), (.066, .46), (.04, .2), (.046, .16), (.036, .13), (.04, .1), (0, .1)], 20, 'z', 'gel', K).move(x, y, 0), cyl(.034, .022, 'x', .005, 18, mat='steel', col=G_, at=(x, y - .012, .036)), box(.05, .03, .07, .008, 2, 'steel', G_, (x, y, .08)))
     m.add('base', [tube([(sx * .1, -.42, .62), (sx * .12, -.44, .4), (sx * .06, -.46, .16)], [.018, .02, .014], 10, mat='gel', col=K) for sx in (-1, 1)], box(.28, .1, .06, .012, 2, 'gel', K, (0, -.46, .14)), [ext([(-.014, 0), (.014, 0), (.02, -.13), (0, -.15), (-.02, -.13)], .008, .003, 2, 'xy', 'steel', G_, at=(x, -.5, .13)) for x in (-.07, 0, .07)])
-    for sx in (-1, 1): m.add('base', ext(fillet([(-.95, -.05), (.9, -.05), (1.12, .07), (1.1, .085), (.89, -.025), (-.95, -.025)], .05, 5, True), .15, .005, 2, 'yz', 'gel', '#7a1424', at=(sx * .5, 0, .015)))
+    for sx in (-1, 1): m.add('base', runner(sx * .5, -.97, 1.13, -.035, .16, .026, .115, .38, '#7a1424', '#e0b45c'))
     m.add('base', box(1.1, .07, .03, .006, 1, 'gel', '#7a1424', (0, .8, .0)), box(1.1, .07, .03, .006, 1, 'gel', '#7a1424', (0, -.72, .0))); return m
 
 def bathtub():
@@ -140,25 +152,25 @@ def bathtub():
     m.add('base', tube([(x, y, z) for x, y, z in [(p[0] * 1.0, p[1], p[2]) for p in ov(.385, .815, .575, back=bk)]], .006, 6, True, 'steel', G_))
     # bubbles: a froth bed with foam hills, body space left open in the middle
     fr = []
-    for i in range(13): t = i / 12; fr.append([(x, y, z + .03 * sin(x * 30 + y * 17) * sin(y * 23) * (t < 1) + .05 * math.exp(-((y - .5) / .2) ** 2)) for x, y, z in ov(.355 * (1 - t) + .002, .78 * (1 - t) + .002, .49, 2.2, .04)])
+    for i in range(19): t = i / 18; fr.append([(x, y, z + .013 * sin(x * 21 + y * 6) * sin(y * 15 + 1) + .006 * sin(x * 47 + y * 29) * sin(y * 41 - x * 13) + .05 * math.exp(-((y - .5) / .2) ** 2)) for x, y, z in ov(.355 * (1 - t) + .002, .78 * (1 - t) + .002, .49, 2.2, .04)])
     m.add('base', grid_rows(fr, True, mat='gel', col='#eef7fb', to='up', ang=80, capb=True))
     for i in range(120):
         a = R.uniform(0, tau); k = R.uniform(.55, .97) ** .5; x, y = .35 * k * cos(a), .77 * k * sin(a)
         if abs(x) < .2 and -.45 < y < .35: continue
-        r = R.uniform(.014, .05) * (1.25 if y > .3 else 1); m.add('base', ball(r, 8, 5, 'gel', '#f6fbfd', (x * .95, y * .96, .5 + (.05 if y > .35 else 0) + r * .4 + (.04 if y < -.5 else 0)), (1, 1, .85)))
+        r = R.uniform(.014, .05) * (1.25 if y > .3 else 1); m.add('base', ball(r, 14 if r > .03 else 10, 8 if r > .03 else 6, 'gel', '#f6fbfd', (x * .95, y * .96, .5 + (.05 if y > .35 else 0) + r * .4 + (.04 if y < -.5 else 0)), (1, 1, .85)))
     # lion-paw feet
     for sx in (-1, 1):
         for sy in (-1, 1):
             f = tube(spline([(.0, 0, .2), (.05, 0, .15), (.045, 0, .07), (.02, 0, .03)], 9), [.055, .045, .032, .036, .042, .046, .046, .042, .03], 12, mat='steel', col=G_); f.add([ball(.019, 10, 6, 'steel', G_, (.045 + .012 * (k == 0), k * .026, .018), (1.5, 1, .9)) for k in (-1, 0, 1)], ball(.05, 14, 8, 'steel', G_, (.0, 0, .2), (.6, 1.3, 1)))
             m.add('base', f.rot(z=math.degrees(math.atan2(sy * .8, sx))).move(sx * .22, sy * .5, 0))
     # taps, shower column with a proper rose at the nose
-    y = .86; m.add('base', [tube(fillet([(sx * .09, y - .02, .2), (sx * .09, y + .03, .3), (sx * .09, y + .03, .72)], .03), .014, 10, mat='steel', col=G_) for sx in (-1, 1)], tube([(-.13, y + .03, .72), (.13, y + .03, .72)], .02, 12, mat='steel', col=G_), tube(fillet([(0, y + .03, .72), (0, y + .03, .84), (0, y - .15, .86), (0, y - .17, .76)], .06, 6), .017, 12, mat='steel', col=G_))
+    y = .86; m.add('base', [tube(fillet([(sx * .09, y - .02, .2), (sx * .09, y + .03, .3), (sx * .09, y + .03, .72)], .05, 7), .0155, 10, mat='steel', col=G_) for sx in (-1, 1)], tube([(-.13, y + .03, .72), (.13, y + .03, .72)], .02, 12, mat='steel', col=G_), tube(fillet([(0, y + .03, .72), (0, y + .03, .84), (0, y - .15, .86), (0, y - .17, .76)], .06, 6), .017, 12, mat='steel', col=G_))
     for sx in (-1, 1):
         for k in range(4): m.add('base', tube([(sx * .09, y + .03, .775), (sx * .09 + .042 * cos(k * pi / 2 + .4), y + .03 + .042 * sin(k * pi / 2 + .4), .78)], [.008, .006], 7, mat='steel', col=G_), ball(.0095, 8, 5, 'gel', E, (sx * .09 + .046 * cos(k * pi / 2 + .4), y + .03 + .046 * sin(k * pi / 2 + .4), .78)))
         m.add('base', cyl(.016, .06, 'z', .004, 14, mat='steel', col=G_, at=(sx * .09, y + .03, .75)), cyl(.011, .006, 'z', .001, 14, mat='gel', col='#c22a26' if sx < 0 else '#2a5fc2', at=(sx * .09, y + .03, .788)))
     # rubber duck on the front rim, soap rack, brush, towel, crest
     d = ball(.052, 18, 12, 'gel', '#ffc91f', (0, 0, .045), (1, 1.3, .82)); d.warp(lambda p: (p.x, p.y, p.z + 1.6 * max(0, -p.y - .035) * .9)); d.add(ball(.034, 16, 10, 'gel', '#ffc91f', (0, .035, .108)), ball(.018, 10, 6, 'gel', '#ff7a1a', (0, .07, .102), (1, 1.1, .45)), [ball(.0055, 8, 5, 'plast', '#0b0b0d', (sx * .017, .061, .12)) for sx in (-1, 1)], [ball(.028, 10, 6, 'gel', '#f5b810', (sx * .047, -.008, .055), (.3, 1.2, .75)) for sx in (-1, 1)]); m.add('base', d.rot(z=-25).move(.2, .7, .62))
-    m.add('base', [tube([(-.39, yy, .668), (.39, yy, .668)], .007, 8, mat='steel', col=G_) for yy in (.42, .48, .54)], [tube(fillet([(sx * .36, .4, .668), (sx * .43, .4, .672), (sx * .43, .56, .672), (sx * .36, .56, .668)], .02), .006, 7, mat='steel', col=G_) for sx in (-1, 1)], box(.09, .06, .028, .012, 3, 'gel', '#f0a9b8', (-.12, .48, .69)), box(.05, .19, .02, .009, 2, 'wood', '#c08a4a', (.1, .5, .685)).rot(z=72).move(0, 0, 0) if False else box(.17, .045, .02, .009, 2, 'wood', '#c08a4a', (.12, .48, .686)))
+    m.add('base', [cyl(.007, .862, 'x', .002, 10, mat='steel', col=G_, at=(0, yy, .668)) for yy in (.42, .48, .54)], [tube(fillet([(sx * .36, .4, .668), (sx * .43, .4, .672), (sx * .43, .56, .672), (sx * .36, .56, .668)], .02), .006, 7, mat='steel', col=G_) for sx in (-1, 1)], box(.09, .06, .028, .012, 3, 'gel', '#f0a9b8', (-.12, .48, .69)), box(.05, .19, .02, .009, 2, 'wood', '#c08a4a', (.1, .5, .685)).rot(z=72).move(0, 0, 0) if False else box(.17, .045, .02, .009, 2, 'wood', '#c08a4a', (.12, .48, .686)))
     tw = [[(.43 + o, yy + .004 * sin(j * 2), z) for yy in [lerp(-.42, -.12, i / 8) for i in range(9)]] for j, (o, z) in enumerate([(.02, .3), (.024, .45), (.022, .6), (.0, .68), (-.04, .69), (-.085, .65), (-.09, .56)])]; m.add('base', grid_rows(tw, mat='fabric', col='#f3efe4', to=(1, 0, .6), ang=80, paints=[('fabric', '#b01f3c'), ('fabric', '#f3efe4'), None, None, None, None]).solid(.012))
     for sx in (-1, 1): # gold crest on each side
         c = V((sx * .372, .0, .42)); m.add('base', ext([(x * 1, y) for x, y in [(-.05, .06), (0, .075), (.05, .06), (.05, 0), (0, -.07), (-.05, 0)]], .008, .003, 2, 'yz', 'steel', G_).move(*(c + V((sx * .004, 0, 0)))), [ball(.009, 8, 5, 'steel', G_, c + V((0, q, .1 + .012 * (q == 0)))) for q in (-.04, 0, .04)])
@@ -185,7 +197,7 @@ def trolley():
         q = [cyl(.058, .026, 'x', .008, 22, mat='rubber', col='#2b2e33'), cyl(.034, .03, 'x', .004, 18, mat='plast', col='#c9ced2'), bolt(.008, (.017, 0, 0), (1, 0, 0)), bolt(.008, (-.017, 0, 0), (-1, 0, 0))] + [box(.004, .034, .085, .002, 1, 'steel', '#aeb4b8', (sx * .021, .008, .035)).rot(x=-14) for sx in (-1, 1)] + [box(.05, .05, .006, .002, 1, 'steel', '#aeb4b8', (0, .018, .078)), cyl(.012, .03, 'z', .002, 10, mat='steel', at=(0, .02, .092))]
         m.add(f'wheel{i}', *[p.move(x, yy, .02) for p in q], pivot=(x, yy + .02, .11))
     # skids, shopping: lettuce, baguette, milk, a wobbling flag
-    m.add('base', [ext(fillet([(-.45, -.055), (.42, -.055), (.6, .06), (.585, .075), (.41, -.035), (-.45, -.035)], .05, 5, True), .11, .005, 2, 'yz', 'gel', '#ffd21f', at=(sx * .21, 0, 0)) for sx in (-1, 1)])
+    m.add('base', [runner(sx * .21, -.47, .61, -.055, .12, .021, .11, .28, '#ffd21f', '#23262b') for sx in (-1, 1)])
     m.add('base', tube(spline([(-.2, .42, .47), (-.21, .47, .7), (-.2, .5, 1.02)], 9), [.02, .032, .036, .037, .037, .036, .035, .03, .012], 10, mat='wood', col='#d79a4e'), box(.09, .09, .2, .006, 2, 'gel', '#f3f6f7', (.15, .43, .525)), box(.092, .092, .06, .006, 1, 'gel', '#2f6fc2', (.15, .43, .5)), ext([(-.045, 0), (.045, 0), (0, .06)], .088, .004, 1, 'yz', 'gel', '#f3f6f7', at=(.15, .43, .625)))
     m.add('base', [ball(.055 - i * .004, 9, 6, 'fabric', ['#6fae3c', '#8cc653', '#5b9a30'][i % 3], (R.uniform(-.035, .035), .43 + R.uniform(-.03, .03), .49 + R.uniform(-.02, .03)), (1, 1, .8)) for i in range(7)])
     m.add('base', tube([(-.29, -.44, .9), (-.31, -.52, 1.75)], [.006, .003], 6, mat='plast', col='#f0f0ea'), ext([(0, 0), (-.3, .06), (0, .14)], .004, .001, 1, 'yz', 'fabric', '#ff5a1f').move(-.309, -.515, 1.6)); return m
