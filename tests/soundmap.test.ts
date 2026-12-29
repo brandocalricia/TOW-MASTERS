@@ -8,6 +8,8 @@ import { BOATS, RIDES as RIDE_LIST, ride } from '../src/data/gear.ts';
 import { RARE_EVENTS } from '../src/data/events.ts';
 import { curve } from '../src/audio/core.ts';
 import { ENGINES } from '../src/audio/synth.ts';
+import { World } from '../src/sim/world.ts';
+import { RAIL_SIDE } from '../src/sim/rider.ts';
 
 const read = (p: string) => readFileSync(p, 'utf8'), maps = Object.values(MAPS), S = JSON.parse(read('public/sfx/sfx.json')) as { shots: Record<string, [number, number, number]>; loops: Record<string, number> };
 /** The members of a string union written in a source file. */
@@ -45,3 +47,14 @@ test('what is heard often has at least three takes or a changing pitch', () => {
   for (const m of often) assert.ok(new Set(m.play!.flatMap((l) => l.s)).size >= 3, `${m.when}: too few takes`); for (const m of often) for (const l of m.play!) assert.ok(l.s.length > 1 || (l.j ?? 0) > 0, `${m.when}: ${l.s[0]} is always the same`);
 });
 test('docs/SOUND_MAP.md is up to date', async () => { const { mapDoc } = await import('../tools/audio/map-doc.ts'); assert.equal(read('docs/SOUND_MAP.md'), mapDoc(), 'run: node tools/audio/map-doc.ts'); });
+
+test('every rail and ramp the maps really build has its own sound', () => {
+  for (const m of maps) for (const seed of [3, 77, 501]) {
+    const w = new World(m, seed); for (const f of w.ensure(0, 20000)) {
+      if (f.kind === 'rail') assert.ok(f.skin in SM.RAILS, `${m.id}: rail ${f.skin} has no sound`);
+      if (f.kind === 'ramp') assert.ok(f.skin in SM.RAMPS, `${m.id}: ramp ${f.skin} has no sound`);
+      if (f.kind === 'power') assert.ok(f.skin in SM.POWERS, `${m.id}: power-up ${f.skin} has no sound`);
+    }
+  }
+  for (const k of Object.keys(RAIL_SIDE)) assert.ok(k in SM.RAILS, `rail ${k} has no sound`);
+});

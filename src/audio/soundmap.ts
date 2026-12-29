@@ -89,7 +89,8 @@ export const RAMPS: Record<RampSkin | 'monster', Moment> = {
 };
 interface Rail extends Moment { loop: string; rate: number; cut: number; off: Layer[] }
 const rail = (when: string, sound: string, l: string, rate: number, cut: number, on: Layer[], off: Layer[]): Rail => ({ when, sound, play: on, by: 'loop', loop: l, rate, cut, off });
-export const RAILS: Record<RailSkin | 'monster', Rail> = {
+export const RAILS: Record<RailSkin | 'cable' | 'monster', Rail> = {
+  cable: rail('Slide on the hanging cable', 'thin steel, singing', 'railMetal', 1.35, 9000, [L('metalDrop', 0.5, { r: 1.5, j: 0.08 })], [L('metalDrop', 0.3, { r: 1.9 })]),
   lograil: rail('Slide on a log', 'wood on wood, low', 'railWood', 0.85, 2600, [L('landWood1 landWood2 wood1', 0.8, { j: 0.08 })], [L('hollow1 hollow3', 0.4, { r: 1.2 })]), pontoon: rail('Slide on a pontoon', 'hollow plastic drums', 'railPlastic', 1, 3600, [L('hollow1 hollow2 hollow3', 0.8, { r: 0.75, j: 0.08 })], [L('hollow2', 0.4)]),
   archrail: rail('Slide on a stone arch', 'board on sandstone', 'railStone', 1, 4200, [L('rock1 rock2', 0.6, { r: 1.2 })], [L('rock2', 0.3, { r: 1.5 })]), barge: rail('Slide on a barge edge', 'steel, ringing', 'railMetal', 1, 7000, [L('drum1 drum2 metalDrop', 0.6, { j: 0.1 })], [L('metal2', 0.25, { r: 0.8 })]),
   icerail: rail('Slide on an ice ridge', 'edge scraping ice', 'railIce', 1, 9000, [L('iceA iceB iceC', 0.55, { r: 1.2, j: 0.1 })], [L('iceB', 0.3, { r: 1.5 })]), roof: rail('Slide on a drowned roof', 'rattling tiles', 'railStone', 1.25, 5200, [L('ceramic', 0.5, { r: 0.9, j: 0.1 })], [L('ceramic', 0.3, { r: 1.2 })]),

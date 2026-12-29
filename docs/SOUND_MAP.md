@@ -123,6 +123,7 @@ A knock when the rider gets on, a loop of the material while sliding, a lighter 
 
 | Name | When | Heard | Samples | Channel |
 |---|---|---|---|---|
+| `cable` | Slide on the hanging cable | thin steel, singing (loop) | metalDrop | effects |
 | `lograil` | Slide on a log | wood on wood, low (loop) | landWood1, landWood2, wood1 | effects |
 | `pontoon` | Slide on a pontoon | hollow plastic drums (loop) | hollow1, hollow2, hollow3 | effects |
 | `archrail` | Slide on a stone arch | board on sandstone (loop) | rock1, rock2 | effects |

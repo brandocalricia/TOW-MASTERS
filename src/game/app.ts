@@ -21,7 +21,7 @@ import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
-import { LADDER, REST, SIZES, Breather, Governor } from '../data/ladder.ts';
+import { LADDER, REST, SIZES, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
 import { HEAT } from '../render/shared.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
@@ -106,19 +106,19 @@ export class App {
   get auto(): Quality { return LADDER[Math.min(LADDER.length - 1, this.autoRung + this.eased)].q; }
   /** Screen or graphics path differ from the last test, so its answer may be wrong now. */
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
-  private readonly breath = new Breather();
+  private readonly breath = new Breather(); private steady = 16.7;
   private govern(raw: number) {
     HEAT.easing = this.v.preset === 'auto' && Number(this.v.fpsLimit) !== 30 && this.breath.at < SIZES.length - 1;
     if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.rest(false); this.frame.size(1, this.game.ctx.quality); }
-    if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; }
+    if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; this.steady = steadyPace(this.steady, raw * 1000); }
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
     const share = this.breath.frame(raw * 1000); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
     if (this.want !== null) return; // the next run starts lighter, that is decided; this one still goes on step by step above
-    if (this.breath.worn && base + this.eased < LADDER.length - 1) { this.want = g.rung = Math.min(LADDER.length - 1, base + this.eased + 2); return; } // two: the first rung down saves too little to feel
+    const now = base + this.eased, worn = this.breath.worn ? heldRung(now + 2, base, now, this.steady) : now; if (worn > now) { this.want = g.rung = worn; return; } // two: the first rung down saves too little to feel
     if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
     const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
     // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
-    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; this.want = g.rung = Math.min(LADDER.length - 1, to + more);
+    const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; g.rung = to > now ? heldRung(to + more, base, now, this.steady) : to; if (g.rung !== now) this.want = g.rung;
   }
   /** Puts a changed Automatic level into the picture. */
   private async settleQuality() {

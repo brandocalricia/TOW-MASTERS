@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Backlog, Breather, Governor, LADDER, LadderSearch, REST, RUNG_HIGH, SIZES, SOFT, verdict } from '../src/data/ladder.ts';
+import { Backlog, Breather, Governor, LADDER, LadderSearch, REST, RUNG_HIGH, SIZES, SOFT, RUNG_FLOOR, SLOW_MS, heldRung, steadyPace, verdict } from '../src/data/ladder.ts';
 import { QUALITY } from '../src/render/types.ts';
 
 const run = (cost: number[], start = RUNG_HIGH, target = 12.5) => { const s = new LadderSearch(start, target, cost.length); let n = 0; for (let i = s.next(); i !== null; i = s.next()) { s.report(cost[i]); if (++n > 20) throw new Error('never ends'); } return { ...s.result(), n }; };
@@ -56,4 +56,16 @@ test('pictures may line up while the chip keeps up; when it cannot, the line shr
   let last = 7; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 99) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
   go(16.7, 31); assert.equal(b.most, 99, 'tries again'); go(16.7, 60); assert.equal(b.most, 99, 'and stays when it keeps up');
   go(21, 20); assert.equal(b.most, 2); b.open(); assert.equal(b.most, 99, 'long again as soon as the picture gets lighter');
+});
+
+test('heat alone never takes Automatic below the floor, a truly slow ride does', () => {
+  let at = RUNG_HIGH; for (let i = 0; i < 8; i++) at = heldRung(at + 2, RUNG_HIGH, at, 17.3);
+  assert.equal(at, RUNG_FLOOR); const q = LADDER[at].q; assert.ok(q.ssr && q.godRays && q.fog && q.bloom && q.shadows > 0 && q.clouds > 0 && q.water === 2, 'the picture keeps what makes it look good');
+  assert.equal(heldRung(at + 2, RUNG_HIGH, at, 26), at + 2); assert.equal(heldRung(99, RUNG_HIGH, at, 40), LADDER.length - 1);
+  assert.equal(heldRung(10, 8, 8, 17), 9, 'a computer that starts lower may still go one down'); assert.equal(heldRung(12, RUNG_HIGH, 10, 17), 10, 'and nothing jumps back up');
+});
+
+test('a few long stops do not make a computer slow, ten slow seconds do', () => {
+  let p = 16.7; for (let i = 0; i < 10; i++) p = steadyPace(p, 240); assert.ok(p < SLOW_MS, `${p}`);
+  p = 16.7; let ms = 0; while (p <= SLOW_MS && ms < 60000) { p = steadyPace(p, 25); ms += 25; } assert.ok(ms > 3000 && ms < 12000, `${ms}`);
 });

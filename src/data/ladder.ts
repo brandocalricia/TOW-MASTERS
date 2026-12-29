@@ -23,6 +23,16 @@ export const LADDER: readonly Rung[] = make([
 ]);
 export const RUNG_HIGH = LADDER.findIndex((r) => r.name === 'High');
 
+/**
+ * How far Automatic may go down because of heat alone. Down to here the picture keeps its reflections, sun rays, fog, glow and shadows. Without this floor every restart on
+ * a warm Mac took two more rungs, and after ten minutes a ride looked like Low for the sake of one or two late pictures in a hundred. Only a truly slow ride goes below it.
+ */
+export const RUNG_FLOOR = LADDER.findIndex((r) => r.name === 'High, lighter clouds'), SLOW_MS = 20;
+/** Milliseconds per picture over about the last ten seconds. One stop of half a second says nothing about the computer, so no picture counts for more than 60. */
+export const steadyPace = (was: number, ms: number) => was * 0.998 + Math.min(ms, 60) * 0.002;
+/** The rung Automatic may take, asked for `to`, starting from `base`, at `pace` ms per picture. */
+export const heldRung = (to: number, base: number, now: number, pace: number) => Math.min(LADDER.length - 1, pace > SLOW_MS ? to : Math.min(to, Math.max(now, RUNG_FLOOR, base + 1)));
+
 /** Time one picture may take: 60 per second is 16.7 ms, and the rest stays free for heat, spikes and heavier moments. */
 export const TARGET_MS = 12.5;
 
