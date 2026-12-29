@@ -42,7 +42,7 @@ const emotes = (a: App, done: () => void) => h('div', { class: 'emotes', role: '
 export function rideMenu(a: App): Screen {
   const n = a.net, row = (id: string, t: string, f: () => void) => h('button', { class: 'row', 'data-go': id, onclick: f }, h('b', null, t)), pal = friendsBtn(a, 'row'), free = n.mode === 'free', go = row('resume', n.watching ? 'Keep watching' : 'Keep riding', () => a.resume());
   return { name: 'ridemenu', first: go, back: () => a.resume(), closed: pal.off, el: h('div', { class: 'pause net dialogless' }, h('div', { class: 'card tm-panel slap' }, h('h1', { style: 'margin:0 .8rem .3rem' }, 'Menu'), h('p', { class: 'goeson' }, 'The ride goes on behind this.'), go, pal.el, row('music', 'Music', () => a.go('music', music)), voiceRows(a), row('settings', 'Settings', () => a.go('settings', settings)),
-    free && n.host && row('stop', 'End the ride for everyone', () => { n.on.act({ t: 'stop' }); a.resume(); }), row('quit', n.slot < 0 ? 'Stop watching' : n.on.match ? 'Leave the ride' : 'Leave the ride and the party', () => n.leave()), n.slot >= 0 && emotes(a, () => a.resume())), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'], ['Esc', n.watching ? 'Keep watching' : 'Keep riding'])) };
+    free && n.host && n.slot >= 0 && !n.on.match && row('stop', 'End the ride for everyone', () => { n.on.act({ t: 'stop' }); a.resume(); }), row('quit', n.slot < 0 ? 'Stop watching' : n.on.match ? 'Leave the ride' : 'Leave the ride and the party', () => n.leave()), n.slot >= 0 && emotes(a, () => a.resume())), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'], ['Esc', n.watching ? 'Keep watching' : 'Keep riding'])) };
 }
 
 const heard = new WeakSet<object>();

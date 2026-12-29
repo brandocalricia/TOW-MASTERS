@@ -35,7 +35,7 @@ const SEEN = ['bd', 'u', 'y', 'd', 'r', 'by', 'vu', 'vy', 'yaw', 'flip', 'edge',
 
 const HZ_WAIT = 600;
 /** At the start line all riders stand on the same spot. Until Go the others are drawn beside it, metres to the side, and slide to their true place in the first second and a half. */
-const LINE_UP = [-2.5, 2.5, -4.9], SLIDE = 180;
+const LINE_UP = [-2.5, 2.5, -4.9], SLIDE = 180, /** steps after Go in which the server's first pictures arrive */ FIRST = 120;
 const snap = (): Snap => ({ x: 0, y: 0, d: 0, u: 0, bd: 0, by: 0, yaw: 0, flip: 0, edge: 0 });
 
 export class Game {
@@ -169,8 +169,8 @@ export class Game {
     let stepped = false; const k = N.advance(now, () => (this.bot ? this.bot.step(this.sim) : this.flipped()), (inp) => { stepped = true; this.once(inp); }); if (stepped) this.onStepped(); return k;
   }
   private placeGhosts(dt: number) {
-    const N = this.net!, p = this.sim.path, left = Math.min(1, Math.max(0, 1 - N.time / SLIDE)), beside = left * left * (3 - 2 * left); let place = 0; for (const g of this.ghosts) {
-      const R = N.others.get(g.slot); g.lined = N.time < 0; if (!R && !g.lined || g.slot === this.follow) { g.shown = false; continue; } const s = R ? R.at(N.time, dt) : (this.sim as unknown as Shot) /* the server says nothing before Go, and there everybody stands alike */, r = g.rider, hr = -Math.atan(p.slope(s.d)), hb = -Math.atan(p.slope(s.bd)); g.shown = N.time > -HZ_WAIT && !(s.out && s.fallT > 2.5); g.stale = !!R && (R.stale || !s.here); g.speed = s.speed;
+    const N = this.net!, p = this.sim.path, left = Math.min(1, Math.max(0, 1 - (N.time - FIRST / 2) / SLIDE)), beside = left * left * (3 - 2 * left); let place = 0; for (const g of this.ghosts) {
+      const R = N.others.get(g.slot); g.lined = N.time < 0; if (g.slot === this.follow) { g.shown = false; continue; } if (!R && !g.lined) { if (N.time > FIRST) g.shown = false; continue; /* stays as it stood at Go: the server's first picture starts from there too */ } const s = R ? R.at(N.time, dt) : (this.sim as unknown as Shot) /* the server says nothing before Go, and there everybody stands alike */, r = g.rider, hr = -Math.atan(p.slope(s.d)), hb = -Math.atan(p.slope(s.bd)); g.shown = N.time > -HZ_WAIT && !(s.out && s.fallT > 2.5); g.stale = !!R && (R.stale || !s.here); g.speed = s.speed;
       g.boat.yaw = hb; g.boat.pos.set(p.centre(s.bd), s.by, -s.bd); g.boat.quat.setFromAxisAngle(Y, hb).multiply(q1.setFromAxisAngle(X, s.bpitch)).multiply(q2.setFromAxisAngle(Z, s.broll)); g.boat.tow.set(0, 2.4, 0.4).applyQuaternion(g.boat.quat).add(g.boat.pos);
       r.d = s.d; r.u = s.u; r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = s.edge; r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = s.yaw; r.flip = s.flip; r.airT = s.airT; r.ttl = s.mode === 'air' ? Math.max(0, (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 21 * Math.max(0, s.y - s.waterY)))) / 10.6) : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0; r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? 'solid' : null; r.power = s.power; r.shield = s.shield;
       const aside = LINE_UP[place++ % 3] * beside; r.u += aside; pose(r, s, N.time / 120, p.centre(s.d) + s.u + aside, aside && s.mode === 'water' ? s.y + this.sim.waterAt(s.u + aside, s.r, s.d) - this.sim.waterAt(s.u, s.r, s.d) : s.y, s.d, hr);

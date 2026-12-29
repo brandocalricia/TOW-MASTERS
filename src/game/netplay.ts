@@ -83,9 +83,10 @@ export class NetPlay {
   // ---------- "Play now"
   /** What was asked for, until the server has heard it. */ private quick: { mode: Mode; teams: boolean } | null = null; /** The party was only made for the search, so it goes away with it. */ alone = false; /** when the search began, page time */ since = 0; /** what is being searched for */ sought: { mode: Mode; teams: boolean } = { mode: 'trick', teams: false };
   get searching() { return !!this.quick || !!this.on.party?.seeking; }
+  /** The search was begun here, so it can be ended here. Else the leader of the party searches. */ get ownSearch() { return this.searching && (!!this.quick || this.alone || this.host); }
   async playNow(mode: Mode, teams: boolean) { this.quick = this.sought = { mode, teams: teams && mode !== 'free' }; this.since = Date.now(); this.tell((e) => e.change?.()); if (this.on.party) { this.hunt(); return; } this.alone = true; if (!(await this.on.newParty())) { this.quick = null; this.alone = false; this.tell((e) => e.change?.()); } }
   private hunt() { const q = this.quick, r = this.on.party; if (!q || !r || !this.host || r.seeking || (r.phase !== 'wait' && r.phase !== 'end')) return; if (this.on.act({ t: 'seek', on: true, ...q }, 'party')) this.quick = null; }
-  stopSearch() { this.quick = null; if (this.alone) { this.alone = false; this.on.leave('party'); } else this.on.act({ t: 'seek', on: false, ...this.sought }, 'party'); this.tell((e) => e.change?.()); }
+  stopSearch() { this.quick = null; if (this.alone) { this.alone = false; this.on.leave('party'); } else if (this.host) this.on.act({ t: 'seek', on: false, ...this.sought }, 'party'); this.tell((e) => e.change?.()); }
   private hadMatch = false;
   /** A party that was only made for one search is given back when its match is over. */
   private tidy() { const m = !!this.on.match; if (this.hadMatch && !m && this.alone) { this.alone = false; this.on.leave('party'); } this.hadMatch = m; if (!this.on.party && !this.quick && !m) this.alone = false; if (!this.on.party && !m) { this.chat.length = 0; this.unreadChat = 0; } }
@@ -99,7 +100,7 @@ export class NetPlay {
   /** Out of the shared ride: back to the party after a public match, else out of the party. The menu follows by itself. */
   leave() { this.going = true; this.on.leave(); this.going = false; } /** the player asked for it, so nothing needs to be said */ private going = false;
   /** Watches the ride of a friend. The own party stays as it is. */
-  watchRide(code: string, id: string) { if (this.searching) this.stopSearch(); this.wish = id; this.going = true; this.on.join(code, true, 'match'); this.going = false; } /** who to look at first */ private wish = '';
+  watchRide(code: string, id: string) { if (this.ownSearch) { this.stopSearch(); this.tell((e) => e.say?.('The search for riders is stopped while you watch.', false)); } this.wish = id; this.going = true; this.on.join(code, true, 'match'); this.going = false; } /** who to look at first */ private wish = '';
   /** The own party starts while this player watches somebody else's ride: the party comes first. */
   private partyFirst() { const o = this.on, p = o.party; if (!o.match || o.matchSlot >= 0 || o.partySlot < 0 || !p || (p.phase !== 'vote' && p.phase !== 'load' && p.phase !== 'ride')) return; this.going = true; o.leave('match'); this.going = false; this.tell((e) => e.say?.('Your party is starting.', false)); }
   private keyOf(r: RoomState) { return r.course ? `${r.code} ${r.course.seed}` : ''; }
