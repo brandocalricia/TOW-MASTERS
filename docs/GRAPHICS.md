@@ -27,7 +27,17 @@ The rim light is in the materials of the rider, the boat, the hazards and the pr
 
 ## Pictures the release check makes
 `node tools/checks/pictures.ts <port>` and `... <port of the development server> shapes` write to `docs/shots/check/` (not in git): `times.jpg` (every map at dawn, noon, dusk and night), `presets.jpg`, `bodies.jpg`, `faces.jpg`. A program can only tell black, burnt out or equal pictures, broken bodies and page errors; the rest is for eyes. Looked at on 29 December 2026:
-- **Times of day:** 28 different pictures, each map known at a glance. Noon is bright and not burnt out, nights keep moon, lamps and glowing wakes readable. Weakest: dusk on Redrock and Pine, almost as dark as night, where the rider in dark clothes barely stands out from the water. Coins, rails and the boat stay clear everywhere.
+- **Times of day:** 28 different pictures, each map known at a glance. Noon is bright and not burnt out, nights keep moon, lamps and glowing wakes readable. Weakest: dawn and dusk. They are often darker than the night of the same map; the darkest of all 28 is dawn on Pine, with nearly black banks and water. In dawn on Pine and Redrock and in dusk on Redrock the rider in dark clothes barely stands out from the water. Coins, rails and the boat stay clear everywhere. Average brightness of the pictures, 0 to 255, bold where darker than the night (the check prints these as a NOTE):
+
+  | | Dawn | Noon | Dusk | Night |
+  |---|---|---|---|---|
+  | Pine Hollow | **31** | 128 | 48 | 40 |
+  | Coral | 81 | 108 | **47** | 55 |
+  | Redrock | **50** | 156 | **55** | 60 |
+  | Neon | **54** | 130 | **74** | 84 |
+  | Glacier | 47 | 129 | 51 | 47 |
+  | Sunken | **74** | 130 | **45** | 77 |
+  | Storm Front | **44** | 124 | **48** | 60 |
 - **Presets:** Low keeps the scene but has hard trees, no haze and flat shore; from Medium on the light shafts carry the picture. High and Ultra differ only in grass, plants and fine edges.
 - **Bodies** from 1.36 to 2.09 m, thinnest, heaviest, strongest, oldest, every slider at either end: all hold together, the vest and shorts follow. Weakest: the inner hem of the shorts is ragged on the heaviest body.
 - **Faces** with every slider at either end: strange but human, eyes, brows and hair stay in place. Weakest: on the two darkest skins the features sink into shadow under the studio lamps.

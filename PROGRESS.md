@@ -41,7 +41,9 @@ What falls short of the bar, with numbers and the next step, is in PARKED.md. In
 - Safari 26 on macOS 15 has no WebGPU: the game runs there with the older graphics path, without errors, but slowly.
 - Storm Front: ramps, rails and mines are hard to see from 60 m, often behind waves.
 - After all big prizes are won, average players have 5 to 13 hours left with only small things to buy.
-- Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
+- 1.4 to 2.6 % of the pictures in the ten-minute rides come one screen beat late.
+- Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; some tricks brush the ride for a few frames; the shorts have a ragged inner hem on the heaviest bodies; faces with the darkest skins sink into shadow in the studio; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
-- Clumsy first-time players land their first clean jump after about half a minute; 2 of 30 needed more than 60 s (docs/FEEL.md).
+- Clumsy first-time players land their first clean jump after 37 s in the middle; 2 of 24 needed more than 60 s, so the line `first-trick` of the release check fails (docs/FEEL.md).
+- Dawn is darker than night on five maps and so is dusk; on Pine and Redrock the rider barely stands out then.
 - The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.

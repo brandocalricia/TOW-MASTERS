@@ -3,6 +3,7 @@
 //   node tools/checks/pictures.ts <port of the built or dev server> [hours,presets] [map,map]
 //   node tools/checks/pictures.ts <port of a dev server> shapes
 // Everything lands in docs/shots/check: times.jpg (one row per map), presets.jpg, bodies.jpg, faces.jpg, and each single picture in full size.
+// A dawn or dusk darker than the night of the same map gets a NOTE line, which the release check repeats.
 // Exit code 1 for page errors, a flat or black picture, a noon that is not brighter than the night, presets that look the same, or a body that is broken.
 import { chromium, type Page } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -10,7 +11,7 @@ import sharp from 'sharp';
 import { MAP_ORDER, type MapId } from '../../src/data/maps.ts';
 import { timesOf } from '../../src/data/daylight.ts';
 import { BODY_SHAPE, FACE, HAIR_COLORS, NEUTRAL, SKIN_NATURAL, makeLook, type RiderLook } from '../../src/data/look.ts';
-const [port = '5311', what = 'hours,presets', only = ''] = process.argv.slice(2), DIR = 'docs/shots/check', want = what.split(','), bad: string[] = []; mkdirSync(DIR, { recursive: true });
+const [port = '5311', what = 'hours,presets', only = ''] = process.argv.slice(2), DIR = 'docs/shots/check', want = what.split(','), bad: string[] = [], dark: string[] = []; mkdirSync(DIR, { recursive: true });
 for (const w of want) if (!['hours', 'presets', 'shapes'].includes(w)) { console.log(`FAIL  unknown part ${w}`); process.exit(1); }
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
 const watch = (p: Page, name: string) => { p.on('pageerror', (e) => bad.push(`${name}: page error ${e.message.slice(0, 300)}`)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) bad.push(`${name}: ${m.text().slice(0, 300)}`); }); p.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) bad.push(`${name}: ${r.status()} ${r.url()}`); }); };
@@ -25,7 +26,7 @@ const shoot = async (p: Page, file: string, hour?: number) => { await p.evaluate
 const judge = async (name: string, png: Buffer) => { const l = await light(png); console.log(`${name.padEnd(16)} brightness ${l.mean.toFixed(0).padStart(3)}, spread ${l.spread.toFixed(0)}`); if (l.mean < 4 || l.spread < 6) bad.push(`${name}: the picture is black or flat (brightness ${l.mean.toFixed(1)}, spread ${l.spread.toFixed(1)})`); if (l.mean > 235) bad.push(`${name}: the picture is burnt out (brightness ${l.mean.toFixed(1)})`); return l.mean; };
 const maps = (only ? only.split(',') : [...MAP_ORDER]) as MapId[];
 try {
-  if (want.includes('hours')) { const all: Buffer[] = []; for (const m of maps) { const p = await ride(m, `map=${m}`), l: Record<string, number> = {}; for (const word of ['Dawn', 'Noon', 'Dusk', 'Night']) { const hour = timesOf(m).find((t) => t[0] === word)![1], png = await shoot(p, `${m}-${word.toLowerCase()}`, hour); l[word] = await judge(`${m} ${word}`, png); all.push(png); } if (!(l.Noon > l.Night * 1.3)) bad.push(`${m}: noon (${l.Noon.toFixed(0)}) is not clearly brighter than night (${l.Night.toFixed(0)})`); await p.close(); } await sheet('times', all, 4, 480, 300); }
+  if (want.includes('hours')) { const all: Buffer[] = []; for (const m of maps) { const p = await ride(m, `map=${m}`), l: Record<string, number> = {}; for (const word of ['Dawn', 'Noon', 'Dusk', 'Night']) { const hour = timesOf(m).find((t) => t[0] === word)![1], png = await shoot(p, `${m}-${word.toLowerCase()}`, hour); l[word] = await judge(`${m} ${word}`, png); all.push(png); } if (!(l.Noon > l.Night * 1.3)) bad.push(`${m}: noon (${l.Noon.toFixed(0)}) is not clearly brighter than night (${l.Night.toFixed(0)})`); for (const w of ['Dawn', 'Dusk']) if (l[w] < l.Night - 0.5) dark.push(`${m} ${w.toLowerCase()} ${l[w].toFixed(0)} against ${l.Night.toFixed(0)}`); await p.close(); } if (dark.length) console.log(`NOTE  darker than the night of the same map: ${dark.join(', ')}`); await sheet('times', all, 4, 480, 300); }
   if (want.includes('presets')) { const all: Buffer[] = []; for (const q of ['low', 'medium', 'high', 'ultra']) { const p = await ride(`preset ${q}`, `map=pine&hour=17.5&q=${q}`), png = await shoot(p, `preset-${q}`); await judge(`preset ${q}`, png); all.push(png); await p.close(); } for (let i = 1; i < 4; i++) { const d = await apart(all[i - 1], all[i]); console.log(`presets ${i} and ${i + 1} differ by ${d.toFixed(1)}`); if (i < 3 && d < 0.8) bad.push(`presets ${i} and ${i + 1} give the same picture`); } await sheet('presets', all, 2, 960, 600); }
   if (want.includes('shapes')) {
     const every = (v: (n: number) => number, ids: string[]) => Object.fromEntries(ids.map((id, n) => [id, v(n)])), shape = BODY_SHAPE.map((s) => s.id), face = Object.values(FACE).flat().map((s) => s.id), wear = NEUTRAL.outfit;

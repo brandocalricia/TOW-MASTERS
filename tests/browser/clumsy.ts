@@ -2,8 +2,9 @@
 // node tests/browser/clumsy.ts <port> <seed,seed,...> ["extra query"]   The first seed plays the whole tutorial, the others stop at their first trick. All ride side by side.
 // Prints how long each tutorial step took, every fall, and two times from the first moment of the ride: to the first clean landing the game
 // itself names and pays as a trick (trickName in src/sim/score.ts: a plain jump counts from 0.75 s of air on, as "Straight Air"), and to the first grab, spin or flip landed clean.
-// Exit code 1 when the tutorial cannot be finished, the middle player needs more than 60 s for either, or anybody more than 90 s for the first.
-// Exit code 3 when only the strict goal is missed: somebody needs more than 60 s for the first. The release check shows that as a line of its own.
+// Exit code 1 when something is broken: the tutorial cannot be finished, a page error, or somebody has no clean landing after 90 s.
+// Exit code 3 when only the goal is missed: somebody needs more than 60 s for the first, or the middle player (the slower one of the middle two) more than 60 s for a grab, spin or flip.
+// The release check fails for both, on two lines, so that a missed goal never hides a broken tutorial.
 import { chromium } from 'playwright';
 import { newSave, SAVE_KEY } from '../../src/game/save.ts';
 import { mulberry32 } from '../../src/core/rng.ts';
@@ -45,7 +46,7 @@ const e = await p.evaluate(() => { const w = window as any, a = w.__tm.app; retu
 console.log(JSON.stringify({ seed, ...(whole ? { finished: !e.tut, skips } : {}), seconds: Math.round((Date.now() - t0) / 1000), ...e })); if (whole && e.tut) bad.push(`seed ${seed}: the tutorial was not finished after ${Math.round((Date.now() - t0) / 1000)} s`); await c.close(); return { jump: e.jump ?? Infinity, trick: e.trick ?? Infinity };
 }
 const list = seeds.split(',').map(Number), got = await Promise.all(list.map((s, i) => player(s, i === 0).catch((e) => { bad.push(`seed ${s}: ${(e as Error).message.slice(0, 300)}`); return null; })));
-const slow: string[] = []; got.forEach((g, i) => { if (g && !(g.jump <= LIMIT)) (g.jump > 90 ? bad : slow).push(`seed ${list[i]}: first clean landing after ${g.jump.toFixed(0)} s, more than ${LIMIT}`); }); const sorted = (k: 'jump' | 'trick') => got.flatMap((g) => (g ? [g[k]] : [])).sort((x, y) => x - y), jumps = sorted('jump'), tricks = sorted('trick'), mid = tricks[(tricks.length - 1) >> 1];
-if (jumps[(jumps.length - 1) >> 1] > LIMIT) bad.push(`the middle player lands clean for the first time after ${jumps[(jumps.length - 1) >> 1].toFixed(0)} s, more than ${LIMIT}`); if (mid > LIMIT) bad.push(`the middle player lands the first grab, spin or flip after ${mid.toFixed(0)} s, more than ${LIMIT}`);
+const slow: string[] = []; got.forEach((g, i) => { if (g && !(g.jump <= LIMIT)) (g.jump > 90 ? bad : slow).push(`seed ${list[i]}: first clean landing after ${g.jump.toFixed(0)} s, more than ${LIMIT}`); }); const sorted = (k: 'jump' | 'trick') => got.flatMap((g) => (g ? [g[k]] : [])).sort((x, y) => x - y), jumps = sorted('jump'), tricks = sorted('trick'), mid = tricks[tricks.length >> 1];
+if (mid > LIMIT) slow.push(`the middle player lands the first grab, spin or flip after ${mid.toFixed(0)} s, more than ${LIMIT}`);
 console.log(`first clean landing after ${jumps.map((x) => x.toFixed(0)).join(', ')} s; first grab, spin or flip after ${tricks.map((x) => x.toFixed(0)).join(', ')} s, ${tricks.filter((x) => x > LIMIT).length} of ${tricks.length} over ${LIMIT}`);
 for (const l of [...bad, ...slow]) console.log('FAIL  ' + l); if (!bad.length && !slow.length) console.log('every first-time player gets there'); await b.close(); process.exit(bad.length ? 1 : slow.length ? 3 : 0);
