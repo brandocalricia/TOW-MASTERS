@@ -2,13 +2,26 @@
 // All of them measure the real river first and keep 3 m of water between any part of a body and the shore. tests/eventpaths.test.ts walks them.
 import { AREA_AHEAD, areaAt, areaVariant, showAt } from '../data/places.ts'; import { clamp, mulberry32, smoothstep as ss } from '../core/rng.ts'; import type { Land } from './landHeight.ts';
 
+/** The banks of the river being ridden, measured once every BANK metres and shared by everybody who asks. */ const BANK = 4, banks = { map: '', seed: NaN, at: new Float64Array(1024).fill(-1e9), u: new Float64Array(1024) };
 export const SPARE = 3, /** the rider never leaves this lane, metres to each side */ LANE = 14.6;
 /** The river as an animal sees it: how far it may go to each side, and what hangs over the water. */
 export class River {
   readonly land: Land; constructor(land: Land) { this.land = land; }
+  /** Metres from the boat's line to the first ground with less than a metre of water over it, on one side: the shore, or on Coral a sand islet that stands in the middle of the water. */
+  bank(d: number, side: number): number {
+    const L = this.land, sh = L.shore(d, side); if (L.biome.land !== 'islets') return sh; const c = Math.floor(d / BANK); return Math.min(sh, this.cell(c, side), this.cell(c + 1, side));
+  }
+  private cell(c: number, side: number): number {
+    const L = this.land; if (banks.map !== L.map || banks.seed !== L.seed) { banks.map = L.map; banks.seed = L.seed; banks.at.fill(-1e9); }
+    const k = (((c % 512) + 512) % 512) * 2 + (side > 0 ? 1 : 0); if (banks.at[k] === c) return banks.u[k]; const d = c * BANK, sh = L.shore(d, side); let u = 6; while (u < 80 && u < sh && L.height(d, side, u - sh) < -1) u += u < 24 ? 1 : 2;
+    banks.at[k] = c; return (banks.u[k] = u >= 80 || u >= sh ? sh : u - (u <= 24 ? 1 : 2));
+  }
+  private warm = 0;
+  /** Measures the next few metres of the coming 900 m, one short piece per picture, so that no plan has to measure them all at once. */
+  ahead(d: number) { if (this.land.biome.land !== 'islets') return; const c = Math.floor(d / BANK); if (this.warm < c || this.warm > c + 225) this.warm = c; if (this.warm < c + 225) { this.cell(this.warm, 1); this.cell(this.warm, -1); this.warm++; } }
   /** Metres from the boat's line that a body may use on one side (3 m short of the shore, less where jetties, boats and hidden areas reach out). */
   room(d: number, side: number): number {
-    const L = this.land; let r = L.shore(d, side) - SPARE; const c = Math.floor(d / 128);
+    const L = this.land; let r = Math.min(L.shore(d, side) - SPARE, this.bank(d, side) - 1); const c = Math.floor(d / 128);
     for (let i = c - 1; i <= c + 1; i++) { const p = L.built(i, side); if (p >= 0) r = Math.min(r, Math.max(L.shore(d, side) - SPARE - 8 * (1 - ss(24, 44, Math.abs(d - p))), 14)); }
     const A = areaAt(L.map, d); if (side === (areaVariant(A) ? 1 : -1)) { const y = Math.abs(d - A - AREA_AHEAD); if (y < 40) r = Math.min(r, 14 + 26 * ss(22, 40, y)); }
     return r;
@@ -68,19 +81,37 @@ export function planBreach(w: River, boat: number, speed: number, r: () => numbe
 
 /** The whale that rolls at the surface beside the river on Coral and Glacier. It swims slowly ahead for `way` metres and then rests in place, so the water it needs is known before it shows itself. */
 export interface Roll { d: number; u: number; /** least depth of water on its way */ depth: number }
-export const ROLL = { /** with its fins spread */ half: 4.7, fore: 7.5, speed: 3, way: 100, /** water it needs under it */ deep: 2.4 };
+export const ROLL = { /** with its fins spread */ half: 4.7, /** of the trunk alone */ trunk: 1.6, fore: 7.5, speed: 3, way: 100, /** water it needs under the trunk, and under the fins */ deep: 2.4, fins: 1.2 };
+const ACROSS = [0, -ROLL.half, ROLL.half, -ROLL.trunk, ROLL.trunk, -3.2, 3.2];
+/** Least depth of water under the trunk on its whole way, 0 where a fin or the trunk comes too close to the ground. */
+function rollDepth(L: Land, a: number, b: number, s: number, u: number): number {
+  let depth = 99; for (let step = 12; step >= 3; step -= 9) for (let x = a; x <= b + step; x += step) { const sh = L.shore(x, s); for (let i = 0; i < (step > 3 ? 3 : 7); i++) { const w = ACROSS[i], y = -Math.max(L.height(x, s, u + w - sh), step > 3 ? -99 : L.drawn(x, s, u + w - sh)), trunk = Math.abs(w) <= ROLL.trunk; if (y < (trunk ? ROLL.deep : ROLL.fins)) return 0; if (trunk) depth = Math.min(depth, y); } } // a quick look first, then every three metres
+  return depth;
+}
 /** A place for one sighting from distance `d` on: its wish if the river has room for it, closer to the boat's line in narrow or shallow water, else the other side, else a little further on; null = no whale here. The riders' lane always stays free. */
 export function planRoll(w: River, d: number, side: number, wish: number): Roll | null {
   const L = w.land; for (let off = 0; off <= 120; off += 40) for (const s of [side, -side]) {
-    const a = d + off - ROLL.fore, b = d + off + ROLL.way + ROLL.fore, far = Math.min(wish, w.least(a, b, s) - ROLL.half - 0.5), near = LANE + ROLL.half + 0.6;
-    for (let u = far; u >= near; u -= 5) { let depth = 99; for (let x = a; depth >= ROLL.deep && x <= b; x += 6) depth = Math.min(depth, -L.height(x, s, u - L.shore(x, s))); if (depth >= ROLL.deep) return { d: d + off, u: s * u, depth }; }
+    const a = d + off - ROLL.fore, b = d + off + ROLL.way + ROLL.fore; let shore = 1e9; for (let x = a; x <= b + 5; x += 5) shore = Math.min(shore, L.shore(x, s)); const far = Math.min(wish, shore - SPARE - ROLL.half - 0.5), near = LANE + ROLL.half + 0.6;
+    for (let u = far; u >= near; u -= 5) { const depth = rollDepth(L, a, b, s, u); if (depth) return { d: d + off, u: s * u, depth }; }
   }
   return null;
 }
 /** Seals and ducks drift slowly outward; this is how far they may go. body: half their size. */
 export const floatLane = (w: River, d: number, u: number, body: number) => { const s = u < 0 ? -1 : 1; return s * Math.max(LANE + body, Math.min(Math.abs(u), w.room(d, s) + SPARE - 1 - body)); };
-/** Dolphins beside the rider, 0..8: how far out each one keeps, the last ones 2 m short of the narrowest shore on Coral. */
-export const DOLPHIN = { half: 0.7, sway: 0.7, out: (i: number) => 15.4 + (i >> 1) * 1.2 };
+/** Dolphins beside the rider, 0..8: how far out each one keeps. from, to: the stretch around their place where they can show. */
+export const DOLPHIN = { half: 0.7, sway: 0.7, out: (i: number) => 15.4 + (i >> 1) * 1.2, from: -120, to: 212 };
+/** How far each dolphin may come up at a distance: 1 in open water, 0 from a few metres before a sand bar in its lane to a few metres behind it, where it dives. Measured piece by piece while the place is still far ahead. */
+export class DolphinWater {
+  private n = Math.ceil((DOLPHIN.to - DOLPHIN.from) / BANK) + 1; private far = new Float32Array(this.n * 2); private open = new Float32Array(this.n * 9); private i = 1e9; private d0 = 0;
+  place(d: number) { this.d0 = d + DOLPHIN.from; this.i = 0; }
+  /** Measures `rows` more pieces of river. */
+  step(w: River, rows: number) {
+    const n = this.n; if (this.i > n) return; for (; rows > 0 && this.i < n; rows--, this.i++) for (let k = 0; k < 2; k++) this.far[this.i * 2 + k] = w.bank(this.d0 + this.i * BANK, k ? 1 : -1);
+    if (this.i < n) return; this.i = n + 1;
+    for (let o = 0; o < 9; o++) { const k = o % 2, need = DOLPHIN.out(o) + DOLPHIN.sway + DOLPHIN.half + 0.4; for (let i = 0; i < n; i++) { let near = 1e9; for (let j = Math.max(0, i - 9); j <= Math.min(n - 1, i + 9); j++) if (this.far[j * 2 + k] < need) near = Math.min(near, Math.abs(j - i) * BANK); this.open[i * 9 + o] = ss(6, 32, near); } }
+  }
+  up(o: number, d: number): number { const q = (d - this.d0) / BANK, i = Math.floor(q); if (this.i <= this.n || i < 0 || i >= this.n - 1) return 0; const a = this.open[i * 9 + o]; return a + (this.open[i * 9 + 9 + o] - a) * (q - i); }
+}
 
 /** The ghost ship keeps ahead of the boat, close to one shore, and only slides past where the river is wide. */
 export const SHIP = { half: 7, fore: 21, aft: 14 };

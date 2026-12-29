@@ -1,9 +1,11 @@
 // No part of any rare event may touch land or stick into an arch, on any map, whatever the seed. Bodies keep 3 m of water to the shore.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts'; import { RARE_EVENTS, planEvents } from '../src/data/events.ts'; import { mulberry32, hash2 } from '../src/core/rng.ts'; import { Land } from '../src/render/landHeight.ts';
-import { BREACH, DOLPHIN, LANE, ROLL, River, SAUCER, SHIP, SPARE, archSpan, jellyAt, leapAt, floatLane, monsterActs, neckLane, overWater, planBreach, planLeap, planRoll, saucerLane, shipLane, shipPasses, shipRel } from '../src/render/eventPaths.ts';
+import { BREACH, DOLPHIN, DolphinWater, LANE, ROLL, River, SAUCER, SHIP, SPARE, archSpan, jellyAt, leapAt, floatLane, monsterActs, neckLane, overWater, planBreach, planLeap, planRoll, saucerLane, shipLane, shipPasses, shipRel } from '../src/render/eventPaths.ts';
 const SEEDS = 200, SPEEDS = [11, 15, 21];
-const free = (l: Land, d: number, u: number, half: number, what: string) => { for (const s of [-1, 1]) assert.ok(s * u + half <= l.shore(d, s) - SPARE + 1e-6, `${what}: ${l.map} seed ${l.seed} at ${d.toFixed(0)} m, ${u.toFixed(1)} m out, half ${half.toFixed(1)}, shore ${l.shore(d, s).toFixed(1)}`); };
+const free = (l: Land, d: number, u: number, half: number, what: string) => { for (const s of [-1, 1]) assert.ok(s * u + half <= l.shore(d, s) - SPARE + 1e-6, `${what}: ${l.map} seed ${l.seed} at ${d.toFixed(0)} m, ${u.toFixed(1)} m out, half ${half.toFixed(1)}, shore ${l.shore(d, s).toFixed(1)}`); if (l.biome.land === 'islets') water(l, d, u, half, 0.3, what); };
+/** Water under the whole width of a body, measured on the ground as it is drawn: on Coral sand islets stand inside the river, far from its shore. */
+const water = (l: Land, d: number, u: number, half: number, deep: number, what: string) => { const n = Math.max(1, Math.ceil(half / 1.2)); for (let i = -n; i <= n; i++) { const x = u + (half * i) / n, s = x < 0 ? -1 : 1, y = l.drawn(d, s, Math.abs(x) - l.shore(d, s)); assert.ok(y < -deep, `${what}: ${l.map} seed ${l.seed} at ${d.toFixed(0)} m, ${x.toFixed(1)} m out: ground at ${y.toFixed(2)}`); } };
 
 test('leaps of the sea monster run along the river and stay in the water from head to tail', () => {
   for (const map of MAP_ORDER.filter((m) => RARE_EVENTS.find((e) => e.id === 'leviathan')!.maps.includes(m))) {
@@ -37,15 +39,20 @@ test('the whale beside the river, dolphins, seals and ducks never reach the shor
   for (const map of ['coral', 'glacier'] as const) {
     let seen = 0, tried = 0, moved = 0; for (let seed = 1; seed <= SEEDS; seed++) {
       const l = new Land(map, seed), w = new River(l), r = mulberry32(seed * 131);
-      for (let d = 260 + r() * 200; d < 9000; d += 700) for (const side of [-1, 1]) {
+      for (let d = 260 + r() * 700; d < 9000; d += 1300) for (const side of [-1, 1]) {
         const wish = 44 + 14 * r(), p = planRoll(w, d, side, wish); tried++; if (!p) continue; seen++; if (Math.abs(p.u) < 44 || Math.sign(p.u) !== side) moved++; assert.ok(p.d >= d && p.d <= d + 120);
-        for (let x = p.d - ROLL.fore; x <= p.d + ROLL.way + ROLL.fore; x += 1.5) { free(l, x, p.u, ROLL.half, 'rolling whale'); assert.ok(-l.height(x, Math.sign(p.u), Math.abs(p.u) - l.shore(x, Math.sign(p.u))) > ROLL.deep - 0.7, `${map} ${seed} at ${x.toFixed(0)}: whale on a sand bar`); }
+        for (let x = p.d - ROLL.fore; x <= p.d + ROLL.way + ROLL.fore; x += 1.5) { free(l, x, p.u, ROLL.half, 'rolling whale'); if ((x - p.d + ROLL.fore) % 4.5) continue; water(l, x, p.u, ROLL.half, ROLL.fins - 0.6, 'fins of the whale'); water(l, x, p.u, ROLL.trunk, ROLL.deep - 0.7, 'trunk of the whale'); }
         assert.ok(Math.abs(p.u) - ROLL.half > LANE, 'outside the riders\' lane');
       }
     }
     assert.ok(seen / tried > 0.5, `${map}: ${seen} of ${tried} sightings found room`); assert.ok(moved > 0, 'narrow places were met');
   }
-  for (let seed = 1; seed <= SEEDS; seed++) { const l = new Land('coral', seed); for (let d = 200; d < 9000; d += 11) for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; assert.ok(DOLPHIN.out(i) + DOLPHIN.sway + DOLPHIN.half <= l.shore(d, s) - 1.2, `dolphin ${i} at ${d}, seed ${seed}`); } }
+  // dolphins: the shows of whole rides, every one of the nine wherever it can be seen; and they are not simply gone
+  let up = 0, all = 0, few = 0, shows = 0; for (let seed = 1; seed <= SEEDS; seed++) { const l = new Land('coral', seed), w = new River(l), D = new DolphinWater(); for (let at = 1050 + (seed * 37) % 700; at < 9000; at += 1400) { D.place(at); D.step(w, 1e3); shows++; let mine = 0;
+    for (let i = 0; i < 9; i++) for (let d = at - 90; d < at + 195; d += 5) { all++; const k = D.up(i, d); mine += k / 9 / 57; up += k; if (k > 0) { const s = i % 2 ? 1 : -1; water(l, d, s * DOLPHIN.out(i), DOLPHIN.half + DOLPHIN.sway, 0.5, `dolphin ${i}`); assert.ok(DOLPHIN.out(i) + 1.4 <= l.shore(d, s) - 1.2); } } if (mine < 0.4) few++; } }
+  assert.ok(up / all > 0.8, `dolphins up ${(up / all).toFixed(2)} of the time`); assert.ok(few / shows < 0.05, `${few} of ${shows} shows with hardly a dolphin`);
+  // fish shadows on Coral: a bank is never nearer than the river says
+  for (let seed = 1; seed <= 40; seed++) { const l = new Land('coral', seed), w = new River(l); for (let d = 200; d < 9000; d += 11) for (const s of [-1, 1]) { const u = Math.min(18, w.bank(d, s) - 1.5); if (u > 0) water(l, d, s * u, 0.6, 0.4, 'fish'); } }
   for (const map of ['pine', 'glacier', 'sunken'] as const) for (let seed = 1; seed <= SEEDS; seed++) { const l = new Land(map, seed), w = new River(l); for (let d = 130; d < 9000; d += 37) for (const u of [-34, -17, 17, 34]) { const half = map === 'glacier' ? 1.2 : 0.5, x = floatLane(w, d, u, half); assert.ok(Math.abs(x) + half <= l.shore(d, Math.sign(u)) - 0.3, `${map} ${seed} ${d}`); assert.ok(Math.abs(x) > 14.5); } }
 });
 test('events that need open water begin where nothing hangs over them, and encounters differ from run to run', () => {

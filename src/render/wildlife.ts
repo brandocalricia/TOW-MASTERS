@@ -38,7 +38,7 @@ class Fireflies {
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
-/** Every river is wider than this, everywhere. */ const FISH_OUT = 18;
+/** How far out fish go. Every shore is further away, but on Coral a sand islet can stand nearer: there they keep to water a metre deep. */ const FISH_OUT = 18, fishOut = (w: River, d: number) => Math.max(0, Math.min(FISH_OUT, w.bank(d, 1) - 1.5, w.bank(d, -1) - 1.5));
 /** Dark fish gliding just under the surface; drawn as soft shapes on the water. */
 class FishShadows {
   mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private p: Float32Array; private n: number;
@@ -50,10 +50,10 @@ class FishShadows {
     const x = u.x, y = u.y.sub(0.5).abs().mul(2), body = (sin as N)(x.sub(0.16).div(0.84).clamp(0, 1).mul(3.14)).pow(0.7).mul(0.52), tail = smoothstep(0.22, 0, x).mul(0.62), d = float(1).sub(smoothstep(body.max(tail).mul(0.6), body.max(tail).add(0.06), y));
     m.opacityNode = d.mul(0.42).mul(float(1).sub((G.night as N).mul(0.75))) as N; m.colorNode = vec3(0.004, 0.014, 0.018) as N; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
   }
-  update(v: View, ctx: Ctx) {
+  update(v: View, ctx: Ctx, river: River) {
     const p = this.p, dt = v.dt; for (let i = 0; i < this.n; i++) {
-      const k = i * 3; if (p[k + 1] < v.rider.d - 12 || p[k + 1] > v.rider.d + 120) { const s = Math.floor(i / 5); p[k + 1] = v.rider.d + 35 + hash(s * 3.3 + Math.floor(v.time / 9)) * 70 + hash(i * 5) * 5; p[k] = (hash(s * 9.1 + Math.floor(v.time / 9)) - 0.5) * 26 + hash(i * 3) * 4; p[k + 2] = hash(s) * 6.28; }
-      const near = Math.hypot(p[k + 1] - v.rider.d, p[k] - v.rider.u), dart = near < 11 ? 5 : 1; p[k + 2] += Math.sin(v.time * 0.7 + i * 2) * dt * 0.8; const a = p[k + 2] + (near < 11 ? Math.sign(p[k] - v.rider.u) * 0 : 0); p[k] = clamp(p[k] + Math.cos(a) * dt * 1.1 * dart, -FISH_OUT, FISH_OUT); p[k + 1] += Math.sin(a) * dt * 1.1 * dart; const x = ctx.sim.path.centre(p[k + 1]) + p[k], z = -p[k + 1]; this.a.setXYZW(i, x, ctx.waterY(x, z) + 0.03, z, a);
+      const k = i * 3; if (p[k + 1] < v.rider.d - 12 || p[k + 1] > v.rider.d + 120) { const s = Math.floor(i / 5); p[k + 1] = v.rider.d + 35 + hash(s * 3.3 + Math.floor(v.time / 9)) * 70 + hash(i * 5) * 5; p[k] = (hash(s * 9.1 + Math.floor(v.time / 9)) - 0.5) * 26 + hash(i * 3) * 4; const most = fishOut(river, p[k + 1]); p[k] = clamp(p[k], -most, most); p[k + 2] = hash(s) * 6.28; }
+      const near = Math.hypot(p[k + 1] - v.rider.d, p[k] - v.rider.u), dart = near < 11 ? 5 : 1; p[k + 2] += Math.sin(v.time * 0.7 + i * 2) * dt * 0.8; const a = p[k + 2] + (near < 11 ? Math.sign(p[k] - v.rider.u) * 0 : 0); const most = Math.max(fishOut(river, p[k + 1]), Math.abs(p[k]) - dt * 6); /* turns away from a bank, never jumps */ p[k] = clamp(p[k] + Math.cos(a) * dt * 1.1 * dart, -most, most); p[k + 1] += Math.sin(a) * dt * 1.1 * dart; const x = ctx.sim.path.centre(p[k + 1]) + p[k], z = -p[k + 1]; this.a.setXYZW(i, x, ctx.waterY(x, z) + 0.03, z, a);
     } this.a.needsUpdate = true;
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
@@ -81,7 +81,7 @@ export class Wildlife implements RenderModule {
         const beat = vee ? 0.55 : 0.12 + 0.5 * ss(0.1, 0.8, Math.sin(t * 0.45 + i * 1.9)); F.put(x, y, -d, L.scale * (0.9 + hash(i * 7) * 0.25), yaw, bank, t * (vee ? 9 : 10.5) + i * 1.3, beat);
       } F.end();
     }
-    this.flies?.update(v, ctx); this.fish?.update(v, ctx);
+    this.flies?.update(v, ctx); this.river.ahead(rd); this.fish?.update(v, ctx, this.river);
     for (const f of this.floaters) {
       if (f.d < rd - 15 || f.d > rd + 260) { const grp = Math.floor(f.k / 4), b = Math.floor(rd / 230); f.d = rd + 120 + hash(b * 3 + grp) * 90 + (f.k % 4) * 1.1; f.u = (hash(b * 7 + grp) < 0.5 ? -1 : 1) * (16.5 + hash(b + grp * 5) * 6 + (f.k % 4 ? 0.7 * (f.k % 2) : 0)); f.max = Math.abs(floatLane(this.river, f.d, f.u + Math.sign(f.u) * 9, f.seal ? 1.2 : 0.5)); }
       const x = ctx.sim.path.centre(f.d) + f.u, y = ctx.waterY(x, -f.d); f.u += Math.sign(f.u) * v.dt * 0.22; if (Math.abs(f.u) > f.max) f.u = Math.sign(f.u) * f.max; const dip = f.seal ? Math.max(0, Math.sin(t * 0.35 + f.k * 2)) * 0.45 - 0.2 : 0; f.m.position.set(x, y - (f.seal ? 0.18 + dip : 0.015), -f.d); f.m.rotation.set(f.seal ? 0.35 : Math.sin(t * 2 + f.k) * 0.04, f.k * 1.3 + Math.sin(t * 0.3 + f.k), Math.sin(t * 1.7 + f.k) * 0.05); f.m.visible = f.d < rd + 170;
