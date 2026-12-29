@@ -31,12 +31,12 @@ export const EVENT_METRES = 6500, EVENT_START = 110, EVENT_PAUSE = 450;
 const NEEDS: Partial<Record<EventId, number>> = { breach: 620, saucer: 720, ghostship: 760, drones: 860, jellies: 420 };
 export interface PlannedEvent { event: RareEvent; /** metres into the run at which it begins */ at: number; side: 1 | -1; /** 0..1, small to large */ size: number; /** for everything else about it that varies */ seed: number }
 /** Every rare meeting of a run up to `metres`. Fixed by its arguments alone, so replays and other players get the same ones. last = what the previous run met. */
-export function planEvents(map: MapId, hour: number, weather: string, seed: number, last: EventId | null = null, metres = 20000): PlannedEvent[] {
+export function planEvents(map: MapId, hour: number, weather: string, seed: number, last: EventId | null = null, metres = 20000, /** how much likelier than usual a sight is, for those who never met it */ luck: Partial<Record<EventId, number>> = {}): PlannedEvent[] {
   const r = mulberry32(hash2(seed, 0x5ec7e7)), out: PlannedEvent[] = []; let d = EVENT_START, was = last;
   for (;;) {
     d += -Math.log(1 - r()) * EVENT_METRES; const pick = r(), side = r() < 0.5 ? -1 : 1, size = r(), s = Math.floor(r() * 2 ** 31), jump = r(); if (d > metres) return out;
     const now = eventsFor(map, hour, weather), later = eventsFor(map, (hour + d / 2250) % 24, weather), both = now.filter((e) => later.includes(e)), fresh = (l: RareEvent[]) => l.filter((e) => e.id !== was), fit = [fresh(both), fresh(now), now].find((l) => l.length) ?? []; if (!fit.length) continue; // a game hour is about 2250 m of riding, or stands still if the player says so
-    let total = 0; for (const e of fit) total += e.weight; let k = pick * total, event = fit[fit.length - 1]; for (const e of fit) { k -= e.weight; if (k <= 0) { event = e; break; } }
+    const heavy = (e: RareEvent) => e.weight * (luck[e.id] ?? 1); let total = 0; for (const e of fit) total += heavy(e); let k = pick * total, event = fit[fit.length - 1]; for (const e of fit) { k -= heavy(e); if (k <= 0) { event = e; break; } }
     const need = NEEDS[event.id] ?? 0, every = MAPS[map].showpiece.every; let at = d;
     if (need) { let show = showAt(map, at); if (!(show + 110 > at)) show = showAt(map, at + every); if (show - 130 < at + need && show + 110 > at) at = show + 120 + jump * Math.max(0, every - 250 - need); } // on to the open water behind the showpiece
     at = Math.round(at); out.push({ event, at, side, size, seed: s }); was = event.id; d = at + event.seconds * 16 + EVENT_PAUSE;

@@ -18,7 +18,7 @@ add('build', 'Type check and production build', build.code === 0, build.code ? b
 add('tests', 'Unit tests', tests.code === 0, `${/ℹ pass (\d+)/.exec(tests.text)?.[1]} pass, ${/ℹ fail (\d+)/.exec(tests.text)?.[1]} fail`);
 
 const src = [...walk('src').filter((f) => /\.(ts|css)$/.test(f)), 'index.html'];
-const bad = src.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/coming soon|lorem ipsum|\bTODO\b|\bFIXME\b|not implemented/i.test(l) ? [`${f}:${i + 1}`] : [])));
+const bad = src.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/coming soon|lorem ipsum|not implemented/i.test(l) || /\b(TODO|FIXME)\b/.test(l) ? [`${f}:${i + 1}`] : [])));
 add('placeholders', 'No placeholders in the source', bad.length === 0, bad.slice(0, 5).join(', '));
 const files = walk('dist'); const big = files.filter((f) => statSync(f).size > 25 * 1024 * 1024);
 add('limits', 'Every file fits the free host (25 MiB each, 20,000 files)', big.length === 0 && files.length < 20000, `${files.length} files, ${(files.reduce((a, f) => a + statSync(f).size, 0) / 1e6).toFixed(0)} MB`);

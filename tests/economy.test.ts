@@ -102,3 +102,7 @@ test('buying advice: the first line can be paid right now, the second is a ride 
   s.bucks = 0; const b = advice(s); assert.equal(b.now, null); assert.ok(b.save); assert.equal(offerName({ kind: 'upgrade', id: 'x', name: 'Skiff ballast 2', price: 1 }), 'Skiff, ballast level 2');
 });
 test('buying advice: a full purse is not sent to the cheapest upgrade', () => { const s = newSave(); s.bucks = 60000; const a = advice(s).now!; assert.ok(a.kind !== 'upgrade' && a.price > 5000, a.name); });
+test('whoever never met the saucer or the monster gets better odds after eight hours, others do not', async () => {
+  const { luckOf } = await import('../src/game/progress.ts'), { planEvents } = await import('../src/data/events.ts'); const s = newSave(); assert.deepEqual(luckOf(s), { saucer: 1, leviathan: 1 }); s.totals.time = 20 * 3600; const l = luckOf(s); assert.ok(l.leviathan! > 8 && l.leviathan! <= 10); s.seen.push('leviathan'); assert.equal(luckOf(s).leviathan, undefined);
+  const meets = (luck: object) => { let n = 0; for (let i = 1; i <= 400; i++) if (planEvents('storm', 12, 'swell', i, null, 5000, luck).some((p) => p.event.id === 'leviathan')) n++; return n; }; assert.ok(meets(l) > 1.5 * meets({}), `${meets(l)} against ${meets({})}`);
+});

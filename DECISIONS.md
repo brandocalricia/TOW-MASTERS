@@ -38,3 +38,4 @@ Newest at the bottom. Each line says what was chosen and why.
 34. **Nobody can pause a shared ride.** Esc opens a small menu over the ride, which goes on.
 35. **Boards hold only public-length trick battles** (three minutes), worked out by the server. Runs made alone are never on them, because a page could claim anything.
 36. **Accounts keep no address, no email and no password.** A secret key stays in the browser, a recovery code moves the account to another computer, and the server holds only hashes of both.
+37. **Prize sights get likelier** (29 Dec 2026). One ride needs the flying saucer and one boat the sea monster, and meeting them was pure luck: in the price simulation an unlucky player waited up to six hours for the last new thing. From eight hours of riding on, the odds of those not yet met grow. The first meetings stay as rare and surprising as before.

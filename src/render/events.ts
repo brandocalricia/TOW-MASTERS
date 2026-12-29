@@ -113,7 +113,7 @@ let lastMet: EventId | null = null;
 export class EventDirector implements RenderModule {
   active: RareEvent | null = null; onSeen: (id: EventId) => void = () => {}; onStart: (e: RareEvent) => void = () => {};
   private shows = new Map<EventId, Show>(); private g = new THREE.Group(); private plans: PlannedEvent[] = []; private planned = false; private deal: Deal = { side: 1, size: 0.5, r: Math.random, w: null as unknown as River, seconds: 30 }; private river!: River; private seed = 0; private k = 0; private told = false; private warm = 0; private forced: EventId | null = null;
-  private sea: Plankton;
+  /** see luckOf in progress.ts */ luck: Partial<Record<EventId, number>> = {}; private sea: Plankton;
   constructor(sea: Plankton = { get: () => 0, set: () => {} }) { this.sea = sea; }
   async init(ctx: Ctx) {
     this.seed = ctx.seed; this.river = new River(new Land(ctx.map.id, ctx.seed)); const w = await pack('wild.bin'), id = ctx.map.id, make: Record<string, () => Show> = { meteors, breach: () => breach(w), saucer: () => saucer(w), ghostship: () => ghost(w), glowtide: () => glowtide(this.sea), lanterns, drones, jellies };
@@ -125,7 +125,7 @@ export class EventDirector implements RenderModule {
   private forceSeed = 1;
   update(v: View, ctx: Ctx) {
     if (this.warm < 10) { this.warm++; for (const s of this.shows.values()) s.root.visible = true; if (this.warm === 10) for (const s of this.shows.values()) s.root.visible = false; }
-    if (!this.planned && v.rider.d > 60) { this.planned = true; if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.river = new River(new Land(ctx.map.id, ctx.seed)); } this.plans = ctx.sim.free ? [] : planEvents(ctx.map.id, v.hour, v.weather, ctx.seed, lastMet); if (ctx.together) this.plans = this.plans.filter((p) => p.event.id !== 'leviathan'); /* it would change a ride that the server counts too */ }
+    if (!this.planned && v.rider.d > 60) { this.planned = true; if (ctx.seed !== this.seed) { this.seed = ctx.seed; this.river = new River(new Land(ctx.map.id, ctx.seed)); } this.plans = ctx.sim.free ? [] : planEvents(ctx.map.id, v.hour, v.weather, ctx.seed, lastMet, undefined, this.luck); if (ctx.together) this.plans = this.plans.filter((p) => p.event.id !== 'leviathan'); /* it would change a ride that the server counts too */ }
     if (!this.active) {
       const f = this.forced, p: PlannedEvent | null = f ? { event: RARE_EVENTS.find((e) => e.id === f)!, at: 0, side: this.forceSeed & 1 ? -1 : 1, size: (this.forceSeed * 0.37) % 1, seed: 1000 + this.forceSeed++ } : this.plans.length && (this.plans[0].event.id === 'leviathan' ? v.boat.d + 5 : v.rider.d) > this.plans[0].at ? this.plans.shift()! : null; if (!p) return;
       const go = p.event, D = this.deal; D.side = p.side; D.size = p.size; D.r = mulberry32(p.seed); D.w = this.river; D.seconds = go.seconds; this.forced = null; this.active = go; lastMet = go.id; this.k = 0; this.told = false; if (go.id === 'leviathan') ctx.sim.summon(p.seed, p.at, p.size); else this.shows.get(go.id)?.begin(v, ctx, D); this.onStart(go);

@@ -1,4 +1,5 @@
 // Progress rules: payout, goals, unlocks, shopping. Pure functions on the save, shared by the game, the tests and the economy script.
+import type { EventId } from '../data/events.ts';
 import type { Mode, Place } from '../net/match.ts';
 import { BOATS, RIDES, type BoatDef, type BoatId, type RideDef, type RideId } from '../data/gear.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
@@ -211,6 +212,8 @@ export function payOnline(s: Save, f: RunFacts, mine: Place, riders: number, mod
   const sum = () => out.lines.reduce((a, l) => a + l.amount, 0), run = sum(), mapX = PAY.map[f.map], sp = sponsorOf(s).now, withMap = Math.round(run * mapX); add(`Map pays ${times(mapX)}`, MAPS[f.map].name, withMap - run, 'boost'); add(`Sponsor pays ${times(sp.pay)}`, sp.name, Math.round(withMap * sp.pay) - withMap, 'boost');
   out.total = Math.max(0, sum()); earn(s, out.total); return out;
 }
+/** One ride and one boat need a rare meeting, and a meeting is luck. Whoever has not had it after eight hours gets better odds with every hour, so nobody waits for one last thing for ever. */
+export const luckOf = (s: Save): Partial<Record<EventId, number>> => { const k = 1 + Math.min(9, Math.max(0, s.totals.time / 3600 - 8) / 1.5), l: Partial<Record<EventId, number>> = {}; for (const id of ['saucer', 'leviathan'] as const) if (!s.seen.includes(id)) l[id] = k; return l; };
 /** Something rare was seen, or the monster was survived ('leviathan'). The first time pays well and may unlock a secret; surviving the monster again still pays a little. */
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
   const first = !s.seen.includes(id), n = Math.round((id === 'leviathan' ? (first ? PAY.monster : PAY.monsterAgain) : first ? PAY.event : 0) * sponsorOf(s).now.pay);

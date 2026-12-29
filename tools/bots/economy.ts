@@ -11,7 +11,7 @@ import { MAPS, MAP_ORDER, type MapId } from '../../src/data/maps.ts';
 import { BOATS, RIDES, type BoatId, type RideId } from '../../src/data/gear.ts';
 import { FactTracker, type RunFacts } from '../../src/game/facts.ts';
 import { newSave, type Save } from '../../src/game/save.ts';
-import { bestNextBuy, boatStats, buy, claimFeats, discover, finishRun, levelsOf, mapOpen, offers, ridePower, starsOf, type Offer } from '../../src/game/progress.ts';
+import { bestNextBuy, boatStats, buy, claimFeats, discover, finishRun, levelsOf, mapOpen, luckOf, offers, ridePower, starsOf, type Offer } from '../../src/game/progress.ts';
 import { goalsOf, GOALS } from '../../src/data/goals.ts';
 import { OUTFITS } from '../../src/data/outfits.ts';
 import { lookPrice, PAY, SPONSORS } from '../../src/data/economy.ts';
@@ -84,7 +84,7 @@ function career(skill: SkillName, seed: number, all: Record<string, Slim[]>, max
     const pm = (perMap[map] ??= { pay: 0, min: 0, n: 0 }); pm.pay += p.lines.filter((l) => l.kind === 'base' || l.kind === 'cut' || l.label === 'Mixed it up').reduce((a, l) => a + l.amount, 0); pm.min += f.stats.time / 60 + MENU_MIN; pm.n++;
     for (const u of p.unlocks) { fresh(`${u.kind} ${u.name}`); if (u.kind === 'map') mapsAt[u.id] = min; }
     // Rare events: one about every 4 runs, from a pool of 9 kinds. The monster is rarer.
-    if (runsN > 12 && r() < 0.25) { const ids = ['meteors', 'breach', 'ghostship', 'tide', 'e5', 'e6', 'e7', 'saucer', 'leviathan'], id = ids[Math.floor(r() ** 2.6 * 9)]; const d = discover(s, id); if (d.first) fresh(`saw ${id}`, false); for (const u of d.unlocks) fresh(`${u.kind} ${u.name}`); }
+    if (runsN > 12 && r() < 0.25) { const ids = ['meteors', 'breach', 'ghostship', 'tide', 'e5', 'e6', 'e7', 'saucer', 'leviathan'], luck = luckOf(s), wish = (['leviathan', 'saucer'] as const).find((x) => r() < 0.05 * ((luck[x] ?? 1) - 1)), id = wish ?? ids[Math.floor(r() ** 2.6 * 9)]; const d = discover(s, id); if (d.first) fresh(`saw ${id}`, false); for (const u of d.unlocks) fresh(`${u.kind} ${u.name}`); }
     for (const u of claimFeats(s)) fresh(`${u.kind} ${u.name}`);
     for (let k = 0; k < 6; k++) {
       const o = choose(s, r, min - (big[big.length - 1] ?? 3)); if (!o) break; if (buy(s, o) !== 'ok') break;
