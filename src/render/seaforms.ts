@@ -5,29 +5,35 @@ import { G, nightFill, skyIrradiance } from './shared.ts';
 import type { PropModel } from './propbank.ts';
 type N = any;
 
-/** A wave whose back is exactly the ramp the physics uses, breaking away from the rider at the lip. uv.x = foam, uv.y = 0..1 height in the wave. */
+/** A steep sea whose back is exactly the ramp the physics uses, throwing its lip away from the rider. Its shoulders fall off into broken water and its foot
+ *  runs out under the surface, where the material tears it into lace. uv.x = foam, uv.y = 0..1 height in the wave. */
 export function waveRampModel(L: number, W: number, h: number, variant: number): PropModel {
-  const nx = 46, ny = 54, g = new THREE.BufferGeometry(), pos: number[] = [], f: number[] = [], idx: number[] = [], S = 2.4;
-  const top = (t: number) => h * (0.35 * t + 0.65 * t * t);
+  const nx = 78, ny = 70, g = new THREE.BufferGeometry(), pos: number[] = [], f: number[] = [], idx: number[] = [], S = 4.8, V = variant * 2.1, foot = 0.13, lip = 0.66;
+  const top = (t: number) => h * (0.35 * t + 0.65 * t * t), ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const s = i / nx, x = (s - 0.5) * (W + S * 2), side = Math.max(0, (Math.abs(x) - W / 2) / S), fall = Math.cos(Math.min(1, side) * Math.PI) * 0.5 + 0.5, wob = Math.sin(x * 1.7 + variant * 2) * 0.12 + Math.sin(x * 4.1) * 0.05;
-    let y: number, d: number, foam = 0; const v = j / ny;
-    if (v < 0.62) { const t = v / 0.62; d = -L / 2 + L * t; y = top(t) - 0.25 * Math.max(0, 1 - t * 14); foam = Math.max(0, t * 5.5 - 4.7); }
-    else { const t = (v - 0.62) / 0.38, a = t * Math.PI * 1.15; d = L / 2 + Math.sin(a) * h * 0.42 * (1 - t * 0.35) + (wob + 0.1) * t * 2 * (1 - t); y = h * (0.5 + 0.5 * Math.cos(Math.min(t * 1.08, 1) * Math.PI)) - t * 0.35 + 0.1 * Math.sin(Math.min(1, t * 6) * Math.PI); foam = t < 0.42 ? 1 : Math.max(0.35, 1 - t * 0.8); }
-    pos.push(x + Math.sign(x) * side * 0.3, y * fall - 0.55 * side * side - (side > 0.98 ? 2.5 : side > 0 ? 0.05 : 0) - (j === 0 ? 1.5 : 0), -(d - side * L * 0.1)); f.push(Math.min(1, foam * (0.4 + 0.6 * fall)), Math.max(0, y / h) * fall);
+    const s = (i / nx) * 2 - 1, reach = W / 2 + S, x = Math.sign(s) * reach * (0.8 * Math.abs(s) + 0.2 * s * s), side = Math.max(0, (Math.abs(x) - W / 2) / S), sg = Math.sign(x), v = j / ny;
+    const fall = (1 - ease(-0.12, 0.86, side)) / (1 - ease(-0.12, 0.86, 0)) * (1 - 0.12 * Math.sin(side * 9 + V) * ease(0.05, 0.3, side)), lump = side > 0 ? ease(0, 0.12, side) * (0.16 * Math.sin(x * 2.3 + v * 17 + V) + 0.1 * Math.sin(x * 5.1 - v * 31)) : 0; let y: number, d: number, foam: number;
+    if (v < foot) { const k = v / foot; d = -L / 2 - 2.8 * (1 - k); y = -0.62 * (1 - k) ** 1.7; foam = 0.25 + 0.4 * k; }
+    else if (v < lip) { const t = (v - foot) / (lip - foot); d = -L / 2 + L * t; y = top(t); foam = 0.65 * (1 - ease(0, 0.16, t)) + 0.08 + 0.62 * ease(0.86, 1, t); }
+    else { // over the lip: a thin sheet thrown forward, then the hollow face below it
+      const t = (v - lip) / (1 - lip), a = t * Math.PI * 1.25, wob = Math.sin(x * 1.7 + V) * 0.16 + Math.sin(x * 4.3 + V) * 0.08, thrown = h * (0.5 + 0.12 * Math.sin(x * 0.9 + V)); d = L / 2 + Math.sin(Math.min(a, Math.PI)) * thrown * (1 - t * 0.3) + wob * Math.sin(t * Math.PI); y = h * (0.5 + 0.5 * Math.cos(Math.min(t * 1.06, 1) * Math.PI)) + (0.1 + 0.13 * Math.max(0, Math.sin(x * 2.1 + V) + 0.6 * Math.sin(x * 5.3 + 1))) * Math.sin(Math.min(1, t * 5) * Math.PI) - 0.5 * ease(0.8, 1, t); foam = t < 0.3 ? 0.7 : 0.7 - 0.45 * ease(0.3, 0.6, t) + 0.6 * ease(0.72, 0.95, t);
+    }
+    const low = v >= foot && v < lip ? 0 : 0.12; pos.push(x, y * (y > 0 ? fall : 1) + lump * (y > 0.12 ? fall + 0.25 : 0.2) - 0.75 * side * side - (side > 0 ? 0.04 + low * side : 0), -(d - side * side * L * 0.16 - side * 0.5 * Math.sin(v * 9 + V))); f.push(Math.min(1, foam + 0.75 * ease(0.03, 0.4, side) * (0.55 + 0.45 * Math.sin(v * 13 + x + V * sg))), Math.max(0, y / h) * fall);
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(f, 2)); g.setIndex(idx); g.computeVertexNormals(); return { name: 'wave', tri: false, lods: [g, g] };
 }
 export function waveMaterial(): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), info = uv() as N, p = positionGeometry as N, t = G.time as N;
-  const n1 = mx_fractal_noise_float(vec3(p.x.mul(1.3), p.z.mul(0.55).add(t.mul(1.5)), t.mul(0.25)) as N, 4) as N, n2 = mx_fractal_noise_float(vec3(p.x.mul(5), p.z.mul(2.2).add(t.mul(3)), p.y.mul(3)) as N, 3) as N;
-  const lace = smoothstep(0.05, 0.3, n1.add(n2.mul(0.5)).add(info.x.mul(1.35)).sub(0.42)), streak = smoothstep(0.3, 0.6, abs(n1)).mul(0.35), foam = lace.max(streak.mul(info.y)).clamp(0, 1);
-  const view = normalize((cameraPosition as N).sub(positionWorld)), back = dot(view, (G.sunDir as N).negate()).max(0).pow(2).add(0.3), thin = smoothstep(0.35, 1, info.y);
-  m.colorNode = mix(vec3(0.02, 0.09, 0.105), vec3(0.82, 0.87, 0.88), foam) as N; m.roughnessNode = mix(float(0.16), float(0.85), foam) as N; m.metalnessNode = float(0) as N;
-  m.emissiveNode = vec3(0.05, 0.36, 0.32).mul(thin.add(0.12)).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.5).add((G.sunColor as N).mul(back).mul(0.1))).mul(float(1).sub(foam)) as N;
-  m.normalNode = bumpMap(n1.mul(0.35).add(n2.mul(0.08)).add(foam.mul(0.06)) as N) as N;
+  // foam is drawn out along the slope and climbs it; wide patches first, then strings, then bubbles
+  const n1 = mx_fractal_noise_float(vec3(p.x.mul(0.85), p.z.mul(0.3).add(t.mul(0.75)), t.mul(0.16)) as N, 4) as N, n2 = mx_fractal_noise_float(vec3(p.x.mul(4.4), p.z.mul(0.8).add(t.mul(2.1)), p.y.mul(1.6).add(t.mul(0.3))) as N, 4) as N;
+  const strings = smoothstep(0.1, 0.015, abs(n1.add(n2.mul(0.22)))).mul(smoothstep(0.04, 0.3, info.y)).mul(0.62), white = smoothstep(0.34, 0.78, info.x.mul(0.92).add(n1.mul(0.42)).add(n2.mul(0.5))), foam = white.max(strings).clamp(0, 1);
+  const view = normalize((cameraPosition as N).sub(positionWorld)), back = dot(view, (G.sunDir as N).negate()).max(0).pow(2).add(0.35), thin = smoothstep(0.5, 1, info.y), glass = thin.mul(thin);
+  m.colorNode = mix(mix(vec3(0.018, 0.075, 0.095), vec3(0.03, 0.17, 0.18), thin), mix(vec3(0.6, 0.72, 0.76), vec3(0.86, 0.91, 0.93), smoothstep(-0.2, 0.35, n2)), foam) as N; m.roughnessNode = mix(float(0.1), float(0.85), foam) as N; m.metalnessNode = float(0) as N;
+  m.emissiveNode = vec3(0.045, 0.34, 0.33).mul(glass.mul(1.5).add(info.y.mul(0.25)).add(0.05)).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.5).add((G.sunColor as N).mul(back).mul(0.12))).mul(float(1).sub(foam.mul(0.92))) as N;
+  m.normalNode = bumpMap(n1.mul(0.3).add(n2.mul(0.1)).add(foam.mul(0.07)) as N) as N;
   m.emissiveNode = (m.emissiveNode as N).add((nightFill as N)(m.colorNode, normalWorld, positionWorld).mul(1.4)).add(vec3(0.05, 0.3, 0.32).mul(foam).mul(smoothstep(0.55, 1, info.y)).mul((G.night as N).smoothstep(0.05, 0.6)).mul(0.5)) as N; // after dark its crest glows a little
+  m.opacityNode = smoothstep(-0.3, 0.3, p.y).mul(1.1).add(n2.mul(0.7)).add(n1.mul(0.4)).add(0.02) as N; m.alphaTest = 0.5; // near the surface only shreds of foam are left, so there is no line where it meets the sea
   return m;
 }
 export function spoutModel(): PropModel {

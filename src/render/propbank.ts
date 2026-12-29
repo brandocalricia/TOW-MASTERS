@@ -123,7 +123,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), o.noWaterline ? wet : wet.mul(smoothstep(-0.9, -0.15, lp.y).mul(0.75).add(0.25)))); // the dark band is at the waterline, not all the way down
   })();
   m.colorNode = colour as N;
-  m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(1.1), float(0.5), wet))), coords);
+  m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(o.ice ? 1.8 : 1.1), float(o.ice ? 1.1 : 0.5), wet))), coords);
   const dry = n.z.mul(e.z.mul(2)).clamp(0.06, 1); m.roughnessNode = mix(o.noWaterline ? dry : mix(dry, dry.min(0.42), (G.wet as N).mul(0.8)), float(0.13), o.noWaterline ? wet.mul(0.8) : wetLine.mul(0.8)); // rain wets, it does not turn rock into a mirror
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
@@ -135,7 +135,7 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   if (o.ice) {
     const icy = smoothstep(0.08, 0.42, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
     const deep = mix(vec3(0.02, 0.16, 0.36), vec3(0.14, 0.47, 0.72), c.g.mul(1.6).clamp(0, 1));
-    em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
+    em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)).mul(c.g.mul(1.5).add(0.28)));
   }
   if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
   if (o.glow) em = em.add(areaGlow(colour, normalWorld).mul(tint.a));
