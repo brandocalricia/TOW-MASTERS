@@ -25,7 +25,7 @@ Done:
 - An exact slider from 0 to 100 for every kind of sound; subtitles and driver can be switched in the pause menu.
 - Three male drivers, three language levels (Clean, Medium, Unhinged 18+), driver unlocks shown plainly.
 - Map quests in plain words that starter gear can finish; hidden places keep their mystery.
-- Money that grows with maps and sponsors: 30 hours in all, no wait over 90 minutes.
+- Money that grows with maps and sponsors: about 31 hours in all, no wait over 90 minutes (100 careers checked).
 - Real songs by real artists only, in a player with playlists and an exact queue.
 - Collisions follow what is drawn (docs/COLLISION_AUDIT.md).
 

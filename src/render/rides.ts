@@ -73,7 +73,13 @@ const ice = (p: Pen) => {
   for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(190,235,255,.55)'; c.beginPath(); c.arc(p.rnd() * 1000, p.rnd() * h, h * (0.004 + p.rnd() * 0.013), 0, 7); c.fill(); }
   c.lineJoin = 'round'; for (let i = 0; i < 9; i++) { let x = p.rnd() * 1000, y = i % 2 ? 0 : h; const d = i % 2 ? 1 : -1; c.strokeStyle = '#eafaff'; c.lineWidth = h * (0.008 + p.rnd() * 0.012); c.beginPath(); c.moveTo(x, y); for (let n = 0; n < 7; n++) { x += (p.rnd() - 0.4) * h * 0.4; y += d * h * 0.16; c.lineTo(x, y); } c.stroke(); }
 };
-BOARD_GRAPHICS.push({ ...again('ochre', 'Red Ochre', 'camo', '#c9824a'), draw: cave }, { ...again('oldice', 'Old Ice', 'prism', '#1f7fc0'), draw: ice }, again('goldkoi', 'Golden Carp', 'koi', '#ffb81f'), again('sunstone', 'Sunstone', 'prism', '#d8206a'));
+/** Cut sunstone: dark amber and red facets round a bright core, with gold seams. */
+const sunstone = (p: Pen) => {
+  const { c, h } = p, k = ['#4a0a12', '#7a1010', '#b02608', '#d4500a', '#e88a10'], n = 13, m = 4, P: number[][] = [];
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) P.push([(i / n) * 1000 + (i % n ? (p.rnd() - 0.5) * 58 : 0), (j / m) * h + (j % m ? (p.rnd() - 0.5) * h * 0.16 : 0)]);
+  c.lineJoin = 'round'; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const o = j * (n + 1) + i, a = P[o], b = P[o + 1], d = P[o + n + 1], e = P[o + n + 2]; for (const t of [[a, b, d], [b, e, d]]) { const q = 1 - Math.abs((t[0][0] + t[1][0] + t[2][0]) / 3 - 500) / 500; poly(c, t.flat(), k[Math.max(0, Math.min(4, Math.round(q * 4.2 - 0.6 + (p.rnd() - 0.5) * 2)))]); c.strokeStyle = '#ffc545'; c.lineWidth = h * 0.007; c.stroke(); } }
+};
+BOARD_GRAPHICS.push({ ...again('ochre', 'Red Ochre', 'camo', '#c9824a'), draw: cave }, { ...again('oldice', 'Old Ice', 'prism', '#1f7fc0'), draw: ice }, again('goldkoi', 'Golden Carp', 'koi', '#ffb81f'), { ...again('sunstone', 'Sunstone', 'prism', '#c23a0a'), draw: sunstone });
 const DEFAULT: Partial<Record<RideId, string>> = { slalom: 'racer', trickskis: 'flannel', kneeboard: 'fade', beginnerboard: 'tidal', wakeskate: 'lake', proboard: 'ember', hydrofoil: 'topo', racefoil: 'bolt', jetfoil: 'camo', hoverboard: 'arcade' };
 /** length / width of the printed deck */
 const ASPECT: Partial<Record<RideId, number>> = { slalom: 10, trickskis: 4.5, kneeboard: 2.3, beginnerboard: 3.2, wakeskate: 2.6, proboard: 3.3, hydrofoil: 2.7, racefoil: 3, jetfoil: 2.8, hoverboard: 3.1 };

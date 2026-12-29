@@ -39,7 +39,7 @@ What this rule hides:
 
 Score pay is `165 x (score / map average) ^ 0.69`: a ten times better score pays about 4.9 times as much, so no single trick can be farmed. Average score pay by gear tier on Pine Hollow: 277, 333, 419, 503, 662 Tow Bucks.
 
-Where an average player's money comes from: sponsor pays 63%, map pays 20%, score 10%, goal 2%, change of scenery 2%, coins 1%, mixed it up 1%, sightseeing 1%, hidden places 0%, different ride 0%, new best score 0%, new map 0%, first-time tricks 0%, first-time trick 0%, same run again -0%.
+Where an average player's money comes from: sponsor pays 63%, map pays 20%, score 10%, goal 2%, change of scenery 2%, coins 1%, mixed it up 1%, sightseeing 1%.
 
 Riding the same map with the same ride pays 100, 100, 90, 80, then 70%. Changing maps adds 25%.
 
