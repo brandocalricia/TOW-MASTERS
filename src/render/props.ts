@@ -5,8 +5,12 @@ import { attribute, float, smoothstep, uniform, uv, varying, vec3, mix, fract, m
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import { RIDER_LAG, type Feature } from '../sim/world.ts';
 import { FLOATS, driftYaw, solidYaw } from '../sim/solid.ts';
+import type { MapId } from '../data/maps.ts';
 import { G } from './shared.ts';
-import { loadPack, makePropMaterial, type PropModel } from './propbank.ts';
+import { layerBank, loadPack, makePropMaterial, type PropModel } from './propbank.ts';
+import { pickupLods } from './pickuplooks.ts';
+import { Signs } from './signs.ts';
+import { RISE, ROUGH, riseSign, risen, type SignKind } from './signplace.ts';
 import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seaforms.ts';
 
 type N = any;
@@ -35,21 +39,21 @@ class Batch {
   end(warm: boolean) { this.fin(this.near, this.n, warm); this.fin(this.far, this.f, warm); }
   private fin(m: THREE.InstancedMesh, n: number, warm: boolean) { if (warm && !n) { m.instanceMatrix.array.fill(0, 0, 16); n = 1; } m.visible = n > 0; m.count = Math.max(n, 1); if (n) m.instanceMatrix.needsUpdate = true; }
 }
-interface Item { f: Feature | null; b: Batch | null; x: number; z: number; yaw: number; tilt: number; y: number; sx: number; sz: number; kind: number; gone: number; ph: number; mark: number; h: number; pitch: number; roll: number; seen: boolean }
+interface Item { f: Feature | null; b: Batch | null; x: number; z: number; yaw: number; tilt: number; y: number; sx: number; sz: number; kind: number; gone: number; ph: number; mark: number; h: number; pitch: number; roll: number; seen: boolean; mx: number; my: number }
 const K = { solid: 0, ramp: 1, rail: 2, coin: 3, pick: 4, secret: 5 };
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s3 = new THREE.Vector3();
 
 export class Props implements RenderModule {
   group = new THREE.Group(); private bat = new Map<string, Batch>(); private items: Item[] = []; private n = 0; private frame = 0; private dark = 0; private packs = new Map<string, Map<string, PropModel>>();
-  private uvMat!: THREE.Material; private extra: THREE.Material[] = []; private triMat!: THREE.Material; private marks!: Markers; private glow!: Glow; private uni = 0;
-  markers: HazardMarkers = 'shape'; private map = '';
+  private uvMat!: THREE.Material; private extra: THREE.Material[] = []; private triMat!: THREE.Material; private marks!: Markers | Signs; private glow!: Glow; private uni = 0;
+  markers: HazardMarkers = 'shape'; private map: MapId = 'pine';
   async init(ctx: Ctx) {
     this.map = ctx.map.id;
     const need = new Set<string>([ctx.map.id]); for (const [s] of ctx.map.solids) if (PACK[s]) need.add(PACK[s]); for (const s of ctx.map.movers) if (PACK[s]) need.add(PACK[s]);
     const names = [...need]; const got = await Promise.all([...names.map((f) => loadPack(f + '.bin')), loadPack('pickups.bin')]); names.forEach((f, i) => this.packs.set(f, got[i])); this.packs.set('pickups', got[got.length - 1]);
     this.uvMat = makePropMaterial(); this.triMat = makePropMaterial({ tri: true, ice: ctx.map.id === 'glacier' });
-    for (let i = 0; i < MAX; i++) this.items.push({ f: null, b: null, x: 0, z: 0, yaw: 0, tilt: 0, y: 0, sx: 1, sz: 1, kind: 0, gone: -1, ph: 0, mark: 0, h: 0, pitch: 0, roll: 0, seen: false });
+    for (let i = 0; i < MAX; i++) this.items.push({ f: null, b: null, x: 0, z: 0, yaw: 0, tilt: 0, y: 0, sx: 1, sz: 1, kind: 0, gone: -1, ph: 0, mark: 0, h: 0, pitch: 0, roll: 0, seen: false, mx: 0, my: NaN });
     const skins = [...new Set([...ctx.map.solids.map((s) => s[0]), ...ctx.map.movers])];
     for (const s of skins) for (let v = 0; v < 3; v++) this.make(this.packs.get(ctx.map.id)!.has(`solid_${s}_${v}`) ? ctx.map.id : PACK[s] ?? ctx.map.id, `solid_${s}_${v}`, 32, RIM.solid, true, TINT[`${ctx.map.id}_${s}`]);
     if (ctx.map.ramp === 'wave') { this.extra.push(waveMaterial()); for (const [s, l, w, h] of [['s', 6.5, 4.4, 1.6], ['b', 8.5, 4.4, 2.3], ['x', 9, 6, 2.6]] as const) for (let v = 0; v < 2; v++) this.bat.set(`ramp_wave_${s}${v}`, new Batch(waveRampModel(l, w, h, v), this.extra[0], 32, NONE, this.group, false)); }
@@ -58,21 +62,25 @@ export class Props implements RenderModule {
     for (const r of ctx.map.id === 'neon' ? [ctx.map.rail, 'cable'] : [ctx.map.rail]) for (const v of ['m0', 'm1', 'm2', 'e0']) this.make(ctx.map.id, `rail_${r}_${v}`, 64, RIM.ride, true);
     this.make('pickups', 'coin', 256, RIM.pick, true); for (const k of ['magnet', 'boost', 'slowmo', 'shield']) this.make('pickups', 'power_' + k, 32, RIM.pick, true); this.make('pickups', 'secret', 32, RIM.pick, true); this.make(ctx.map.id, 'item_' + ctx.map.id, 32, RIM.pick, true);
     for (const [k, b] of this.bat) if (/^(solid|ramp|rail)_/.test(k)) b.near.userData.solid = b.far.userData.solid = true; // never left out of a picture, see warm.ts
-    this.marks = new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
+    this.marks = ctx.map.sea.swell > ROUGH ? new Signs(ctx.map.sea.swell) : new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
   }
   private make(pack: string, name: string, cap: number, rim: THREE.Color, shadow: boolean, tint?: [number, number, number]) {
-    const m = this.packs.get(pack)?.get(name); if (!m) return; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
+    let m = this.packs.get(pack)?.get(name); if (!m) return; if (pack === 'pickups') m = { ...m, lods: pickupLods(this.map, name, m.lods, layerBank().names.indexOf('plain')) }; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
   }
   reset() { for (let i = 0; i < this.n; i++) this.items[i].f = null; this.n = 0; }
   setHazardMarkers(v: HazardMarkers) { this.markers = v; }
 
   private add(f: Feature, model: string, kind: number, d: number, u: number, ctx: Ctx): Item | null {
     const b = this.bat.get(model); if (!b || this.n >= MAX) return null; const i = this.items[this.n++];
-    i.f = f; i.b = b; i.kind = kind; i.x = ctx.sim.path.centre(d) + u; i.z = -d; i.yaw = -ctx.sim.heading(d); i.y = f.y; i.sx = i.sz = 1; i.tilt = 0; i.gone = -1; i.ph = 0; i.mark = 0; i.h = f.h; i.pitch = i.roll = 0; i.seen = false; return i;
+    i.f = f; i.b = b; i.kind = kind; i.x = ctx.sim.path.centre(d) + u; i.z = -d; i.yaw = -ctx.sim.heading(d); i.y = f.y; i.sx = i.sz = 1; i.tilt = 0; i.gone = -1; i.ph = 0; i.mark = 0; i.h = f.h; i.pitch = i.roll = 0; i.seen = false; i.my = NaN; return i;
+  }
+  /** Only the sign: the sea monster draws its own body (monster.ts), but the waves hide it like anything else. */
+  private sign(f: Feature, mark: SignKind, ctx: Ctx) {
+    if (this.n >= MAX) return; const i = this.items[this.n++], d = mark === 3 ? f.d - f.len / 2 + 2 : f.d; i.f = f; i.b = null; i.kind = mark === 1 ? K.solid : mark === 2 ? K.ramp : K.rail; i.mark = mark; i.x = ctx.sim.path.centre(d) + f.u; i.z = -d; i.y = f.y; i.h = f.h; i.gone = -1; i.ph = 0; i.my = NaN;
   }
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
-      if (f.skin === 'monster' || f.hidden) continue;
+      if (f.hidden) continue; if (f.skin === 'monster') { if (this.marks instanceof Signs) this.sign(f, f.kind === 'solid' ? 1 : f.kind === 'ramp' ? 2 : 3, ctx); continue; }
       if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; i.yaw += solidYaw(f); } }
       else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) { i.mark = 2; i.sz = 1 / Math.cos(i.yaw); i.sx = Math.cos(i.yaw); } } // the river runs at an angle, lengths are measured along it
       else if (f.kind === 'rail') {
@@ -87,12 +95,15 @@ export class Props implements RenderModule {
   }
   update(v: View, ctx: Ctx) {
     const n0 = Math.min(1, (G.night.value as number) / 0.5); this.dark = n0 * n0 * (3 - 2 * n0); const warm = this.frame++ < 12, t = v.time, bd = ctx.sim.bd, rd = v.rider.d, sm = 1 - Math.exp(-9 * v.dt);
-    for (const b of this.bat.values()) b.begin(); this.marks.begin(this.markers); this.glow.begin();
+    for (const b of this.bat.values()) b.begin(); this.marks.begin(this.markers, ctx.sim.swellAmt); this.glow.begin();
     for (let k = this.n - 1; k >= 0; k--) {
       const i = this.items[k], f = i.f!, dd = -i.z - rd;
       if (dd < -40) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; }
       let x = i.x, y = i.y, sc = 1; if (f.rate) x += -f.rate * (f.d + RIDER_LAG - bd);
       if (f.hidden) { i.gone = i.gone < 0 ? 0 : i.gone + v.dt; if (i.gone > 3) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; } y -= i.gone * i.gone * 1.2; }
+      if (!i.b) { // a piece of the sea monster: its sign comes up with it
+        const ahead = f.d - rd; i.ph += ((ctx.sim.monster?.phase === 'done' && ahead > 0 ? 0 : risen(ahead)) - i.ph) * (1 - Math.exp(-RISE * v.dt)); if (!f.done && dd > 6) this.marks.put(x, y + ctx.sim.liftOf(f, -i.z) + Math.min(i.h, 9.5), i.z, i.mark, 0, dd, i, riseSign(i.ph)); continue;
+      }
       const near = dd < NEAR;
       if (i.kind === K.solid) {
         if (i.tilt && (dd < 150 || !i.seen || ((this.frame + k) & 7) === 0)) {
@@ -109,10 +120,10 @@ export class Props implements RenderModule {
         if (i.kind === K.coin) { if (this.dark > 0.02 && dd < 90 && dd > -4) this.glow.put(x, y, i.z, 1.7, 3, this.dark * Math.min(1, (90 - dd) / 25) * (sc > 1 ? 0 : 1)); }
         else this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
       } else { y += ctx.sim.liftOf(f, -i.z); const sl = Math.atan(ctx.sim.liftSlope); e.set(Math.abs(i.yaw - -ctx.sim.heading(-i.z)) > 1.6 ? -sl : sl, i.yaw, 0); }
-      i.b!.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
-      if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd);
+      i.b.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
+      if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd, i, i.gone > 0 ? Math.max(0, 1 - i.gone * 2.5) : 1);
     }
-    for (const b of this.bat.values()) b.end(warm); this.marks.end(); this.glow.end();
+    for (const b of this.bat.values()) b.end(warm); this.marks.end(warm, ctx.camera.position); this.glow.end();
   }
   setQuality(_q: Quality) {}
   dispose() { this.group.removeFromParent(); for (const b of this.bat.values()) { b.near.dispose(); b.far.dispose(); } this.uvMat.dispose(); for (const m of this.extra) m.dispose(); this.triMat.dispose(); this.marks.dispose(); this.glow.dispose(); }
@@ -135,13 +146,13 @@ class Markers {
     m.opacityNode = hzA.mul(isH).add(rmp.mul(isP)).add(bars.mul(isR)).mul(info.y) as N; m.fog = false;
     this.mesh = new THREE.InstancedMesh(g, m, 128); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.count = 1;
   }
-  begin(mode: HazardMarkers) { this.n = 0; this.mode = mode; this.hi.value = mode === 'high' ? 1 : 0; }
-  put(x: number, y: number, z: number, kind: number, _w: number, dd: number) {
+  begin(mode: HazardMarkers, _swell: number) { this.n = 0; this.mode = mode; this.hi.value = mode === 'high' ? 1 : 0; }
+  put(x: number, y: number, z: number, kind: number, _w: number, dd: number, _was?: unknown, _k = 1) {
     if (this.mode === 'off' || dd > 125 || this.n >= 128 || (this.mode === 'shape' && kind !== 1)) return; const high = this.mode === 'high';
     const a = Math.min(1, (125 - dd) / 25) * Math.min(1, (dd - 6) / 10) * (high ? 0.95 : 0.5), s = (high ? 0.7 : 0.42) * (1 + dd * (high ? 0.016 : 0.011));
     m4.compose(p.set(x, y + 0.55 + s * 0.6, z), q.identity(), s3.set(s, s, s)); m4.toArray(this.mesh.instanceMatrix.array, this.n * 16); this.a.setXY(this.n++, kind, a);
   }
-  end() { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
+  end(_warm: boolean, _eye?: THREE.Vector3) { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
 const GLOWS = 96;
