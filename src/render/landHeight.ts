@@ -119,15 +119,39 @@ export class Land {
   }
   /** Ground height at a distance and an offset inland. Mountains included. */
   height(d: number, side: number, q: number): number { const o = this.place(d, side, q, tmp); return o.B + o.A * this.T(this.x(d, side, o.s), -d); }
+  private cols: number[] | null = null; private grid = new Map<number, Float64Array>();
+  /** One corner of the finest ground mesh: where it stands across the river and how high. Kept, because neighbours ask again. */
+  private corner(i: number, j: number, side: number, o: Float64Array, at: number) {
+    const C = this.cols!, n = C.length, rows = nearRows(this.biome.land), b = Math.floor(i / rows), key = b * 2 + (side > 0 ? 1 : 0); let g = this.grid.get(key);
+    if (!g) { if (this.grid.size > 12) this.grid.delete(this.grid.keys().next().value!); this.grid.set(key, (g = new Float64Array(rows * n * 2).fill(NaN))); }
+    const k = ((i - b * rows) * n + j) * 2; if (g[k] !== g[k]) { const d = (i * 128) / rows, sh = this.shore(d, side), q = C[j] < 0 ? C[j] * sh : C[j]; this.place(d, side, q, tmp, sh); const x = this.path.centre(d) + side * (sh + tmp.s); g[k] = x; g[k + 1] = tmp.B + tmp.A * this.T(x, -d); }
+    o[at] = g[k]; o[at + 1] = g[k + 1];
+  }
+  /** Ground height as it is really drawn: on the triangles of the finest mesh, which cut the tops off small bumps. Whatever stands on the ground uses this one. */
+  drawn(d: number, side: number, q: number): number {
+    if (this.biome.land === 'none') return this.height(d, side, q); if (!this.cols) { const c = columns(this.biome.land); this.cols = [...c.bed.map((b) => -b), ...c.near]; }
+    const C = this.cols, sh = this.shore(d, side), want = this.place(d, side, q, tmp, sh), x = this.path.centre(d) + side * (sh + want.s), exact = want.B + want.A * this.T(x, -d); if (q >= C[C.length - 1] - 2) return exact;
+    const rows = nearRows(this.biome.land), v = (d * rows) / 128, i = Math.floor(v), f = v - i; let j = 0; while (j < C.length - 2 && (C[j + 1] < 0 ? C[j + 1] * sh : C[j + 1]) <= q) j++;
+    let best = exact, gap = 1e9; for (let k = Math.max(0, j - 2); k <= Math.min(C.length - 2, j + 2); k++) {
+      this.corner(i, k, side, box, 0); this.corner(i, k + 1, side, box, 2); this.corner(i + 1, k, side, box, 4); this.corner(i + 1, k + 1, side, box, 6);
+      const ax = box[0] + (box[4] - box[0]) * f, ay = box[1] + (box[5] - box[1]) * f, bx = box[2] + (box[6] - box[2]) * f, by = box[3] + (box[7] - box[3]) * f, mx = box[2] + (box[4] - box[2]) * f, my = box[3] + (box[5] - box[3]) * f;
+      for (let t = 0; t < 2; t++) { const px = t ? mx : ax, py = t ? my : ay, qx = t ? bx : mx, qy = t ? by : my, u = (x - px) / (qx - px || 1e-9); if (u < -1e-6 || u > 1 + 1e-6) continue; const y = py + (qy - py) * u, e = Math.abs(y - exact); if (e < gap) { gap = e; best = y; } }
+    }
+    return best;
+  }
 }
 /** Shell-shaped breaks: about 0 on the sharp ridges between them, up to 1 deep in the hollows. */
 function shells(a: number, b: number, s: number): number { const ia = Math.floor(a), ib = Math.floor(b); let best = 9; for (let i = ia - 1; i <= ia + 1; i++) for (let j = ib - 1; j <= ib + 1; j++) { const da = a - i - 0.15 - 0.7 * rnd2(i, j, s), db = b - j - 0.15 - 0.7 * rnd2(i, j, s + 31), q = da * da + db * db + 0.4 * rnd2(i, j, s + 62) + 0.6 * (da * (rnd2(i, j, s + 93) - 0.5) + db * (rnd2(i, j, s + 124) - 0.5)); if (q < best) best = q; } return 1 - best; }
 /** Steps a smooth hill into cliff bands with scree between. */
 const mesa = (h: number) => { const q = h / 52, k = Math.floor(q), f = q - k; return 52 * (k + 0.3 * f + 0.7 * sstep(0.42, 0.62, f)); };
+/** Rows of the finest mesh in 128 m. */
+export const nearRows = (land: Land['biome']['land']): number => (land === 'canyon' || land === 'ice' ? 112 : 96);
+const box = new Float64Array(8);
 const tmp: Spot = { s: 0, B: 0, A: 0, veg: 0, wet: 0 };
 /** Column positions of the near strip (metres), from mid-river to far inland, then the outer blocks. Lengths are 4n+1. */
 export function columns(land: Land['biome']['land']): { bed: number[]; near: number[]; outer: number[] } {
-  const bed = [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
+  // sand bars lie anywhere between the shores of Coral, so there the bed is as fine as a beach
+  const bed = land === 'islets' ? [1, 0.9, 0.8, 0.71, 0.63, 0.56, 0.5, 0.44, 0.385, 0.335, 0.29, 0.245, 0.2, 0.16, 0.12, 0.085, 0.055, 0.025] : [1, 0.8, 0.62, 0.47, 0.35, 0.26, 0.19, 0.135, 0.095, 0.064, 0.04, 0.02], near = [0], outer: number[] = [];
   const wall = land === 'canyon' || land === 'ice'; let step = land === 'quay' ? 0.65 : 0.5; const reach = land === 'canyon' ? 330 : land === 'ice' ? 260 : 210;
   while (near[near.length - 1] < reach) { const q = near[near.length - 1]; if (wall) step = q < 130 && land === 'canyon' ? 1.3 : q < 60 ? 0.8 : step * 1.1; else step *= 1.052; near.push(q + step); }
   while ((near.length + bed.length - 1) % 4) near.push(near[near.length - 1] + step);

@@ -67,13 +67,13 @@ export class Structures implements RenderModule {
     const L = this.host.land, d0 = key * 128; if (d0 < -300 && this.storm) return;
     const x = (d: number, s: number) => L.x(d, side, s), rot = side > 0 ? 0 : Math.PI;
     if (this.kind === 'pine') {
-      const h = L.site(key, side); if (h) { const y = L.height(h.d, side, h.s); this.put(c, 'cabin', x(h.d, h.s), y - 0.25, -h.d, rot + (r() - 0.5) * 0.25); this.lamp(c, x(h.d, h.s - 5.6), y + 2.9, -h.d, 7, 0); const s1 = 1.5; if (L.shore(h.d, side) > 27) { this.put(c, 'dock', x(h.d, s1), 0, -h.d, rot); this.lamp(c, x(h.d, s1 - 7.2), 3.1, -h.d - side * 0.72 * 1, 6, 0); } }
+      const h = L.site(key, side); if (h) { const y = L.drawn(h.d, side, h.s); this.put(c, 'cabin', x(h.d, h.s), y - 0.25, -h.d, rot + (r() - 0.5) * 0.25); this.lamp(c, x(h.d, h.s - 5.6), y + 2.9, -h.d, 7, 0); const s1 = 1.5; if (L.shore(h.d, side) > 27) { this.put(c, 'dock', x(h.d, s1), 0, -h.d, rot); this.lamp(c, x(h.d, s1 - 7.2), 3.1, -h.d - side * 0.72 * 1, 6, 0); } }
     }
     if (this.kind === 'neon') this.city(c, r, d0, side, x);
     if (this.kind === 'sunken') this.ruins(c, r, d0, side, x);
     if (this.kind === 'redrock' && side > 0 && ((key % 9) + 9) % 9 === 5 && key > 2) { const d = d0 + 64; this.put(c, 'arch' + (key % 2), L.path.centre(d), 10 + r() * 6, -d, L.path.slope(d) * -1 + (r() - 0.5) * 0.3, 1.15, 1.35, 1.2, r()); }
     if (this.storm) { const cx = L.path.centre(d0); if (((key + (side > 0 ? 4 : 0)) % 9 + 9) % 9 === 3) { const q = side * (420 + r() * 620), a = r() * 6.28; this.put(c, 'rig', cx + q, 0, -d0, a, 1, 1, 1, r()); const lx = 50 * Math.cos(a) + 22 * Math.sin(a), lz = 22 * Math.cos(a) - 50 * Math.sin(a); this.lamp(c, cx + q + lx, 64, -d0 + lz, 90, 3, 2); this.lamp(c, cx + q, 84, -d0, 42, 2, 1); this.lamp(c, cx + q, 40, -d0, 70, 0); } if (((key + (side > 0 ? 3 : 0)) % 7 + 7) % 7 === 5) this.put(c, 'ship', cx + side * (95 + r() * 150), -1.5 - r() * 2, -d0 - 40, r() * 6.28, 1, 1, 1, r()); }
-    if (this.kind === 'pine' || this.kind === 'sunken') for (let j = 0; j < 15; j++) { const d1 = d0 + r() * 122, s1 = -4 + r() * 20, y = Math.max(0.2, L.height(d1, side, s1)); if (noise(d1 / 30, side * 3, this.seed) > -0.1) for (let i = 0; i < 6; i++) { const d = d1 + r() * 6, s = s1 + r() * 4; this.put(c, 'fly', x(d, s), y + 0.4 + r() * 2.2, -d, r() * 6.28, 1, 1, 1, r()); } }
+    if (this.kind === 'pine' || this.kind === 'sunken') for (let j = 0; j < 15; j++) { const d1 = d0 + r() * 122, s1 = -4 + r() * 20, y = Math.max(0.2, L.drawn(d1, side, s1)); if (noise(d1 / 30, side * 3, this.seed) > -0.1) for (let i = 0; i < 6; i++) { const d = d1 + r() * 6, s = s1 + r() * 4; this.put(c, 'fly', x(d, s), y + 0.4 + r() * 2.2, -d, r() * 6.28, 1, 1, 1, r()); } }
   }
   protected city(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
     const key = c.key, base = 2.3, yard = ((key + (side > 0 ? 3 : 0)) % 6 + 6) % 6 === 4, rot = side > 0 ? 0 : Math.PI, town = 0.55 + 0.75 * Math.max(0, noise(d0 / 900, side * 2.2, this.seed + 4) + 0.35);
@@ -108,7 +108,7 @@ export class Structures implements RenderModule {
     });
   }
   protected ruins(c: Cell, r: Rng, d0: number, side: number, x: (d: number, s: number) => number) {
-    if (d0 < -200) return; const L = this.host.land, key = c.key, aq = noise(key / 5.3, side * 4, this.seed + 2) > 0.02, y = (d: number, s: number) => Math.min(1.2, Math.max(-1.5, L.height(d, side, s))) - 0.4;
+    if (d0 < -200) return; const L = this.host.land, key = c.key, aq = noise(key / 5.3, side * 4, this.seed + 2) > 0.02, y = (d: number, s: number) => Math.min(1.2, Math.max(-1.5, L.drawn(d, side, s))) - 0.4;
     if (aq) for (let i = 0; i < 10; i++) { const d = d0 + 6 + i * 12.6, q = r(); if (q < 0.14) continue; this.put(c, q < 0.36 ? 'aque1' : 'aque0', x(d, 8), -0.8, -d, Math.PI / 2 - L.path.slope(d) + (q < 0.25 ? Math.PI : 0), 1, 1, 1, r()); }
     const n = 2 + Math.floor(r() * 2); for (let i = 0; i < n; i++) { const d = d0 + ((i + 0.2 + r() * 0.6) / n) * 128, s = (aq ? 19 : 1) + r() * 17, k = r(), v = Math.floor(r() * 3), a = r() * 0.5 - 0.25 + (r() < 0.5 ? Math.PI / 2 : 0); if (k < 0.5) this.put(c, 'keep' + v, x(d, s + 3), y(d, s), -d, a, 1.25, 1.05 + r() * 0.5, 1.25, r()); else this.put(c, 'wall' + v, x(d, s), y(d, s), -d, Math.PI / 2 + (r() - 0.5) * 0.4, 1.15, 1.2, 1.15, r()); }
     if (((key + (side > 0 ? 2 : 0)) % 5 + 5) % 5 === 1) { const d = d0 + 60; this.put(c, 'dome', x(d, 9), -0.3, -d, r() * 6, 1.35, 1.35, 1.35, r()); }
