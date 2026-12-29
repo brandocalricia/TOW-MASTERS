@@ -1,6 +1,19 @@
-# Multiplayer plan (saved for later)
+# Riding online
 
-**Status: approved, nothing built yet.** Work starts without another question once single player is proven: models done, rides smooth, every release check passed (decided 29 Dec 2026). Build it from this file with as little input from the owner as possible.
+**Status: built** (29 Dec 2026). What follows is the plan it was built from; where the code differs, DECISIONS.md 31 to 36 say why.
+
+## Where things are
+| Part | Files |
+|---|---|
+| Rules of a match, keys, pictures, prediction | `src/net/` (runs in the page, on the server and in the tests) |
+| Server: entrance, one desk, one object per player, one per room | `server/`, `wrangler.jsonc` |
+| The game's side: account, loading, start, end, watching | `src/game/netplay.ts`, "riding online" in `src/game/app.ts` |
+| Pages and live board | `src/ui/online*.ts`, `src/ui/live.ts` |
+| Ghost riders | `src/render/ghosts.ts` and the files it names |
+
+Try it here: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr`, then `npm run dev` in a second terminal and two browser windows.
+Checks: `node tests/online/server.ts http://localhost:8790` (the real server, played by bots), `node tests/browser/netride.ts <port> <players> <seconds> <trick|last|free> <folder> <delay ms>` (real pages), `node tests/browser/online.ts <port>` (every page).
+Player reports: `/api/desk` on the game's address, opened with the owner's key.
 
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 

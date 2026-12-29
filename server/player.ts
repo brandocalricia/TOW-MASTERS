@@ -14,7 +14,7 @@ export class Player extends DurableObject<Env> {
   private room(c: string) { return this.env.ROOM.get(this.env.ROOM.idFromName(c)); }
   private shut(w: WebSocket, n: number, why: string) { w.serializeAttachment(null); try { w.close(n, why); } catch { /* closed already */ } }
   /** Signs out every page and every room this player sits in. */
-  private async out(n: number, why: 'moved' | 'banned') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off', ''); await Promise.all((this.p?.rooms ?? []).map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
+  private async out(n: number, why: 'moved' | 'banned' | 'unknown') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off', ''); await Promise.all((this.p?.rooms ?? []).map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
   private save() { this.ctx.storage.kv.put('p', this.p); }
   private rows(q: string, ...a: SqlStorageValue[]): Row[] { return [...this.sql.exec(q, ...a)] as Row[]; }
   private other(id: string) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(id)); }
@@ -107,7 +107,7 @@ export class Player extends DurableObject<Env> {
   }
   /** Everything this object knows is deleted, and friends and boards forget the player. */
   private async erase() {
-    const id = this.p!.id; await this.desk.erase(id); await this.out(4001, 'moved'); await Promise.all(this.rows('SELECT id FROM friends UNION SELECT id FROM notices').map((r) => this.other(r.id as string).drop(id, true).catch(() => {}))); this.p = null; if (this.later) clearTimeout(this.later); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
+    const id = this.p!.id; await this.desk.erase(id); await this.out(4004, 'unknown'); await Promise.all(this.rows('SELECT id FROM friends UNION SELECT id FROM notices').map((r) => this.other(r.id as string).drop(id, true).catch(() => {}))); this.p = null; if (this.later) clearTimeout(this.later); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
   }
   private run(r: Challenge | undefined): Challenge | null { return r && MAP_ORDER.includes(r.map) && Number.isInteger(r.seed) && r.score > 0 && r.score < 1e9 ? { map: r.map, seed: r.seed >>> 0, score: Math.round(r.score), weather: line(r.weather, 12) } : null; }
   private keep(pal: string, mine: boolean, text: string, at: number): Note { this.clean(); const r = this.rows('INSERT INTO notes(pal, mine, text, at, seen) VALUES(?,?,?,?,0) RETURNING *', pal, mine ? 1 : 0, text, at)[0]; return this.note(r); }
