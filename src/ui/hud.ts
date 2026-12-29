@@ -2,7 +2,7 @@
 import { h, fill, num, speed, Txt, type Kid } from './dom.ts';
 import { ICON } from './art.ts';
 import { Table } from './online-table.ts';
-import { keyLabel, type Bindings } from '../game/input.ts';
+import { keyLabel, toldKeys, type Bindings } from '../game/input.ts';
 import { TRICK_BOOK, SIGNATURES, type Action, type BookTrick } from '../data/tricks.ts';
 import type { Scorer } from '../sim/score.ts';
 import type { Sim } from '../sim/rider.ts';
@@ -37,7 +37,7 @@ export class Hud {
     this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); window.addEventListener('resize', () => { if (this.bind && this.root.isConnected) this.fit(); }); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
   }
   apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {
-    this.bind = bind; this.units = String(v.units); this.size = Number(v.hudSize); this.calm = !!v.calm; this.root.style.opacity = String(v.hudOpacity);
+    this.bind = toldKeys(bind, !!v.invertFlips); this.units = String(v.units); this.size = Number(v.hudSize); this.calm = !!v.calm; this.root.style.opacity = String(v.hudOpacity);
     for (const [id, , origin] of HUD_PARTS) { const e = this.p[id], on = !!v[SHOW[id]] && (!!v.hudAll || id === 'subs'); this.on[id] = on; e.style.display = on ? '' : 'none'; e.style.transformOrigin = origin; const q = pos[id]; e.style.translate = q ? `${q[0]}vw ${q[1]}vh` : ''; }
     this.pinIds = pins; this.fit(); this.fpsEl.style.display = v.fps ? '' : 'none'; this.hintKey = ''; this.drawPins(new Set());
   }

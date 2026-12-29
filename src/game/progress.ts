@@ -7,7 +7,7 @@ import { GOALS, COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals
 import { TRICK_BOOK } from '../data/tricks.ts';
 import type { BoatStat, BoatStats } from '../data/stats.ts';
 import { MAX_LEVEL, PAY, SPONSORS, upgradePrice, type Sponsor } from '../data/economy.ts';
-import { LOOK_PRIZES, SHOP, forSale, shopItem } from '../data/cosmetics-shop.ts';
+import { LOOK_PRIZES, PLACE_PRIZE, SHOP, forSale, shopItem } from '../data/cosmetics-shop.ts';
 import { comesWith, outfit } from '../data/outfits.ts';
 import { newLevels, type DriverId, type Levels, type Save } from './save.ts';
 import type { RunFacts } from './facts.ts';
@@ -34,7 +34,7 @@ export const times = (n: number) => 'x' + String(Math.round(n * 100) / 100);
 
 export interface Unlock { kind: 'map' | 'ride' | 'boat' | 'driver' | 'outfit' | 'look' | 'sponsor'; id: string; name: string; why: string }
 
-export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'outfit' | 'look'; id: string; name: string; hint: string; done: (s: Save) => boolean; progress: (s: Save) => [number, number] }
+export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'outfit' | 'look'; id: string; name: string; hint: string; done: (s: Save) => boolean; progress: (s: Save) => [number, number]; /** the prize of this hidden place */ place?: string }
 const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s: Save) => number, need: number): Feat => ({ kind, id, name, hint, done: (s) => n(s) >= need, progress: (s) => [Math.min(need, n(s)), need] });
 /** Clothes for finishing a whole map. */
 export const MAP_PRIZE: Record<MapId, string> = { pine: 'checkshorts', coral: 'captain', redrock: 'heartshades', neon: 'discosuit', glacier: 'viking', sunken: 'knight', storm: 'carbonsuit' };
@@ -55,6 +55,7 @@ export const FEATS: Feat[] = [
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
   ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
   ...WIN_PRIZE.map(([id, n]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => s.wins, n)),
+  ...[...PLACE_PRIZE].map(([a, i]): Feat => ({ ...feat(i.slot === 'outfit' ? 'outfit' : 'look', i.id, i.name, `Found in ${a}.`, (s) => (s.areas.includes(a) ? 1 : 0), 1), place: a })),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.cosmetics.includes(id); }
@@ -218,6 +219,11 @@ export const luckOf = (s: Save): Partial<Record<EventId, number>> => { const k =
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
   const first = !s.seen.includes(id), n = Math.round((id === 'leviathan' ? (first ? PAY.monster : PAY.monsterAgain) : first ? PAY.event : 0) * sponsorOf(s).now.pay);
   if (first) s.seen.push(id); if (n) earn(s, n); return { first, pay: n, unlocks: first ? claimFeats(s) : [] };
+}
+/** A hidden place is reached during a ride: it is kept and its prize given at once, so closing the page loses nothing. The money is paid with the next real run (`owed`). */
+export function findPlace(s: Save, area: string): { first: boolean; unlocks: Unlock[] } {
+  if (s.areas.includes(area)) return { first: false, unlocks: [] };
+  s.areas.push(area); s.owed.push(area); return { first: true, unlocks: claimFeats(s) };
 }
 /** Share of everything there is to own or finish. */
 export function completion(s: Save): number {

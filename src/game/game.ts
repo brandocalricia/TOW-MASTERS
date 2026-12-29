@@ -4,6 +4,7 @@ import { Sim, DT, noInput, type Input, type RideClass, type SimEvent } from '../
 import { Scorer } from '../sim/score.ts';
 import { Bot, SKILLS } from '../sim/bot.ts';
 import { sampleWaves } from '../sim/waves.ts';
+import { swapFlips } from './input.ts';
 import { MAPS, type MapId } from '../data/maps.ts';
 import type { BoatStats, RideStats } from '../data/stats.ts';
 import { G } from '../render/shared.ts';
@@ -102,7 +103,7 @@ export class Game {
   /** Setting: forward and back trade places in the air. */
   invertFlips = false; private swapped = { ...this.input };
   /** the ride has read the keys */ onStepped: () => void = () => {};
-  private flipped() { const i = this.input; if (!this.invertFlips || this.sim.mode !== 'air') return i; const o = Object.assign(this.swapped, i), f = i.fwd; o.fwd = i.back; o.back = f; return o; }
+  private flipped() { return this.invertFlips && this.sim.mode === 'air' ? swapFlips(this.input, this.swapped) : this.input; }
   /** One step of the ride with these keys, and everything that hears about it. */
   private once(inp: Input) {
     const v = this.view, t = this.a; this.a = this.b; this.b = t; this.sim.step(inp); this.take(this.b);

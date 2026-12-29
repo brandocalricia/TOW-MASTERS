@@ -2,6 +2,10 @@
 import type { Rng } from '../core/rng.ts';
 import type { RiderLook, SlotId, Worn } from './look.ts';
 import { lookPrice } from './economy.ts';
+import { MAPS, type MapId } from './maps.ts';
+
+/** What the garage says about a prize that still lies in a hidden place. */
+export const placeHint = (m: MapId) => `It lies in a hidden place in ${MAPS[m].name}.`;
 
 export interface Outfit {
   id: string; name: string; blurb: string; slot: SlotId; price: number;
@@ -16,11 +20,17 @@ export interface Outfit {
   rarity: Rarity;
   /** Full costumes only: the items it is made of. Each is an item id and its colours: a number picks one of the costume's own. */
   pieces?: [id: string, ...colors: (number | string)[]][];
+  /** Drawn as this other item: the same piece in colours nobody sells. */
+  like?: string;
+  /** The hidden place it lies in. Said only to whoever has found it. */
+  place?: string;
   /** Part of this costume. Owning the costume means owning its parts. */
   of?: string;
 }
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 const o = (slot: SlotId, id: string, name: string, price: number, blurb: string, colors: string[], x: Partial<Outfit> = {}): Outfit => ({ id, name, blurb, slot, price: lookPrice(price), colors, rarity: x.secret ? 'legendary' : x.earn || slot === 'full' ? 'epic' : price >= 1500 ? 'epic' : price >= 1000 ? 'rare' : price >= 750 ? 'uncommon' : 'common', ...x });
+/** A small prize from a hidden place: something that exists, in colours of its own. */
+const found = (like: string, slot: SlotId, map: MapId, place: string, id: string, name: string, blurb: string, colors: string[]): Outfit => o(slot, id, name, 0, blurb, colors, { like, place, secret: placeHint(map), rarity: 'epic' });
 const BODY: SlotId[] = ['suit', 'top', 'bottom', 'vest', 'neck', 'back'], ALL: SlotId[] = [...BODY, 'gloves', 'feet', 'head', 'eyes'];
 const K = '#16191e', W = '#f4f1e8';
 
@@ -178,6 +188,12 @@ export const OUTFITS: Outfit[] = [
   o('full', 'secret_yeti', 'Yeti Suit', 0, 'Came down for the weekend. Never left.', [], { silly: true, covers: ALL, secret: 'Something big left prints where the snow meets the water.', pieces: [['yetihood'], ['yeticoat'], ['yetilegs'], ['yetipaws'], ['yetiboots', '#7f9cb3', '#20232b'], ['yetiscarf']] }),
   o('full', 'secret_diver', 'Old Diving Suit', 0, 'Made in 1924. Still mostly dry inside.', [], { silly: true, covers: ALL, secret: 'An air hose trails off into deep, dark water.', pieces: [['diverhelmet'], ['divertop'], ['diverlegs'], ['divergloves'], ['diverboots']] }),
   o('full', 'secret_skeleton', 'Skeleton Suit', 0, 'The party outlived the last owner.', [], { silly: true, covers: ALL, secret: 'Dance until midnight, then a little longer.', pieces: [['bonetop'], ['boneleggings'], ['bonegloves'], ['bonefeet', '#0c0c0e', '#f0ecdc']] }),
+  // one small thing in each hidden place; ropes, spray, board art and paint for the others are in cosmetics-shop.ts
+  found('bandana', 'neck', 'coral', 'Shipwreck Lagoon', 'castaway', 'Castaway Bandana', 'Cut from the last flag on the island.', ['#16191e', '#f2ead6']),
+  found('helmet', 'head', 'neon', 'Drydock Nine', 'foreman', 'Foreman Helmet', 'Number nine is stamped inside.', ['#ffc61a', '#15193d']),
+  found('scarf', 'neck', 'glacier', 'Aurora Bay', 'aurorascarf', 'Aurora Scarf', 'Green at dusk, violet by midnight.', ['#2fe39a', '#7a4bff']),
+  found('bucket', 'head', 'sunken', 'Market Atrium', 'markethat', 'Market Hat', 'Still has the price tag, in a coin nobody takes.', ['#e2c07a', '#b3262b']),
+  found('medallion', 'neck', 'sunken', 'Clocktower Gardens', 'stoppedwatch', 'Stopped Watch', 'Right twice a day.', ['#b87333', '#f4f1e8']),
   // the costumes in pieces: wear one with anything, or all of them for the whole thing
   p('sharksuit', 'head', 'sharkhood', 'Shark Hood', 1500, 'Your head is in its mouth. You did this.', ['#5d7485', '#eef0ee']),
   p('sharksuit', 'top', 'sharktop', 'Shark Top', 1300, 'Dorsal fin included. Theme music is not.', ['#5d7485', '#eef0ee']),
@@ -250,6 +266,7 @@ export function visibleOutfit(l: RiderLook): Partial<Record<SlotId, Worn>> {
   const r = { ...l.outfit }, hide = (id: string) => { for (const k of outfit(id)?.covers ?? []) delete r[k]; }, full = r.full, f = full && outfit(full.id);
   if (full && f?.pieces) { hide(f.id); delete r.full; for (const [id, ...c] of f.pieces) { const q = outfit(id)!; r[q.slot] ??= { id, c: c.map((x) => (typeof x === 'number' ? full.c[x] ?? f.colors[x] : x)) }; } }
   for (const [k, w] of Object.entries(r)) if (r[k as SlotId]) hide(w.id);
+  for (const w of Object.values(r)) if (w) { const like = outfit(w.id)?.like; if (like) r[outfit(like)!.slot] = { id: like, c: w.c }; }
   if (r.suit) { delete r.top; delete r.bottom; }
   if (!r.full && !r.suit && !r.bottom) r.bottom = wear('boardshorts');
   if (!r.full && !r.suit && !r.top && l.body.gender < 0.5) r.top = wear('bikinitop');

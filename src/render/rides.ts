@@ -54,7 +54,10 @@ export const BOARD_GRAPHICS: BoardGraphic[] = [
   } },
   ...MORE_GRAPHICS,
 ];
+/** The same drawing in another colour: prizes from hidden places. */
+const again = (id: string, name: string, like: string, color: string): BoardGraphic => ({ ...BOARD_GRAPHICS.find((g) => g.id === like)!, id, name, color });
 BOARD_GRAPHICS.push(BOARD_GRAPHICS[0]); // Ember, sold from the last place
+BOARD_GRAPHICS.push(again('ochre', 'Red Ochre', 'topo', '#b04a20'), again('oldice', 'Old Ice', 'prism', '#38b6e8'));
 const DEFAULT: Partial<Record<RideId, string>> = { slalom: 'racer', trickskis: 'flannel', kneeboard: 'fade', beginnerboard: 'tidal', wakeskate: 'lake', proboard: 'ember', hydrofoil: 'topo', racefoil: 'bolt', jetfoil: 'camo', hoverboard: 'arcade' };
 /** length / width of the printed deck */
 const ASPECT: Partial<Record<RideId, number>> = { slalom: 10, trickskis: 4.5, kneeboard: 2.3, beginnerboard: 3.2, wakeskate: 2.6, proboard: 3.3, hydrofoil: 2.7, racefoil: 3, jetfoil: 2.8, hoverboard: 3.1 };

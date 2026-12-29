@@ -2,7 +2,7 @@
 import { MAPS, MAP_ORDER } from '../../src/data/maps.ts';
 import { BOATS, RIDES } from '../../src/data/gear.ts';
 import { GOALS, goalsOf } from '../../src/data/goals.ts';
-import { GRAPHICS, ROPES, SHOP, SPRAYS } from '../../src/data/cosmetics-shop.ts';
+import { GRAPHICS, PLACE_PRIZE, ROPES, SHOP, SPRAYS } from '../../src/data/cosmetics-shop.ts';
 import { OUTFITS, isBasic } from '../../src/data/outfits.ts';
 import { readFileSync } from 'node:fs';
 import { SECTIONS, SETTINGS } from '../../src/data/settings.ts';
@@ -18,10 +18,11 @@ unique('rides', RIDES.map((r) => r.id)); unique('boats', BOATS.map((b) => b.id))
 for (const [kind, l] of [['ride', RIDES], ['boat', BOATS]] as const) { need(l[0].price === 0 && !l[0].secret, `the first ${kind} must be free`); for (const x of l.slice(1)) { if (x.secret) need(FEATS.some((f) => f.kind === kind && f.id === x.id), `${x.name} is secret but nothing unlocks it`); else need(x.price > 0, `${x.name} has no price`); } }
 const STATS = /stat|bonus|edge|pop|spin|stability|glide|engine|ballast|tower|hull|speed|score|pay/i;
 for (const o of OUTFITS) { need(!Object.keys(o).some((k) => STATS.test(k)), `${o.name} has a stat, clothes are looks only`); if (o.secret || o.earn) { need(o.price === 0, `${o.name} is a reward and has a price`); need(FEATS.some((f) => f.kind === 'outfit' && f.id === (o.of ?? o.id)), `${o.name} can never be unlocked`); } }
-need(OUTFITS.filter(isBasic).length >= 12, 'too few free basics to make different looks'); need(OUTFITS.filter((o) => o.secret && !o.of).length === 3, 'three hidden suits expected');
+need(OUTFITS.filter(isBasic).length >= 12, 'too few free basics to make different looks'); need(OUTFITS.filter((o) => o.secret && o.slot === 'full').length === 3, 'three hidden suits expected');
 for (const f of FEATS) if (f.kind === 'outfit') need(OUTFITS.some((o) => o.id === f.id && (o.secret || o.earn)), `feat ${f.id} gives an outfit that does not exist or is for sale`); else if (f.kind === 'ride') need(RIDES.some((r) => r.id === f.id), `feat ${f.id} gives a missing ride`);
 need(OUTFITS.length >= 60 && OUTFITS.filter((o) => o.silly).length >= 10, `clothes: ${OUTFITS.length}, silly: ${OUTFITS.filter((o) => o.silly).length}`); for (const i of SHOP) need(Number.isInteger(i.price) && i.price >= 0, `${i.name} has a strange price`);
 for (const l of [ROPES, SPRAYS, GRAPHICS]) need(l[0].price === 0 && l.length >= 8, `${l[0].slot}: needs a free first item and at least 8 in total`);
+need(PLACE_PRIZE.size === MAP_ORDER.flatMap((m) => MAPS[m].areas).length, 'every hidden place needs its own prize');
 for (const m of MAP_ORDER) {
   const g = goalsOf(m), i = MAP_ORDER.indexOf(m); need(g.length === 8, `${m} has ${g.length} goals`); need(g.filter((x) => x.hidden).length === 1, `${m} needs exactly one secret goal`); need(g.filter((x) => x.req.k === 'items').length === 1, `${m} needs one collecting goal`); if (i) need(MAPS[m].needGoals > 0 && MAPS[m].needGoals <= 6, `${m} asks for ${MAPS[m].needGoals} goals, leaving no choice`);
   // Ride 9 km of the real generator and make sure every spot, collectible and hidden place really turns up.

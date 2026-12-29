@@ -9,6 +9,7 @@ import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { BOATS, RIDES } from '../data/gear.ts';
+import { PLACE_PRIZE } from '../data/cosmetics-shop.ts';
 import { COLLECT, GOALS, goalsOf, hintLevel, secretHints, type Goal } from '../data/goals.ts';
 import { countText, goalText, spotImg } from './goal.ts';
 import { FEATS, MAP_PRIZE, advice, offerName, boatStats, completion, goalProgress, goalsDone, levelsOf, mapNeeds, mapOpen, owns, sponsorOf, times } from '../game/progress.ts';
@@ -60,7 +61,7 @@ export function menu(a: App): Screen {
   ];
   const pal = friendsBtn(a, 'friendsbtn'), map = MAPS[s.pick.map], done = goalsDone(s, map.id), nx = goalsOf(map.id).find((g) => !s.goals.includes(g.id));
   return { name: 'menu', closed: pal.off, el: h('div', { class: 'menu scrim' }, logo(), h('nav', null, items.map(([id, n, f, tag], i) => h('button', { class: i ? '' : 'first', 'data-go': id, onclick: f }, n, tag && h('span', { class: 'new stamp' }, tag)))), purse(s.bucks), pal.el,
-    h('div', { class: 'next tm-panel' }, poster(map.id), h('h2', null, map.name), h('div', null, `${done} of 8 goals`), h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${done / 8})` })), nx && h('p', { style: 'margin-top:.6rem' }, h('b', null, 'Next: '), goalText(nx, a.binds))), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'])) };
+    h('div', { class: 'next tm-panel' }, poster(map.id), h('h2', null, map.name), h('div', null, `${done} of 8 goals`), h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${done / 8})` })), nx && h('p', { style: 'margin-top:.6rem' }, h('b', null, 'Next: '), goalText(nx, a.told))), foot(['↑ ↓', 'Move'], ['Enter', 'Choose'])) };
 }
 function affordable(a: App) { return a.v.nextBuy && advice(a.save).now ? 'New gear' : undefined; }
 
@@ -125,7 +126,7 @@ export function loading(_a: App, map: MapId): { el: HTMLElement; set: (k: number
 
 // ---------- goals and secrets
 /** A goal in words. A hidden place keeps its riddle, which gets warmer after rides without finding it. */
-function wording(a: App, g: Goal): Kid[] { if (!g.hidden || g.req.k !== 'secret') return goalText(g, a.binds); const m = MAPS[g.map]; return [secretHints(g.text, m.areas.indexOf(g.req.area) === 1)[a.save.goals.includes(g.id) ? 0 : hintLevel(a.save.records[g.map]?.runs ?? 0)]]; }
+function wording(a: App, g: Goal): Kid[] { if (!g.hidden || g.req.k !== 'secret') return goalText(g, a.told); const m = MAPS[g.map]; return [secretHints(g.text, m.areas.indexOf(g.req.area) === 1)[a.save.goals.includes(g.id) ? 0 : hintLevel(a.save.records[g.map]?.runs ?? 0)]]; }
 /** Goals without a place show their number instead of a picture. */
 function tile(g: Goal): string { const q = g.req; if (q.k === 'secret') return '?'; if (q.k === 'spot') return ''; if (q.k === 'stat' && q.stat === 'maxMult') return 'x' + q.n; if (q.k === 'stat' && q.stat === 'time') return `${Math.floor(q.n / 60)}:${String(q.n % 60).padStart(2, '0')}`; if (q.k === 'stat' && q.stat === 'distance') return `${num(q.n)} m`; return num(q.n); }
 let goalsAt = '';
@@ -167,9 +168,9 @@ function sponsors(a: App): Kid[] {
     h('div', { class: 'ladder' }, SPONSORS.slice(1).map((x) => h('div', { class: x === sp.now ? 'now' : x.stars <= sp.stars ? 'had' : '' }, h('span', { class: 'at' }, icon('star'), ` ${x.stars}`), h('b', { class: 'grow' }, x.name), x === sp.now && h('span', { class: 'stamp' }, 'Pays you now'), h('b', null, times(x.pay)))))];
 }
 function secrets(a: App): Kid[] {
-  const s = a.save, card = (k: string, ok: boolean, name: string, hint: string, known = false) => h('div', { class: ok ? 'yes' : 'no' }, h('div', { html: `<svg viewBox="0 0 120 84"><path d="${SIL[k]}"/></svg>` }), h('h3', null, ok || known ? name : '?'), h('div', { class: 'dim', style: 'font-size:1rem' }, ok ? '' : hint));
+  const s = a.save, card = (k: string, ok: boolean, name: string, hint: string, known = false, got = '') => h('div', { class: ok ? 'yes' : 'no' }, h('div', { html: `<svg viewBox="0 0 120 84"><path d="${SIL[k]}"/></svg>` }), h('h3', null, ok || known ? name : '?'), h('div', { class: 'dim', style: 'font-size:1rem' }, ok ? got : hint));
   const HINT: Record<string, string> = { 'Mill Pond': 'Where the old wheel used to turn.', 'Lantern Cove': 'Lights where nobody docks.', 'Blue Hole': 'The wrong kind of blue.', 'Shipwreck Lagoon': 'It ran aground, politely.', 'Painted Cave': 'Older than boats.', 'Echo Basin': 'Shout. Then wait.', 'Drydock Nine': 'There is no Drydock Eight.', 'Rooftop Canal': 'Up with the pigeons.', 'Crystal Cavern': 'One wall hums.', 'Aurora Bay': 'Look for green water.', 'Market Atrium': 'Still open, technically.', 'Clocktower Gardens': 'Stopped at half past.', 'Eye of the Storm': 'A patch of sun.', 'Graveyard Shoal': 'Too many masts.' };
-  return [FEATS.map((f) => { const q = f.progress(s), known = f.kind === 'driver' || f.kind === 'look' || /^Finish /.test(f.hint); return card(SIL[f.id] ? f.id : f.kind, owns(s, f.kind, f.id), f.name, known ? (f.kind === 'driver' ? `Drives for you after ${q[1]} goals.` : f.kind === 'look' ? `${f.hint} ${num(q[0])} of ${num(q[1])} so far.` : f.hint) : f.hint, known); }), card('monster', s.seen.includes('leviathan'), 'The big one', 'Ripples. Then a shadow. Then more ripples.'), MAP_ORDER.flatMap((m) => MAPS[m].areas.map((x) => card('area', s.areas.includes(x), x, HINT[x] ?? ''))), EVENTS.map((e) => card('event', s.seen.includes(e.id), e.name, e.hint))];
+  return [FEATS.filter((f) => !f.place).map((f) => { const q = f.progress(s), known = f.kind === 'driver' || f.kind === 'look' || /^Finish /.test(f.hint); return card(SIL[f.id] ? f.id : f.kind, owns(s, f.kind, f.id), f.name, known ? (f.kind === 'driver' ? `Drives for you after ${q[1]} goals.` : f.kind === 'look' ? `${f.hint} ${num(q[0])} of ${num(q[1])} so far.` : f.hint) : f.hint, known); }), card('monster', s.seen.includes('leviathan'), 'The big one', 'Ripples. Then a shadow. Then more ripples.'), MAP_ORDER.flatMap((m) => MAPS[m].areas.map((x) => card('area', s.areas.includes(x), x, HINT[x] ?? '', false, `Your prize: ${PLACE_PRIZE.get(x)?.name}`))), EVENTS.map((e) => card('event', s.seen.includes(e.id), e.name, e.hint))];
 }
 
 export const phone = () => h('div', { class: 'phone' }, h('div', { html: LOGO }), h('h1', null, 'Best on a computer'), h('p', null, 'Tow Masters needs a keyboard and a proper graphics chip. Open this page on a laptop or desktop in Chrome, Edge or Safari.'), h('p', null, 'It is free, and there is nothing to install.'));

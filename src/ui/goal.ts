@@ -46,6 +46,8 @@ export class Guide {
     const l = goals.filter((g) => !g.hidden && !s.goals.includes(g.id)).sort((x, y) => x.diff - y.diff).slice(0, 3); if (!l.length) return;
     fill(this.box, h('div', { class: 'tm-panel ink list' }, l.map((g) => { const q = goalProgress(g, s, f); return h('p', null, h('b', null, g.name), h('span', null, SHORT(g), q && q[0] > 0 && g.req.k === 'items' ? ` ${q[0]} of ${q[1]}` : '')); }))); this.box.style.opacity = '1'; this.note = 6;
   }
+  /** The keys were changed, or front and back flips were swapped, during a ride. */
+  keys(b: Bindings) { this.binds = b; if (this.id >= 0) this.hide(); }
   done(g: Goal) { if (g.req.k === 'spot') this.spots.delete(g.req.spot); if (g === this.rail) this.rail = null; if (g === this.item) this.item = null; this.counted = this.counted.filter((c) => c.g !== g); this.hide(); }
   picked(v: number) { this.have.add(v); this.hide(); }
   /** After something happened: has one of the counted goals moved on? */
