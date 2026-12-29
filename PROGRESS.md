@@ -43,5 +43,5 @@ What falls short of the bar, with numbers and the next step, is in PARKED.md. In
 - After all big prizes are won, average players have 5 to 13 hours left with only small things to buy.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
-- Clumsy first-time players land their first clean jump after about half a minute; 1 of 22 needed more than 60 s (docs/FEEL.md).
+- Clumsy first-time players land their first clean jump after about half a minute; 2 of 30 needed more than 60 s (docs/FEEL.md).
 - The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.

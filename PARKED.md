@@ -1,6 +1,6 @@
 # Parked
 
-Things that do not meet the bar yet, each with its numbers, what was tried and what to try next. `npm run verify:release` accepts a failing check only if its [id] stands here; none does at the moment.
+Things that do not meet the bar yet, each with its numbers, what was tried and what to try next. `npm run verify:release` accepts a failing check only if its [id] stands here; at the moment that is [first-trick].
 
 ## High falls below 60 pictures a second on a hot Mac without a fan
 - **Measured:** about 47 a second after ten minutes of rain on Pine Hollow (21.2 ms per picture). Automatic, the default, holds 58 to 59 on all maps, which is accepted (DECISIONS.md 27). A warm chip needs 14.7 to 16.2 ms for a picture on High (PERFORMANCE.md), so there is no room for heat.
@@ -22,8 +22,8 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Tried:** Brave hides what the computer can do, so the game starts on High there. The cause of the slow start was not found.
 - **Next:** `node tests/browser/firstkey.ts <port> brave 10` counts the time to the title over ten fresh starts; when it happens again, note `longPieces` and `title` of that line.
 
-## The first trick within 60 seconds, for everyone
-- **Measured:** clumsy robots need 32 s in the middle for the first clean landing and 44 s for the first grab, spin or flip, but 1 of 22 and 5 of 22 rides took 60 to 69 s (docs/FEEL.md).
+## [first-trick] The first trick within 60 seconds, for everyone
+- **Measured:** clumsy robots need 36 s in the middle for the first clean landing and 44 s for the first grab, spin or flip, but 2 of 30 and 6 of 30 rides took 60 to 69 s (docs/FEEL.md).
 - **Tried:** nothing yet; it was measured for the first time.
 - **Next:** in the first lesson "Steer", accept 3.5 m instead of 4.5 m to each side, or show which side is still missing.
 

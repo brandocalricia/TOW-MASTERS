@@ -23,7 +23,8 @@ const why = (text: string) => { const l = text.trim().split('\n').map((x) => x.t
 /** One check as a command. Browser checks get a second try. */
 const check = async (id: string, name: string, args: string[], o: { again?: boolean; minutes?: number; env?: Record<string, string> } = {}) => { const t0 = Date.now(); let r = await run('node', args, o.minutes, o.env); const first = r; if (r.code && o.again !== false) r = await run('node', args, o.minutes, o.env); writeFileSync(`.scratch/verify/${id}.txt`, first === r ? r.text : `${first.text}\n\n===== second try =====\n${r.text}`); const s = `${Math.round((Date.now() - t0) / 1000)} s`; add(id, name, r.code === 0, r.code ? why(r.text) : first.code ? `${s}, only at the second try, at first: ${why(first.text)}` : s); return r; };
 const up = async (u: string) => { for (let n = 0; n < 120; n++) { try { if ((await fetch(u)).ok) return true; } catch { /* not yet */ } await sleep(500); } return false; };
-const open: ReturnType<typeof spawn>[] = [], serve = (args: string[], env: Record<string, string> = {}) => { const p = spawn('npx', args, { stdio: 'ignore', detached: true, env: { ...process.env, ...env } }); open.push(p); return p; }, stop = () => { for (const s of open.splice(0)) try { process.kill(-s.pid!); } catch { /* gone */ } };
+let said = ''; /** An old server on our port would be tested instead of this code. */ const taken = async (port: string) => fetch(`http://localhost:${port}/`).then(() => true, () => false);
+const open: ReturnType<typeof spawn>[] = [], serve = (args: string[], env: Record<string, string> = {}) => { const p = spawn('npx', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, ...env } }); for (const s of [p.stdout, p.stderr]) s!.on('data', (d) => { said = (said + d).slice(-4000); }); open.push(p); return p; }, stop = () => { for (const s of open.splice(0)) try { process.kill(-s.pid!); } catch { /* gone */ } };
 process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => process.exit(1));
 const walk = (d: string): string[] => existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)])) : [];
 
@@ -58,8 +59,9 @@ if (on('numbers')) { // robot players and prices: only the processor, so side by
 }
 const pages = on('pages'), looks = on('looks');
 if (pages || looks) { // Real Chrome against the built game, or the development server where a script looks inside the source. One after another: they measure time.
-  serve(['vite', 'preview', '--port', PORT.built, '--strictPort']); serve(['vite', '--port', PORT.dev, '--strictPort', '--bypass-lock']);
-  const ready = (await up(`http://localhost:${PORT.built}/`)) && (await up(`http://localhost:${PORT.dev}/`)); add('servers', 'The built game and the development server start', ready);
+  const busy: string[] = []; for (const q of [PORT.built, PORT.dev]) if (await taken(q)) busy.push(q);
+  if (!busy.length) { serve(['vite', 'preview', '--port', PORT.built, '--strictPort', '--bypass-lock']); serve(['vite', '--port', PORT.dev, '--strictPort', '--bypass-lock']); }
+  const ready = !busy.length && (await up(`http://localhost:${PORT.built}/`)) && (await up(`http://localhost:${PORT.dev}/`)); add('servers', 'The built game and the development server start', ready, busy.length ? `port ${busy.join(' and ')} already in use` : ready ? '' : said.trim().split('\n').slice(0, 4).join(' | ').slice(0, 400));
   const flow = (n: string, name: string, port: string, more: string[] = [], o = {}) => check(`flow-${n}`, `In Chrome: ${name}`, [`tests/browser/${n}.ts`, port, ...more], o), dir = (n: string) => `.scratch/verify/${n}`;
   if (ready && pages) {
     await check('browser', 'Real-browser walk through every map, menu and mode', ['tools/checks/browser.ts', PORT.built]);
@@ -70,7 +72,7 @@ if (pages || looks) { // Real Chrome against the built game, or the development 
     await flow('bench', 'the graphics test in Settings', PORT.built, [dir('bench')]);
     await flow('firstkey', 'the first key wakes the sound and is answered at once', PORT.built, ['chrome', '2']);
     await flow('response', 'every page and control answers in time', PORT.built, ['1']);
-    await flow('clumsy', 'slow first-time players land something within 60 s, and one finishes the tutorial', PORT.built, ['1,2,3,4,5,6']);
+    { let r = await run('node', ['tests/browser/clumsy.ts', PORT.built, '1,2,3,4,5,6,7,8']); if (r.code && r.code !== 3) r = await run('node', ['tests/browser/clumsy.ts', PORT.built, '1,2,3,4,5,6,7,8']); writeFileSync('.scratch/verify/flow-clumsy.txt', r.text); const times = /^first clean landing.*$/m.exec(r.text)?.[0] ?? '', done = r.code === 0 || r.code === 3; add('flow-clumsy', 'In Chrome: the middle clumsy first-time player lands a trick within 60 s, and one finishes the tutorial', done, done ? times : why(r.text)); if (done) add('first-trick', 'Every clumsy first-time player lands something within 60 s', r.code === 0, r.code ? why(r.text) : ''); }
     await check('plainhost', 'On a plain host without special headers, as the backup link', ['tools/checks/plainhost.ts', PORT.plain]);
     await flow('settings', 'settings', PORT.dev); for (const n of ['pause', 'cleansongs']) await flow(n, n === 'pause' ? 'the pause menu' : 'songs without swearing', PORT.dev, [dir(n)]);
     await flow('ghosts', 'other riders are drawn, hidden and taken away', PORT.dev);
@@ -80,15 +82,15 @@ if (pages || looks) { // Real Chrome against the built game, or the development 
   stop();
 }
 if (on('online')) { // Riding online: the real server on this computer, which also hands out the built game as in real life. First bots through the code the pages use, then real pages.
-  const home = `http://localhost:${PORT.online}`; serve(['wrangler', 'dev', '--port', PORT.online, '--local', '--var', 'LOCAL:1', '--persist-to', '.scratch/wr-verify'], { WRANGLER_SEND_METRICS: 'false' });
-  if ((await up(`${home}/api/desk`)) && (await up(`${home}/`))) {
+  const home = `http://localhost:${PORT.online}`, full = await taken(PORT.online); if (!full) serve(['wrangler', 'dev', '--port', PORT.online, '--local', '--var', 'LOCAL:1', '--persist-to', '.scratch/wr-verify'], { WRANGLER_SEND_METRICS: 'false' });
+  if (!full && (await up(`${home}/api/desk`)) && (await up(`${home}/`))) {
     await check('server', 'The online server: friends, parties, matches, attacks', ['tests/online/server.ts', home]);
     await check('together', 'Two pages ride together and see the same result', ['tests/browser/netride.ts', PORT.online, '2', '60', 'trick', '.scratch/verify/netride']);
     await check('handover', 'From riding alone to riding together and back, at the worst moments', ['tests/browser/handover.ts', PORT.online, '.scratch/verify/handover']);
     const groups: [string, string, string][] = [['online-people', 'sign-up, friends, party, a shared ride', 'first,friends,link,quiet,card,party,ride'], ['online-watch', 'watching a friend', 'watch'], ['online-sizes', 'every online page at every size', 'sizes'], ['online-match', 'a dare, finding opponents', 'dare,match'], ['online-four', 'four riders, watching, block and report', 'four,back']];
     const parts = [...readFileSync('tests/browser/online.ts', 'utf8').matchAll(/^  \['(\w+)', async/gm)].map((m) => m[1]), rest = parts.filter((x) => !groups.some((g) => g[2].split(',').includes(x))); if (rest.length) groups.push(['online-rest', rest.join(', '), rest.join(',')]);
     for (const [id, name, list] of groups) { const own = list.split(',').filter((x) => parts.includes(x)); if (own.length) await check(id, `Online pages in Chrome: ${name}`, ['tests/browser/online.ts', PORT.online, own.join(','), `.scratch/verify/${id}`]); }
-  } else add('server', 'The online server starts', false, `nothing answers on port ${PORT.online}`);
+  } else add('server', 'The online server starts', false, full ? `port ${PORT.online} already in use` : `nothing answers on port ${PORT.online}: ${said.trim().slice(-300)}`);
   stop();
 }
 if (on('live')) await check('live', 'The public link starts in a clean browser without console errors', ['tools/live.ts']);
