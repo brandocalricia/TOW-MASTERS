@@ -1,0 +1,28 @@
+// How the people on the banks stand and sit, set with the rider's own bones. Rider axes: front = -z, right = +x.
+import * as THREE from 'three/webgpu';
+import type { Extra } from './cast.ts';
+interface P { sit?: boolean; /** hips: moved sideways, forward (m), turned, tipped */ x: number; z: number; yaw: number; tip: number; roll: number; /** spine: forward, sideways, turned */ bow: number; side: number; turn: number; /** head: turned, down */ look: number; nod: number; drop: number; /** feet: sideways, forward, turned out */ L: [number, number, number]; R: [number, number, number]; /** hands from the shoulder, in arm lengths: outward, up, forward; elbow outward, back */ hl: [number, number, number]; hr: [number, number, number]; el: [number, number]; er: [number, number]; /** wrists at fixed places instead: right, up, forward (m) */ held?: { L: [number, number, number]; R: [number, number, number] } }
+export const POSES: P[] = [
+  { x: 0.035, z: 0, yaw: 0.08, tip: 0.02, roll: 0.05, bow: 0.05, side: -0.06, turn: -0.06, look: 0.1, nod: 0.04, drop: 0.012, L: [0.13, 0.07, 0.42], R: [0.085, -0.02, 0.2], hl: [0.13, -0.95, 0.1], hr: [0.17, -0.93, 0.06], el: [0.5, 0.8], er: [0.6, 0.8] },
+  { x: -0.04, z: 0, yaw: -0.12, tip: 0.02, roll: -0.055, bow: 0.02, side: 0.07, turn: 0.08, look: -0.14, nod: 0.02, drop: 0.014, L: [0.08, -0.03, 0.22], R: [0.15, 0.09, 0.5], hl: [0.16, -0.94, 0.05], hr: [0.09, -0.79, 0.13], el: [0.5, 0.8], er: [1, 0.35] },
+  { x: 0.01, z: 0.01, yaw: 0.02, tip: 0.05, roll: 0.012, bow: 0.1, side: 0, turn: 0.03, look: 0.02, nod: 0.08, drop: 0.01, L: [0.15, 0.03, 0.34], R: [0.15, -0.01, 0.3], hl: [-0.16, -0.78, 0.3], hr: [-0.18, -0.76, 0.33], el: [0.9, 0.35], er: [0.9, 0.35] },
+  // holding the fishing rod of the kit (rod in src/render/dressingKit.ts: grip 0.3 m in front, 1 m up, on the left)
+  { x: 0.02, z: 0.01, yaw: 0.1, tip: 0.03, roll: 0.02, bow: 0.08, side: 0, turn: 0.1, look: 0.02, nod: 0.06, drop: 0.012, L: [0.15, 0.08, 0.3], R: [0.13, -0.04, 0.35], hl: [0, 0, 0], hr: [0, 0, 0], el: [0.8, 0.5], er: [0.9, 0.4], held: { L: [-0.225, 1.05, 0.39], R: [-0.13, 0.99, 0.235] } },
+  { sit: true, x: 0, z: 0, yaw: 0, tip: -0.12, roll: 0, bow: 0.5, side: 0, turn: 0.05, look: 0.05, nod: 0.02, drop: 0, L: [0.17, 0.44, 0.25], R: [0.18, 0.38, 0.3], hl: [0, 0, 0], hr: [0, 0, 0], el: [0.8, 0.2], er: [0.8, 0.2] },
+  { sit: true, x: 0, z: 0, yaw: 0.05, tip: 0.1, roll: 0.02, bow: 0.22, side: 0.05, turn: -0.08, look: -0.1, nod: 0.05, drop: 0, L: [0.13, 0.6, 0.3], R: [0.17, 0.36, 0.28], hl: [0, 0, 0], hr: [0, 0, 0], el: [0.7, 0.5], er: [0.7, 0.5] },
+];
+/** Top of the logs around the fire (dressingKit.ts), metres. */ const SEAT = 0.4;
+export interface Posed { /** per bone: turn (x y z w), place of its rest point zero; all ways first, then the same again with straight arms, ready to be thrown up */ m: Float32Array; /** shoulders: y, z left, y, z right, in the crowd's axes */ pivot: number[] }
+/** Bone transforms of every pose, already in the crowd's axes (front = -x) and scaled for a child. */
+export function posePeople(b: any, e: Extra): Posed[] {
+  const g = b.rig, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), Q = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), k = e.child ? 0.77 : 1, q = new THREE.Quaternion(), wide = Math.max(0, e.look.body.weight - 0.5), out: Posed[] = [], spin = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2);
+  for (const cheer of [false, true]) for (const [nr, P] of POSES.entries()) {
+    g.forget?.(); const seat = P.sit ? SEAT : 0, thick = 0.085 + wide * 0.05, hip = P.sit ? seat / k + thick : g.hipY - P.drop; g.trunk(V(P.x, hip, -P.z), Q(-P.tip, P.yaw, P.roll), Q(-P.bow, P.turn, P.side), Q(-P.nod, -P.look, 0));
+    for (const S of ['L', 'R'] as const) { const s = S === 'L' ? -1 : 1, L = g.leg[S], A = g.arm[S], ft = g.rest[L.end], f = P[S]; g.solve(L, V(s * (f[0] + wide * 0.04), ft.y + (P.sit ? 0.05 : 0), P.sit ? -f[1] * (g.legLen / 0.85) : ft.z - f[1]), V(s * (P.sit ? 0.35 : 0.3), 0.1, -1).normalize()); const turn = Q(0, -s * f[2], 0); g.endRot(L, turn); g.q[g.id['toe2-1.' + S]]?.copy(turn);
+      const h = S === 'L' ? P.hl : P.hr, el = S === 'L' ? P.el : P.er, sh = g.pos[A.up1], kn = g.pos[L.lo1], t = cheer ? V(sh.x + s * (0.3 + wide * 0.2) * g.armLen, sh.y - 0.9 * g.armLen, sh.z - 0.16 * g.armLen) : P.held ? V(P.held[S][0] / k, P.held[S][1] / k, -P.held[S][2] / k) : P.sit ? (nr === 4 ? V(kn.x * 0.62, kn.y + 0.085, kn.z - 0.09) : V(kn.x * 0.95, kn.y + 0.09 + wide * 0.03, kn.z + 0.1)) : V(sh.x + s * (h[0] + wide * 0.2) * g.armLen, sh.y + h[1] * g.armLen, sh.z - (h[2] + (h[2] > 0.2 ? wide * 0.35 : 0)) * g.armLen);
+      g.clavicle(S, t); g.solve(A, t, cheer ? V(-s, -0.2, 0.7).normalize() : V(s * el[0], -0.35, el[1]).normalize()); const fore = t.clone().sub(g.pos[A.lo1]).normalize(); g.handRot(S, cheer ? fore : P.sit ? V(fore.x * 0.4 - s * 0.1, -0.5, -0.8).normalize() : fore, cheer ? V(0, 0, -1) : P.sit ? V(0, -1, 0.2) : P.held ? V(S === 'L' ? 0.2 : -1, 0.6, 0) : V(-s, 0, 0.25), q); g.limitHand(S, q, 0.7); g.endRot(A, q); g.fingers(S, cheer ? 0.1 : P.held ? 0.7 : 0.32); }
+    g.extras(); g.write(); const n = g.n as number, m = new Float32Array(n * 7), p = V(0, 0, 0), r = new THREE.Quaternion(); for (let i = 0; i < n; i++) { p.copy(g.rest[i]).negate().applyQuaternion(g.q[i]).add(g.pos[i]).multiplyScalar(k).applyQuaternion(spin); r.copy(spin).multiply(g.q[i]); m.set([r.x, r.y, r.z, r.w, p.x, p.y, p.z], i * 7); }
+    const a = g.pos[g.arm.L.up1].clone().multiplyScalar(k).applyQuaternion(spin), c = g.pos[g.arm.R.up1].clone().multiplyScalar(k).applyQuaternion(spin); out.push({ m, pivot: [a.y, a.z, c.y, c.z] });
+  }
+  return out;
+}
