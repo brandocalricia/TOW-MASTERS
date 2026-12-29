@@ -40,7 +40,7 @@ export class Areas implements RenderModule {
     this.mats.push(uvm, tri, pm);
     for (const k of [0, 1]) {
       const root = new THREE.Group(), meshes: THREE.Mesh[] = []; let spin: THREE.Mesh | null = null;
-      for (const nm of [`area${k}`, `area${k}_spin`]) { const m = w.get(nm); if (!m) continue; const mesh = new THREE.Mesh(m.lods[0], m.tri ? tri : uvm); mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData.lit = 0.3; root.add(mesh); meshes.push(mesh); if (nm.endsWith('spin')) { spin = mesh; mesh.position.set(-1.45, 1.7, -1); } }
+      for (const nm of [`area${k}`, `area${k}_spin`]) { const m = w.get(nm); if (!m) continue; const mesh = new THREE.Mesh(m.lods[0], m.tri ? tri : uvm); mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData.lit = 0.3; root.add(mesh); meshes.push(mesh); if (m.lods[1]) { const f = new THREE.Mesh(m.lods[1], mesh.material); f.receiveShadow = true; f.userData.lit = 0.3; f.userData.far = true; root.add(f); meshes.push(f); } if (nm.endsWith('spin')) { spin = mesh; mesh.position.set(-1.45, 1.7, -1); } }
       const guides = new THREE.InstancedMesh(gm.lods[0], gm.tri ? tri : uvm, GUIDES); guides.castShadow = true; guides.frustumCulled = false; guides.userData.lit = 1;
       const color = new THREE.Color(TINT[id][k]), bm = beamMaterial(color, this.beamK); this.mats.push(bm); const beam = new THREE.Mesh(shaftGeometry([{ a: [-1, 46, 6], b: [0, 0.5, 0], w: 13 }, { a: [4, 40, -5], b: [2, 0.5, -2], w: 8 }]), bm); beam.renderOrder = 11;
       const pool = new THREE.Mesh(disc, pm); pool.scale.setScalar(44); pool.renderOrder = 7; pool.position.set(-7, 0.16, 0); root.add(beam, pool);
@@ -64,7 +64,7 @@ export class Areas implements RenderModule {
     for (const s of this.spots) {
       const f = s.f; if (!f) continue; if (v.rider.d > f.d + 80) { s.f = null; s.root.visible = s.guides.visible = false; continue; } const near = Math.abs(f.d - v.rider.d); if (near < bd) { bd = near; best = s; }
       if (s.on >= 0) s.on += v.dt; const awake = s.on >= 0;
-      s.lit = damp(s.lit, awake ? 1.35 : 0.55 + 0.1 * Math.sin(v.time * 1.7), awake ? 2.2 : 3, v.dt); for (const m of s.meshes) m.userData.lit = s.lit; if (s.spin) s.spin.rotation.x += v.dt * (awake ? 1.5 : 0.35);
+      s.lit = damp(s.lit, awake ? 1.35 : 0.55 + 0.1 * Math.sin(v.time * 1.7), awake ? 2.2 : 3, v.dt); const close = near < 85 || s.meshes.length < 2 || !s.meshes[1].userData.far; for (const m of s.meshes) { m.userData.lit = s.lit; m.visible = m === s.spin || close !== !!m.userData.far; } if (s.spin) s.spin.rotation.x += v.dt * (awake ? 1.5 : 0.35);
       if (near < 90) for (this.t += v.dt * (awake ? 34 : 5); this.t > 1; this.t--) { const a = hash(v.time * 31 + this.t) * 6.283, r = 9 * Math.sqrt(hash(v.time * 17 + this.t * 3)); this.motes.spawn(s.root.position.x + Math.cos(a) * r, 0.4 + hash(v.time * 7) * 2, s.root.position.z + Math.sin(a) * r, 0, awake ? 2.2 : 0.5, 0, awake ? 0.5 : 0.35, 2.6, 0.9); }
       // birds sit on the water in the cove and all go up at once
       if (s.up < 0 && f.d - v.rider.d < 44) s.up = 0; if (s.up >= 0) s.up += v.dt; const sg = Math.sign(f.u);
