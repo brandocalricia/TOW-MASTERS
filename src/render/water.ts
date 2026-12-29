@@ -178,7 +178,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
       lA.assign(v.x); lB.assign(v.y); lit0.assign(v.z);
     });
     const lace = lA.mul(0.55).add(lB.mul(0.27)).add(lC.mul(0.18)).toVar(), lit = lA.sub(lit0).mul(0.88).toVar();
-    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), shore = smoothstep(lap.mul(0.22).add(0.2), 0.02, dist.mul(straight.div(waterZ).sub(1).max(0)).mul(V.y.max(0.06)).add(lace.mul(0.12)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(0.85).mul(smoothstep(140, 60, dist)).mul(smoothstep(0.9, 1.5, length(X.sub(U.riderAt as N))));
+    const lap = (G.time as N).mul(0.9).add(pat2.r.mul(9)).sin().mul(0.5).add(0.5), torn = smoothstep(0.36, 0.62, lA.mul(0.55).add(pat2.r.mul(0.45))).toVar() /* against a steep hull the line is as thick everywhere: torn into patches it reads as foam, not as a cord */, shore = smoothstep(lap.mul(0.22).add(torn.mul(0.2)).add(0.12), 0, dist.mul(straight.div(waterZ).sub(1).max(0)).mul(V.y.max(0.06)).add(lace.oneMinus().mul(0.16)).add(straight.sub(waterZ).lessThan(0.0).select(9, 0))).mul(torn.mul(0.55).add(0.4)).mul(smoothstep(140, 60, dist)).mul(smoothstep(0.9, 1.5, length(X.sub(U.riderAt as N))));
     const cover = max(dens, shore).clamp(0, 1).toVar(), soft = mix(float(0.1), float(0.5), smoothstep(0.03, 0.5, foot)).toVar();
     const lacy = smoothstep(float(1).sub(cover).sub(soft), float(1).sub(cover).add(soft), lace.mul(0.94).add(0.03)).mul(smoothstep(0.015, 0.12, cover)).toVar(), solid = smoothstep(0.42, 1.0, churn.add(lB.sub(0.5).mul(0.55)).add(lA.sub(0.5).mul(0.3))).toVar();
     // Thin foam is a see-through film of bubbles, thick foam is a white mound with its own light and shade
