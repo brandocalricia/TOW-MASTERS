@@ -1,0 +1,19 @@
+// The backup copy lives on a host that sends no special headers and serves the game from a folder (GitHub Pages). There the page may not share memory with its worker,
+// so the ripples of the water are copied instead. Serves dist/ exactly like that and rides.   node tools/checks/plainhost.ts [port]
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+const port = Number(process.argv[2] ?? 4392), DIR = 'docs/shots/check', BASE = '/TOW-MASTERS/', bad: string[] = [], TYPE: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.m4a': 'audio/mp4', '.svg': 'image/svg+xml' }; mkdirSync(DIR, { recursive: true });
+const server = createServer((q, r) => { const path = decodeURIComponent(new URL(q.url!, 'http://x').pathname), f = normalize(join('dist', path.startsWith(BASE) ? path.slice(BASE.length) || 'index.html' : 'nothing-outside-the-folder')); if (!f.startsWith('dist') || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPE[extname(f)] ?? 'application/octet-stream' }); r.end(readFileSync(f)); });
+await new Promise<void>((ok) => server.listen(port, ok));
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+p.on('pageerror', (e) => bad.push('page error: ' + e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 300)); }); p.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+try {
+  await p.goto(`http://localhost:${port}${BASE}?map=pine&bot=strong&hour=15`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 90000 });
+  const r = await p.evaluate(async () => { const g = (window as any).__tm.game, w = g.modules.find((m: any) => m.name === 'water').m, sum = () => { const a = new Uint8Array(w.slots[0]); let s = 0; for (let i = 0; i < a.length; i += 97) s = (s * 31 + a[i]) | 0; return s; }, wait = (ms: number) => new Promise((k) => setTimeout(k, ms)); await wait(1500); const seen = new Set<number>(), t0 = w.tNew, d0 = g.sim.distance, at = performance.now(); for (let i = 0; i < 40; i++) { seen.add(sum()); await wait(75); } return { alone: !globalThis.crossOriginIsolated, copied: w.fallback, fields: seen.size, water: w.tNew - t0, metres: g.sim.distance - d0, seconds: (performance.now() - at) / 1000 }; });
+  console.log(JSON.stringify(r)); if (!r.alone || !r.copied) bad.push('the page still shares memory: this check does not test the copy'); if (r.fields < 15) bad.push(`only ${r.fields} different ripple pictures in ${r.seconds.toFixed(1)} s`); if (r.water < r.seconds * 0.5) bad.push(`the ripples moved on by ${r.water.toFixed(1)} s in ${r.seconds.toFixed(1)} s`); if (r.metres < 10) bad.push('the boat did not move');
+  await p.screenshot({ path: `${DIR}/plainhost.jpg`, type: 'jpeg', quality: 85 });
+  const q = await b.newPage(); q.on('pageerror', (e) => bad.push('start page: ' + e.message.slice(0, 300))); q.on('response', (x) => { if (x.status() >= 400) bad.push(`${x.status()} ${x.url()}`); }); await q.goto(`http://localhost:${port}${BASE}`); await q.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 90000 });
+} catch (e) { bad.push('stopped: ' + (e as Error).message.slice(0, 300)); }
+await b.close(); server.close(); console.log(bad.length ? [...new Set(bad)].map((x) => 'FAIL  ' + x).join('\n') : 'plain host ok'); process.exit(bad.length ? 1 : 0);

@@ -1,7 +1,7 @@
 // npm run verify:release. Runs every automated check. Anything that fails must be fixed or listed in PARKED.md by its [id].
 // node tools/verify-release.ts [group,group]   Groups: code, numbers, pages, online, looks, live, speed; without one, all of them. Any group but code needs an up to date dist/ (npm run build).
 // The full text of every check lands in .scratch/verify/<id>.txt. A check in the browser that fails gets one second try, and the line says so.
-// Ports, if the usual ones are taken: VERIFY_BUILT, VERIFY_DEV, VERIFY_ONLINE.
+// Ports, if the usual ones are taken: VERIFY_BUILT, VERIFY_DEV, VERIFY_PLAIN, VERIFY_ONLINE.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ const out: R[] = []; const parked = existsSync('PARKED.md') ? readFileSync('PARK
 const add = (id: string, name: string, ok: boolean, note = '') => { out.push({ id, name, ok, note }); console.log(`${ok ? 'PASS' : parked.includes(`[${id}]`) ? 'PARK' : 'FAIL'}  ${name}${note ? '  (' + note + ')' : ''}`); };
 const GROUPS = ['code', 'numbers', 'pages', 'online', 'looks', 'live', 'speed'], asked = process.argv[2]?.split(',') ?? GROUPS, on = (g: string) => asked.includes(g); mkdirSync('.scratch/verify', { recursive: true });
 for (const g of asked) if (!GROUPS.includes(g)) { console.log(`FAIL  there is no group ${g}, only ${GROUPS.join(', ')}`); process.exit(1); }
-const PORT = { built: process.env.VERIFY_BUILT ?? '4390', dev: process.env.VERIFY_DEV ?? '4391', online: process.env.VERIFY_ONLINE ?? '8790' }, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const PORT = { built: process.env.VERIFY_BUILT ?? '4390', dev: process.env.VERIFY_DEV ?? '4391', plain: process.env.VERIFY_PLAIN ?? '4392', online: process.env.VERIFY_ONLINE ?? '8790' }, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Runs a command to its end, or stops it after so many minutes. */
 const run = (cmd: string, args: string[], minutes = 15, env: Record<string, string> = {}) => new Promise<{ code: number; text: string }>((res) => { const p = spawn(cmd, args, { env: { ...process.env, ...env } }); let t = ''; const end = setTimeout(() => { t += `\nFAIL  still not finished after ${minutes} minutes, stopped`; p.kill('SIGTERM'); setTimeout(() => p.kill('SIGKILL'), 8000).unref(); }, minutes * 60000); p.stdout.on('data', (d) => (t += d)); p.stderr.on('data', (d) => (t += d)); p.on('error', (e) => { t += `\nFAIL  ${e.message}`; res({ code: 1, text: t }); }); p.on('close', (c) => { clearTimeout(end); res({ code: c ?? 1, text: t }); }); });
 /** What a failed check said was wrong: its own lines about it, or else its last words. */
@@ -68,7 +68,8 @@ if (pages || looks) { // Real Chrome against the built game, or the development 
     await flow('bench', 'the graphics test in Settings', PORT.built, [dir('bench')]);
     await flow('firstkey', 'the first key wakes the sound and is answered at once', PORT.built, ['chrome', '2']);
     await flow('response', 'every page and control answers in time', PORT.built, ['1']);
-    await flow('clumsy', 'a slow first-time player lands a trick within 60 s and finishes the tutorial', PORT.built, ['1,2,3,4,5,6']);
+    await flow('clumsy', 'slow first-time players land something within 60 s, and one finishes the tutorial', PORT.built, ['1,2,3,4,5,6']);
+    await check('plainhost', 'On a plain host without special headers, as the backup link', ['tools/checks/plainhost.ts', PORT.plain]);
     await flow('settings', 'settings', PORT.dev); for (const n of ['pause', 'cleansongs']) await flow(n, n === 'pause' ? 'the pause menu' : 'songs without swearing', PORT.dev, [dir(n)]);
     await flow('ghosts', 'other riders are drawn, hidden and taken away', PORT.dev);
     await check('shore', 'Nothing solid in the lane or inside a hidden place, 5 km of every map', ['tools/shore-check.ts', PORT.built]);
