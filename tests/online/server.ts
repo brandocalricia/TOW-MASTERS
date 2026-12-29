@@ -43,6 +43,8 @@ const parts: Record<string, () => Promise<string>> = {
     a.on.join(code); await until('leader is back', () => a.on.party?.seats.length === 2); const lead = a.on.party!.host === A.id ? a : b, other = lead === a ? b : a; lead.on.act({ t: 'rules', rules: { map: 'vote', mode: 'free' } }); lead.on.act({ t: 'start' }); await until('vote', () => a.on.party!.phase === 'vote'); const t0 = Date.now(); other.on.act({ t: 'vote', map: 0 }); let k = 0; while (a.on.party!.phase === 'vote' && Date.now() - t0 < 14000) { lead.on.act({ t: 'vote', map: k++ % 3 }); await wait(400); } assert.ok(Date.now() - t0 < 3000, 'the vote took ' + (Date.now() - t0)); out.push('a vote ends');
     // a free ride with nobody left but a watcher stops
     await until('riding', () => c.on.party?.phase === 'ride', 60000); a.on.leave(); b.on.lines.party.close(); const t1 = Date.now(); await until('the empty ride stops', () => c.on.party?.phase === 'wait', 45000); out.push(`an empty ride stops after ${Math.round((Date.now() - t1) / 1000)} s`); c.on.leave();
+    // an invite to a party that is over says so at once
+    c.said = []; c.on.join('ZZZZZ'); await until('a dead party is told at once', () => c.said.some((x) => /no longer exists/.test(x)), 2500); out.push('a dead invite says so');
     // blocked people cannot follow into a party
     a.on.tell({ t: 'block', id: B.id, on: true }); await until('blocked', () => a.on.me!.blocked.length); const own = (await a.on.newParty())!; await until('own party', () => a.on.party?.code === own); b.said = []; b.on.join(own); await until('kept out', () => b.said.some((x) => /cannot join/.test(x)));
     // junk in the gear is thrown away
@@ -56,7 +58,7 @@ const parts: Record<string, () => Promise<string>> = {
   /** After a quarter of a minute the server puts quiet objects to sleep: nothing may be forgotten. */
   async sleep() {
     const a = await make('Sleep A'), b = await make('Sleep B'); a.on.tell({ t: 'add', who: b.tag }); await until('request', () => b.on.me!.notices.length); b.on.tell({ t: 'answer', n: b.on.me!.notices[0].n, yes: true }); await until('friends', () => a.on.me!.friends[0]?.state === 'on'); await a.on.newParty(); await until('party', () => a.on.party); a.on.lines.party.close(); await wait(200);
-    await wait(16000); a.on.tell({ t: 'set', requests: 'none' }); await until('answered', () => a.on.me!.requests === 'none'); assert.equal(a.on.me!.friends[0].state, 'on', 'the friend is still shown as here'); return 'friends are remembered after sleep';
+    const lead = await make('Sleep C'); await lead.on.newParty(); await until('party', () => lead.on.party); await wait(16000); a.on.tell({ t: 'set', requests: 'none' }); await until('answered', () => a.on.me!.requests === 'none'); assert.equal(a.on.me!.friends[0].state, 'on', 'the friend is still shown as here'); return 'friends are remembered after sleep';
   },
   async hostile() {
     const a = await make('Good One'), ws = (path: string) => new Promise<WebSocket>((r, no) => { const w = new WebSocket(base.replace(/^http/, 'ws') + '/api/' + path); w.binaryType = 'arraybuffer'; w.onopen = () => r(w); w.onerror = () => no(new Error('refused')); }), closed = (w: WebSocket) => new Promise<number>((r) => { w.onclose = (e) => r(e.code); }); const code = (await a.on.newParty())!; await until('party', () => a.on.party); let shut = 0; const r = (n: number) => crypto.getRandomValues(new Uint8Array(n));

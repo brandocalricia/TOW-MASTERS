@@ -38,7 +38,7 @@ const NONE: Hooks = { change() {}, say() {}, notice() {}, note() {}, history() {
 export class Online {
   me: Me | null = null; /** the party you are in */ party: RoomState | null = null; /** the public match your party was sent to */ match: RoomState | null = null; partySlot = -1; matchSlot = -1; readonly clock = new Clock(); hooks: Hooks = NONE; account: Account | null; kit: () => Kit;
   private readonly base: string; private code = { party: '', match: '' }; private watch = { party: false, match: false }; private ping: ReturnType<typeof setInterval> | null = null; private pings = 0; private readonly tick: () => number;
-  readonly home = new Line(() => JSON.stringify({ t: 'hello', v: VERSION, id: this.account!.id, key: this.account!.key } satisfies HomeUp), (m) => this.heard(m), (l, why) => { if (l === 'off') this.shut(why); this.hooks.change(); });
+  readonly home = new Line(() => JSON.stringify({ t: 'hello', v: VERSION, id: this.account!.id, key: this.account!.key } satisfies HomeUp), (m) => this.heard(m), (l, why) => { if (l === 'off') this.shut(why); if (l === 'open') this.last = ''; this.hooks.change(); });
   readonly lines = { party: this.roomLine('party'), match: this.roomLine('match') };
   constructor(base: string, account: Account | null, kit: () => Kit, tick: () => number = () => performance.now()) { this.base = base.replace(/\/$/, ''); this.account = account; this.kit = kit; this.tick = tick; }
 

@@ -30,7 +30,7 @@ export class Player extends DurableObject<Env> {
   }
   /** For rooms: is this really that player, and how good are they? */
   async verify(key: string, room = ''): Promise<{ who: Person; skill: number; private: boolean; blocked: string[] } | Refusal> {
-    if (!this.p || (await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; if (room && p.rooms[0] !== room) { p.rooms = [room, ...p.rooms.filter((x) => x !== room)].slice(0, 4); this.save(); }
+    if (!this.p || (await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; if (room && p.rooms[0] !== room) { const l = [room, ...p.rooms.filter((x) => x !== room)]; p.rooms = l.slice(0, 4); this.save(); for (const c of l.slice(4)) this.ctx.waitUntil(this.room(c).expel(p.id, 'moved').catch(() => {})); } // nobody sits in more than a party and a match
     return { who: this.who, skill: p.skill, private: p.private, blocked: (this.rows('SELECT id FROM blocked LIMIT 200') as { id: string }[]).map((x) => x.id) };
   }
   /** May this player make another party? null: yes. */
@@ -57,7 +57,7 @@ export class Player extends DurableObject<Env> {
 
   override async webSocketMessage(w: WebSocket, raw: string | ArrayBuffer) {
     if (!this.p) { w.close(4004, 'unknown'); return; } let q = this.rates.get(w); if (!q) this.rates.set(w, (q = new Rate(40, 10_000))); if (!q.ok()) { w.close(4008, 'fast'); return; } const ok = (w.deserializeAttachment() as { ok?: boolean } | null)?.ok, m = parse(raw) as HomeUp | null; if (!m) { w.close(4002, 'bad'); return; } if (ok && m.t === 'hello') return;
-    if (m.t === 'hello') { const bye = (why: Refusal, n: number) => { try { w.send(JSON.stringify({ t: 'no', what: 'hello', why, text: WHY[why] })); w.close(n, why); } catch { /* closed already */ } }; if (m.v !== VERSION) return bye('old', 4010); try { const v = await this.verify(typeof m.key === 'string' ? m.key : ''); if (typeof v === 'string') return bye(v, 4001); w.serializeAttachment({ ok: true }); this.sweep(); try { w.send(JSON.stringify({ t: 'me', me: this.me() })); } catch { return; /* closed while the key was checked */ } await this.appear('on', ''); } catch (e) { console.error('hello', e); bye(reason(e), 4008); } return; }
+    if (m.t === 'hello') { const bye = (why: Refusal, n: number) => { try { w.send(JSON.stringify({ t: 'no', what: 'hello', why, text: WHY[why] })); w.close(n, why); } catch { /* closed already */ } }; if (m.v !== VERSION) return bye('old', 4010); try { const v = await this.verify(typeof m.key === 'string' ? m.key : ''); if (typeof v === 'string') return bye(v, 4001); w.serializeAttachment({ ok: true }); this.sweep(); try { w.send(JSON.stringify({ t: 'me', me: this.me() })); } catch { return; /* closed while the key was checked */ } if (this.open().length === 1 || this.state === 'off') await this.appear('on', ''); else if (this.stale) await this.appear(this.state, this.party); } catch (e) { console.error('hello', e); bye(reason(e), 4008); } return; }
     if (!ok || this.p.banned) { this.shut(w, 4001, 'key'); return; }
     try { await this.act(m); } catch (e) { console.error('home', m.t, e); this.no(m.t, reason(e)); }
   }
@@ -80,6 +80,7 @@ export class Player extends DurableObject<Env> {
       case 'add': {
         const id = typeof m.who === 'string' ? (ID.test(m.who) ? m.who : await this.desk.find(m.who.slice(0, 40))) : null; if (!id) return this.no('add', 'unknown'); if (id === this.p!.id) return this.no('add', 'self'); if (this.isFriend(id)) return this.tell({ t: 'done', what: 'add', text: 'You are already friends.' }); if (this.isBlocked(id)) return this.no('add', 'blocked', 'You blocked this player. Unblock them first.'); if (this.rows('SELECT 1 FROM friends LIMIT ?', LIMIT.friends).length >= LIMIT.friends) return this.no('add', 'full', 'Your friends list is full.');
         const back = this.rows("SELECT n FROM notices WHERE kind='request' AND id=?", id)[0]; if (back) return this.act({ t: 'answer', n: back.n as number, yes: true }); // both asked: that is a yes
+        const w = this.rows('SELECT * FROM friends WHERE id=? AND waits=1', id)[0]; if (w) return this.tell({ t: 'done', what: 'add', text: `Request sent to ${w.name as string}#${w.tag as string}.` }); if (!this.talk.ok()) return this.no('add', 'fast');
         const r = await this.other(id).request(this.who); if (typeof r === 'string') return this.no('add', r); this.sql.exec('INSERT OR REPLACE INTO friends VALUES(?,?,?,1)', id, r.name, r.tag); return this.tell({ t: 'done', what: 'add', text: `Request sent to ${r.name}#${r.tag}.` });
       }
       case 'answer': { const r = this.rows("SELECT * FROM notices WHERE n=? AND kind='request'", m.n | 0)[0]; if (!r) return this.push(); if (m.yes && this.rows('SELECT 1 FROM friends LIMIT ?', LIMIT.friends).length >= LIMIT.friends) return this.no('answer', 'full', 'Your friends list is full.'); this.sql.exec('DELETE FROM notices WHERE n=?', r.n); const id = r.id as string; if (m.yes) { const o = (await this.other(id).accepted(this.who, ...this.seenAs())) as unknown as [Presence, string] | null; if (!o) return this.no('answer', 'gone', 'This request is no longer open.'); this.sql.exec('INSERT OR REPLACE INTO friends VALUES(?,?,?,0)', id, r.name, r.tag); this.known.set(id, o); } else await this.other(id).refused(this.p!.id); return this.push(); }
@@ -106,7 +107,7 @@ export class Player extends DurableObject<Env> {
   }
   /** Everything this object knows is deleted, and friends and boards forget the player. */
   private async erase() {
-    const id = this.p!.id; await this.desk.erase(id); await this.out(4001, 'moved'); await Promise.all(this.rows('SELECT id FROM friends').map((r) => this.other(r.id as string).drop(id, true).catch(() => {}))); this.p = null; if (this.later) clearTimeout(this.later); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
+    const id = this.p!.id; await this.desk.erase(id); await this.out(4001, 'moved'); await Promise.all(this.rows('SELECT id FROM friends UNION SELECT id FROM notices').map((r) => this.other(r.id as string).drop(id, true).catch(() => {}))); this.p = null; if (this.later) clearTimeout(this.later); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
   }
   private run(r: Challenge | undefined): Challenge | null { return r && MAP_ORDER.includes(r.map) && Number.isInteger(r.seed) && r.score > 0 && r.score < 1e9 ? { map: r.map, seed: r.seed >>> 0, score: Math.round(r.score), weather: line(r.weather, 12) } : null; }
   private keep(pal: string, mine: boolean, text: string, at: number): Note { this.clean(); const r = this.rows('INSERT INTO notes(pal, mine, text, at, seen) VALUES(?,?,?,?,0) RETURNING *', pal, mine ? 1 : 0, text, at)[0]; return this.note(r); }

@@ -22,7 +22,7 @@ export type HomeUp =
   | { t: 'invite'; to: string; code: string } | { t: 'dare'; to: string; run: Challenge } | { t: 'dismiss'; n: number }
   | { t: 'block'; id: string; on: boolean } | { t: 'report'; id: string; why: string; text: string }
   | { t: 'set'; hide?: boolean; requests?: 'all' | 'none'; private?: boolean; open?: boolean; name?: string }
-  | /** deletes the account and everything stored with it */ { t: 'erase' };
+  | /** deletes the account, friends, messages and scores; open reports about the player stay up to 180 days */ { t: 'erase' };
 export type HomeDown =
   | { t: 'me'; me: Me } | { t: 'friend'; f: Friend } | { t: 'gone'; id: string } | { t: 'note'; with: string; note: Note } | { t: 'seen'; with: string } | { t: 'history'; with: string; notes: Note[]; more: boolean }
   | { t: 'notice'; n: Notice } | { t: 'done'; what: string; text: string } | { t: 'no'; what: string; why: Refusal; text: string };
