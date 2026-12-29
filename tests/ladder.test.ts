@@ -34,12 +34,12 @@ test('the inner picture grows back only after a long calm, and more slowly after
   const b = new Breather(); assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const first = until(b, 0); assert.equal(b.at, 0); assert.ok(first >= 28 && first < 40, `${first}`);
   assert.ok(until(b, 0.2) < 3); assert.equal(b.at, 1); const second = until(b, 0); assert.equal(b.at, 0); assert.ok(second >= 1.8 * first, `${second} after ${first}`);
 });
-test('what nobody sees goes first: two small steps, then resting mirror and far shadows, and softer pictures only as the last resort', () => {
+test('what nobody sees goes first: resting mirror and far shadows, then two small steps, and softer pictures only as the last resort', () => {
   for (let i = 1; i < SIZES.length; i++) assert.ok(SIZES[i] <= SIZES[i - 1]); assert.ok(SIZES[SOFT - 1] >= 0.9 && SIZES[SOFT] < 0.9); assert.ok(REST < SOFT); assert.equal(SIZES[REST], SIZES[REST - 1], 'resting changes no size');
   assert.ok(QUALITY.high.scale * SIZES[SIZES.length - 1] >= 0.46, 'never much below half on High');
 });
 test('a ride that needed the soft picture makes the next one start on a lighter level, a ride that did not leaves the level alone', () => {
-  const b = new Breather(); ride(b, 60, 0.2); assert.ok(b.worn); b.lighter(); assert.equal(b.at, REST - 1); assert.equal(b.worn, false); ride(b, 20, 0); assert.equal(b.worn, false);
+  const b = new Breather(); ride(b, 60, 0.2); assert.ok(b.worn); b.lighter(); assert.equal(b.at, SOFT - 2, 'the soft steps are given back'); assert.equal(b.worn, false); ride(b, 20, 0); assert.equal(b.worn, false);
   const c = new Breather(); while (c.at < REST) c.frame(33.4); ride(c, 25, 0); assert.equal(c.worn, false);
   const d = new Breather(); while (d.at < SOFT) d.frame(33.4); ride(d, 10, 0); assert.equal(d.worn, false, 'a few seconds are nothing');
 });
@@ -52,10 +52,10 @@ test('how warm it got is kept: a new ride goes on where the last one stopped and
 
 test('pictures may line up while the chip keeps up; when it cannot, the line shrinks one at a time, and the long one gets another try', () => {
   const b = new Backlog(), go = (dt: number, s: number) => { for (let t = 0; t < s * 1000; t += dt) b.frame(dt); };
-  go(16.7, 60); assert.equal(b.most, 99); for (let i = 0; i < 20; i++) b.frame(40); go(16.7, 5); assert.equal(b.most, 99, 'one rough second is nothing');
-  let last = 7; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 99) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
-  go(16.7, 31); assert.equal(b.most, 99, 'tries again'); go(16.7, 60); assert.equal(b.most, 99, 'and stays when it keeps up');
-  go(21, 20); assert.equal(b.most, 2); b.open(); assert.equal(b.most, 99, 'long again as soon as the picture gets lighter');
+  go(16.7, 60); assert.equal(b.most, 3); for (let i = 0; i < 20; i++) b.frame(40); go(16.7, 5); assert.equal(b.most, 3, 'one rough second is nothing');
+  let last = 3; for (let i = 0; i < 400; i++) { b.frame(21); if (b.most < 3) { assert.ok(b.most >= last - 1 && b.most <= last); last = b.most; } } assert.equal(b.most, 2);
+  go(16.7, 31); assert.equal(b.most, 3, 'tries again'); go(16.7, 60); assert.equal(b.most, 3, 'and stays when it keeps up');
+  go(21, 20); assert.equal(b.most, 2); b.open(); assert.equal(b.most, 3, 'long again as soon as the picture gets lighter');
 });
 
 test('heat alone never takes Automatic below the floor, a truly slow ride does', () => {
@@ -68,4 +68,13 @@ test('heat alone never takes Automatic below the floor, a truly slow ride does',
 test('a few long stops do not make a computer slow, ten slow seconds do', () => {
   let p = 16.7; for (let i = 0; i < 10; i++) p = steadyPace(p, 240); assert.ok(p < SLOW_MS, `${p}`);
   p = 16.7; let ms = 0; while (p <= SLOW_MS && ms < 60000) { p = steadyPace(p, 25); ms += 25; } assert.ok(ms > 3000 && ms < 12000, `${ms}`);
+});
+
+test('a line in front of the chip is noticed before a single picture is late, and one full second of it takes more than one step', () => {
+  const b = new Breather(), go = (wait: number, n: number) => { const o: number[] = []; for (let i = 0; i < n; i++) { const r = b.frame(16.7, wait); if (r !== null) o.push(r); } return o; };
+  assert.equal(go(17, 3000).length, 0, 'room to spare: nothing changes'); let n = 0; while (b.frame(16.7, 48) === null) n++; assert.ok(n < 30, `${n} pictures until it acted`); assert.equal(b.at, REST);
+  go(48, 100); assert.ok(b.at >= 3); const at = b.at; go(20, 60 * 20); assert.equal(b.at, at, 'does not grow back at once'); go(20, 60 * 20); assert.ok(b.at < at, 'but does after half a minute of room');
+});
+test('a waiting time now and then is no reason, and a computer that cannot tell it is judged by late pictures as before', () => {
+  const b = new Breather(); for (let i = 0; i < 6000; i++) b.frame(16.7, i % 4 === 0 ? 45 : 18); assert.equal(b.at, 0); const c = new Breather(); for (let i = 0; i < 6000; i++) c.frame(16.7, 0); assert.equal(c.at, 0);
 });

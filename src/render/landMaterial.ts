@@ -17,7 +17,7 @@ export function bandTexture(): THREE.DataTexture {
   const t = new THREE.DataTexture(px, 1, 256, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** kind picks the distance at which vertices slide onto the next coarser grid. caustics(worldPos) may return light to add on the bed. */
-export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N) => N): THREE.MeshStandardNodeMaterial {
+export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?: (p: N, much?: N) => N): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(), L = b.layers!, cheap = kind >= 2, land_near = b.land === 'islets' ? 22 : 70, R = landU.range[kind], ease = landU.ease[kind] as N, from: N = ease ? ease.x : float(R * 0.72), to: N = ease ? ease.y : float(R * 0.97);
   m.userData.worldStatic = true;
   m.positionNode = Fn(() => {
@@ -87,7 +87,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   const under: N = sst(0.05, -0.25, y), wetTop: N = land === 'quay' ? 0.9 : land === 'islets' ? 0.34 : 0.42, wet: N = sst(wetTop, wetTop * 0.35, y.add(wob.mul(0.35))).max(G.wet.mul(0.75)).toVar();
   col = col.mul(mix(vec3(1), vec3(...b.bedTint).mul(0.8), under.mul(sst(0, -5, y))));
   col = col.mul(mix(float(1), float(b.wetDark), wet)); rough = mix(rough, float(0.16), wet.mul(under.oneMinus()).mul(0.85));
-  if (caustics) col = col.mul(caustics(P).mul(under).add(1));
+  if (caustics) col = col.mul(caustics(P, under).mul(under).add(1));
   void night; void tslStep;
   m.colorNode = col; m.roughnessNode = rough.clamp(0.08, 1); m.metalnessNode = float(0);
   m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? aux.x.mul(0.5).add(0.75) : 0.8)))) as N;

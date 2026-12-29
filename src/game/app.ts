@@ -112,7 +112,7 @@ export class App {
     if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.rest(false); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; this.steady = steadyPace(this.steady, raw * 1000); }
     if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
-    const share = this.breath.frame(raw * 1000); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
+    const share = this.breath.frame(raw * 1000, HEAT.wait); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
     if (this.want !== null) return; // the next run starts lighter, that is decided; this one still goes on step by step above
     const now = base + this.eased, worn = this.breath.worn ? heldRung(now + 2, base, now, this.steady) : now; if (worn > now) { this.want = g.rung = worn; return; } // two: the first rung down saves too little to feel
     if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter

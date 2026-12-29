@@ -45,7 +45,8 @@ const ROT = [Math.cos(0.41), Math.sin(0.41)], rot = (p: N): N => vec2(p.x.mul(RO
 
 /** Dancing light lines from the surface at a world position. About 1 on average, up to 5 in the bright lines; multiply sunlight by it.
  *  The water already applies it to everything seen THROUGH the surface; use this for what sticks out: dock undersides, hulls, bridge arches. */
-export const caustics = (wpos: N): N => Fn(() => { const p = vec3(wpos).toVar(), o = float(0).toVar(); If(U.light.greaterThan(0.5), () => { o.assign(causticsAt(p, null)); }); return o; })(); // 0 and no texture reads while "Light through water" is off
+/** much: how strongly it will count. Where that is nothing (dry land), nothing is read. */
+export const caustics = (wpos: N, much: N = float(1)): N => Fn(() => { const p = vec3(wpos).toVar(), o = float(0).toVar(); If(U.light.greaterThan(0.5).and(float(much).greaterThan(0.002)), () => { o.assign(causticsAt(p, null)); }); return o; })(); // 0 and no texture reads while "Light through water" is off
 const causticsAt = (wpos: N, lod: N | null): N => {
   const drop = wpos.y.negate(), at = wpos.xz.add((G.sunDir as N).xz.div((G.sunDir as N).y.max(0.25)).mul(drop)).toVar();
   const s = (uv: N, t: N) => mix(lod ? nC[0].sample(uv).level(lod.sub(t)) : nC[0].sample(uv), lod ? nC[1].sample(uv).level(lod.sub(t)) : nC[1].sample(uv), U.blend).r.mul(6);

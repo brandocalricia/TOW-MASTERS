@@ -118,4 +118,6 @@ export const aerial = Fn(([col, wpos]: N[]) => {
 });
 
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
-export const HEAT = { rest: false, /** Automatic has lighter steps left. */ easing: false };
+/** Screens finer than anyone can see get fewer finished pixels, see density() in engine.ts. keep: how much larger the inner picture's share has to be so that it stays as sharp as before. */
+export const DENSE = { keep: 1 };
+export const HEAT = { rest: false, /** Automatic has lighter steps left. */ easing: false, /** Milliseconds from handing over the latest finished picture to its end, 0 = unknown. */ wait: 0 };

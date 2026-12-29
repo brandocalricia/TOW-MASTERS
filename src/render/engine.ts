@@ -5,15 +5,23 @@ import type { Ctx, Quality, View } from './types.ts';
 import { Sky } from './sky.ts';
 import { Post } from './post.ts';
 import { Mirror } from './mirror.ts';
-import { HEAT, RIM } from './shared.ts';
+import { DENSE, HEAT, RIM } from './shared.ts';
 import { Backlog } from '../data/ladder.ts';
+
+/**
+ * Screen pixels per CSS pixel for the finished picture. Everything after the scene (upscaling, sharpening, blur, colour) is paid for by these pixels, and beyond about
+ * five million nobody sees them: a MacBook Air in its "more space" setting asks for 3420 across and shows 2880. `DENSE.keep` hands what is saved here back to the inner
+ * picture, so the scene itself is drawn with exactly as many pixels as before.
+ */
+const MOST = 5.1e6;
+export function density(w = innerWidth, h = innerHeight, dpr = devicePixelRatio) { const full = Math.min(dpr, 2), k = Math.min(full, Math.max(1, Math.sqrt(MOST / Math.max(1, w * h)))); DENSE.keep = Math.min(1.3, full / k); return k; }
 
 export async function createRenderer(forceWebGL = false): Promise<THREE.WebGPURenderer> {
   // more textures per shader than the bare minimum, where the machine has them (water needs many)
   const requiredLimits: Record<string, number> = {};
   if (!forceWebGL && (navigator as any).gpu) { const a = await (navigator as any).gpu.requestAdapter({ powerPreference: 'high-performance' }); if (a) for (const k of ['maxSampledTexturesPerShaderStage', 'maxSamplersPerShaderStage']) requiredLimits[k] = Math.min(a.limits[k], 48); }
   const r = new THREE.WebGPURenderer({ antialias: false, forceWebGL, powerPreference: 'high-performance', requiredLimits } as any);
-  await r.init(); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  await r.init(); r.setPixelRatio(density()); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   return r;
 }
 
@@ -28,12 +36,12 @@ export function createPacer(target = 60) {
 
 /** The line of pictures in front of the graphics chip, see Backlog. An answer that takes longer than a quarter second (a shader being built, a sleeping computer) is not waited for. */
 export class Line {
-  private open = 0; private since = 0; private readonly log = new Backlog(); private readonly queue: { onSubmittedWorkDone(): Promise<unknown> } | null; private readonly done = () => { if (this.open > 0) this.open--; this.since = performance.now(); };
+  private open = 0; private since = 0; private readonly log = new Backlog(); private readonly queue: { onSubmittedWorkDone(): Promise<unknown> } | null; private readonly at = new Float64Array(16); private put = 0; private got = 0; private readonly done = () => { const now = performance.now(); if (this.open > 0) this.open--; this.since = now; HEAT.wait = now - this.at[this.got++ & 15]; };
   constructor(renderer: THREE.WebGPURenderer) { this.queue = (renderer.backend as unknown as { device?: GPUDevice }).device?.queue ?? null; }
   /** Room for one more picture. WebGL has no answer to wait for, there it always has. */
-  room() { if (this.open < this.log.most) return true; if (performance.now() - this.since > 250) { this.open = 0; return true; } return false; }
+  room() { if (this.open < this.log.most) return true; if (performance.now() - this.since > 250) { this.open = 0; return true; } /* the answers still come, in order, so the times stay right */ return false; }
   /** dt: seconds since the picture before. */
-  sent(dt: number) { if (!this.queue) return; if (HEAT.easing) this.log.open(); else this.log.frame(dt * 1000); if (this.open === 0) this.since = performance.now(); this.open++; this.queue.onSubmittedWorkDone().then(this.done, this.done); }
+  sent(dt: number) { if (!this.queue) return; if (HEAT.easing) this.log.open(); else this.log.frame(dt * 1000); const now = performance.now(); if (this.open === 0) this.since = now; this.at[this.put++ & 15] = now; this.open++; this.queue.onSubmittedWorkDone().then(this.done, this.done); }
 }
 
 /** What a shader depends on besides the material: which data the geometry has, and how it is repeated. */
@@ -127,7 +135,7 @@ export class Frame {
     return performance.now() - from;
   }
   private whole = false; private stepping: (() => void) | null = null;
-  resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.renderer.setSize(innerWidth, innerHeight); }
+  resize(ctx: Ctx) { ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); const was = DENSE.keep, k = density(); if (ctx.renderer.getPixelRatio() !== k) ctx.renderer.setPixelRatio(k); ctx.renderer.setSize(innerWidth, innerHeight); if (was !== DENSE.keep) this.size(this.share, ctx.quality); }
   setQuality(ctx: Ctx, q: Quality) { const old = ctx.quality, whole = (Object.keys(q) as (keyof Quality)[]).some((k) => old[k] !== q[k] && !PLAIN.has(k)), s = ctx.quality.shadows !== q.shadows, c = ctx.quality.clouds !== q.clouds; ctx.quality = q; if (s) this.sky.setShadows(q, ctx.scene); if (c) { this.sky.clouds.setLevel(q.clouds); this.sky.clouds.fill(ctx.renderer, this.sky.dn); } if (whole) { this.post.build(ctx, q, this.sky); if (this.share !== 1) this.size(this.share, q); }
     if ((whole || old.caustics !== q.caustics) && this.view && this.ctx === ctx) { this.changed = true; queueMicrotask(() => { this.changed = false; void this.ready(ctx, this.view, () => true); }); } } // once the modules have changed too: the last picture stays until the new one is whole
   /** Waits until a change of quality is complete and pictures are drawn again. */

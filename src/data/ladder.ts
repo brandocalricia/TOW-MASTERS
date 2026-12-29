@@ -86,31 +86,37 @@ export class Governor {
  * Automatic, inside a ride: a hot computer gets slower minute by minute, so the inner picture shrinks in small steps and grows back when there is air again.
  * No step needs a new shader. Shares of the level's own sharpness: down to 0.9 nobody could tell them apart in moving picture pairs. From REST on, the mirror,
  * the sky maps, the far shadows and the foam map are drawn less often. From SOFT on the picture is a little softer, which still beats stutter; it is the last resort.
+ *
+ * It does not wait for late pictures. A full graphics chip first lets pictures queue: still 60 a second, but each one reaches the screen 100 ms after the key press, and
+ * the next warm moment drops some. With room to spare a picture is done within 15 to 28 ms. So when half the pictures of the last half second took longer than TIGHT, it acts.
  */
-export const SIZES = [1, 0.95, 0.9, 0.9, 0.85, 0.8, 0.75] as const, REST = 3, SOFT = 4;
+export const SIZES = [1, 1, 0.95, 0.9, 0.85, 0.8, 0.75] as const, REST = 1, SOFT = 4, TIGHT = 31;
+const REACT = 24;
 export class Breather {
-  at = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0; private some = 0;
+  at = 0; private tight = 0; private seen = 0; private strained = false; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0; private some = 0;
   /** The soft picture was needed for a good while: the next ride should start on a lighter level instead. */
   get worn() { return this.soft > 20; }
   /** A lighter level is in: the soft steps are given back. Returns the share. */
-  lighter(): number { this.at = Math.min(this.at, REST - 1); this.late = this.n = this.calm = this.since = this.soft = 0; this.grew = false; return SIZES[this.at]; }
-  /** dt: time since the last picture in ms. Returns the new share when it changes. */
-  frame(dt: number): number | null {
-    if (dt > 250) return null; this.n++; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
+  lighter(): number { this.at = Math.min(this.at, SOFT - 2); this.tight = this.seen = this.late = this.n = this.calm = this.since = this.soft = 0; this.grew = false; return SIZES[this.at]; }
+  /** One step lighter. Growing just before that was too early, so the next try waits longer. */
+  private shrink(): number { if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); this.grew = false; this.since = this.calm = this.some = this.n = this.late = 0; this.tight = 0; this.seen = -REACT; /* the line needs a moment to get shorter */ return SIZES[++this.at]; }
+  /** dt: time since the last picture in ms. wait: how long the chip took to finish a picture after it was handed over, 0 if unknown. Returns the new share when it changes. */
+  frame(dt: number, wait = 0): number | null {
+    if (dt > 250) return null; if (wait > 0 && wait < 250) { this.seen++; if (this.seen > 0 && wait > TIGHT) this.tight++; if (this.seen >= REACT) { const full = this.tight > REACT / 2; this.strained ||= this.tight > REACT / 5; this.seen = this.tight = 0; if (full && this.at < SIZES.length - 1) { this.since += dt / 1000; return this.shrink(); } } }
+    this.n++; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
     const share = this.late / this.n; this.n = this.late = 0; this.some = share > 0.02 ? this.some + 1 : 0;
-    if (share > 0.08 || this.some >= 3) { /* many late ones, or a few all the time: six in a hundred already cost the 60 */ this.calm = this.some = 0; if (this.at >= SIZES.length - 1) return null; if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); /* growing was too early */ this.grew = false; this.since = 0; return SIZES[++this.at]; }
-    this.calm = share < 0.02 ? this.calm + 2 : 0; if (this.at === 0 || this.calm < this.patience) return null;
+    if (share > 0.08 || this.some >= 3) { /* many late ones, or a few all the time: six in a hundred already cost the 60 */ this.calm = this.some = 0; if (this.at >= SIZES.length - 1) return null; return this.shrink(); }
+    this.calm = share < 0.02 && !this.strained ? this.calm + 2 : 0; this.strained = false; if (this.at === 0 || this.calm < this.patience) return null;
     this.calm = this.since = 0; this.grew = true; return SIZES[--this.at];
   }
   private grew = false;
-  reset() { this.at = this.late = this.n = this.calm = this.since = this.soft = 0; this.patience = 30; this.grew = false; }
+  reset() { this.at = this.tight = this.seen = this.late = this.n = this.calm = this.since = this.soft = 0; this.patience = 30; this.grew = false; }
 }
 
-const OPEN = 99, SHORT = 2;
+const OPEN = 3, SHORT = 2;
 /**
- * How many pictures may wait in front of the graphics chip. Left alone the browser lines up four to six. While the chip keeps up that is right: a full
- * line keeps it at speed, and a short one lost 169 pictures in half a minute on Neon. When it cannot keep up, the long line wins nothing (20.9
- * against 21.2 ms on Pine) and shows everything the player does 90 ms later, so then it is kept short. Now and then the long one gets another try.
+ * How many pictures may wait in front of the graphics chip. Left alone the browser lines up five or six, and then everything the player does shows 100 ms later, even at
+ * 60 pictures a second. Three are enough to ride over a short bump. When the chip cannot keep up at all, two; now and then three get another try.
  */
 export class Backlog {
   /** Pictures that may wait. It shrinks one at a time, so nobody sees a stop. */ most = OPEN; private short = false; private sum = 0; private n = 0; private slow = 0; private left = 0; private rest = 30000;
@@ -119,7 +125,7 @@ export class Backlog {
     if (dt > 250) return; this.sum += dt; if (this.short && (this.left -= dt) <= 0) { this.short = false; this.most = OPEN; this.sum = this.n = 0; this.slow = 0; return; } this.n++; if (this.short) { if (this.most > SHORT && this.n % 12 === 0) this.most--; return; } if (this.n < 90) return;
     const mean = this.sum / this.n; this.sum = this.n = 0;
     if (mean < 18.5) { this.slow = 0; this.rest = 30000; return; } if (++this.slow < 3) return;
-    this.short = true; this.most = 6; this.left = this.rest; this.rest = Math.min(60000, this.rest * 2);
+    this.short = true; this.most = OPEN; this.left = this.rest; this.rest = Math.min(60000, this.rest * 2);
   }
   /** The picture is still getting lighter: that comes first, and it needs the long line to show whether it is enough. */
   open() { this.short = false; this.most = OPEN; this.sum = this.n = this.slow = 0; this.rest = 30000; }

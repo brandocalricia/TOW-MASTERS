@@ -47,7 +47,7 @@ export class LandHost {
 
 export class Terrain implements RenderModule {
   group = new THREE.Group(); private host: LandHost; private pools: Slot[][] = [[], [], [], [], []]; private mats: THREE.MeshStandardNodeMaterial[] = []; private index: THREE.BufferAttribute[] = [];
-  private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; private rush = 0; private spare: BlockLists[][] = [[], [], [], [], []]; caustics?: (p: any) => any;
+  private near = new Map<number, Cell>(); private outer = new Map<number, Cell>(); private lastKey = NaN; private sizes: number[] = []; private seed = 0; private rush = 0; private spare: BlockLists[][] = [[], [], [], [], []]; caustics?: (p: any, much?: any) => any;
   constructor(host: LandHost) { this.host = host; }
   async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; setView(ctx.quality.viewDist, true); this.range(); const b = this.host.biome; if (!b.layers) return;

@@ -4,8 +4,8 @@ import { Fn, If, Loop, acesFilmicToneMapping, agxToneMapping, exp, exp2, float, 
 import { SteadyUpscaler, fromWork, toWork } from './taau.ts';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Ctx, Quality } from './types.ts';
-import { G } from './shared.ts';
-import { ao } from 'three/examples/jsm/tsl/display/GTAONode.js';
+import { DENSE, G } from './shared.ts';
+import GTAONode from 'three/examples/jsm/tsl/display/GTAONode.js';
 import type { DayNight } from './daynight.ts';
 import { fsq, type Sky } from './sky.ts';
 import { GodRays } from './rays.ts';
@@ -21,6 +21,12 @@ class MotionNode extends BaseVelocity {
     const now: N = this.currentProjectionMatrix.mul(modelViewMatrix).mul(positionLocal), was: N = this.previousProjectionMatrix.mul(this.previousCameraViewMatrix.mul(this.previousModelWorldMatrix)).mul(moved);
     return now.xy.div(now.w).sub(was.xy.div(was.w));
   }
+}
+
+/** Contact shading is faded out at 26 m (see `mask` below), so nothing beyond that is worked out. */
+class NearAO extends (GTAONode as N) {
+  static get type() { return 'NearAO'; }
+  setup(b: N) { const self = this as N, out = super.setup(b), all = self._ao, z = self.depthNode.sample(uv()).level(0).r; self._ao = Fn(() => { const o = vec4(1).toVar(); If(float(self._cameraNear).div(z.oneMinus().max(1e-7)).lessThan(30), () => { o.assign(vec4(all())); }); return o; }); self._material.fragmentNode = self._ao(); self._material.needsUpdate = true; return out; }
 }
 
 /** ACES filmic, with bright light rolled off as a whole first. Channel by channel the curve would turn a sunset yellow-green, a noon sky navy and the sun's reflection into a flat patch. */
@@ -46,7 +52,7 @@ const lensDrops = Fn(([at, aspect, wet]: N[]) => {
 let shared: N = null; const motion = (): N => (shared ??= new (MotionNode as N)());
 
 export class Post {
-  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null;
+  pipeline: THREE.RenderPipeline; private passNode: N; private taa: N = null; private bloomNode: N = null; private aoNode: N = null; private litNode: N = null; private rays: GodRays | null = null; private dropNode: N = null;
   private meter = [0, 1].map(() => new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); private flip = 0; private meterQuad: THREE.QuadMesh; private meterIn: N; private meterOld: N; private meterNow: N;
   private key = uniform(0.2); private lo = uniform(0.3); private hi = uniform(2); private rate = uniform(1); private gain = uniform(new THREE.Vector3(1, 1, 1)); private lift = uniform(new THREE.Vector3()); private sat = uniform(1); private con = uniform(1); private shutter = uniform(0.5); private aspect = uniform(1.6);
   /** 0 ACES (the game's look), 1 AgX. Only for comparing. */
@@ -68,11 +74,11 @@ export class Post {
   build(ctx: Ctx, q: Quality, sky: Sky) {
     this.taa?.dispose?.(); this.aoNode?.dispose?.(); this.litNode?.dispose?.(); this.rays?.dispose(); this.rays = null; this.aoNode = this.litNode = null; this.bloomNode?.dispose?.(); this.passNode?.dispose?.();
     const p = this.passNode = (pass as N)(ctx.scene, ctx.camera); p.setMRT((mrt({ output, velocity: motion() }) as N).setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending))); // see-through spray must not overwrite the motion behind it
-    p.setResolutionScale(q.scale);
+    const scale = Math.min(1, q.scale * DENSE.keep); p.setResolutionScale(scale);
     const colour = p.getTextureNode('output'), vel = p.getTextureNode('velocity'), depth = p.getTextureNode('depth');
     let shade: N = float(1);
     if (q.ao) { // contact shading, only close to the camera so it never dirties the haze
-      const a = this.aoNode = (ao as N)(depth, null, ctx.camera); a.resolutionScale = q.scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
+      const a = this.aoNode = new (NearAO as N)(depth, null, ctx.camera); a.resolutionScale = scale * 0.5; a.useTemporalFiltering = true; a.samples.value = 9; a.radius.value = 0.7; a.thickness.value = 1.2; a.distanceExponent.value = 1.2; a.scale.value = 1.25;
       const mask = smoothstep(26, 9, p.getViewZNode().negate()) as N; 
       const T = a.getTextureNode(), Z = (at: N): N => float(ctx.camera.near).div(depth.sample(at).r.oneMinus().max(1e-7)); // distance, near enough for comparing neighbours
       const even = (Fn as N)(() => { // its few rays leave a grain that shows on plain light cloth: average the neighbours that lie on the same surface
@@ -82,13 +88,15 @@ export class Post {
       })();
       shade = mix(float(1), even, mask.mul(0.85));
     }
-    if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, q.scale, q.godRays, q.fog);
-    const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: q.scale });
+    if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, scale, q.godRays, q.fog);
+    const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
     this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(12), 1), 0.2, 0.75, 1.0); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }
+    // the drops are smooth, so a quarter of the size is plenty, and on a dry lens nothing is worked out at all: inside the last pass they cost 1.3 ms per picture, wet or not
+    this.dropNode?.dispose?.(); this.dropNode = q.lensDrops ? (rtt as N)(Fn(() => { const at = uv(); /* the middle stays clear: drops never hide a hazard */ return vec4((lensDrops as N)(at, this.aspect, G.lensWet.mul(smoothstep(0.16, 0.6, at.sub(0.5).mul(vec2(1.1, 1)).length()).mul(0.8))), 1); })(), null, null, { resolutionScale: 0.3, type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false }) : null;
     this.pipeline.outputNode = Fn(() => {
-      const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { /* the middle stays clear: drops never hide a hazard */ drop.assign((lensDrops as N)(at, this.aspect, G.lensWet.mul(smoothstep(0.16, 0.6, at.sub(0.5).mul(vec2(1.1, 1)).length()).mul(0.8)))); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
+      const at = uv().toVar(), drop = vec3(0).toVar(); if (q.lensDrops) If(G.lensWet.greaterThan(0.01), () => { drop.assign(this.dropNode.sample(at).level(0).rgb); at.assign(at.add(drop.xy.mul(drop.z)).clamp(0.001, 0.999)); });
       const px = vec2(1).div(vec2(img.size())), e = ev().toVar();
       const mid = img.sample(at).rgb.toVar(), col = mid.toVar();
       // sharpen: only as much as the neighbours allow, so edges never ring
@@ -118,7 +126,7 @@ export class Post {
     this.pipeline.needsUpdate = true; this.snap = 12;
   }
   render(ctx: Ctx, sky: Sky, dt: number) {
-    const d = sky.dn; this.rays?.update(ctx, sky);
+    const d = sky.dn; this.rays?.update(ctx, sky); if (this.dropNode) this.dropNode.autoUpdate = this.snap > 0 || G.lensWet.value > 0.01;
     const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     if (this.bloomNode) this.bloomNode.strength.value = 0.045 + 0.155 * d.night; /* lamps and neon glow at night; a bright day sky must not lay a veil over the rider */ this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
     this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 30 : 1.6)); if (this.snap > 0) this.snap--;
@@ -130,7 +138,7 @@ export class Post {
   fresh() { this.snap = 12; this.taa?.forget(); }
   /** Size of the inner picture as a share of the screen, with everything that hangs on it. Only textures change, no shader. */
   /** How much is sharpened. */ readonly crisp: N = uniform(0.175);
-  setScale(s: number) { if (!this.passNode) return; this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * (this.coarse > 0 ? 0.35 : 0.5); this.rays?.setScale(this.coarse > 1 ? s * 0.8 : s); }
+  setScale(share: number) { if (!this.passNode) return; const s = Math.min(1, share * DENSE.keep); this.passNode.setResolutionScale(s); this.litNode.setResolutionScale(s); if (this.aoNode) this.aoNode.resolutionScale = s * (this.coarse > 0 ? 0.35 : 0.5); this.rays?.setScale(this.coarse > 1 ? s * 0.8 : s); }
   /** On a hot computer: 1 = coarser contact shading, 2 = coarser fog and sun rays too. Counts from the next setScale on. */
   coarse = 0;
 }
