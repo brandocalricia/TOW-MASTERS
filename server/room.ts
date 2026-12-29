@@ -21,7 +21,8 @@ export class Room extends DurableObject<Env> {
   private timer: ReturnType<typeof setInterval> | null = null; private later: ReturnType<typeof setTimeout> | null = null; private rates = new WeakMap<WebSocket, { all: Rate; talk: Rate; full: Rate; edit: Rate; strikes: number }>(); private parties: string[][] = [];
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env); this.s = (ctx.storage.kv.get('s') as Saved) ?? null;
-    if (this.s) { const here = new Set(ctx.getWebSockets().map((w) => this.tagOf(w)?.id)); for (const m of this.s.members) if (!m.bot && !here.has(m.id) && m.here) { m.here = false; m.lost = Date.now(); } }
+    if (this.s) { const here = new Set(ctx.getWebSockets().map((w) => this.tagOf(w)?.id)); for (const m of this.s.members) if (!m.bot && !here.has(m.id) && m.here) { m.here = false; m.lost = Date.now(); } if (this.s.members.some((m) => m.lost)) setTimeout(() => this.tidy(), BACK + 500); }
+    if (this.s?.seeking) { this.s.seeking = false; this.save(); setTimeout(() => { if (this.s) { void this.desk().unseek(this.s.code).catch(() => {}); this.show(); } }, 0); }
     if (this.s?.live) { this.s.live = false; this.save(); setTimeout(() => this.broken(), 0); }
   }
   private save() { if (this.writing) { clearTimeout(this.writing); this.writing = null; } this.ctx.storage.kv.put('s', this.s); }
@@ -84,7 +85,7 @@ export class Room extends DurableObject<Env> {
 
   private async join(w: WebSocket, m: Extract<RoomUp, { t: 'join' }>) {
     const s = this.s!; if (m.v !== VERSION) return this.refuse(w, 'join', 'old', WHY.old, true); if (typeof m.id !== 'string' || !ID.test(m.id) || typeof m.key !== 'string') return this.refuse(w, 'join', 'key', WHY.key, true);
-    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code); if (typeof v === 'string') return this.refuse(w, 'join', v, WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
+    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code, s.open); if (typeof v === 'string') return this.refuse(w, 'join', v, WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
     const old = s.members.find((x) => x.id === m.id); if (!old && s.members.some((x) => v.blocked.includes(x.id) || x.blocked.includes(m.id))) return this.refuse(w, 'join', 'blocked', 'You cannot join this party.', true);
     if (m.watch && !old) { if (!this.watchable()) return this.refuse(w, 'join', 'gone', 'This ride cannot be watched.', true); if (this.ctx.getWebSockets().filter((x) => this.tagOf(x)?.watch).length >= 20) return this.refuse(w, 'join', 'full', 'Too many people are watching.', true); w.serializeAttachment({ id: m.id, slot: -1, watch: true, name: v.who.name, tag: v.who.tag } satisfies Tag); this.show(); return; }
     const kit = cleanKit(m.kit); if (!kit) return this.refuse(w, 'join', 'bad', WHY.bad, true);

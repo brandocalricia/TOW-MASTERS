@@ -62,7 +62,7 @@ export class Online {
   private heard(raw: unknown) {
     const m = this.json<HomeDown>(raw); if (!m) return; const me = this.me, f = (id: string) => me?.friends.find((x) => x.id === id);
     switch (m.t) {
-      case 'me': this.home.good(); this.me = m.me; if (this.code.party) this.state(); break;
+      case 'me': this.home.good(); this.me = m.me; this.state(); break;
       case 'friend': if (me) { const i = me.friends.findIndex((x) => x.id === m.f.id); if (i < 0) me.friends.push(m.f); else me.friends[i] = m.f; } break;
       case 'gone': if (me) me.friends = me.friends.filter((x) => x.id !== m.id); break;
       case 'note': { const x = f(m.with); if (x) { x.last = m.note; if (!m.note.mine) x.unread++; } this.hooks.note(m.with, m.note); break; }

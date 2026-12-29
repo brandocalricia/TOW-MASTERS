@@ -5,7 +5,7 @@ import { VERSION } from '../src/net/protocol.ts';
 import { MAP_ORDER } from '../src/data/maps.ts';
 import { ID, ROOM_CODE, Rate, accept, code, hash, line, parse, reason, secret, type Env } from './tools.ts';
 
-interface Profile extends Person { key: string; recover: string; hide: boolean; requests: 'all' | 'none'; private: boolean; banned: boolean; wins: number; played: number; skill: number; made: number; /** friends may join without an invite */ open: boolean; /** the last rooms, so that a lost key or a ban reaches them too */ rooms: string[]; /** day and count of new names; hour and count of parties made */ renames: [number, number]; parties: [number, number] }
+interface Profile extends Person { key: string; recover: string; hide: boolean; requests: 'all' | 'none'; private: boolean; banned: boolean; wins: number; played: number; skill: number; made: number; /** friends may join without an invite */ open: boolean; /** the last rooms, so that a lost key or a ban reaches them too */ rooms: string[]; /** the last public matches, counted apart: they must not push the party off the list */ halls: string[]; /** day and count of new names; hour and count of parties made */ renames: [number, number]; parties: [number, number] }
 type Row = Record<string, SqlStorageValue>;
 
 export class Player extends DurableObject<Env> {
@@ -14,7 +14,7 @@ export class Player extends DurableObject<Env> {
   private room(c: string) { return this.env.ROOM.get(this.env.ROOM.idFromName(c)); }
   private shut(w: WebSocket, n: number, why: string) { w.serializeAttachment(null); try { w.close(n, why); } catch { /* closed already */ } }
   /** Signs out every page and every room this player sits in. */
-  private async out(n: number, why: 'moved' | 'banned' | 'unknown') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off', ''); await Promise.all((this.p?.rooms ?? []).map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
+  private async out(n: number, why: 'moved' | 'banned' | 'unknown') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off', ''); await Promise.all([...(this.p?.rooms ?? []), ...(this.p?.halls ?? [])].map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
   private save() { this.ctx.storage.kv.put('p', this.p); }
   private rows(q: string, ...a: SqlStorageValue[]): Row[] { return [...this.sql.exec(q, ...a)] as Row[]; }
   private other(id: string) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(id)); }
@@ -26,11 +26,11 @@ export class Player extends DurableObject<Env> {
     if (this.p) return null; const key = secret(24), recover = code(16);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends(id TEXT PRIMARY KEY, name TEXT, tag TEXT, waits INTEGER) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS notes(n INTEGER PRIMARY KEY AUTOINCREMENT, pal TEXT, mine INTEGER, text TEXT, at INTEGER, seen INTEGER); CREATE INDEX IF NOT EXISTS talk ON notes(pal, n);
       CREATE TABLE IF NOT EXISTS notices(n INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, id TEXT, name TEXT, tag TEXT, at INTEGER, more TEXT); CREATE TABLE IF NOT EXISTS blocked(id TEXT PRIMARY KEY, name TEXT, tag TEXT) WITHOUT ROWID;`);
-    this.p = { ...who, key: await hash(key), recover: await hash(recover), hide: false, requests: 'all', private: false, banned: false, wins: 0, played: 0, skill: 2000, made: Date.now(), open: true, rooms: [], renames: [0, 0], parties: [0, 0] }; this.save(); return { key, recover };
+    this.p = { ...who, key: await hash(key), recover: await hash(recover), hide: false, requests: 'all', private: false, banned: false, wins: 0, played: 0, skill: 2000, made: Date.now(), open: true, rooms: [], halls: [], renames: [0, 0], parties: [0, 0] }; this.save(); return { key, recover };
   }
   /** For rooms: is this really that player, and how good are they? */
-  async verify(key: string, room = ''): Promise<{ who: Person; skill: number; private: boolean; blocked: string[] } | Refusal> {
-    if (!this.p || (await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; if (room && p.rooms[0] !== room) { const l = [room, ...p.rooms.filter((x) => x !== room)]; p.rooms = l.slice(0, 4); this.save(); for (const c of l.slice(4)) this.ctx.waitUntil(this.room(c).expel(p.id, 'moved').catch(() => {})); } // nobody sits in more than a party and a match
+  async verify(key: string, room = '', hall = false): Promise<{ who: Person; skill: number; private: boolean; blocked: string[] } | Refusal> {
+    if (!this.p || (await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; const had = hall ? p.halls : p.rooms; if (room && had[0] !== room) { const l = [room, ...had.filter((x) => x !== room)]; if (hall) p.halls = l.slice(0, 2); else p.rooms = l.slice(0, 2); this.save(); for (const c of l.slice(2)) this.ctx.waitUntil(this.room(c).expel(p.id, 'moved').catch(() => {})); } // nobody sits in more than a party and a match
     return { who: this.who, skill: p.skill, private: p.private, blocked: (this.rows('SELECT id FROM blocked LIMIT 200') as { id: string }[]).map((x) => x.id) };
   }
   /** May this player make another party? null: yes. */
@@ -93,7 +93,7 @@ export class Player extends DurableObject<Env> {
       case 'forget': if (ID.test(m.with)) this.sql.exec('DELETE FROM notes WHERE pal=?', m.with); return this.push();
       case 'invite': { if (!ID.test(m.to) || !ROOM_CODE.test(m.code)) return; if (!this.isFriend(m.to) || !this.talk.ok()) return this.no('invite', 'blocked'); const ok = await this.other(m.to).notify('invite', this.who, { code: m.code }); return ok ? this.tell({ t: 'done', what: 'invite', text: 'Invited.' }) : this.no('invite', 'blocked'); }
       case 'dare': { const r = this.run(m.run); if (!r || !ID.test(m.to)) return; if (!this.isFriend(m.to) || !this.talk.ok()) return this.no('dare', 'blocked'); const ok = await this.other(m.to).notify('challenge', this.who, { run: r }); return ok ? this.tell({ t: 'done', what: 'dare', text: 'Challenge sent.' }) : this.no('dare', 'blocked'); }
-      case 'dismiss': this.sql.exec('DELETE FROM notices WHERE n=?', m.n | 0); return this.push();
+      case 'dismiss': { const r = this.rows("DELETE FROM notices WHERE n=? RETURNING kind, id", m.n | 0)[0]; if (r?.kind === 'request') await this.other(r.id as string).refused(this.p!.id); return this.push(); }
       case 'block': { if (!ID.test(m.id) || m.id === this.p!.id) return; if (m.on) { const w = await this.other(m.id).card(); if (!w) return; this.sql.exec('INSERT OR REPLACE INTO blocked VALUES(?,?,?)', m.id, w.name, w.tag); this.drop(m.id); this.sql.exec('DELETE FROM notices WHERE id=?', m.id); await this.other(m.id).drop(this.p!.id); } else this.sql.exec('DELETE FROM blocked WHERE id=?', m.id); return this.push(); }
       case 'report': { if (!ID.test(m.id)) return; const said = this.rows('SELECT text FROM notes WHERE pal=? AND mine=0 ORDER BY n DESC LIMIT 10', m.id).map((r) => `"${r.text as string}"`).join(', '); await this.desk.report(this.p!.id, m.id, line(m.why, 40), line(m.text, 300), said); return this.tell({ t: 'done', what: 'report', text: 'Thank you. The report was sent.' }); }
       case 'erase': return this.erase();
@@ -101,7 +101,7 @@ export class Player extends DurableObject<Env> {
         const p = this.p!, was = JSON.stringify([p.name, p.hide, p.private, p.requests, p.open]), hid = p.hide, shy = p.private, free = p.open; if (!this.edits.ok()) return this.no('set', 'fast');
         if (typeof m.name === 'string' && m.name !== p.name) { const d = Math.floor(Date.now() / 86400_000); if (p.renames[0] !== d) p.renames = [d, 0]; if (p.renames[1] >= 5) return this.no('set', 'fast', 'That was the fifth new name today. Try again tomorrow.'); p.renames[1]++; const r = await this.desk.rename(p.id, m.name); if (typeof r === 'string') { this.save(); return this.no('set', r); } p.name = r.name; p.tag = r.tag; }
         if (typeof m.hide === 'boolean') p.hide = m.hide; if (typeof m.private === 'boolean') p.private = m.private; if (typeof m.open === 'boolean') p.open = m.open; if (m.requests === 'all' || m.requests === 'none') p.requests = m.requests; if (was === JSON.stringify([p.name, p.hide, p.private, p.requests, p.open])) return this.push();
-        this.save(); if (shy !== p.private) await Promise.all(p.rooms.map((c) => this.room(c).shy(p.id, p.private).catch(() => {}))); if (hid !== p.hide || free !== p.open || m.name) await this.appear(this.state, this.party); return this.push();
+        this.save(); if (shy !== p.private) await Promise.all([...p.rooms, ...p.halls].map((c) => this.room(c).shy(p.id, p.private).catch(() => {}))); if (hid !== p.hide || free !== p.open || m.name) await this.appear(this.state, this.party); return this.push();
       }
     }
   }
@@ -115,7 +115,7 @@ export class Player extends DurableObject<Env> {
   override async alarm() { if (!this.p) return; this.sweep(); if (this.rows('SELECT 1 FROM notes LIMIT 1')[0] || this.rows('SELECT 1 FROM notices LIMIT 1')[0]) await this.ctx.storage.setAlarm(Date.now() + 86400_000 * 7); }
   /** Also for a player who never comes back. */
   private clean() { if (this.swept) return; this.swept = true; void this.ctx.storage.getAlarm().then((a) => { if (a === null) return this.ctx.storage.setAlarm(Date.now() + LIMIT.keep + 3600_000); }); }
-  private sweep() { this.sql.exec('DELETE FROM notes WHERE at<?', Date.now() - LIMIT.keep); this.sql.exec("DELETE FROM notices WHERE at<? OR (kind='invite' AND at<?)", Date.now() - LIMIT.keep, Date.now() - 3600_000); }
+  private sweep() { this.sql.exec('DELETE FROM notes WHERE at<?', Date.now() - LIMIT.keep); for (const r of this.rows("DELETE FROM notices WHERE at<? OR (kind='invite' AND at<?) RETURNING kind, id", Date.now() - LIMIT.keep, Date.now() - 3600_000)) if (r.kind === 'request') this.ctx.waitUntil(this.other(r.id as string).refused(this.p!.id).catch(() => {})); } // so they may ask again
 
   // ---- what other players' objects call
   async card(): Promise<Person | null> { return this.p ? this.who : null; }

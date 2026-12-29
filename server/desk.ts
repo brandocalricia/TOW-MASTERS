@@ -79,7 +79,7 @@ export class Desk extends DurableObject<Env> {
       for (const first of [...this.queue]) {
         if (!this.queue.includes(first)) continue; const group = [first]; let n = first.size; for (const q of this.queue) if (n < 4 && !group.includes(q) && n + q.size <= 4 && group.every((g) => this.fits(g, q, now))) { group.push(q); n += q.size; }
         const waited = (now - first.at) / 1000; if (n < 4 && waited < PATIENCE && !(n >= 2 && waited > PATIENCE / 2 && (!first.teams || n % 2 === 0))) continue;
-        this.queue = this.queue.filter((q) => !group.includes(q)); const c = newRoomCode(), room = this.env.ROOM.get(this.env.ROOM.idFromName(c)); try { await room.open({ code: c, open: true, mode: first.mode, teams: first.teams, parties: group.map((g) => g.ids) }); await Promise.all(group.map((g) => this.env.ROOM.get(this.env.ROOM.idFromName(g.code)).go(c))); } catch (e) { console.error('match', e); this.queue.push(...group); }
+        this.queue = this.queue.filter((q) => !group.includes(q)); const c = newRoomCode(), room = this.env.ROOM.get(this.env.ROOM.idFromName(c)); try { await room.open({ code: c, open: true, mode: first.mode, teams: first.teams, parties: group.map((g) => g.ids) }); await Promise.allSettled(group.map((g) => this.env.ROOM.get(this.env.ROOM.idFromName(g.code)).go(c))); /* a party that cannot be reached ends its own search */ } catch (e) { console.error('match', e); this.queue.push(...group.filter((g) => now - g.at < 70_000)); }
       }
       if (!this.queue.length && this.timer) { clearInterval(this.timer); this.timer = null; }
     } finally { this.busy = false; }
