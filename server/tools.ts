@@ -30,3 +30,10 @@ export function goodName(raw: unknown): string | null {
   for (const w of ROT) { const f = plain(w); if (f.length <= 4 ? words.some((x) => x === f || x === f + 's') : flat.includes(f) || once(flat).includes(once(f))) return null; } // short ones only as a whole word: Grape and Torpedo are fine names
   return n;
 }
+
+/** The part of an address that belongs to one home: all of an IPv4 address, the first half of an IPv6 one. */
+export const home = (ip: string) => { if (!ip.includes(':')) return ip; const [a, b = ''] = ip.toLowerCase().split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : []; return [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'); };
+/** Reads at most `max` letters of a request. */
+export async function readText(req: Request, max: number): Promise<string> { const r = req.body?.getReader(); if (!r) return ''; const d = new TextDecoder(); let t = ''; for (;;) { const { done, value } = await r.read(); if (done) return t + d.decode(); t += d.decode(value, { stream: true }); if (t.length > max) { await r.cancel(); return ''; } } }
+/** Takes a new socket. Nobody can pile up sockets that never sign in: beyond a dozen the oldest of those goes. */
+export function accept(ctx: DurableObjectState, signed: (w: WebSocket) => boolean): Response { const wild = ctx.getWebSockets().filter((w) => !signed(w)); for (const w of wild.slice(0, Math.max(0, wild.length - 11))) try { w.close(4008, 'fast'); } catch { /* closed already */ } const [a, b] = Object.values(new WebSocketPair()); ctx.acceptWebSocket(b); return new Response(null, { status: 101, webSocket: a }); }

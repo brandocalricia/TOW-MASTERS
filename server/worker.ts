@@ -1,7 +1,7 @@
 // The entrance: the game's own files, and /api for riding online. Nothing here is needed to ride alone.
 import { MAP_ORDER, type MapId } from '../src/data/maps.ts';
 import { WHY, type Refusal } from '../src/net/lobby.ts';
-import { ID, ROOM_CODE, hash, newRoomCode, reason, str, type Env } from './tools.ts';
+import { ID, ROOM_CODE, hash, home, newRoomCode, readText, reason, str, type Env } from './tools.ts';
 import { page } from './report-page.ts';
 export { Desk } from './desk.ts'; export { Player } from './player.ts'; export { Room } from './room.ts';
 
@@ -13,15 +13,15 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const u = new URL(req.url); if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req); if (!allowed(req)) return new Response('no', { status: 403 });
     const o = req.headers.get('Origin'), cors: Record<string, string> = { 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin', ...(o && FRIENDS.includes(o) ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'content-type', Vary: 'Origin' } : {}) }; if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    const json = (x: unknown, status = 200) => Response.json(x, { status, headers: cors }), no = (why: Refusal, status = 400) => json({ no: why, text: WHY[why] }, status), desk = env.DESK.get(env.DESK.idFromName('desk')), part = u.pathname.slice(5).split('/');
-    const body = async (): Promise<Record<string, unknown>> => { if (Number(req.headers.get('Content-Length') ?? 0) > 4000) return {}; try { const b = JSON.parse((await req.text()).slice(0, 4000)); return b && typeof b === 'object' ? b : {}; } catch { return {}; } };
+    const json = (x: unknown, status = 200) => Response.json(x, { status, headers: cors }), no = (why: Refusal, status = 400) => json({ no: why, text: WHY[why] }, status), desk = env.DESK.get(env.DESK.idFromName('desk')), from = async () => (await hash('ip' + (env.LOCAL ? req.headers.get('X-Test-From') ?? crypto.randomUUID() : home(req.headers.get('CF-Connecting-IP') ?? '')))).slice(0, 16), part = u.pathname.slice(5).split('/');
+    const body = async (): Promise<Record<string, unknown>> => { try { const b = JSON.parse(await readText(req, 4000)); return b && typeof b === 'object' ? b : {}; } catch { return {}; } };
     try {
       if (part[0] === 'home' || part[0] === 'room') if (req.headers.get('Upgrade') === 'websocket') { const id = part[1] ?? ''; if (part[0] === 'home') return ID.test(id) ? env.PLAYER.get(env.PLAYER.idFromName(id)).fetch(req) : no('key'); return ROOM_CODE.test(id) ? env.ROOM.get(env.ROOM.idFromName(id)).fetch(req) : no('gone'); }
       if (req.method === 'GET' && part[0] === 'room' && ROOM_CODE.test(part[1] ?? '')) { const r = await env.ROOM.get(env.ROOM.idFromName(part[1])).look(); return r ? json(r) : no('gone', 404); }
       if (req.method === 'GET' && part[0] === 'board' && MAP_ORDER.includes(part[1] as MapId)) { const only = u.searchParams.get('of')?.split(',').filter((x) => ID.test(x)) ?? null, me = u.searchParams.get('me') ?? ''; return json(await desk.board(part[1] as MapId, part[2] === 'week' ? 'week' : 'all', ID.test(me) ? me : '', only)); }
-      if (req.method === 'POST' && part[0] === 'new') { const b = await body(); if (b.adult !== true) return no('adult'); const from = await hash('ip' + (env.LOCAL ? req.headers.get('X-Test-From') ?? crypto.randomUUID() : req.headers.get('CF-Connecting-IP') ?? '')), r = await desk.register(str(b.name, 60), from.slice(0, 16)); if (typeof r === 'string') return no(r); const k = await env.PLAYER.get(env.PLAYER.idFromName(r.id)).create(r); return k ? json({ ...r, ...k }) : no('busy', 503); }
-      if (req.method === 'POST' && part[0] === 'back') { const b = await body(), id = await desk.find(str(b.who, 40)); if (!id) return no('unknown'); const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).restore(str(b.code, 40)); return typeof r === 'string' ? no(r) : json({ ...r.who, key: r.key, recover: r.recover }); }
-      if (req.method === 'POST' && part[0] === 'party') { for (let i = 0; i < 6; i++) { const c = newRoomCode(); if (await env.ROOM.get(env.ROOM.idFromName(c)).open({ code: c, open: false })) return json({ code: c }); } return no('busy', 503); }
+      if (req.method === 'POST' && part[0] === 'new') { const b = await body(); if (b.adult !== true) return no('adult'); const r = await desk.register(str(b.name, 60), await from()); if (typeof r === 'string') return no(r); const k = await env.PLAYER.get(env.PLAYER.idFromName(r.id)).create(r); return k ? json({ ...r, ...k }) : no('busy', 503); }
+      if (req.method === 'POST' && part[0] === 'back') { const b = await body(), id = await desk.find(str(b.who, 40)); if (!id) return no('unknown'); const r = await env.PLAYER.get(env.PLAYER.idFromName(id)).restore(str(b.code, 40), await from()); return typeof r === 'string' ? no(r) : json({ ...r.who, key: r.key, recover: r.recover }); }
+      if (req.method === 'POST' && part[0] === 'party') { const b = await body(), id = str(b.id, 40); if (!ID.test(id)) return no('key'); const may = await env.PLAYER.get(env.PLAYER.idFromName(id)).mayOpen(str(b.key, 100)); if (may) return no(may); for (let i = 0; i < 6; i++) { const c = newRoomCode(); if (await env.ROOM.get(env.ROOM.idFromName(c)).open({ code: c, open: false })) return json({ code: c }); } return no('busy', 503); }
       if (part[0] === 'desk') { // the owner's page with reports; the key is only known to the owner
         if (req.method === 'GET') return page(); const b = await body(); if (!env.ADMIN_HASH || (await hash('admin' + str(b.key, 100))) !== env.ADMIN_HASH) return no('key', 403); if (b.t === 'close') await desk.close(Number(b.n) | 0); if ((b.t === 'ban' || b.t === 'unban') && ID.test(str(b.id, 40))) await desk.ban(str(b.id, 40), b.t === 'ban', str(b.why, 200)); return json(await desk.reports());
       }
