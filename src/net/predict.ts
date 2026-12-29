@@ -19,7 +19,7 @@ export class Clock {
 const RING = HZ * 4;
 /** Runs the own ride at once and keeps what is needed to put it right when the server sees it differently. */
 export class Predictor {
-  sim: Sim; score: Scorer; /** steps ridden */ n = 0; /** the match's last step: there an open combo is banked, which is no difference */ end = Infinity; private mask = 0; private log: Change[] = []; private sent = 0; private lastSend = -1e9; private dirtyAt = 0; private dirty = false;
+  sim: Sim; score: Scorer; /** steps ridden */ n = 0; /** the match's last step: there an open combo is banked, which is no difference */ end = Infinity; private mask = 0; private log: Change[] = []; private sent = 0; private before = 0; private lastSend = -1e9; private dirtyAt = 0; private dirty = false;
   private readonly hist = new Float64Array(RING * 5); private asked = -1e9;
   /** How far the picture still stands from the corrected place; fades out in about a tenth of a second. */ readonly shift = { u: 0, y: 0, bd: 0 }; corrections = 0; /** metres, for the tests */ worst = 0;
   constructor(sim: Sim, score: Scorer) { this.sim = sim; this.score = score; this.note(); }
@@ -31,8 +31,12 @@ export class Predictor {
   /** The next message to the server, or null. Changes go out within 40 ms, and a sign of life six times a second. */
   flush(now: number): ArrayBuffer | null {
     if (!(this.dirty && now - this.dirtyAt >= 40) && now - this.lastSend < 165) return null; if (this.n <= this.sent) return null;
-    const list = this.log.filter((c) => c.at >= this.sent && c.at < this.n), b = packKeys(this.n, list); this.sent = this.n; this.lastSend = now; this.dirty = false; if (this.log.length > 400) this.log.splice(0, 200); return b;
+    const list = this.log.filter((c) => c.at >= this.sent && c.at < this.n), b = packKeys(this.n, list); this.before = this.sent; this.sent = this.n; this.lastSend = now; this.dirty = false; if (this.log.length > 400) this.log.splice(0, 200); return b;
   }
+  /** The message did not get out: say it again with the next one. */
+  unsent() { this.sent = this.before; this.dirty = true; }
+  /** After a break: whatever the server has not ridden yet is said again. */
+  again(n: number) { this.sent = Math.min(this.sent, n); this.dirty = true; }
   /** Compares the server's picture of this ride with what was shown then. True: it is off, ask for everything. */
   check(s: Shot, now: number): boolean {
     const i = (s.step % RING) * 5, h = this.hist; if (h[i] !== s.step || s.step > this.n || s.step >= this.end) return false;
