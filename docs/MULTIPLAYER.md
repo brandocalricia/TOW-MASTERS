@@ -11,7 +11,7 @@
 | Pages and live board | `src/ui/online*.ts`, `src/ui/live.ts` |
 | Ghost riders | `src/render/ghosts.ts` and the files it names |
 
-Try it here: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr`, then `npm run dev` in a second terminal and two browser windows.
+Try it here: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr`, then `npm run dev` in a second terminal and two browsers (two tabs of the same browser share one save, so the second one stops).
 Checks: `node tests/online/server.ts http://localhost:8790` (the real server, played by bots), `node tests/browser/netride.ts <port> <players> <seconds> <trick|last|free> <folder> <delay ms>` (real pages), `node tests/browser/online.ts <port>` (every page).
 Player reports: `/api/desk` on the game's address, opened with the owner's key.
 

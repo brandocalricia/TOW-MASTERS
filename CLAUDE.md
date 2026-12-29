@@ -5,7 +5,7 @@
 ## Commands
 - `npm run dev` local server, `npm run build` type-check and build to `dist/`
 - `npm test` unit tests, `npm run bots` autopilot runs, `npm run economy` price simulation
-- `npm run verify:release` the release check; it does not cover the online server
+- `npm run verify:release` every automated check, the online server included
 - Server: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr` (needs `dist/`, so build once first); `npm run dev` passes `/api` on to it
 - Server tests, with it running: `node tests/online/server.ts http://localhost:8790`; pages: `node tests/browser/online.ts 5173`
 - `npx tsc -p server` type-checks the server; `npm run build` does not
