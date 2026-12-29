@@ -19,7 +19,7 @@ const GUIDE: Record<string, [number, number, number]> = { pine: [0.187, 0.11, 0.
 /** Share of the soft night light (shared.ts nightFill). Coins shine by themselves. */
 const FILL = { solid: 1.05, ride: 0.95, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
-const TINT: Record<string, [number, number, number]> = { sunken_column: [1.4, 1.32, 1.18], sunken_statue: [1.4, 1.32, 1.18], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], neon_channelmark: [1.35, 1.3, 1.25], neon_buoy: [0.6, 0.42, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
+const TINT: Record<string, [number, number, number]> = { sunken_column: [1.4, 1.32, 1.18], sunken_statue: [2.3, 2.25, 2.15], pine_rock: [0.72, 0.7, 0.74], redrock_log: [1.55, 1.45, 1.25], glacier_icefloe: [0.72, 0.86, 1.02], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], neon_channelmark: [1.35, 1.3, 1.25], neon_buoy: [0.6, 0.42, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
 const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon' };
 

@@ -45,9 +45,9 @@ function close(m: Mesh, s: number[]): number {
   return fixed;
 }
 /** The near version with only so many triangle corners. Colours count, so a painted arrow does not vanish where the far version takes over. */
-function thin(m: Mesh, s: number[], want: number, area = false): Mesh { // a hidden area's far version is only seen from more than 85 m, so small loose parts may go
+function thin(m: Mesh, s: number[], want: number, area = false, error = area ? 0.02 : 0.012): Mesh { // a hidden area's far version is only seen from more than 85 m, so small loose parts may go
   const n = m.n, P = new Float32Array(n * 3), A = new Float32Array(n * 10); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = m.K[i * 3 + k] * s[k]; A[i * 10 + 3 + k] = m.B[i * 8 + k] / 51; } const N = normal(m, i); for (let k = 0; k < 3; k++) A[i * 10 + k] = N[k]; A[i * 10 + 6] = m.B[i * 8 + 3] / 36; for (let k = 0; k < 3; k++) A[i * 10 + 7 + k] = m.B[i * 8 + 5 + k] / 32; }
-  const [I] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(m.I), P, 3, A, 10, [0.35, 0.35, 0.35, 1.2, 1.2, 1.2, 0.4, 0.8, 0.8, 0.8], null, Math.floor(want / 3) * 3, area ? 0.02 : 0.012, area ? ['Prune'] : []);
+  const [I] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(m.I), P, 3, A, 10, [0.35, 0.35, 0.35, 1.2, 1.2, 1.2, 0.4, 0.8, 0.8, 0.8], null, Math.floor(want / 3) * 3, error, area ? ['Prune'] : []);
   return { ...m, I: Int32Array.from(I) };
 }
 const mend = (m: Mesh, s: number[]) => drop(m, s, close(m, s));
@@ -82,7 +82,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.bin'))) {
       for (let k = 0; k < 3; k++) get16(m.K, 3, k, n); get8(m.O, 2, 0, n); get8(m.O, 2, 1, n); if (m.U) for (let k = 0; k < 2; k++) get16(m.U, 2, k, n); for (let k = 0; k < 8; k++) get8(m.B, 8, k, n);
       for (let i = 0, top = 0, w = l.ni; i < w; i++) { const q = z![p2 + i] | (z![p2 + w + i] << 8) | (z![p2 + w * 2 + i] << 16); m.I[i] = top - q; if (!q) top++; } p2 += l.ni * 3;
     }
-    was += l.ni / 3; if (first && one) { const area = h.name.startsWith('area'); m = thin(first, one.s, l.ni, area); if (!area && m.I.length > l.ni * 1.25) m = thin(first, one.s, l.ni, true); /* many loose parts: bolts and laces may go, nobody sees them from there */ l.lo = one.lo; l.s = one.s; l.us = one.us; fixed += drop(m, one.s); } else { fixed += mend(m, l.s); lit += shade(m, l.s); first = m; one = l; } now += m.I.length / 3; l.nv = m.n; l.ni = m.I.length;
+    was += l.ni / 3; if (first && one) { const area = h.name.startsWith('area'); m = thin(first, one.s, l.ni, area); if (!area) for (const e of [0.005, 0.01, 0.015]) if (m.I.length > l.ni * 1.25) m = thin(first, one.s, l.ni, true, e); /* many loose parts: bolts and laces may go, nobody sees them from there */ l.lo = one.lo; l.s = one.s; l.us = one.us; fixed += drop(m, one.s); } else { fixed += mend(m, l.s); lit += shade(m, l.s); first = m; one = l; } now += m.I.length / 3; l.nv = m.n; l.ni = m.I.length;
     for (let k = 0; k < 3; k++) plane16(m.K, 3, k, m.n); plane8(m.O, 2, 0, m.n); plane8(m.O, 2, 1, m.n); if (m.U) for (let k = 0; k < 2; k++) plane16(m.U, 2, k, m.n); for (let k = 0; k < 8; k++) plane8(m.B, 8, k, m.n);
     const c = m.I.length, x0 = new Uint8Array(c), x1 = new Uint8Array(c), x2 = new Uint8Array(c); let top = 0; for (let i = 0; i < c; i++) { const v = top - m.I[i]; if (v < 0) throw new Error(`${f} ${h.name}: vertices are not in first-use order`); if (!v) top++; x0[i] = v; x1[i] = v >> 8; x2[i] = v >> 16; } out.push(x0, x1, x2);
     for (const k of ['p', 'n', 'u', 'c', 'o', 'a', 'i', 'ext', 'um']) delete l[k];
