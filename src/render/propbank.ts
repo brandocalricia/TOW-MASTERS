@@ -116,9 +116,9 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
     const macro = (texture(bk.col, positionWorld.xz.mul(0.07) as N) as N).depth(int(0)).g; a = a.mul(macro.mul(0.5).add(0.75));
-    if (o.ice) { // old snow layers squeezed into thin bands, clear against bubbly, and hairline cracks wandering through
-      const across = lp.x.add(lp.z.mul(0.8)), wave = (texture(bk.col, vec2(across, lp.y).mul(0.021)) as N).depth(li).g.toVar(), band = (texture(bk.col, vec2(across.mul(0.011), lp.y.add(wave.mul(1.6)).mul(0.19))) as N).depth(li).g, vein = (texture(bk.col, vec2(across.mul(0.055), lp.y.mul(0.034))) as N).depth(li).g, is = smoothstep(0.05, 0.16, base.b.sub(base.r));
-      a = a.mul(mix(float(1), smoothstep(0.36, 0.62, band).mul(0.5).add(0.72), is)).add(vec3(0.16, 0.2, 0.22).mul(smoothstep(0.012, 0.002, vein.sub(0.5).abs())).mul(is));
+    if (o.ice) { // old snow layers squeezed into thin bands, clear against bubbly
+      const across = lp.x.add(lp.z.mul(0.8)), wave = (texture(bk.col, vec2(across, lp.y).mul(0.021)) as N).depth(li).g.toVar(), band = (texture(bk.col, vec2(across.mul(0.011), lp.y.add(wave.mul(1.6)).mul(0.19))) as N).depth(li).g, is = smoothstep(0.05, 0.16, base.b.sub(base.r));
+      a = a.mul(mix(float(1), smoothstep(0.36, 0.62, band).mul(0.5).add(0.72), is));
     }
     return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), o.noWaterline ? wet : wet.mul(smoothstep(-0.9, -0.15, lp.y).mul(0.75).add(0.25)))); // the dark band is at the waterline, not all the way down
   })();

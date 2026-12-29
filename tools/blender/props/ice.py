@@ -33,3 +33,20 @@ def paint_ice(m, fn, snow=.5, snow_from=2, rough=(1.0, .45)):
     m.bm.normal_update()
     for v in m.bm.verts:
         fresh, depth = fn(v); c = ice_colour(v.co, fresh, depth); k = sm(0, .25, v.normal.z + .3 * fbm(v.co, .5, 3, 1) - snow) * (v.co.z > snow_from) * (1 - fresh * .6); v[m.col] = (*mix(c, SNOWC, k), 1); q = v[m.mat]; v[m.mat] = (LAYERS.index('snow'), 0, .5, (rough[0] * (1 - fresh) + rough[1] * fresh) * (1 - k) + 1.1 * k)
+
+def f1(p, f, seed=0): return noise.voronoi(Vector((p[0] * f + seed * 3.7, p[1] * f - seed, p[2] * f + seed * 1.3)))[0][0]
+def body(seed, sx, sy, zt, zb, sides=9, sub=5, bite=.16, old=.05):
+    """Ice broken off a glacier: cut by planes, hollowed by shell-shaped breaks, undercut where the water licks, with tilted old waterlines."""
+    r = random.Random(seed); pl = [(Vector((math.cos(a), math.sin(a), r.uniform(-.12, .5))).normalized(), r.uniform(.74, 1)) for k in range(sides) for a in [2 * pi * (k + r.uniform(-.3, .3)) / sides]]
+    pl += [(Vector((r.uniform(-.55, .55), r.uniform(-.55, .55), 1)).normalized(), r.uniform(.72, .95)) for _ in range(3)] + [(Vector((0, 0, -1)), .9)]; tilt = Vector((r.uniform(-.25, .25), r.uniform(-.25, .25), 1))
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
+    for v in bm.verts:
+        n = v.co.normalized(); k = min(d / max(n.dot(q), .001) for q, d in pl); p = n * min(k, 1.25); w = Vector((p.x * sx, p.y * sy, p.z * (zt if p.z > 0 else zb))); o = Vector((n.x, n.y, n.z * .4)).normalized()
+        a = f1(w, .75, seed); b = f1(w, 1.9, seed + 4); w += o * (bite * (min(a, 1.1) ** 2 - .55) * 1.6 + bite * .34 * (min(b, 1.1) ** 2 - .4) + .035 * fbm(w, 2.2, 4, seed))
+        g = w.dot(tilt); w -= o * old * (sm(.55, 1, math.sin(g * 5.2 + seed)) * sm(.35, .7, w.z)); u = math.exp(-((w.z - .1 - .06 * n3(w, 1.5, seed)) / .17) ** 2); w.x *= 1 - .1 * u; w.y *= 1 - .1 * u; v.co = w
+    return bm
+def look(m, seed, snow=.5, frm=.35, blue=.6):
+    """Snow on top, bubbly white ice on old faces, clear blue on newly broken ones and in every hollow."""
+    m.bm.normal_update(); fr = {}
+    for v in m.bm.verts: c = v.co; h = f1(c, .75, seed); face = noise.cell(Vector((v.normal.x * 1.7 + 9, v.normal.y * 1.7 + seed, v.normal.z * 1.1))); fr[v] = min(1, max(0, blue * (.45 + .8 * face) + .35 * (.6 - h) + .5 * fbm(c, .8, 3, seed) + .45 * (1 - sm(0, .55, c.z)))) 
+    paint_ice(m, lambda v: (fr[v], 0), snow, frm, (1.0, .42))
