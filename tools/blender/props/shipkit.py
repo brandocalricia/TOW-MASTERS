@@ -200,3 +200,71 @@ def wheel(m, x, y, r, w, rim=(.5, .51, .52), spokes=5, side=1, tint=(.022, .022,
     M = T(x, y, r) @ Rot(y=side * pi / 2); q = [(r * .62, -w * .42), (r * .78, -w * .5), (r * .93, -w * .47), (r * .985, -w * .36), (r, -w * .2), (r, w * .2), (r * .985, w * .36), (r * .93, w * .47), (r * .78, w * .5), (r * .62, w * .42)]
     m.t(lathe(q[1:9], 16), 'plain', tint, m=M, rough=1.3, wear=0); m.t(lathe([(0, w * .3), (r * .12, w * .31), (r * .17, w * .27), (r * .3, w * .2), (r * .52, w * .26), (r * .57, w * .43), (r * .8, w * .46)], 14), 'steel', rim, m=M, wear=.3)
     for i in range(spokes): a = 2 * pi * i / spokes; m.t(prism([(r * .1, w * .3), (r * .56, w * .38), (r * .56, w * .24), (r * .1, w * .2)], r * .15, 0), 'steel', rim, m=M @ Rot(z=a), wear=.3); m.t(cyl(r * .13, w * .02, 6, 0), 'plain', (.01, .01, .01), m=M @ Rot(z=a + pi / spokes) @ T(0, r * .4, w * .24), wear=0)
+# ---- lighter builds. (thinner than this goes, smaller than this goes, triangles): x_mid from src/render/kitShips.ts STEPS on, x_far where only the outline is left.
+LIGHT = {'freighter': ((.3, .9, 5500), (2.0, 5, 800)), 'ship2': ((.3, .8, 4200), (2.0, 5, 750)), 'rig': ((.36, 1.0, 6000), (1.8, 7, 950)), 'crane': ((.3, .9, 3000), (.7, 2.5, 700)), 'lighthouse': ((.14, .4, 9000), (1.0, 2, 650)), 'station': ((.05, .15, 3200), (.3, 1.0, 380)),
+    'crate': ((0, 0, 100),), 'adrift': ((.1, .4, 420),), 'navbuoy': ((.05, .16, 900),), 'sail': ((.02, .16, 1000),), 'car': ((.04, .16, 1300),), 'van': ((.04, .16, 1800),), 'vending': ((.03, .1, 2600),), 'scaffold': ((.03, .3, 1500),), 'bus': ((.06, .22, 2300),), 'snowcat': ((.04, .14, 3000),)}
+def lighter(m, name, thin, small, tris):
+    """Copy without what is too small to see from there: rods, rails, ladders, letters; then thinned to so many triangles."""
+    o = Machine.__new__(Machine); o.name = name; o.trip = False; bm = m.bm.copy(); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.verts.ensure_lookup_table(); seen = set(); gone = []; pin = None
+    for v0 in bm.verts:
+        if v0 in seen: continue
+        isl = [v0]; seen.add(v0)
+        for v in isl:
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w not in seen: seen.add(w); isl.append(w)
+        P = np.array([v.co for v in isl]); c = P - P.mean(0)
+        if len(isl) == 3 and np.abs(c).max() < .003: pin = isl; continue
+        ax = np.linalg.eigh(c.T @ c)[1]; d = sorted(np.ptp(P @ ax, axis=0))  # size along its own axes, so a leaning rod counts as thin
+        if d[1] < thin or d[2] < small: gone += isl
+    bmesh.ops.delete(bm, geom=gone, context='VERTS'); n = len(bm.faces); me = bpy.data.meshes.new('l'); bm.to_mesh(me); bm.free()
+    if n > tris:
+        ob = bpy.data.objects.new('l', me); bpy.context.collection.objects.link(ob); q = ob.modifiers.new('d', 'DECIMATE'); q.ratio = tris / n; q.use_collapse_triangulate = True; ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); o.bm = bmesh.new(); o.bm.from_mesh(ev.to_mesh(preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get())); ev.to_mesh_clear(); bpy.data.objects.remove(ob)
+    else: o.bm = bmesh.new(); o.bm.from_mesh(me)
+    L = o.bm.verts.layers.float_color; o.uv = o.bm.loops.layers.uv.active or o.bm.loops.layers.uv[0]; o.col = L.get('col') or L[0]; o.mat = L.get('mat') or L[1]
+    if not any(f.calc_area() < 1e-6 and all(l[o.uv].uv.length < 1e-6 for l in f.loops) for f in o.bm.faces):  # the pin went with the thinning
+        a = [o.bm.verts.new((i * .001, 0, .3 + j * .001)) for i, j in ((0, 0), (1, 0), (0, 1))]
+        for v in a: v[o.col] = (.1, .1, .1, 1); v[o.mat] = (0, 0, 0, .48)
+        for l in o.bm.faces.new(a).loops: l[o.uv].uv = (0, 0)
+    for v in o.bm.verts: k = v[o.mat]; v[o.mat] = (round(k[0]), k[1], k[2], k[3])
+    return o
+def packed(pk, m, ao):
+    extra = [outline(m, m.name + s, *OUTLINE[m.name]) if s == '_far' and m.name in OUTLINE else lighter(m, m.name + s, *a) for s, a in zip(('_mid', '_far'), LIGHT[m.name])]; pk.add(m, lods=(1,), ao=ao, sharp=.6)
+    for e in extra: pk.add(e, lods=(1,), ao=ao, sharp=.9)
+# Outlines for the haze: (thinner goes, shorter goes, triangles for each big curved part such as a hull)
+OUTLINE = {'freighter': (1.1, 9, 260, 30), 'ship2': (.68, 9.5, 200, 25), 'rig': (.3, 13, 60, 99), 'lighthouse': (.9, 2.4, 40, 3)}  # last: a curved part is at least this long
+def outline(m, name, thin, small, curved, big):
+    """Stand-in for beyond about 800 m. Thinning everything at once eats whole decks, so every part is judged alone: what fills its box becomes that box, long curved parts are thinned by themselves."""
+    o = Machine(name); bm = m.bm.copy(); bmesh.ops.triangulate(bm, faces=bm.faces[:]); seen = set(); uv = bm.loops.layers.uv.active; col = bm.verts.layers.float_color['col']; mat = bm.verts.layers.float_color['mat']
+    for v0 in bm.verts:
+        if v0 in seen: continue
+        isl = [v0]; seen.add(v0)
+        for v in isl:
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w not in seen: seen.add(w); isl.append(w)
+        P = np.array([v.co for v in isl]); c = P.mean(0); Q = P - c; best = None
+        if np.abs(Q).max() < .003: continue
+        for A in (np.eye(3), np.linalg.eigh(Q.T @ Q)[1]):
+            q = Q @ A; s = np.ptp(q, axis=0); k = (np.prod(s + .02), A, s, c + A @ ((q.max(0) + q.min(0)) / 2)); best = k if best is None or k[0] < best[0] * .8 else best
+        _, A, s, mid = best; d = sorted(s)
+        if d[1] < thin or d[2] < small: continue
+        F = {f for v in isl for f in v.link_faces}; area = sum(f.calc_area() for f in F); full = 2 * (s[0] * s[1] + s[1] * s[2] + s[0] * s[2]); mean = np.mean([v[col] for v in isl], axis=0)[:3]; mt = np.mean([v[mat] for v in isl], axis=0); ly = max(set(round(v[mat][0]) for v in isl), key=lambda k: sum(round(v[mat][0]) == k for v in isl))
+        if d[2] > big and d[1] > 1.5 and d[0] > 1.5 and len(F) > 60:  # hull, tower, rock
+            sub = bmesh.new(); L = sub.loops.layers.uv.new('uv'); C, M_ = (sub.verts.layers.float_color.new(n) for n in ('col', 'mat')); vm = {}
+            for v in isl: n = sub.verts.new(v.co); n[C] = v[col]; n[M_] = v[mat]; vm[v] = n
+            for f in F:
+                try: g = sub.faces.new([vm[v] for v in f.verts])
+                except ValueError: continue
+                g.smooth = True
+                for l, q in zip(g.loops, f.loops): l[L].uv = q[uv].uv
+            bmesh.ops.remove_doubles(sub, verts=sub.verts, dist=.01); me = bpy.data.meshes.new('o'); sub.to_mesh(me); n = curved if d[2] > 25 else curved // 2; ob = bpy.data.objects.new('o', me); bpy.context.collection.objects.link(ob); q = ob.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, n / max(1, len(sub.faces))); ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = bmesh.new(); r.from_mesh(ev.to_mesh()); ev.to_mesh_clear(); bpy.data.objects.remove(ob); sub.free()
+            L = r.loops.layers.uv.active; C = r.verts.layers.float_color['col']; M_ = r.verts.layers.float_color['mat']; vm = {}
+            for v in r.verts: n = o.bm.verts.new(v.co); n[o.col] = v[C]; k = v[M_]; n[o.mat] = (round(k[0]), k[1], 0, k[3]); vm[v] = n
+            for f in r.faces:
+                g = o.bm.faces.new([vm[v] for v in f.verts]); g.smooth = True
+                for l, q in zip(g.loops, f.loops): l[o.uv].uv = q[L].uv
+            r.free(); continue
+        b = bmesh.new(); bmesh.ops.create_cube(b, size=1); bmesh.ops.scale(b, vec=[max(.05, x) for x in s], verts=b.verts); R_ = Matrix(A.tolist()); R_ = R_ if R_.determinant() > 0 else R_ @ Matrix.Diagonal((1, 1, -1))
+        o.t(b, LAYERS[ly] if mt[3] < 1 else 'plain', tuple(float(x) for x in mean), m=Matrix.Translation(Vector(mid)) @ R_.to_4x4(), own=mt[1] > .985, glow=0 if mt[1] > .94 else float(mt[1]), rough=1, wear=0, jit=0)
+    bm.free(); return o
