@@ -36,10 +36,12 @@ Done:
 - [x] Picky new player, 27 points: lessons that can work, truthful trick times, a small lesson card, daylight for practice, readable nights, waterspout, reasons on the results page, advice that fits the purse, text over text at the largest size, rail sides, rain and whiteout, dusk by map, waterfall. Not done: pictures for eyebrows, scars and tattoos.
 
 ## Known issues
-- The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and holds 60.
+What falls short of the bar, with numbers and the next step, is in PARKED.md. In short:
+- The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and holds 58 to 59.
 - Safari 26 on macOS 15 has no WebGPU: the game runs there with the older graphics path, without errors, but slowly.
 - Storm Front: ramps, rails and mines are hard to see from 60 m, often behind waves.
 - After all big prizes are won, average players have 5 to 13 hours left with only small things to buy.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
-- GitHub Pages copy: the ripple fallback without shared memory is untested.
+- Clumsy first-time players land their first clean jump after about half a minute; 1 of 22 needed more than 60 s (docs/FEEL.md).
+- The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.

@@ -3,12 +3,14 @@
 Measured on a MacBook Air M4 (no fan), 2880x1864, visible Chrome, 29 December 2026. The target is 60 pictures a second (16.7 ms each); on a hot Mac 58 is accepted.
 
 ## In short
-- A cool Mac has plenty to spare on High: about 7 ms per picture on Pine Lake in rain.
+- A cool Mac had plenty to spare on High in an earlier version: about 7 ms per picture on Pine Lake in rain. A warm one takes about 15 now.
 - A MacBook Air has no fan. After about 80 seconds of a heavy ride the chip gets warm, very probably lowers its own speed, and the same picture takes longer. The chip's speed cannot be read without an administrator password, so this is concluded from the timings: cooling down brings the speed back.
 - **Automatic** is the default and answers the heat: first a little less resolution, then mirror, sky and far shadows are drawn less often, then a softer picture with more sharpening. It climbs back when the Mac is calm again.
 - **High** stays as good looking as it is and does not back off. On a warm Mac without a fan it falls below 60.
 
 ## Whole picture, High, Pine Lake
+
+These are older measurements, from an earlier version. A quiet, cool Mac was not available when the budgets below were measured, so the 7.3 has not been confirmed for the present version.
 
 | Situation | ms |
 |---|---|
@@ -23,18 +25,35 @@ Measured on a MacBook Air M4 (no fan), 2880x1864, visible Chrome, 29 December 20
 
 ## Budget per effect
 
-| Part | Budget ms | Measured ms |
-|---|---|---|
-| Water with waves, foam and light | 3.0 | 2.6 |
-| Terrain | 2.0 | 2.0 |
-| Trees and plants | 2.0 | 1.8 |
-| Upscaler | 1.2 | 1.1 |
-| Sun rays and fog | 1.0 | 0.9 |
-| Contact shading | 0.8 | 0.75 |
-| Shadows and their soft edge | 1.2 | 1.0 |
-| Mirror in the water | 0.5 | 0.4 |
+Measured on 29 December 2026 in the evening with `node tools/checks/effects.ts <port of the development server> <map> <hour> <weather>`: High, 2807x1816 (what the game draws on this screen), a robot riding, each thing switched off and on again 7 times (parts of the world 14 times) in short turns. The Mac was warm and other programs were working on it, so the numbers are those of a warm chip. Switching nothing gave between -0.15 and +0.30 ms: differences of 0.3 ms mean nothing. Minus values are printed as 0.
 
-The parts were measured by switching one thing at a time off and on, in an earlier version. They overlap, so they do not add up to the whole picture. The page itself (game logic, sound, menus) needs about 6 ms per picture on the processor, beside the graphics chip.
+| Part | Budget ms | Pine, 11:00, clear | Storm, 11:00, rain | Neon, 22:00, rain | State |
+|---|---|---|---|---|---|
+| Water surface with waves, foam and light | 3.0 | 1.9 | 3.7 | 3.0 | Over on Storm Front, where water fills the picture and there are no trees |
+| Ground, rock, buildings, far backdrop | 2.0 | 0.5 | 2.4 | 2.2 | Slightly over on Storm Front and Neon |
+| Trees and plants | 2.0 | 0.6 | none | none | Within; 1.6 in a wooded spot |
+| Sky, drawn as background | 1.0 | 0.3 | 0.9 | 0.2 | Within |
+| Clouds, reflection and light maps, one step per picture | 1.0 | 0.9 | 0.7 | 0.3 | Within |
+| Sun rays and fog | 1.7 | 0.5 | 1.3 | 1.7 | At the limit in rain at night; the old budget was 1.0 |
+| Upscaler | 1.8 | 1.0 | 1.5 | 1.8 | At the limit; the old budget was 1.2 |
+| Motion blur | 1.1 | 1.0 | 1.0 | 0.9 | Within; nothing while the picture stands still |
+| Glow | 0.8 | 0.3 | 0.6 | 0.8 | Within |
+| Contact shading | 0.8 | 0.9 | 0.5 | 0.4 | Within the error |
+| Mirror in the water | 0.5 | 0.4 | 0.4 | 0.5 | Within |
+| Drawing the shadow maps | 0.5 | 0.3 | 0.2 | 0.4 | Within; reading them is part of water, ground, boat and rider |
+| Drops on the lens, soaked | 0.5 | 0.1 | 0.9 | 0 | Hardly measurable: the three runs disagree. Nothing on a dry lens |
+| Rider, ride and rope | 0.5 | 0.2 | 0.4 | 0.2 | Within |
+| Boat and driver | 0.4 | 0.1 | 0.1 | 0.3 | Within |
+| Obstacles, ramps, rails, coins | 0.4 | 0.2 | 0 | 0 | Within |
+| Spray, 260 to 650 drops in the air | 0.3 | 0.1 | 0 | 0.1 | Within |
+| Rain or snow | 0.3 | none | 0 | 0.1 | Within |
+| **Whole picture, pushed out as fast as possible** | 16.7 | 14.7 | 15.4 | 16.2 | A warm chip on High has nothing to spare. Automatic answers that |
+
+The parts overlap, so they do not add up to the whole picture. The budgets of sun rays with fog and of the upscaler were raised to what they really take; the rest of the old eight kept theirs, and the ten others got theirs with this measurement.
+
+On the processor, per picture: 3.6 ms on Pine, 2.8 on Storm Front, 5.3 on Neon, nearly all of it handing the picture to the graphics chip. Of the game's own parts the water with foam and spray takes 0.2 to 0.4 ms, the rider about 0.1, obstacles about 0.1, and no other part more than 0.04. Game logic, sound and menus come on top in a real ride.
+
+Graphics memory in the same runs: 680 to 810 MB, of that 630 to 740 MB pictures, the game's own drawing buffers included.
 
 ## Late pictures and what caused them
 

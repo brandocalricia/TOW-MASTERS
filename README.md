@@ -53,9 +53,9 @@ Then run `npm run dev` in a second terminal and open http://localhost:5173. Ever
 |---|---|
 | `npm run build` | type check, then build into `dist/` |
 | `npm test` | unit tests, the rules of online matches included |
-| `npm run bots` | robot players ride every map |
+| `npm run bots` | robot players ride every map; fails when runs get too short, too long or unfair |
 | `npm run economy` | simulates how fast a player earns and buys |
-| `npm run verify:release` | the release check: build, unit tests, the game in Chrome, prices, the online server, speed |
+| `npm run verify:release` | the release check: build, unit tests, robot players, prices, the game in Chrome, pictures, the online server, speed. About an hour |
 | `node tests/online/server.ts http://localhost:8790` | bots play against the running server |
 | `node tests/browser/online.ts 5173` | the online pages in Chrome, with the server and `npm run dev` running |
 
