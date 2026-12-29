@@ -20,7 +20,7 @@ import type { DriverId } from './save.ts';
 import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
-import { boatStats, claimGoals, payOnline, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
+import { boatStats, claimGoals, claimFeats, payOnline, discover, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
 import { LADDER, REST, SIZES, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
 import { HEAT } from '../render/shared.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
@@ -47,11 +47,12 @@ import { NetPlay } from './netplay.ts';
 import type { NetRide } from '../net/ride.ts';
 import { rideOptions, type Course as NetCourse, type Mode, type Place } from '../net/match.ts';
 import { gearOf } from '../net/kit.ts';
-import type { Kit } from '../net/lobby.ts';
+import type { Challenge, Kit, Person } from '../net/lobby.ts';
 import type { Ghost } from '../render/types.ts';
 import type { BoatId, RideId } from '../data/gear.ts';
 import type { Levels } from './save.ts';
 import * as O from '../ui/online.ts';
+import { Notices } from '../ui/online-notices.ts';
 import { LiveBoard } from '../ui/live.ts';
 
 /** Every rider wears at least shorts. */
@@ -60,13 +61,13 @@ const IDLE = () => {};
 /** What the loading screen says while each part is made. */
 const BUILDING: Record<string, string> = { land: 'Raising the shore', water: 'Filling the lake', props: 'Setting out the ramps and rails', shows: 'Putting up the big sights', areas: 'Hiding a few secrets', wildlife: 'Waking the ducks', events: 'Planning some surprises', monster: 'Feeding something very big', boat: 'Fuelling the boat', rider: 'Getting your rider dressed', driver: 'Calling the driver' };
 export type State = 'boot' | 'menu' | 'run' | 'wipeout' | 'replay' | 'results' | 'paused' | 'loading';
-export interface RunKind { free?: boolean; trick?: string; tutorial?: boolean; /** ridden with others online */ net?: boolean }
+export interface RunKind { free?: boolean; trick?: string; tutorial?: boolean; /** ridden with others online */ net?: boolean; /** alone, on exactly the water a friend had, to beat their points */ dare?: Challenge & { from: Person } }
 type Make = (a: App) => Screen;
 const DRIVER_NAME = { earl: 'Earl', randy: 'Randy', nigel: 'Captain Nigel' };
 
 export class App {
   state: State = 'boot'; save: Save; loaded: LoadResult['note']; v: Values; binds: Bindings; readonly ui: HTMLElement; readonly nav = new Nav(); readonly hud = new Hud(); readonly stage: Stage; readonly keys: Keys;
-  /** riding online */ readonly net: NetPlay; readonly live: LiveBoard; readonly game: Game; readonly frame: any; readonly renderer: THREE.WebGPURenderer; private readonly guess: QualityName; private readonly store: Store; private stack: { make: Make; s: Screen; stage: boolean; name: string; last?: HTMLElement }[] = []; private wipeEl = h('div', { class: 'wipe' });
+  /** riding online */ readonly net: NetPlay; readonly live: LiveBoard; /** small news at the edge */ readonly notices: Notices; readonly game: Game; readonly frame: any; readonly renderer: THREE.WebGPURenderer; private readonly guess: QualityName; private readonly store: Store; private stack: { make: Make; s: Screen; stage: boolean; name: string; last?: HTMLElement }[] = []; private wipeEl = h('div', { class: 'wipe' });
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
     this.renderer = renderer; { const told = renderer.onDeviceLost; renderer.onDeviceLost = (i) => { told.call(renderer, i); this.gone(); }; } this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
@@ -76,7 +77,7 @@ export class App {
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
-    this.net = new NetPlay(this, store); this.live = new LiveBoard(this); this.ui.insertBefore(this.live.root, this.wipeEl);
+    this.net = new NetPlay(this, store); this.live = new LiveBoard(this); this.notices = new Notices(this); this.ui.insertBefore(this.live.root, this.wipeEl); this.ui.append(this.notices.root);
     window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('blur', () => { this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.keeper.check(); this.masterVolume(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true)); window.addEventListener('storage', (e) => { if (e.key === TAB_KEY || e.key === null) this.keeper.check(); });
@@ -199,6 +200,7 @@ export class App {
   private options(): RunOptions {
     const s = this.save, p = s.pick, f = !!this.run.free, w = MAPS[p.map].weather, teach = !!this.run.tutorial || !!this.run.trick;
     if (p.hour !== null && !teach) { s.clock = p.hour; p.hour = null; }
+    const d = this.run.dare; if (d) return { map: d.map, seed: d.seed, ...rideSetup(s), freeRide: false, hazards: true, weather: w.find((x) => x === d.weather) ?? w[0], landHelp: Number(this.v.landHelp), hour: s.clock };
     return this.lesson({ map: p.map, seed: this.nextSeed(p.map), ...rideSetup(s), freeRide: f, hazards: teach ? false : f ? p.freeHazards : true, weather: f && !teach ? (w.includes(p.freeWeather) ? p.freeWeather : w[0]) : Math.random() < 0.6 || teach ? w[0] : w[1 + Math.floor(Math.random() * (w.length - 1))], landHelp: Number(this.v.landHelp), hour: s.clock });
   }
   /** A lesson has its own light, weather and boat; the player's clock and choices stay as they are. */
@@ -220,7 +222,7 @@ export class App {
   }
   private failures = 0;
   private async begin(kind: RunKind) {
-    this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
+    this.run = kind; if (kind.trick || kind.tutorial) kind.free = true; if (kind.tutorial) this.save.pick.map = 'pine'; if (kind.dare) this.save.pick.map = kind.dare.map; if (!mapOpen(this.save, this.save.pick.map)) this.save.pick.map = 'pine';
     this.clear(); this.state = 'loading'; this.wipeEl.className = 'wipe'; await this.demo.close(); await this.settleQuality(); this.equip(); const o = this.options(); const g = this.game;
     g.bot = null; g.freeCam = false; const q = JSON.stringify(qualityFrom(this.v, this.auto));
     if (this.mapKey !== o.map || this.quality !== q && g.ctx.quality.name !== qualityFrom(this.v, this.auto).name) { const l = S.loading(this, o.map); this.ui.append(l.el); this.wipeEl.className = 'wipe'; await this.loadMap(o, l.set); await this.whole(l.set); l.el.remove(); } else { await this.swapGear(o); this.frame.setHour?.(o.hour, true); await this.whole(); }
@@ -291,12 +293,17 @@ export class App {
     const g = this.game; let pay: Payout | null = null; if (mine && this.state === 'run' && !this.ending) { this.ending = true; g.score.finish(); this.tracker.pull(); pay = payOnline(this.save, this.tracker.f, mine, n, mode); this.persist(true); }
     this.unjoin(); g.paused = true; this.clear(); this.payout = pay; this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(O.results, true); return pay;
   }
+  /** The server counts the wins; here they only open clothes. */
+  onlineWins(n: number) { if (n <= this.save.wins) return; this.save.wins = n; for (const u of claimFeats(this.save)) this.notices.say(`New outfit: ${u.name}. Put it on in the garage.`, false); this.persist(); }
   netStop() { if (this.state === 'boot') return; if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } this.toMenu(); }
   netFailed() { this.unjoin(); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.show(S.failed(() => this.toMenu(), () => this.toMenu())); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
   private skipKey(e: KeyboardEvent) {
     if (e.repeat || e.metaKey || e.ctrlKey) return;
+    if (this.game.net && this.state === 'run' && !this.stack.length) { // watching: the arrows go from rider to rider; 1 to 6 say something
+      const by = this.net.watching ? (e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0) : 0, say = /^Digit([1-6])$/.exec(e.code); if (by || say && this.net.slot >= 0) { e.preventDefault(); e.stopImmediatePropagation(); if (by) this.net.other(by); else this.net.on.act({ t: 'emote', n: Number(say![1]) - 1 }); return; }
+    }
     if (this.state === 'run' && e.code === 'Enter' && this.onward()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (this.state === 'wipeout') { if (e.code === this.binds.restart) { e.preventDefault(); e.stopImmediatePropagation(); this.settle(); this.restart(); } else if (e.code === 'Enter' && this.fallT > 0.25) { e.preventDefault(); e.stopImmediatePropagation(); this.afterFall(); } }
     else if (this.state === 'replay') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === this.binds.restart) { this.state = 'results'; this.game.replay = null; this.restart(true); } else this.game.stopReplay(); }
@@ -384,7 +391,7 @@ export class App {
 
   // ---------- settings and save
   /** Something changed. It is written within a second, or at once when it must not get lost. */
-  persist(now = false) { if (now) this.keeper.now(); else this.keeper.soon(); }
+  persist(now = false) { this.net.geared(); if (now) this.keeper.now(); else this.keeper.soon(); }
   private keeper: Keeper;
   private packed(): Save { this.save.settings = {}; for (const s of SETTINGS) if (this.v[s.id] !== DEFAULTS[s.id]) this.save.settings[s.id] = this.v[s.id]; return this.save; }
   /** The browser keeps nothing. Said once, as soon as nobody is riding. */
@@ -423,6 +430,7 @@ export class App {
     if (v.preset !== 'custom') Object.assign(v, presetValues(v.preset === 'auto' ? this.auto : (v.preset as QualityName)));
     d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); on('data-still', v.still || v.calm); d.style.setProperty('--subs', String(v.subSize)); g.invertFlips = !!v.invertFlips; this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
     this.camera(); const day = Number(v.day); g.timePaused = day === 0 || (this.state !== 'menu' && !!(this.run.tutorial || this.run.trick)); if (day) g.dayMinutes = day; if (this.state === 'run') g.timeScale = Number(v.speed);
+    if (this.game.ctx) (this.game.ctx as any).others = v.others;
     this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.binds, this.save.hud, this.save.pins); if (this.state === 'paused') this.hud.root.style.opacity = '0';
     this.volumes();
     if (this.frame.setBrightness) this.frame.setBrightness(Number(v.brightness)); else this.renderer.domElement.style.filter = v.brightness === 1 ? '' : `brightness(${v.brightness})`;

@@ -34,10 +34,10 @@ export class NetPlay {
     const code = new URLSearchParams(link.search).get('party')?.toUpperCase() ?? ''; if (/^[A-Z]{5}$/.test(code)) this.wanted = code;
     this.on = new Online(serverOf(link), acc && acc.id && acc.key ? acc : null, () => this.kit());
     this.on.hooks = {
-      change: () => { this.sync(); this.tell((e) => e.change?.()); }, say: (t, bad) => this.tell((e) => e.say?.(t, bad)), notice: (n) => this.tell((e) => e.notice?.(n)), emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
+      change: () => { this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => this.tell((e) => e.say?.(t, bad)), notice: (n) => this.tell((e) => e.notice?.(n)), emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
       note: (from, n) => { this.thread(from).push(n); this.tell((e) => e.note?.(from, n)); },
       history: (who, l, more) => { if (l.length) { const t = this.thread(who), have = new Set(t.map((x) => x.n)); t.push(...l.filter((x) => !have.has(x.n))); t.sort((a, b) => a.n - b.n); this.older.set(who, more); } else for (const x of this.thread(who)) if (x.mine) x.seen = true; this.tell((e) => e.history?.(who, more)); },
-      chat: (m) => { const l: Line = { from: m.from.name, id: m.from.id, text: m.text, at: m.at, mine: m.from.id === this.on.account?.id }; this.chat.push(l); if (this.chat.length > 100) this.chat.shift(); this.tell((e) => e.chat?.(l)); },
+      chat: (m) => { const l: Line = { from: m.from.name, id: m.from.id, text: m.text, at: m.at, mine: m.from.id === this.on.account?.id }; this.chat.push(l); if (this.chat.length > 100) this.chat.shift(); if (!l.mine) this.unreadChat++; this.tell((e) => e.chat?.(l)); },
       shots: (_step, l) => this.ride?.shots(l, performance.now()), full: (m) => this.ride?.full(m),
       news: (m) => this.tell((e) => (m.t === 'trick' ? e.trick?.(m.slot, m.name, m.pts) : m.t === 'fall' ? e.fall?.(m.slot) : e.out?.(m.slot, m.left))),
     };
@@ -45,6 +45,8 @@ export class NetPlay {
   /** Hears everything that happens online until the returned function is called. */
   listen(n: News): () => void { this.ears.add(n); return () => { this.ears.delete(n); }; }
   private tell(f: (n: News) => void) { for (const n of [...this.ears]) f(n); }
+  /** Lines of the party that nobody has looked at yet. */ unreadChat = 0; chatSeen() { if (this.unreadChat) { this.unreadChat = 0; this.nudge(); } }
+  /** Something the menus show changed without the server. */ nudge() { this.tell((e) => e.change?.()); }
   thread(id: string): Note[] { let t = this.notes.get(id); if (!t) this.notes.set(id, (t = [])); return t; }
 
   // ---------- account
@@ -52,12 +54,27 @@ export class NetPlay {
   private keep() { try { this.store.setItem(KEY, JSON.stringify(this.on.account)); } catch { this.tell((e) => e.say?.('This browser cannot keep your account. Write down the recovery code.', true)); } }
   async signUp(name: string): Promise<Answer<Account>> { const r = await this.on.create(name, true); if (r.ok) { this.keep(); this.on.connect(); } return r; }
   async signBack(who: string, code: string): Promise<Answer<Account>> { const r = await this.on.recover(who, code); if (r.ok) { this.keep(); this.on.connect(); } return r; }
+  /** Takes the account off this computer. It lives on: the recovery code brings it back anywhere. */
+  signOut() { this.quick = null; this.alone = false; this.on.close(); this.on.account = null; this.notes.clear(); this.older.clear(); this.chat.length = 0; try { this.store.removeItem(KEY); this.store.removeItem(RECENT); } catch { /* nothing was kept */ } this.tell((e) => e.change?.()); }
   /** Opens the line to the server. Nothing online is ever contacted before the player has an account or asks for one. */
   open() { if (this.known) this.on.connect(); }
   /** What this player rides with, as the others and the server see it. */
   kit(): Kit { const a = this.app, p = a.save.pick; return { ride: p.ride, boat: p.boat, levels: { ...a.levels(p.boat) }, look: a.look() }; }
   /** The gear or the clothes were changed in the garage while in a party. */
-  geared() { if (this.on.party) this.on.act({ t: 'kit', kit: this.kit() }, 'party'); if (this.on.match) this.on.act({ t: 'kit', kit: this.kit() }, 'match'); }
+  geared() { if (!this.on.party && !this.on.match) { this.sent = ''; return; } const kit = this.kit(), s = JSON.stringify(kit); if (s === this.sent) return; this.sent = s; if (this.on.party) this.on.act({ t: 'kit', kit }, 'party'); if (this.on.match) this.on.act({ t: 'kit', kit }, 'match'); }
+  private sent = '';
+
+  // ---------- "Play now"
+  /** What was asked for, until the server has heard it. */ private quick: { mode: Mode; teams: boolean } | null = null; /** The party was only made for the search, so it goes away with it. */ alone = false; /** when the search began, page time */ since = 0; /** what is being searched for */ sought: { mode: Mode; teams: boolean } = { mode: 'trick', teams: false };
+  get searching() { return !!this.quick || !!this.on.party?.seeking; }
+  async playNow(mode: Mode, teams: boolean) { this.quick = this.sought = { mode, teams: teams && mode !== 'free' }; this.since = Date.now(); this.tell((e) => e.change?.()); if (this.on.party) { this.hunt(); return; } this.alone = true; if (!(await this.on.newParty())) { this.quick = null; this.alone = false; this.tell((e) => e.change?.()); } }
+  private hunt() { const q = this.quick, r = this.on.party; if (!q || !r || !this.host || r.seeking || (r.phase !== 'wait' && r.phase !== 'end')) return; if (this.on.act({ t: 'seek', on: true, ...q }, 'party')) this.quick = null; }
+  stopSearch() { this.quick = null; if (this.alone) { this.alone = false; this.on.leave('party'); } else this.on.act({ t: 'seek', on: false, ...this.sought }, 'party'); this.tell((e) => e.change?.()); }
+  private hadMatch = false;
+  /** A party that was only made for one search is given back when its match is over. */
+  private tidy() { const m = !!this.on.match; if (this.hadMatch && !m && this.alone) { this.alone = false; this.on.leave('party'); } this.hadMatch = m; if (!this.on.party && !this.quick && !m) this.alone = false; if (!this.on.party && !m) { this.chat.length = 0; this.unreadChat = 0; } }
+  /** Milliseconds without a line to the room, 0 while everything is well. */
+  get broken() { const l = this.on.lines[this.on.where].link; if (l !== 'lost') { this.cutAt = 0; return 0; } this.cutAt ||= performance.now(); return performance.now() - this.cutAt; } private cutAt = 0;
 
   // ---------- the room
   get room(): RoomState | null { return this.on.room; } get slot() { return this.on.slot; } get host() { const r = this.on.party; return !!r && r.host === this.on.account?.id; } get mine(): Seat | undefined { return this.room?.seats.find((s) => s.slot === this.slot); }
