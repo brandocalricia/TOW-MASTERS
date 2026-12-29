@@ -1,10 +1,10 @@
 // Builds terrain blocks and plant lists off the main thread, and unpacks textures.
-import { Land, columns, parseTile, A_MAX, type Spot } from '../render/landHeight.ts'; import { mulberry32, hash2 } from '../core/rng.ts'; import { fbm, noise } from '../render/landNoise.ts'; import type { MapId } from '../data/maps.ts'; import { placeTaken } from '../data/places.ts';
+import { Land, columns, nearRows, parseTile, A_MAX, type Spot } from '../render/landHeight.ts'; import { mulberry32, hash2 } from '../core/rng.ts'; import { fbm, noise } from '../render/landNoise.ts'; import type { MapId } from '../data/maps.ts'; import { placeTaken } from '../data/places.ts';
 
 export type BlockKind = 0 | 1 | 2 | 3 | 4; // near strips fine to coarse, outer block fine, outer block coarse (includes the strip)
 export interface BlockSpec { len: number; rows: number; cols: number[]; bed: number[] }
 export function blockSpec(land: Land['biome']['land'], k: BlockKind): BlockSpec {
-  const c = columns(land), every = (a: number[], n: number) => a.filter((_, i) => i % n === 0), all = [...c.bed.map((b) => -b), ...c.near], rows = land === 'canyon' || land === 'ice' ? 112 : 96;
+  const c = columns(land), every = (a: number[], n: number) => a.filter((_, i) => i % n === 0), all = [...c.bed.map((b) => -b), ...c.near], rows = nearRows(land);
   if (k < 3) return { len: 128, rows: rows >> k, cols: every(all, 1 << k), bed: c.bed };
   if (k === 3) return { len: 512, rows: 64, cols: c.outer, bed: c.bed };
   const n4 = every(all, 4); return { len: 512, rows: 24, cols: [...every(n4.slice(0, -1), land === 'canyon' ? 1 : 2), ...every(c.outer, 2)], bed: c.bed };
@@ -74,7 +74,7 @@ export function plants(d0: number, outer: boolean) {
       const s = sp.s, veg = sp.veg, y = land.height(dd, side, qq); if (y < (isle ? 0.9 : 0.55) || y > b.treeLine * (0.72 + 0.5 * k2) + 60 * noise(dd / 200, qq / 200, 4)) continue; if (steep(dd, side, qq) > (can ? 0.8 : 0.95)) continue;
       const gr = noise(dd / 46, (qq / 46) * side, land.seed + 61); let pick = k3 * total, kind = 0; for (; kind < b.trees.length - 1; kind++) { pick -= b.trees[kind].share * (kind > 2 ? Math.max(0.05, 1 + gr * 2.6) : 1); if (pick <= 0) break; }
       const z = b.trees[kind].size, high = Math.max(0.45, 1 - Math.max(0, y - b.treeLine * 0.45) / b.treeLine), sc = (z[0] + (z[1] - z[0]) * Math.pow(k4, 0.8)) * (0.72 + 0.28 * veg) * high * (outer ? 1.12 : 1);
-      trees.push(land.x(dd, side, s), y - 0.15, -dd, sc, k5 * 6.283, k2, kind, 0.86 + 0.28 * k1);
+      trees.push(land.x(dd, side, s), (outer ? y : land.drawn(dd, side, qq)) - 0.15, -dd, sc, k5 * 6.283, k2, kind, 0.86 + 0.28 * k1);
     }
   }
   if (!outer) for (let side = -1; side < 2; side += 2) {
@@ -83,14 +83,14 @@ export function plants(d0: number, outer: boolean) {
       for (let i = 0; i < n; i++) {
         const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * Math.pow(r(), m.wet ? 1 : 1.35), a = r(), c = r(), e = r(), cl = fbm(d / 13, q / 13, land.seed + m.cell * 7, 2); if (cl < m.clump - 0.25 + a * 0.25 || (clear(d, side, q) && a > 0.3)) continue;
         land.place(d, side, q, sp); if (isle && sp.veg < 0.1 + a * 0.5) continue; const s = sp.s, y = land.height(d, side, q); if (can && y > 6 && y < 40) continue; if (m.wet ? y < -1.1 || y > 0.35 : y < 0.42) continue; if (!m.wet && steep(d, side, q) > 0.9) continue;
-        small.push(land.x(d, side, s), y - 0.05, -d, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.75 + cl * 0.5), c * 6.283, e, m.cell, a);
+        small.push(land.x(d, side, s), land.drawn(d, side, q) - 0.05, -d, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.75 + cl * 0.5), c * 6.283, e, m.cell, a);
       }
     }
     for (const m of b.rocks) {
       const n = m.per * 128 * (m.s[1] - m.s[0]);
       for (let i = 0; i < n; i++) {
         const d = d0 + r() * 128, q = m.s[0] + (m.s[1] - m.s[0]) * r(), a = r(), c = r(), e = r(); if (noise(d / 22, q / 22, land.seed + 5) < -0.15 + 0.3 * e || clear(d, side, q)) continue;
-        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || ((can || b.land === 'ice') && (y > 6 || (can ? sp.wet > 0 : sp.veg > 0.02 && sp.B > 1))) || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, y - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
+        land.place(d, side, q, sp); const x = land.x(d, side, sp.s), y = land.height(d, side, q), R = m.r[0] + (m.r[1] - m.r[0]) * a * a; if (y < -2.6 || ((can || b.land === 'ice') && (y > 6 || (can ? sp.wet > 0 : sp.veg > 0.02 && sp.B > 1))) || Math.abs(x - land.path.centre(d)) < 18 + R) continue; rocks.push(x, land.drawn(d, side, q) - R * 0.22, -d, R, c * 6.283, e, Math.floor(e * 3), a);
       }
     }
   }
