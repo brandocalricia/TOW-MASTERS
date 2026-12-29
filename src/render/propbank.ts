@@ -18,7 +18,7 @@ export interface PropModel { name: string; tri: boolean; lods: THREE.BufferGeome
 class LayerBank {
   names: string[] = []; col!: THREE.DataArrayTexture; nor!: THREE.DataArrayTexture; readonly max = 15;
   scale = uniformArray(Array.from({ length: 15 }, () => 1), 'float') as N; metal = uniformArray(Array.from({ length: 15 }, () => 0), 'float') as N;
-  /** 1 where the texture shows rust through paint, so the tint must not colour the rust */
+  /** 1: paint whose rust starts at edges, joints, runs and pools; 2: rust all over. In both the tint must not colour the rust */
   chips = uniformArray(Array.from({ length: 15 }, () => 0), 'float') as N;
   constructor() {
     const mk = (s: number, srgb: boolean) => { const t = new THREE.DataArrayTexture(new Uint8Array(s * s * 4 * this.max), s, s, this.max); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; return t; };
@@ -27,7 +27,7 @@ class LayerBank {
   async need(list: string[]) {
     const add = list.filter((l) => !this.names.includes(l)); this.names.push(...add); // two packs may load at once, so names are claimed first
     await Promise.all(add.map(async (l) => {
-      const k = this.names.indexOf(l); this.scale.array[k] = 1 / LAYER_INFO[l].size; this.metal.array[k] = LAYER_INFO[l].metal; this.chips.array[k] = l === 'paintrust' || l === 'wreck' ? 1 : 0;
+      const k = this.names.indexOf(l); this.scale.array[k] = 1 / LAYER_INFO[l].size; this.metal.array[k] = LAYER_INFO[l].metal; this.chips.array[k] = l === 'paintrust' ? 1 : l === 'wreck' ? 2 : 0;
       for (const [t, s, e] of [[this.col, 1024, '_c'], [this.nor, 512, '_n']] as const) (t.image.data as Uint8Array).set(await pixels(`models/props/tex/${l}${e}.webp`, s), k * s * s * 4);
     }));
     if (add.length) { this.col.needsUpdate = true; this.nor.needsUpdate = true; }
@@ -111,9 +111,13 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   } else {
     const u = (uv() as N).mul(sc); c = (texture(bk.col, u) as N).depth(li).rgb; n = (texture(bk.nor, u) as N).depth(li).xyz; const s = n.xy.mul(2).sub(1); grad = [s.x, s.y]; coords = [u.x, u.y];
   }
-  const base = tint.rgb.mul(tint.rgb), hi = max(c.r, max(c.g, c.b)), sat = hi.sub(c.r.min(c.g).min(c.b)), chip = smoothstep(0.09, 0.24, sat).mul(bk.chips.element(li)), wear = e.y, wetLine = float(1).sub(smoothstep(0.02, 0.2, lp.y.add(c.r.sub(0.4).mul(0.25)))), wet = o.noWaterline ? float(0.35) : max(wetLine, (G.wet as N).mul(0.85));
+  const base = tint.rgb.mul(tint.rgb), hi = max(c.r, max(c.g, c.b)), sat = hi.sub(c.r.min(c.g).min(c.b)), wear = e.y, wetLine = float(1).sub(smoothstep(0.02, 0.2, lp.y.add(c.r.sub(0.4).mul(0.25)))), wet = o.noWaterline ? float(0.35) : max(wetLine, (G.wet as N).mul(0.85));
+  // rust on paint: the picture only gives the grain; where it may break through is decided by worn edges, corners that hold water, runs down the walls and pools on flat tops
+  const kind = bk.chips.element(li), painted = float(1).sub(kind.sub(1).abs()).max(0), grain = smoothstep(0.09, 0.24, sat).mul(kind.min(1)), flat = smoothstep(0.6, 0.8, ln.y.abs());
+  const far = (texture(bk.col, mix(vec2(lp.x.add(lp.z).mul(0.42), lp.y.mul(0.035)), lp.xz.mul(0.11), flat)) as N).depth(li).rgb, run = smoothstep(0.1, 0.3, max(far.r, max(far.g, far.b)).sub(far.r.min(far.g).min(far.b)));
+  const from = wear.mul(0.62).add(float(1).sub(tint.a).mul(0.5)).add(run.mul(mix(float(0.4), float(0.2), flat))).add(smoothstep(0.5, 0.05, lp.y).mul(0.14)), chip = mix(grain, smoothstep(0.52, 0.74, from.add(sat.mul(0.75))), painted);
   const colour = Fn(() => {
-    let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
+    let a: N = mix(c.mul(2), vec3(c.g.mul(0.35).add(0.8)), grain.mul(painted)).mul(base); a = mix(a, mix(vec3(0.17, 0.07, 0.028).mul(c.g.mul(1.3).add(0.55)), c.mul(vec3(0.62, 0.36, 0.24)), grain), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
     const macro = (texture(bk.col, positionWorld.xz.mul(0.07) as N) as N).depth(int(0)).g; a = a.mul(macro.mul(0.5).add(0.75));
     if (o.ice) { // old snow layers squeezed into thin bands, clear against bubbly
