@@ -41,7 +41,7 @@ def laid(m, M, bm, at, uv, tint):
     bmesh.ops.translate(bm, vec=at, verts=bm.verts); bm.normal_update(); A, B = [], []
     for f in bm.faces: (A if abs(f.normal.y) > .85 else B).append([tuple(v.co) for v in f.verts])
     m.a(quads(A, uv), tint, m=M); m.d(quads(B, lambda c: (c.x + c.y * .7, c.z + c.y * .7)), tint, m=M)
-def masonry(m, M, L, T, top, holes=(), sc=1.25, seed=1, z0=-4.1, miss=.05, out=.05, ends=(True, True), tint=STONE, vous=True, quoin=0, back=True):
+def masonry(m, M, L, T, top, holes=(), sc=1.25, seed=1, z0=-4.1, miss=.05, out=.05, ends=(True, True), tint=STONE, vous=True, flat=False):
     """A wall in the xz plane, centred on y = 0. top(x) = its height there; holes = (middle, half width, sill, springing) with a round arch above. sc = size of the stones."""
     r = random.Random(seed); C = C0 * sc; sh = r.randrange(40); so = r.random() * TILE; uv = lambda c: ((c.x) / sc + so, c.z / sc + sh * C0); j0 = math.floor(z0 / C); grid = {}; Q, S_, tops = [], [], []
     def spans(j):
@@ -59,6 +59,8 @@ def masonry(m, M, L, T, top, holes=(), sc=1.25, seed=1, z0=-4.1, miss=.05, out=.
         for x0, x1 in zip(X, X[1:]):
             mid = (x0 + x1) / 2
             if b > top(mid) + C * .35: continue
+            under = grid[j - 1][2] if j > j0 else None; held = 1 if under is None else sum(max(0, min(x1, c[1]) - max(x0, c[0])) for c in under) / (x1 - x0)
+            if j > 0 and held < .55 and not any(x1 > h[0] - h[1] - .8 * sc and x0 < h[0] + h[1] + .8 * sc and h[3] - C < a < h[3] + h[1] + C * 1.5 for h in holes): continue  # nothing to stand on
             q = [h for h in holes if x1 > h[0] - h[1] and x0 < h[0] + h[1] and b > h[2] and a < h[3] + h[1]]
             if any(x0 >= h[0] - h[1] - .02 and x1 <= h[0] + h[1] + .02 and a >= h[2] - .02 and b <= min(roof(h, x0 + .02), roof(h, x1 - .02)) for h in q): continue
             near = any(abs(mid - h[0]) < h[1] + (x1 - x0) and h[2] - C < b and a < h[3] + h[1] + C for h in holes); d = [0, 0]
@@ -76,11 +78,10 @@ def masonry(m, M, L, T, top, holes=(), sc=1.25, seed=1, z0=-4.1, miss=.05, out=.
         for i, (x0, x1, d, q) in enumerate(row):
             open_ = over(up, x0, x1) if not q else []; lone = sum(w[1] - w[0] for w in open_) > (x1 - x0) * .7
             sideL = (i == 0 or row[i - 1][1] < x0 - .02) and not q; sideR = (i == len(row) - 1 or row[i + 1][0] > x1 + .02) and not q; inner = lambda x: any(abs(abs(x - h[0]) - h[1]) < .3 * sc + .02 and h[2] - .02 <= (a + b) / 2 <= h[3] + h[1] for h in holes)
-            if j > 0 and lone:  # nothing on top: a real block, some of them knocked about
+            if j > 0 and lone and not flat:  # nothing on top: a real block, some of them knocked about
                 if r.random() < .12: tops.append((x0, x1, a)); S_.append([(x0, -T / 2, a), (x1, -T / 2, a), (x1, T / 2, a), (x0, T / 2, a)]); continue
                 h = (b - a) * r.choice((1, 1, 1, .8, .55)); bm = hewn(x1 - x0 - .02, T + r.uniform(-.02, .05), h, r, .06 * sc, .03 * sc); bmesh.ops.rotate(bm, matrix=Euler((r.uniform(-.02, .02), r.uniform(-.03, .03), r.uniform(-.05, .05))).to_matrix(), verts=bm.verts); laid(m, M, bm, ((x0 + x1) / 2, 0, a + h / 2), uv, tint); continue
             for s, y in ((0, -T / 2), (1, T / 2)):
-                if s and not back: continue
                 o = y - d[s] if s == 0 else y + d[s]; P = [(x0, x1)]
                 if q:  # cut round the openings
                     xs = sorted({x0, x1, *[x for h in q for x in (h[0] - h[1], h[0] + h[1]) if x0 < x < x1], *[h[0] + h[1] * math.cos(pi * k / 10) for h in q for k in range(11) if x0 < h[0] + h[1] * math.cos(pi * k / 10) < x1]})
@@ -170,7 +171,7 @@ def wall(name, seed, L, old):
 def aqueduct(name, gone, old):
     m = Ruin(name); r = random.Random(5 if gone else 6); sc = 1.5; C = C0 * sc; T_ = 2.6; st = [(5.3, 9.6), (4.2, 11.4), (1.6, 13.2), (-1.2, 14.4), (-3.5, 16.8), (-9, 21.6)]
     top = (lambda x: round(next(h for q, h in st if x >= q) / C) * C + (C if n3((x * 2, 3, 1), 1) > .25 else 0) * (x > -3.4)) if gone else (lambda x: 21.6)
-    holes = [(0, 4.6, -5.5, 6.0)] + ([] if gone else [(c, 1.45, 14.4, 17.4) for c in (-4.33, 0, 4.33)]); masonry(m, Matrix(), 13, T_, top, holes[1:], sc, 11 if gone else 12, z0=-6, miss=.035, vous=True) if False else masonry(m, Matrix(), 13, T_, top, holes, sc, 11 if gone else 12, z0=-6, miss=.035, vous=True)
+    holes = [(0, 4.6, -5.5, 6.0)] + ([] if gone else [(c, 1.45, 14.4, 17.4) for c in (-4.33, 0, 4.33)]); masonry(m, Matrix(), 13, T_, top, holes, sc, 11 if gone else 12, z0=-6, miss=.035, flat=not gone)
     for x in (-5.6, 5.6): cornice(m, Matrix(), x - .95 - .3 * (x < 0), x + .95 + .3 * (x > 0), 5.7, .6, T_ / 2, .5, sc, r)
     if not gone:
         cornice(m, Matrix(), -6.55, 6.55, 12.9, .62, T_ / 2, .5, sc, r, gone=.06); cornice(m, Matrix(), -6.55, 6.55, 21.75, .72, T_ / 2, .6, sc, r, gone=.05)
@@ -187,21 +188,22 @@ def shaft(m, M, h, cut=False, seed=1, flutes=16, drums=4, ornate=True, tint=PALE
         for i in range(n + 1):
             t = i / n; zz = z + .012 + (z1 - z - .024) * t; q = []
             for a in range(K):
-                an = 2 * pi * a / K + tw; f = a % 3; e = R(zz) * (1 if f == 0 else .925); chip = max(0, n3((math.cos(an) * 2, math.sin(an) * 2, zz * 1.3), 1, seed) - .18) * .28; e -= chip * (1 if f == 0 else .45) + (.03 if t in (0, 1) else 0); y = zz
+                an = 2 * pi * a / K + tw; f = a % 3; e = R(zz) * (1 if f == 0 else .9); chip = max(0, n3((math.cos(an) * 2, math.sin(an) * 2, zz * 1.3), 1, seed) - .3) * .26; e -= chip * (1 if f == 0 else .45) + (.03 if t in (0, 1) else 0); y = zz
                 if cut and last: y = z + (zz - z) * (1 + .55 * (n3((math.cos(an) * .9, math.sin(an) * .9, 4), 1, seed) + .12 * n3((math.cos(an) * 4, math.sin(an) * 4, 1), 1)))
                 q.append(off + Vector((e * math.cos(an), e * math.sin(an), y)))
             rows.append(q)
         if cut and last:
             c = sum((p for p in rows[-1]), Vector()) / K
-            for u in (.6, .2): rows.append([c + (p - c) * u + Vector((0, 0, .16 * n3((p.x * 3 * u, p.y * 3 * u, 7), 1, seed) - .12 * (1 - u))) for p in rows[-1 if u == .6 else -1]])
-        m.d(_strip(rows, True, lambda i, j: (i / K * 5.2, rows[j][0].z if j <= n else 9 + j * .3), False, cut and last), tint, m=M, jit=.09); z = z1; k += 1
+            e = rows[-1]; f_ = [e] + [[c + (p - c) * u + Vector((0, 0, .2 * n3((p.x * 4 * u, p.y * 4 * u, 7), 1, seed) - .1 * (1 - u))) for p in e] for u in (.72, .4, .12)]; Q = [[f_[j][i], f_[j][(i + 1) % K], f_[j + 1][(i + 1) % K], f_[j + 1][i]] for j in range(3) for i in range(K)] + [[f_[3][i], f_[3][(i + 1) % K], c - Vector((0, 0, .1))] for i in range(K)]
+            m.d(facing(quads([[tuple(v) for v in q] for q in Q], lambda v: (v.x, v.y)), UP), tint, m=M, wear=.3)
+        m.d(_strip(rows, True, lambda i, j: (i / K * 5.2, rows[j][0].z)), tint, m=M, jit=.09); z = z1; k += 1
     if cut: return
     a = .72; m.d(lathe(smooth_profile([(a, h - .02), (a + .1, h + .02), (a + .1, h + .09), (a + .01, h + .13), (a + .03, h + .4), (a + .18, h + .56), (a + .34, h + .64)], 1), 20), tint, m=M)
     if ornate:
-        for row, (n, z, l, w, o) in enumerate(((8, h + .1, .42, .5, 0), (8, h + .22, .46, .46, .5))):  # two rows of leaves that curl outwards
+        for row, (n, z, l, w, o) in enumerate(((8, h + .12, .36, .56, 0), (8, h + .2, .5, .5, .5))):  # two rows of leaves that curl outwards
             for i in range(n):
-                q = Rot(z=2 * pi * (i + o) / n); g = [[(u * w / 2 * (1, .95, .6, .2)[j], -(a + .07 + (.0, .05, .16, .27)[j] - abs(u) * .05), z + l * (0, .5, .92, .84)[j]) for u in (-1, 0, 1)] for j in range(4)]; lf = sheet(g, lambda i, j: (i * .3, j * .2), lambda c: (0, -1, .2)); m.d(lf, tint, m=M @ q, jit=.1)
-        for i in range(4): m.d(cyl(.17, .2, 10, .02), tint, m=M @ Rot(z=pi / 4 + i * pi / 2) @ T(0, -1.17, h + .47) @ Rot(y=pi / 2) @ T(0, 0, -.1))
+                q = Rot(z=2 * pi * (i + o) / n); g = [[(u * w / 2 * (1, .95, .6, .2)[j], -(a + .12 + .05 * (1 - row) + (.0, .06, .2, .33)[j] - abs(u) * .07), z + l * (0, .5, .92, .84)[j]) for u in (-1, 0, 1)] for j in range(4)]; lf = sheet(g, lambda i, j: (i * .3, j * .2), lambda c: (0, -1, .2)); m.d(lf, tint, m=M @ q, jit=.1)
+        for i in range(4): q = Rot(z=pi / 4 + i * pi / 2); m.d(cyl(.17, .24, 12, .03), tint, m=M @ q @ T(0, -1.2, h + .5) @ Rot(y=pi / 2) @ T(0, 0, -.12)); m.d(tube([(0, -.78, h + .3), (0, -.95, h + .5), (0, -1.12, h + .64)], .09, 6), tint, m=M @ q)
     ab = []
     for z in (h + .62, h + .7, h + .74, h + 1.0): e = 1.25 if z > h + .72 else 1.16; ab.append([(e * x - .16 * e * (1 - abs(q) ** 2) * abs(nx) * (1 if x > 0 else -1), e * y - .16 * e * (1 - abs(q) ** 2) * abs(ny) * (1 if y > 0 else -1), z) for nx, ny, dx, dy in ((0, -1, 1, 0), (1, 0, 0, 1), (0, 1, -1, 0), (-1, 0, 0, -1)) for q in (-1, -.5, 0, .5) for x, y in [(nx + dx * q, ny + dy * q)]])
     bm = _strip(ab, True, lambda i, j: (i * .5, j * .2), True, True); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); m.d(bm, tint, m=M)
@@ -217,7 +219,7 @@ def rotunda(old):
         a, b = A0 + (A1 - A0) * i / 20, A0 + (A1 - A0) * (i + 1) / 20 + .004; o = r.uniform(-.03, .03); rows = [[((q + o) * math.cos(t), (q + o) * math.sin(t), z) for q, z in prof] for t in (a, (a + b) / 2, b)]; bm = _strip(rows, True, lambda i, j: (i * .3, j * 1.1), True, True); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); m.d(bm, PALE, jit=.1)
     # dome: stone rings outside with steps at the foot, sunk panels inside, an eye at the top and a great bite where the roof came down
     U, V_ = 48, 15; RO, RI = 9.35, 8.7; el = lambda j: .06 + (1.36 - .06) * j / V_
-    keep_ = lambda i, j: fbm((math.cos(2 * pi * i / U) * 1.4, math.sin(2 * pi * i / U) * 1.4, j * .16), 1, 3, 3) * .9 + math.cos(2 * pi * i / U - .5) * .2 + j * .004 < .2 or j == 0 and (i * 7) % 5 > 1
+    keep_ = lambda i, j: fbm((math.cos(2 * pi * i / U) * 1.4, math.sin(2 * pi * i / U) * 1.4, j * .16), 1, 3, 3) * .9 + math.cos(2 * pi * i / U - .5) * .2 + j * .004 < .27 or j == 0 and (i * 7) % 5 > 1
     on = [[keep_(i, j) for i in range(U)] for j in range(V_)]; at = lambda i, e, q: Vector((q * math.cos(e) * math.cos(2 * pi * i / U), q * math.cos(e) * math.sin(2 * pi * i / U), 10.9 + q * math.sin(e) * .9)); Q, I, E = [], [], []
     for j in range(V_):
         for i in range(U):
