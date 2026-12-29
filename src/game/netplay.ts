@@ -101,7 +101,7 @@ export class NetPlay {
   /** Seconds until the start; 0 once everyone rides. */
   get countdown() { return this.ride ? Math.max(0, -this.ride.time / 120) : 0; }
   /** Seconds left, null when there is no end. */
-  get left(): number | null { const r = this.ride; return !r || !Number.isFinite(r.end) || this.mode === 'last' ? null : Math.max(0, (r.end - Math.max(0, r.time)) / 120); }
+  get left(): number | null { const r = this.ride; return !r || this.mode !== 'trick' ? null : Math.max(0, (r.end - Math.max(0, r.time)) / 120); }
   /** The live table, best first, exactly as the server counts it. */
   board(): Row[] {
     const r = this.room, L = this.ride?.latest; if (!r) return []; const last = this.mode === 'last', l = r.seats.map((s): Row => { const x = L?.get(s.slot); return { slot: s.slot, name: s.name, colour: css(s.slot), me: s.slot === this.slot, team: s.team, score: x?.score ?? 0, plus: x?.combo ?? 0, out: !!x?.out, here: s.here, bot: s.bot, place: 0 }; });

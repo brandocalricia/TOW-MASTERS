@@ -18,6 +18,8 @@ export interface Entry { slot: number; name: string; gear: Gear; team: 0 | 1; bo
 export const FALL_COST = 3;
 /** "Last one riding" cannot go on for ever. */
 const LONGEST = 12 * 60;
+/** Riding together without a goal: long enough to be forgotten, short enough that a forgotten page does not use up the server's day. */
+export const FREE = 20 * 60;
 
 export interface Place { slot: number; name: string; team: 0 | 1; place: number; score: number; bestTrick: string; bestTrickPts: number; bestCombo: number; seconds: number; distance: number; out: boolean; bot: boolean }
 export type Note = { t: 'trick'; slot: number; name: string; pts: number } | { t: 'fall'; slot: number } | { t: 'out'; slot: number; left: number };
@@ -52,7 +54,7 @@ export class Runner {
 
 export class Match {
   readonly course: Course; readonly riders: Runner[]; readonly end: number; over = false; private finished = false; private stopAt = Infinity; notes: Note[] = [];
-  constructor(c: Course, entries: readonly Entry[]) { this.course = c; this.riders = entries.map((e) => new Runner(c, e)); this.end = c.mode === 'free' ? Infinity : HZ * (c.mode === 'last' ? LONGEST : c.seconds); }
+  constructor(c: Course, entries: readonly Entry[]) { this.course = c; this.riders = entries.map((e) => new Runner(c, e)); this.end = HZ * (c.mode === 'free' ? FREE : c.mode === 'last' ? LONGEST : c.seconds); }
   rider(slot: number) { return this.riders.find((r) => r.slot === slot); }
   /** Moves the match on to step `now`. */
   advance(now: number): void {

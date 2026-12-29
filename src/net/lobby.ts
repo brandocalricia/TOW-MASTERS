@@ -12,7 +12,7 @@ export interface Friend extends Person { state: Presence; /** code of the party 
 export interface Note { n: number; mine: boolean; text: string; at: number; seen: boolean }
 export interface Notice { n: number; kind: 'request' | 'invite' | 'challenge'; from: Person; at: number; /** invite: party code */ code?: string; /** challenge */ run?: Challenge }
 export interface Challenge { map: MapId; seed: number; score: number; weather: string }
-export interface Me extends Person { friends: Friend[]; notices: Notice[]; blocked: Person[]; /** hidden from friends */ hide: boolean; /** who may send requests */ requests: 'all' | 'none'; /** nobody may watch */ private: boolean; wins: number; played: number }
+export interface Me extends Person { friends: Friend[]; notices: Notice[]; blocked: Person[]; /** hidden from friends */ hide: boolean; /** who may send requests */ requests: 'all' | 'none'; /** nobody may watch */ private: boolean; /** friends may join my party without an invite */ open: boolean; wins: number; played: number }
 
 export type HomeUp =
   | { t: 'hello'; v: number; id: string; key: string }
@@ -21,7 +21,8 @@ export type HomeUp =
   | { t: 'say'; to: string; text: string } | { t: 'read'; with: string } | { t: 'history'; with: string; before?: number } | { t: 'forget'; with: string }
   | { t: 'invite'; to: string; code: string } | { t: 'dare'; to: string; run: Challenge } | { t: 'dismiss'; n: number }
   | { t: 'block'; id: string; on: boolean } | { t: 'report'; id: string; why: string; text: string }
-  | { t: 'set'; hide?: boolean; requests?: 'all' | 'none'; private?: boolean; name?: string };
+  | { t: 'set'; hide?: boolean; requests?: 'all' | 'none'; private?: boolean; open?: boolean; name?: string }
+  | /** deletes the account and everything stored with it */ { t: 'erase' };
 export type HomeDown =
   | { t: 'me'; me: Me } | { t: 'friend'; f: Friend } | { t: 'gone'; id: string } | { t: 'note'; with: string; note: Note } | { t: 'seen'; with: string } | { t: 'history'; with: string; notes: Note[]; more: boolean }
   | { t: 'notice'; n: Notice } | { t: 'done'; what: string; text: string } | { t: 'no'; what: string; why: Refusal; text: string };

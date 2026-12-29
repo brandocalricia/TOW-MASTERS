@@ -18,9 +18,10 @@ class Line {
   private set(l: Link, why = '') { if (l !== this.link || why) { this.link = l; this.change(l, why); } }
   private go() {
     this.set(this.tries ? 'lost' : 'opening'); const ws = (this.ws = new WebSocket(this.url)); ws.binaryType = 'arraybuffer'; const late = setTimeout(() => { if (ws.readyState === 0) ws.close(); }, 9000);
-    ws.onopen = () => { if (this.ws !== ws) return; clearTimeout(late); ws.send(this.hello()); this.tries = 0; this.set('open'); }; ws.onmessage = (e) => { if (this.ws === ws) this.got(e.data); };
-    ws.onclose = (e) => { clearTimeout(late); if (this.ws !== ws) return; this.ws = null; if (!this.on) return; if (e.code >= 4000 && e.code !== 4008 || e.code === 1000) { this.on = false; this.set('off', e.reason || 'bye'); return; } if (this.tries > 12) { this.on = false; this.set('off', 'busy'); return; } this.set('lost'); this.timer = setTimeout(() => this.go(), Math.min(8000, 250 * 1.7 ** this.tries++) * (0.8 + Math.random() * 0.4)); };
+    ws.onopen = () => { if (this.ws !== ws) return; clearTimeout(late); ws.send(this.hello()); this.set('open'); }; ws.onmessage = (e) => { if (this.ws === ws) this.got(e.data); };
+    ws.onclose = (e) => { clearTimeout(late); if (this.ws !== ws) return; this.ws = null; if (!this.on) return; if (e.code >= 4000 && e.code !== 4008 || e.code === 1000) { this.on = false; this.set('off', e.reason || 'bye'); return; } if (this.tries > 12) { this.on = false; this.set('off', 'busy'); return; } this.set('lost'); this.timer = setTimeout(() => this.go(), Math.max(e.code === 4008 ? 10_000 : 0, Math.min(8000, 250 * 1.7 ** this.tries++)) * (0.8 + Math.random() * 0.4)); };
   }
+  /** The server let us in. Only now does the next break start with quick tries again. */ good() { this.tries = 0; }
   send(m: string | ArrayBuffer): boolean { if (this.ws?.readyState !== 1) return false; this.ws.send(m); return true; }
   close() { this.on = false; if (this.timer) clearTimeout(this.timer); this.timer = null; const w = this.ws; this.ws = null; if (w) try { w.close(1000, 'bye'); } catch { /* never opened */ } this.set('off'); }
   /** For the tests: the cable is pulled. */ cut() { this.ws?.close(3000, 'cut'); }
@@ -61,7 +62,7 @@ export class Online {
   private heard(raw: unknown) {
     const m = this.json<HomeDown>(raw); if (!m) return; const me = this.me, f = (id: string) => me?.friends.find((x) => x.id === id);
     switch (m.t) {
-      case 'me': this.me = m.me; if (this.code.party) this.state(); break;
+      case 'me': this.home.good(); this.me = m.me; if (this.code.party) this.state(); break;
       case 'friend': if (me) { const i = me.friends.findIndex((x) => x.id === m.f.id); if (i < 0) me.friends.push(m.f); else me.friends[i] = m.f; } break;
       case 'gone': if (me) me.friends = me.friends.filter((x) => x.id !== m.id); break;
       case 'note': { const x = f(m.with); if (x) { x.last = m.note; if (!m.note.mine) x.unread++; } this.hooks.note(m.with, m.note); break; }
@@ -87,8 +88,8 @@ export class Online {
   private told = false;
   /** The clock: a quick look at first, then every two seconds. */
   private beat() { const m = this.room, busy = m && (m.phase === 'ride' || m.phase === 'load'); if (this.pings++ < 8 || (busy && this.pings % 10 === 0) || this.pings % 125 === 0) this.lines[this.where].send(packClock(this.tick())); }
-  async newParty(): Promise<string | null> { const r = await this.ask<{ code: string }>('party', {}); if (!r.ok) { this.hooks.say(r.text!, true); return null; } this.join(r.ok.code); return r.ok.code; }
-  join(code: string, watch = false, k: 'party' | 'match' = 'party') { const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { this.hooks.say('A party code has five letters.', true); return; } if (k === 'party' && this.party && this.party.code !== c) this.leave('party'); this.code[k] = c; this.watch[k] = watch; this.lines[k].open(`${this.base.replace(/^http/, 'ws')}/api/room/${c}`); }
+  async newParty(): Promise<string | null> { const r = await this.ask<{ code: string }>('party', { id: this.account?.id, key: this.account?.key }); if (!r.ok) { this.hooks.say(r.text!, true); return null; } this.join(r.ok.code); return r.ok.code; }
+  join(code: string, watch = false, k: 'party' | 'match' = 'party') { const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { this.hooks.say('A party code has five letters.', true); return; } if (k === 'party' && this.party && this.party.code !== c) this.leave('party'); if (this.code[k] === c && this.watch[k] === watch && this.lines[k].link !== 'off') return; this.lines[k].close(); this.code[k] = c; this.watch[k] = watch; this.lines[k].open(`${this.base.replace(/^http/, 'ws')}/api/room/${c}`); }
   /** Back from a public match to the party, or out of the party. */
   leave(k: 'party' | 'match' = this.where) { if (this.code[k]) this.lines[k].send(JSON.stringify({ t: 'leave' } satisfies RoomUp)); this.lines[k].close(); }
   act(m: RoomUp, k: 'party' | 'match' = this.where): boolean { return this.lines[k].send(JSON.stringify(m)); }
@@ -97,7 +98,7 @@ export class Online {
     if (raw instanceof ArrayBuffer) { const now = this.tick(), kind = new Uint8Array(raw)[0]; if (k !== this.where) return; if (kind === enum_.clock) { const c = readClock(raw); if (c) this.clock.add(c.mine, now, c.server); return; } const s = readShots(raw); if (s) this.hooks.shots(s.step, s.riders); return; }
     const m = this.json<RoomDown>(raw); if (!m) return;
     switch (m.t) {
-      case 'room': if (k === 'party') { this.party = m.room; this.partySlot = m.you; } else { this.match = m.room; this.matchSlot = m.you; } this.state(); this.hooks.change(); return;
+      case 'room': this.lines[k].good(); if (k === 'party') { this.party = m.room; this.partySlot = m.you; } else { this.match = m.room; this.matchSlot = m.you; } this.state(); this.hooks.change(); return;
       case 'go': if (k === 'party') this.join(m.code, this.partySlot < 0, 'match'); return;
       case 'full': if (k === this.where) this.hooks.full(m); return;
       case 'trick': case 'fall': case 'out': if (k === this.where) this.hooks.news(m); return;

@@ -14,3 +14,5 @@ export function gearOf(k: Kit): Gear | null {
 export const strength = (g: Gear) => Object.values(g.boat).reduce((a, b) => a + b, 0) + Object.values(g.ride).reduce((a, b) => a + b, 0);
 /** Looks are free, but not endless: this is all that is passed on to others. */
 export const fitLook = (l: unknown): unknown => { try { const s = JSON.stringify(l); return s && s.length < 6000 ? l : null; } catch { return null; } };
+/** A kit with nothing in it but what belongs there. null: it cannot be ridden. */
+export const cleanKit = (k: Kit): Kit | null => { if (!gearOf(k)) return null; const l = k.levels, n = (x: unknown) => (typeof x === 'number' ? x : 0); return { ride: k.ride, boat: k.boat, levels: { engine: n(l.engine), ballast: n(l.ballast), tower: n(l.tower), hull: n(l.hull) }, look: fitLook(k.look) }; };
