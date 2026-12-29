@@ -66,7 +66,7 @@ def crate():
         for q in (.3, .84): m.t(poly_tube([(sx * q, L / 2 + .012, -H / 2 + .1), (sx * q, L / 2 + .012, H / 2 - .1)], .028, 4), 'steel', (.5, .5, .48), wear=0); m.t(box(.4, .03, .05, 0), 'steel', (.5, .5, .48), at=(sx * (q - .16), L / 2 + .03, -.2 - .1 * (q > .5)))
     def flat(txt, size, M):
         c = letters(txt, size, 1.06, cut=0); bmesh.ops.dissolve_limit(c, angle_limit=.3, verts=c.verts, edges=c.edges); bmesh.ops.triangulate(c, faces=c.faces); m.t(c, 'plain', INK, m=M, wear=.5)
-    flat('HALCYON LINE', 1.0, T(W / 2 + .004, 1.4, .25) @ Rot(z=pi / 2)); flat('BRISK & SONS', 1.0, T(-W / 2 - .004, -1.2, .25) @ Rot(z=-pi / 2)); flat('BSKU 417', .2, T(-.62, L / 2 + .005, .95) @ Rot(z=pi)); [m.t(box(.012, 1.5, .16, 0), 'plain', (.62, .42, .05), at=(s * (W / 2 + .002), -s * 5, -.95), wear=.5) for s in (-1, 1)]
+    flat('417 306', .2, T(-.62, L / 2 + .005, .95) @ Rot(z=pi)); [m.t(box(.012, 1.5, .16, 0), 'plain', (.62, .42, .05), at=(s * (W / 2 + .002), -s * 5, -.95), wear=.5) for s in (-1, 1)]
     for v in m.bm.verts:
         if v.co.z < .29 or v.co.xy.length > .01: v.co = Vector((v.co.x / W, v.co.y / L, v.co.z / H + .5))
     fit(m, (-.5, -.5, 0), (.5, .5, 1)); return m

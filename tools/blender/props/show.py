@@ -45,31 +45,7 @@ def redrock():
     for k, y in enumerate((-24, 9, 33)): m.add(rock(k + 3, 5.2, 3.8, 3.2, 5, 18, .72, .12), 'redrock', B[1], paint=big, at=((k - 1) * 1.2, y, 31 + k * 1.5), jit=0)  # chockstones wedged high up
     waterline(m, .5, (.12, .05, .03), 1.2, .8); check(m); P.add(m, (1,), tri=True, ao=9); P.save()
 def smooth(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t)
-def neon():
-    P = Pack('show_neon.bin'); m = Model('bridge'); ST, CY, MA, AM = (.05, .075, .11), (.05, .8, 1), (1, .06, .5), (1, .5, .1); Z = 27
-    for s in (-1, 1):
-        for y in (-6.5, 6.5):
-            for a, b, w in ((-8, 26, 3.0), (26, 72, 2.4)): m.add(box(w, w * .8, b - a, .25, 2), 'paintrust', ST, at=(s * 25, y, (a + b) / 2))
-            for z in range(4, 72, 6): m.add(box(3.15 if z < 26 else 2.55, .1, .1, .02, 1), 'steel', (.2, .2, .22), at=(s * 25, y + (1.25 if y > 0 else -1.25), z))
-            m.add(tube([(s * 23.4, y, 2), (s * 23.4, y, 25)], .09, 6), 'plain', CY, emis=.8, jit=0); m.add(box(5, 4.2, 5, .4, 3), 'stone', (.3, .3, .3), at=(s * 25, y, -1.2)); m.add(tube([(s * 25, y, 72), (s * 25, y, 77)], .12, 6), 'steel', IRON); m.add(ball(.5, 12, 8), 'plain', (1, .08, .05), at=(s * 25, y, 77), emis=1, jit=0)
-        for z in (21, 46, 68): m.add(box(1.8, 11, 2.2, .2, 2), 'paintrust', ST, at=(s * 25, 0, z))
-        for z0, z1 in ((29, 44), (49, 66)):
-            for q in (-1, 1): m.add(tube([(s * 25, -5.2 * q, z0), (s * 25, 5.2 * q, z1)], .35, 8), 'paintrust', ST)
-    for y in (-6.5, 6.5):
-        main = [(x, y, 32 + 39 * (x / 25) ** 2 * .97) for x in [-25 + 50 * k / 40 for k in range(41)]]; m.add(tube(main, .42, 12), 'steel', (.3, .32, .35)); m.add(tube([Vector(p) + Vector((0, 0, .52)) for p in main], .06, 6), 'plain', MA, emis=.9, jit=0)
-        for s in (-1, 1):
-            side = [(s * (25 + 70 * k / 24), y, 71 - 44 * (k / 24) ** .8) for k in range(25)]; m.add(tube(side, .42, 10), 'steel', (.3, .32, .35)); m.add(tube([Vector(p) + Vector((0, 0, .52)) for p in side], .06, 6), 'plain', MA, emis=.9, jit=0)
-            for k in range(2, 22, 2): p = side[k]; m.add(tube([p, (p[0], y, Z)], .06, 5), 'steel', (.35, .36, .38))
-        for k in range(1, 40, 2): p = main[k]; m.add(tube([p, (p[0], y, Z)], .06, 5), 'steel', (.35, .36, .38))
-        m.add(box(190, .5, 1.1, .08, 1), 'paintrust', ST, at=(0, y, Z)); m.add(box(190, .5, .7, .08, 1), 'paintrust', ST, at=(0, y, Z - 4.2)); m.add(tube([(x, y * 1.05, Z + .1) for x in range(-95, 96, 10)], .07, 6), 'plain', CY, emis=1, jit=0)
-        for k in range(48): x = -94 + k * 4; m.add(tube([(x, y, Z - 4), (x + 2, y, Z - .4), (x + 4, y, Z - 4)], .17, 6), 'paintrust', ST)
-    for s in (-1, 1):  # approach piers on the quay and the anchorages the cables run into
-        for x in (50, 66, 82): [m.add(box(2.2, 2.2, 25, .2, 2), 'stone', (.3, .3, .31), at=(s * x, y, 10.2)) for y in (-5, 5)]; m.add(box(2.8, 13.4, 1.8, .2, 2), 'stone', (.3, .3, .31), at=(s * x, 0, 22)); m.add(tube([(s * x - s * 1.2, -5, 3), (s * x - s * 1.2, -5, 20)], .07, 6), 'plain', CY, emis=.7, jit=0)
-        m.add(box(15, 17, 34, .5, 3), 'stone', (.27, .27, .28), at=(s * 100, 0, 14)); m.add(box(15.6, 17.6, 1.4, .3, 2), 'stone', (.33, .33, .34), at=(s * 100, 0, 31)); m.add(box(.2, 11, .3, .05, 1), 'plain', MA, at=(s * 92.4, 0, 29), emis=.9, jit=0)
-    m.add(box(190, 13, .5, .05, 1), 'plain', (.05, .05, .055), at=(0, 0, Z + .2), rough=1.0)
-    for k in range(48): x = -94 + k * 4; m.add(box(.35, 12.6, .7, .04, 1), 'paintrust', ST, at=(x, 0, Z - .4)); m.add(box(.25, 12.6, .3, .03, 1), 'paintrust', ST, at=(x, 0, Z - 4.1)); (k % 2 == 0) and m.add(box(.5, 1.4, .08, .02, 1), 'plain', AM, at=(x, 0, Z - .8), emis=.55, jit=0)
-    for k in range(20): x = -90 + k * 9.4; y = R.choice((-3, 3)); m.add(box(4.2, 1.8, 1.3, .3, 2), 'plain', R.choice(((.1, .1, .12), (.4, .05, .04), (.5, .5, .5))), at=(x, y, Z + 1.2), rough=.3); m.add(box(.1, 1.4, .25, .03, 1), 'plain', (1, .9, .7), at=(x + 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0); m.add(box(.1, 1.4, .2, .03, 1), 'plain', (1, .04, .02), at=(x - 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0)
-    check(m); P.add(m, (.5,), ao=3); P.save()
+# Neon's bridge: bridge.py
 # Glacier Fjord's wall and falling ice: calving.py
 def sunken():
     P = Pack('show_sunken.bin'); MARB, OLD = (.5, .46, .39), (.38, .35, .3); m = Model('nave'); R.seed(8); YS = [-40 + 10 * k for k in range(9)]; sp, ridge = 12.5, 25.0

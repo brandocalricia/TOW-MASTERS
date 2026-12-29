@@ -107,22 +107,7 @@ def redrock():
         for j in range(3): m.add(tube([(x * .75 + x2 * .25 + (j - 1) * .5, (y + y2) / 2, h - .8), (x * .75 + x2 * .25 + (j - 1) * .5, (y + y2) / 2, h - 2.4 - j * .3)], .015, 4), 'plain', DARK); m.add(cyl(.11, 1.1, 10, .02), 'steel', (.95, .6, .22), at=(x * .75 + x2 * .25 + (j - 1) * .5, (y + y2) / 2, h - 3.5 - j * .3), emis=.3, jit=0)
     for r in (2, 3.4, 4.8): [m.add(rock(int(r * 9 + k), .24, .24, .2, 2), 'redrock', B[k % 7], at=(math.cos(k * 2 * pi / (r * 5)) * r, math.sin(k * 2 * pi / (r * 5)) * r, .55)) for k in range(int(r * 5))]; m.add(torus(r - .5, .05, 60, 6), 'plain', (1, .6, .2), at=(0, 0, .62), emis=.8, jit=0)
     crystals(m, 0, 0, .4, 9, 2.2, (1, .5, .15), .7); done(P, m, True); guide(P, 'redrock'); P.save()
-def neon():
-    P = Pack('areas_neon.bin'); CY, MA, AM, GR = (.05, .8, 1), (1, .06, .5), (1, .5, .08), (.2, 1, .4); R.seed(3); ST = (.06, .08, .11); m = Model('area0')  # Drydock Nine
-    for s in (-1, 1): m.add(box(17, 2, 5.5, .12, 2), 'stone', (.26, .26, .26), at=(0, s * 7.2, .4)); [m.add(tube([(-8 + k * 2, s * 6.1, 3.2), (-8 + k * 2, s * 6.1, 4.1)], .05, 6), 'paintrust', (.8, .5, .04)) for k in range(9)]; m.add(tube([(-8.2, s * 6.1, 4.1), (8.2, s * 6.1, 4.1)], .05, 6), 'paintrust', (.8, .5, .04)); m.add(tube([(-8.3, s * 6.15, 3.0), (8.3, s * 6.15, 3.0)], .07, 6), 'plain', CY, emis=.9, jit=0)
-    m.add(box(2, 16, 5.5, .12, 2), 'stone', (.24, .24, .24), at=(8, 0, .4))
-    def hull_(u, v): t = v; a = u * pi; w = 2.6 * (1 - max(0, t - .55) ** 2 * 4.6) ** .7; return (6 - 12.5 * t, math.cos(a) * w, 5.2 + 1.0 * t * t - math.sin(a) ** .6 * 5)
-    m.add(surf(hull_, 40, 40, thick=.08), 'wreck', (.36, .1, .07), paint=lambda c: ((.36, .1, .07) if c.z < 2.7 else (.07, .14, .2),), jit=0); m.add(box(3, 3, 2.6, .1, 2), 'paintrust', (.7, .7, .66), at=(3.6, 0, 6.6)); m.add(box(.1, 2.6, .8, .02), 'plain', AM, at=(2.05, 0, 7.1), emis=.7, jit=0)
-    for x in (-5, 2): [m.add(tube([(x, s * 6.4, 3), (x, s * 6.4, 12)], .3, 8), 'paintrust', (.8, .4, .03)) for s in (-1, 1)]; m.add(box(.8, 14, .8, .05), 'paintrust', (.8, .4, .03), at=(x, 0, 12.2)); m.add(tube([(x, 1, 12), (x, 1, 8.5)], .04, 5), 'steel', IRON)
-    m.add(tube([(8.2 - .0, -2.6 + 1.5 * math.cos(t), 9 + 1.5 * math.sin(t)) for t in [i * .33 for i in range(20)]] + [(8.2, -1.1, 8.6), (8.2, -1.5, 6.6), (8.2, -2.6, 5.8)], .16, 8), 'plain', MA, emis=1, jit=0); [m.add(box(.12, w_, .16, .03), 'plain', CY, at=(8.1, 2.6, 6.4 + k * .8), emis=1, jit=0) for k, w_ in enumerate((3.6, 2.6, 3.6, 1.6))]; done(P, m)
-    R.seed(7); m = Model('area1')  # Rooftop Canal
-    m.add(box(17, 17, 3.2, .1, 2), 'stone', (.23, .23, .24), at=(0, 0, -.6)); m.add(box(3.4, 17.2, .1, .02), 'plain', (.02, .1, .16), at=(-3.5, 0, 1.02), rough=.08, emis=.02)
-    for s in (-1, 1): m.add(box(.35, 17, .6, .05), 'stone', (.3, .3, .3), at=(-3.5 + s * 1.9, 0, 1.2)); m.add(tube([(-3.5 + s * 1.7, -8.4, 1.3), (-3.5 + s * 1.7, 8.4, 1.3)], .05, 6), 'plain', (CY, MA)[s > 0], emis=1, jit=0)
-    m.add(cyl(1.7, 3, 24, .06), 'wood', (.24, .15, .09), at=(5.2, 4.8, 3.6)); m.add(cyl(1.9, 1.2, 24, .02, r1=.05), 'steel', (.3, .3, .3), at=(5.2, 4.8, 6.6)); [m.add(tube([(5.2 + 1.3 * math.cos(k * pi / 2), 4.8 + 1.3 * math.sin(k * pi / 2), 1), (5.2 + 1.2 * math.cos(k * pi / 2), 4.8 + 1.2 * math.sin(k * pi / 2), 3.6)], .1, 6), 'rust', (.2, .1, .06)) for k in range(4)]
-    for k in range(9): x, y = R.uniform(0, 7.5), R.uniform(-7.5, 1); m.add(box(.9, .9, .6, .06), 'wood', WOOD, at=(x, y, 1.3)); leaves(m, [((x + R.gauss(0, .3), y + R.gauss(0, .3), 1.6 + R.random() * .8), (R.gauss(0, 1), R.gauss(0, 1), .8)) for _ in range(36)], .6, .25, (.07, .2, .06))
-    for a, b in (((-1, -8, 5), (7, 1, 5.4)), ((-1, 0, 5), (7.5, -7, 5.2)), ((-1.2, 8, 5.2), (3, 2, 5.6))): strings(m, a, b, 7, (AM, MA, CY), 2)
-    for x, y in ((-1, -8), (7, 1), (-1, 0), (7.5, -7), (-1.2, 8), (3, 2)): m.add(tube([(x, y, .9), (x, y, 5.5)], .06, 6), 'steel', IRON)
-    m.add(box(.3, 5, 2.4, .08), 'paintrust', ST, at=(8, -1, 6.5)); m.add(tube([(7.8, -3 + k * .2, 6.5 + .75 * math.sin(k * .63)) for k in range(21)], .08, 7), 'plain', CY, emis=1, jit=0); m.add(tube([(7.8, -3 + k * .2, 6.1 + .75 * math.sin(k * .63 + .8)) for k in range(21)], .08, 7), 'plain', MA, emis=1, jit=0); done(P, m); guide(P, 'neon'); P.save()
+# Neon: areas_neon.py
 def glacier():
     P = Pack('areas_glacier.bin'); ICE, DEEP, SNOW = (.12, .5, .86), (.02, .22, .55), (.86, .9, .94); ic = lambda c: (tuple(a * k + b * (1 - k) for k in [min(1, max(0, .5 + 1.3 * fbm(c, .5, 4, 3)))] for a, b in zip(ICE, DEEP)),); R.seed(2); m = Model('area0')  # Crystal Cavern
     def arch(u, v): a = u * pi; r = 6.5 + 1.2 * math.sin(v * 5) - 1.5 * v; return (-7 + 15 * v, math.cos(a) * r, -1.5 + math.sin(a) * r * 1.35 + .5 * fbm((u * 5, v * 5, 0), 1, 4, 2))
