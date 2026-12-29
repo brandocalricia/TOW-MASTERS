@@ -22,7 +22,7 @@ for size, (L, W, h) in RAMPS.items():  # inflatable slide: lengthwise air chambe
         def lane(i, y0, y1, nv, col):
             x0 = -IN / 2 + lw * i; m.add(surf(lambda u, v: (lambda x, y: (x, y, top(min(max(x, x0 + 1e-4), x0 + lw - 1e-4), y)))(x0 + lw * (.5 - .5 * math.cos(u * pi)), y0 + (y1 - y0) * v), 8, nv), 'plain', col, jit=0, rough=.34, paint=scuff(col, i, foot))
         for i in range(n):
-            o = min(i, n - 1 - i); lane(i, foot, L * .43, 34, WHITE if o == 0 else a if o % 2 else mix(a, c2, .4)); lane(i, L * .43, L * .5, 3, b if i % 2 else WHITE)
+            o = min(i, n - 1 - i); lane(i, foot, L * .43, 30, WHITE if o == 0 else a if o % 2 else mix(a, c2, .4)); lane(i, L * .43, L * .5, 3, b if i % 2 else WHITE)
         for i in range(1, n): m.add(tube([(-IN / 2 + lw * i, y, rampz(y, L, h) - .052) for y in [foot + L * k / 16 for k in range(17)]], .011, 5), 'plain', c2, jit=0, rough=.5)  # welded seams
         m.add(surf(lambda u, v: ((.5 - u) * IN, foot + v * L, rampz(foot + v * L, L, h) - .16), 4, 14), 'plain', c2, jit=0)
         k0 = 0; y = foot + L * .2
@@ -55,7 +55,7 @@ for size, (L, W, h) in RAMPS.items():  # inflatable slide: lengthwise air chambe
         m.add(tube([(-W / 2 + .06, foot + .05, -.075), (W / 2 - .06, foot + .05, -.075)], .075, 12), 'plain', b, jit=0, rough=.34)
         nb = 4; rb = (h - .2) / nb / 2
         for k in range(nb): m.add(tube([(-W / 2 + .08, L / 2 - rb * .55, .02 + rb + 2 * rb * k), (W / 2 - .08, L / 2 - rb * .55, .02 + rb + 2 * rb * k)], rb * 1.06, 12), 'plain', a if k % 2 else WHITE, jit=0, rough=.34)
-        waterline(m, -.05, (.12, .2, .12), .12, .5); P.add(m, (1, .24), ao=1.0, sharp=.9)
+        waterline(m, -.05, (.12, .2, .12), .12, .5); P.add(m, (1, .21), ao=1.0, sharp=.9)
 def bar(m, w, h_, L, tint, layer='plain', at=(0, 0, 0), r=.03, **k):  # moulded beam with rounded shoulders, its top at at.z
     q = [(-w / 2, -h_ * .5), (-w / 2, -r)] + [(-w / 2 + r - r * math.cos(t), -r + r * math.sin(t)) for t in (.5, 1.1)] + [(-w / 2 + r, 0), (-w * .17, 0), (w * .17, 0), (w / 2 - r, 0)] + [(w / 2 - r + r * math.sin(t), -r + r * math.cos(t)) for t in (.5, 1.1)] + [(w / 2, -r), (w / 2, -h_ * .5), (w * .36, -h_), (-w * .36, -h_), (-w / 2, -h_ * .5)]
     m.add(surf(lambda u, v: (lambda p: (at[0] + p[0], at[1] + (v - .5) * L, at[2] + p[1]))(q[round((1 - u) * (len(q) - 1))]), len(q) - 1, 8), layer, tint, **k)
@@ -66,7 +66,7 @@ for var in range(3):  # park rail: moulded beam on galvanised frames, on cube fl
     for s in (-1, 1):
         m.add(tube([(s * .245, -L / 2, -.1), (s * .245, 0, -.1), (s * .245, L / 2, -.1)], .03, 10, False), 'steel', GAL)
         for y in (-1.92, 1.92): m.add(box(.03, .13, .1, .008, 1), 'steel', GAL, at=(s * .283, y, -.1)); m.add(cyl(.022, .02, 6, 0), 'steel', IRON, at=(s * .296, y, -.1), rot=(0, s * pi / 2, 0))
-        for y in (-1.4, -.7, 0, .7, 1.4): m.add(cyl(.018, .012, 6, 0), 'steel', IRON, at=(s * .229, y, -.055), rot=(0, s * pi / 2, 0))
+        for y in (-1.2, 0, 1.2): m.add(cyl(.018, .012, 6, 0), 'steel', IRON, at=(s * .229, y, -.055), rot=(0, s * pi / 2, 0))
     for y in (-1, 1):
         m.add(box(.5, .09, .05, .01, 1), 'steel', GAL, at=(0, y, -.155)); m.add(box(.62, .11, .05, .01, 1), 'steel', GAL, at=(0, y, -.985))
         for s in (-1, 1): m.add(tube([(s * .2, y, -.16), (s * .28, y, -.98)], .032, 8), 'steel', GAL); m.add(cyl(.024, .03, 6, 0), 'steel', IRON, at=(s * .28, y + .035, -.965)); m.add(tube([(s * .24, y - .04, -.36), (s * .24, y - .75, -.13)], .02, 6), 'steel', GAL)
@@ -75,14 +75,14 @@ for var in range(3):  # park rail: moulded beam on galvanised frames, on cube fl
         for i in range(8):
             for s in (0,):
                 y = -1.75 + i * .5; c = (AQUA, WHITE, SUN, WHITE)[(i + var) % 4] if var == 0 else (CORAL, WHITE, AQUA, WHITE)[i % 4]
-                bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.62, .488, .46), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.055, segments=2, profile=.6, affect='EDGES'); m.add(bm, 'plain', c, at=(0, y, -1.245), rough=.5, jit=.04, wear=.3)
+                bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.62, .488, .46), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.055, segments=1, profile=.6, affect='EDGES'); m.add(bm, 'plain', c, at=(0, y, -1.245), rough=.5, jit=.04, wear=.3)
                 m.add(box(.4, .3, .012, .004, 1), 'plain', tuple(q * .8 for q in c), at=(0, y, -1.012), jit=0, rough=.6)
         for i in range(9): [m.add(cyl(.05, .035, 8, 0), 'plain', (.04, .045, .05), at=(x, -2 + i * .5 + (.03 if i == 0 else -.03 if i == 8 else 0), -1.045)) for x in (-.26, .26)]  # joining pins on the lugs
     else:
-        for i, y in enumerate((-1.62, -.56, .56, 1.62)): barrel(m, T(0, y, -1.27) @ Rot(y=pi / 2), .27, .63, (AQUA, SUN, CORAL, AQUA)[i], 'plain'); [m.add(torus(.283, .012, 20, 5), 'plain', (.03, .03, .035), at=(x, y, -1.27), rot=(0, pi / 2, 0)) for x in (-.2, .2)]
+        for i, y in enumerate((-1.62, -.56, .56, 1.62)): m.add(lathe([(0, -.315), (.24, -.315), (.27, -.29), (.27, -.08), (.285, -.065), (.27, -.05), (.27, .05), (.285, .065), (.27, .08), (.27, .29), (.24, .315), (0, .315)], 10), 'plain', rough=.5, m=T(0, y, -1.27) @ Rot(y=pi / 2), tint=(AQUA, SUN, CORAL, AQUA)[i]); [m.add(torus(.283, .012, 10, 4), 'plain', (.03, .03, .035), at=(x, y, -1.27), rot=(0, pi / 2, 0)) for x in (-.2, .2)]
         for s in (-1, 1): m.add(box(.06, L - .02, .07, .01, 1), 'steel', GAL, at=(s * .27, 0, -.985)); m.add(box(.06, L - .02, .05, .01, 1), 'steel', GAL, at=(s * .27, 0, -1.55))
     waterline(m, -1.22, (.1, .16, .08), .12, .5); P.add(m, (1, .24))
-m = Model('rail_pontoon_e0'); m.add(surf(lambda u, v: (lambda a, t: ((.23 - .06 * (1 - math.sqrt(max(0, 1 - t * t)))) * math.copysign(abs(math.cos(a)) ** .45, math.cos(a)), t * .3, -.075 + (.075 - .045 * t ** 3) * math.copysign(abs(math.sin(a)) ** .5, math.sin(a))))(-u * 2 * pi, v), 22, 8, True), 'plain', CORAL, rough=.34, jit=0); m.add(ball(.075, 12, 8), 'plain', CORAL, m=T(0, .29, -.07) @ S(2.2, .5, .8), rough=.34, jit=0)
+m = Model('rail_pontoon_e0'); m.add(surf(lambda u, v: (lambda a, t: ((.23 - .06 * (1 - math.sqrt(max(0, 1 - t * t)))) * math.copysign(abs(math.cos(a)) ** .45, math.cos(a)), t * .3, -.075 + (.075 - .045 * t ** 3) * math.copysign(abs(math.sin(a)) ** .5, math.sin(a))))(-u * 2 * pi, v), 14, 5, True), 'plain', CORAL, rough=.34, jit=0); m.add(ball(.075, 8, 5), 'plain', CORAL, m=T(0, .29, -.07) @ S(2.2, .5, .8), rough=.34, jit=0)
 [m.add(cyl(.03, .02, 6, 0), 'steel', GAL, at=(s * .225, .06, -.07), rot=(0, s * pi / 2, 0)) for s in (-1, 1)]; m.add(tube([(0, .12, -.12), (0, .12, -1.4)], .045, 10), 'steel', GAL); P.add(m, (1, .4))
 def barn(m, r, z0, z1, n, x=0, y=0):
     for _ in range(n): a = R.random() * 2 * pi; m.add(cyl(R.uniform(.02, .045), R.uniform(.02, .05), 6, 0, r1=.012), 'barnacle', (.62, .58, .5), m=T(x + math.cos(a) * r, y + math.sin(a) * r, R.uniform(z0, z1)) @ Rot(z=a) @ Rot(y=pi / 2))
@@ -116,10 +116,10 @@ def cat(i, c1, c2):
     R.seed(i); m = Model(f'solid_catamaran_{i}')
     for sx in (-1, 1):
         def f(u, v, sx=sx): t = v; a = u * 2 * pi; w = .2 * max(0, 1 - max(0, t - .3) ** 2 * 1.95) ** .8 * min(1, .55 + t * 3); y = -1.75 + 3.5 * t; z = .16 + .2 * max(0, t - .7) ** 1.4; return (sx * .95 + math.cos(a) * w, y, z + math.sin(a) * (.17 if math.sin(a) > 0 else .3 * (1 - .4 * t ** 3)))
-        m.add(surf(f, 20, 30, True), 'plain', WHITE, rough=.35, jit=0, paint=lambda c: (c1,) if .16 < c.z < .235 else ((c2,) if c.z < .02 else (None,)))
+        m.add(surf(f, 18, 24, True), 'plain', WHITE, rough=.35, jit=0, paint=lambda c: (c1,) if .16 < c.z < .235 else ((c2,) if c.z < .02 else (None,)))
         m.add(surf(lambda u, v, sx=sx: Vector((sx * .95, -1.75, .13)).lerp(Vector(f(1 - u, 0, sx)), 1 - v) - Vector((0, .025 * v * (2 - v), 0)), 20, 3), 'plain', WHITE, rough=.35, jit=0)  # closed stern
         m.add(cyl(.03, .02, 10, .004), 'steel', (.5, .5, .5), at=(sx * .95, -1.775, .2), rot=(pi / 2, 0, 0)); m.add(cyl(.09, .012, 16, .003), 'plain', (.05, .05, .055), at=(sx * .95, .15, .325)); m.add(tube([(sx * .95, 1.5, .35), (sx * .95, 1.62, .41), (sx * .95, 1.7, .37)], .012, 6), 'steel', (.7, .7, .7))
-        for k in range(11): y = -.9 + k * .16; m.add(tube([(sx * .8, y, .355), (sx * .87, y + .04, .335), (sx * .8, y + .08, .355)], .007, 4), 'plain', (.75, .74, .7))  # lacing
+        for k in range(6): y = -.85 + k * .28; m.add(tube([(sx * .8, y, .355), (sx * .87, y + .07, .335), (sx * .8, y + .14, .355)], .008, 3), 'plain', (.75, .74, .7))  # lacing
         m.add(tube([(sx * .82, -.93, .362), (sx * .82, .72, .362)], .012, 6), 'plain', (.6, .6, .58))
         m.add(surf(lambda u, v, sx=sx: (sx * .95 + (u - .5) * .03, -1.72 - .14 * v, .32 - .75 * v * (1 - .1 * u)), 3, 4, thick=.03), 'plain', c2); m.add(tube([(sx * .95, -1.9, .33), (sx * .75, -1.35, .42)], .015, 6), 'steel', (.6, .6, .6))
     for y in (-.95, .75): m.add(tube([(-1.02, y, .34), (1.02, y, .34)], .05, 12), 'steel', (.72, .74, .75))

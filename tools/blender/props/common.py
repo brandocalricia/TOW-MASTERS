@@ -70,11 +70,11 @@ def strata(layers, seed=0):
     r = random.Random(seed); cols = [layers[r.randrange(len(layers))] for _ in range(60)]
     def f(c): z = c.z * 4.2 + fbm(c, .6, 3, seed) * 1.2 + 20; i = int(z); k = min(1, (z - i) * 5); a, b = cols[i % 60], cols[(i + 1) % 60]; return (tuple(x * (.92 + .16 * n3(c, 3, seed)) for x in (a if k >= 1 else tuple(p * k + q * (1 - k) for p, q in zip(a, cols[(i - 1) % 60])))),)
     return f
-def chevrons(m, L, W, h, layer, tint, period=2.05, w=.3, slope=.75, half=.3, **k):
-    """Crisp arrows laid on the deck as their own thin strips."""
-    y = -L / 2 + L * .2
-    while y + w + half * W * 0 < L * .42:
+def chevrons(m, L, W, h, layer, tint, period=2.05, w=.3, slope=.72, half=.31, top=None, lift=.006, ragged=0, nu=3, nv=14, **k):
+    """Crisp arrows laid on the deck as their own thin strips. They point up the ramp, the way the rider goes. `ragged` frays the edges of old paint."""
+    y = -L / 2 + L * .2; H = half * W; top = top or (lambda x, y: rampz(y, L, h))
+    while y < L * .36:
         for s in (-1, 1):
-            def f(u, v, s=s, y=y): x = v * half * W; yy = y + (half * W - x) * slope * -1 + half * W * slope * .5 + u * w; return (s * x, yy, rampz(yy, L, h) + .006)
-            m.add(surf(f if s > 0 else (lambda u, v: f(1 - u, v)), 3, 14), layer, tint, jit=0, **k)
+            def f(u, v, s=s, y=y): x = v * H; e = ragged * (abs(2 * u - 1) ** 3) * fbm((s * x * 5, y * 3 + u * 2, 0), 1, 3, 7); yy = y + (H / 2 - x) * slope + (u - .5) * w * (1 + e); return (s * x, yy, top(s * x, yy) + lift)
+            m.add(surf(f if s > 0 else (lambda u, v: f(1 - u, v)), nu, nv), layer, tint, jit=0, **k)
         y += period

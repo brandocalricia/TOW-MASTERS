@@ -2,6 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 P = Pack('pine.bin'); ROPE = (.42, .32, .18)
+def shade_(c, k): return tuple(q * k for q in c)
 def ramp(size, var):
     L, W, h = RAMPS[size]; R.seed(var * 7 + len(size) + L); m = Model(f'ramp_wood_{size}{var}'); n = round(W / .275); pw = W / n; tone = [WOOD, GREY][var]
     def paint(co):
@@ -16,7 +17,7 @@ def ramp(size, var):
             m.add(bend(bm, L, h), 'wood', tuple(c * g for c in tone), paint=paint)
         for y in (-L * .46, j - .06, j + .06, L * .47):
             for q in (-.07, .07): m.add(cyl(.008, .006, 6, 0), 'steel', (.12, .1, .09), at=(x + q, y, rampz(y, L, h) - .003))
-    chevrons(m, L, W, h, 'wood', (.85, .3, .03), rough=1.1)
+    chevrons(m, L, W, h, 'wood', (.85, .3, .03), rough=1.1, ragged=.5, nv=20, lift=.013)
     ys = [L * k for k in (-.36, -.18, 0, .18, .34, .485)]
     for y in ys: m.add(plank(.1, W + .16, .15, .01, 4), 'wood', DARK, m=T(0, y, rampz(y, L, h) - .125) @ Rot(z=pi / 2))
     for sx in (-1, 1):
@@ -30,11 +31,11 @@ def ramp(size, var):
             M, l = between((x + sx * .03, a, .12), (x + sx * .03, b, rampz(b, L, h) - .22)); m.add(plank(.1, l, .04, .005, 3), 'wood', WOOD, m=M @ T(0, 0, l / 2) @ Rot(x=pi / 2) @ Rot(y=pi / 2))
         for k in range(3):  # slatted cladding on the flank
             z = .1 + k * .19; y0 = -L / 2 + L * min(.9, ((-.35 + math.sqrt(.1225 + 2.6 * min(1, (z + .2) / h))) / 1.3)); l = L / 2 - y0
-            if l > .6: m.add(plank(.03, l, .155, .012, 6), 'wood', tuple(c * R.uniform(.7, 1.1) for c in GREY), at=(sx * W / 2, y0 + l / 2, z))
+            if l > .6: m.add(plank(.03, l, .155, .012, 6), 'wood', shade_(GREY, R.uniform(.7, 1.1)), at=(sx * W / 2, y0 + l / 2, z))
         for y in (-L * .22, L * .06, L * .33): barrel(m, T(sx * (W / 2 - .5), y, -.16) @ Rot(x=pi / 2), tint=R.choice(((.04, .13, .22), (.4, .1, .04), (.07, .16, .1))))
         m.add(rope([(sx * (W / 2 + .06), -L * .3 + i * L * .028, max(.02, rampz(-L * .3 + i * L * .028, L, h) - .16 - .05 * abs(math.sin(i * .7)))) for i in range(28)], .02), 'plain', ROPE)
         lantern(m, (sx * (W / 2 + .1), L * .475, h + .03), 1.25); m.add(cyl(.045, .5, 10, .01), 'wood', DARK, at=(sx * (W / 2 + .1), L * .475, h - .48))
-    for i in range(5): z = .16 + i * (h - .3) / 5; m.add(plank(.2, W, .035, .01, 5), 'wood', tuple(c * R.uniform(.7, 1.1) for c in GREY), m=T(0, L / 2 + .02, z) @ Rot(z=pi / 2) @ Rot(y=pi / 2))
+    for i in range(5): z = .16 + i * (h - .3) / 5; m.add(plank(.2, W, .035, .01, 5), 'wood', shade_(GREY, R.uniform(.7, 1.1)), m=T(0, L / 2 + .02, z) @ Rot(z=pi / 2) @ Rot(y=pi / 2))
     waterline(m); P.add(m, (1, .2), ao=1.6)
 for s in RAMPS:
     for v in (0, 1): ramp(s, v)
@@ -75,7 +76,7 @@ def buoys():
     for i in range(16):
         bm = plank(.215, 1.15, .035, .004, 7, b=.006)
         for v in bm.verts: y = v.co.y; rr = .55 - .137 * (y / .575) ** 2; v.co = Vector((v.co.x * (rr / .55), rr + v.co.z, y))
-        m.add(bm, 'wood', tuple(c * R.uniform(.75, 1.15) for c in WOOD), m=T(0, 0, .12) @ Rot(z=i * pi / 8), paint=lambda c: ((.75, .72, .64),) if .3 < c.z < .52 and fbm(c, 4, 3, 1) > -.3 else (None,))
+        m.add(bm, 'wood', shade_(WOOD, R.uniform(.75, 1.15)), m=T(0, 0, .12) @ Rot(z=i * pi / 8), paint=lambda c: ((.75, .72, .64),) if .3 < c.z < .52 and fbm(c, 4, 3, 1) > -.3 else (None,))
     for z, r in ((-.28, .485), (-.02, .555), (.27, .553), (.55, .487)): m.add(lathe([(r + .004, -.028), (r + .016, -.022), (r + .016, .022), (r + .004, .028)], 32), 'rust', (.2, .1, .06), at=(0, 0, z))
     m.add(cyl(.41, .03, 24, .004), 'wood', DARK, at=(0, 0, .6)); m.add(cyl(.05, .75, 12, .012), 'wood', WOOD, at=(0, 0, .62)); m.add(torus(.1, .02, 14, 6), 'rust', (.18, .09, .05), at=(.22, .1, .7), rot=(pi / 2, 0, .5)); lantern(m, (0, 0, 1.36), 1.2)
     m.add(prism([(0, 0), (.38, .12), (0, .26)], .02, .005), 'plain', RED, at=(0, .05, 1.05)); m.add(rope([(.22 + .06 * math.cos(i * .5), .1 + .3 * i / 26, .66 - .9 * (i / 26) ** 2) for i in range(27)], .017), 'plain', ROPE); waterline(m, .02); P.add(m)
@@ -97,9 +98,10 @@ def logs():
     waterline(m, -.02); P.add(m)
 def docks():
     def deck(m, w, l, z, n, gone=(), tone=GREY):
+        G_ = [R.uniform(.7, 1.15) for _ in range(17)]
         for i in range(n):
             if i in gone: continue
-            m.add(plank(l / n - .014, w, .04, .008, 5), 'wood', tuple(c * R.uniform(.7, 1.2) for c in tone), m=T(0, -l / 2 + (i + .5) * l / n, z - .02) @ Rot(z=pi / 2 + R.gauss(0, .006)))
+            m.add(plank(l / n - .014, w, .04, .008, 5), 'wood', tuple(c * g_ for c in tone for g_ in [G_[i % 17]]), m=T(0, -l / 2 + (i + .5) * l / n, z - .02) @ Rot(z=pi / 2 + R.gauss(0, .006)))
             for sx in (-w * .42, w * .42): m.add(cyl(.009, .006, 6, 0), 'rust', (.12, .07, .05), at=(sx, -l / 2 + (i + .5) * l / n, z - .002))
         for sx in (-w * .42, 0, w * .42): m.add(plank(.07, l - .04, .15, .006, 4), 'wood', DARK, at=(sx, 0, z - .12))
     def post(m, x, y, z, r=.095): bark_log(m, [(x, y, -3), (x, y, -1), (x + .01, y, 0), (x, y + .01, z)], r, 'wood', (.24, .18, .125), 0, .1, 14, taper=.92); m.add(cyl(r * 1.02, .05, 14, .012, r1=r * .6), 'rust', (.22, .11, .065), at=(x, y, z))

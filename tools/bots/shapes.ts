@@ -35,6 +35,7 @@ if (process.argv[1]?.endsWith('shapes.ts')) {
   console.log(`${bad} to look at`);
 }
 // --write: fits a turned box with round corners to every solid at nine heights and writes src/data/solidshapes.ts, which the simulation collides with.
+// Names after --write (redrock/pillar sunken/tree) refit only those and leave every other line as it is.
 // Every slice covers what a body standing at that height would touch: from the slice's height to 1.5 m above it.
 export const AT = [0, 0.3, 0.6, 0.9, 1.2, 1.6, 2.2, 3, 4], INSIDE = 0.08;
 function fit(p: number[], y0: number, ang: number): number[] | null {
@@ -44,7 +45,8 @@ function fit(p: number[], y0: number, ang: number): number[] | null {
   return [cx, cz, hx, hz, Math.max(0.05, cr)];
 }
 if (process.argv[1]?.endsWith('shapes.ts') && process.argv.includes('--write')) {
-  const out: string[] = []; for (const map of MAP_ORDER) { const M = MAPS[map]; for (const skin of [...new Set([...M.solids.map((x) => x[0]), ...M.movers])].sort()) for (let v = 0; v < 3; v++) { const m = solidModel(map, skin, v); if (!m) continue; const p = points(m, 0.06); let ang = 0, best = 1e9; for (let a = 0; a < 12; a++) { const f = fit(p, 0, (a * Math.PI) / 24); if (f) { const A = 4 * f[2] * f[3] - 0.858 * f[4] * f[4]; if (A < best * 0.96) { best = A; ang = (a * Math.PI) / 24; } } }
+  const only = process.argv.slice(process.argv.indexOf('--write') + 1), had = new Map(readFileSync('src/data/solidshapes.ts', 'utf8').split('\n').flatMap((l) => { const m = /^ {2}'([^']+)'/.exec(l); return m ? [[m[1], l] as const] : []; }));
+  const out: string[] = []; for (const map of MAP_ORDER) { const M = MAPS[map]; for (const skin of [...new Set([...M.solids.map((x) => x[0]), ...M.movers])].sort()) for (let v = 0; v < 3; v++) { const m = solidModel(map, skin, v), old = had.get(`${map}/${skin}/${v}`); if (!m) continue; if (only.length && old && !only.some((n) => `${map}/${skin}/${v}`.startsWith(n))) { out.push(old); continue; } const p = points(m, 0.06); let ang = 0, best = 1e9; for (let a = 0; a < 12; a++) { const f = fit(p, 0, (a * Math.PI) / 24); if (f) { const A = 4 * f[2] * f[3] - 0.858 * f[4] * f[4]; if (A < best * 0.96) { best = A; ang = (a * Math.PI) / 24; } } }
     let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); const row = [ang, top]; for (const y of AT) { const f = fit(p, y, ang); if (!f) break; row.push(...f); } out.push(`  '${map}/${skin}/${v}': [${row.map((n) => +n.toFixed(2)).join(',')}],`); } }
   writeFileSync('src/data/solidshapes.ts', `// Written by node tools/bots/shapes.ts --write from the models in public/models/props. Do not edit by hand.\n// Turn, top, then for each height in AT: middle x and z, half size x and z, corner radius (metres, model axes after the turn).\nexport const AT = [${AT.join(', ')}];\nexport const SHAPES: Record<string, readonly number[]> = {\n${out.join('\n')}\n};\n`); console.log(out.length, 'shapes');
 }
