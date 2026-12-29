@@ -15,10 +15,10 @@ export function cardView(c: Card, b: Bindings): Kid[] {
     c.bar !== undefined && h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${c.bar});display:block;height:100%;background:var(--pink);transform-origin:0 50%` })), h('div', { class: 'feet' }, h('span', null, keyEl('Enter'), ' ', c.foot.enter), c.foot.back && h('span', null, keyEl(keyLabel(b.pause)), ' ', c.foot.back))];
 }
 
-interface Step { title: string; keys: Action[]; join?: string; text: string | ((s: Sim) => string); hint: string; need: number; bring?: 'rail' | 'solid'; flow?: number; tick?: (s: Sim, dt: number, t: Tutorial) => number; on?: (e: SimEvent, s: Sim, t: Tutorial) => number }
+interface Step { title: string; keys: Action[]; join?: string; text: string | ((s: Sim) => string); hint: string; need: number; bring?: 'rail' | 'solid'; flow?: number; /** what the card asks once part of it is done */ left?: (t: Tutorial) => { keys: Action[]; text: string }; tick?: (s: Sim, dt: number, t: Tutorial) => number; on?: (e: SimEvent, s: Sim, t: Tutorial) => number }
 const good = (e: SimEvent) => e.t === 'land' && e.trick.grade !== 'sketchy' && e.trick.air > 0.35;
 export const STEPS: Step[] = [
-  { title: 'Steer', keys: ['left', 'right'], join: 'and', text: 'Swing out to the left, then to the right.', hint: 'Hold the key down until you are outside the white wake.', need: 2, tick: (s, _d, t) => { if (s.u < -3.5 && !(t.mem & 1)) { t.mem |= 1; return 1; } if (s.u > 3.5 && !(t.mem & 2)) { t.mem |= 2; return 1; } return 0; } },
+  { title: 'Steer', keys: ['left', 'right'], join: 'and', text: 'Swing out to the left, then to the right.', hint: 'Hold the key down until you are outside the white wake.', need: 2, left: (t) => (t.mem & 1 ? { keys: ['right'], text: 'Good. Now swing out to the right.' } : { keys: ['left'], text: 'Good. Now swing out to the left.' }), tick: (s, _d, t) => { if (s.u < -3.5 && !(t.mem & 1)) { t.mem |= 1; return 1; } if (s.u > 3.5 && !(t.mem & 2)) { t.mem |= 2; return 1; } return 0; } },
   { title: 'Cut for speed', keys: ['left', 'right'], join: 'or', text: 'Go far out to one side, then cut hard back across.', hint: 'Go right to the edge first. The rope pulls tight and throws you back.', need: 1, tick: (s, _d, t) => { if (Math.abs(s.u) > 8) t.mem = Math.sign(s.u); return t.mem && s.u * t.mem < 1.5 && Math.abs(s.vu) > 4.5 ? 1 : 0; } },
   { title: 'Jump', keys: ['jump'], text: 'Hold it as you come in, let go on top of the wake. Then touch nothing until you land.', hint: 'The wake is the raised line of water behind the boat. Let go just as you climb it.', need: 1, on: (e) => (good(e) ? 1 : 0) },
   { title: 'Grab', keys: ['gUp', 'gDown', 'gLeft', 'gRight'], text: 'Hold any arrow in the air. Let go before you land.', hint: 'Press the arrow right after you leave the water, and let go on the way down.', need: 1, on: (e) => (e.t === 'land' && e.trick.grabs.length ? 1 : 0) },
@@ -39,8 +39,8 @@ export class Tutorial {
   start(s: Sim) { this.sim = s; this.i = 0; this.begin(); }
   private begin() { this.mem = 0; this.count = 0; this.t = this.all = 0; this.hinted = this.stuck = false; this.boxes = []; this.said = ''; this.course.reset(); this.draw(); }
   private draw() {
-    const s = STEPS[this.i], text = this.hinted ? s.hint : typeof s.text === 'string' ? s.text : s.text(this.sim!);
-    this.show({ title: s.title, keys: s.keys, join: s.join, steps: [text], note: this.said || undefined, bar: (this.i + this.count / s.need) / STEPS.length, foot: { enter: this.stuck ? 'Skip this step, come back later' : 'Skip this step' } });
+    const s = STEPS[this.i], left = this.count > 0 ? s.left?.(this) : undefined, text = left ? left.text : this.hinted ? s.hint : typeof s.text === 'string' ? s.text : s.text(this.sim!);
+    this.show({ title: s.title, keys: left?.keys ?? s.keys, join: s.join, steps: [text], note: this.said || undefined, bar: (this.i + this.count / s.need) / STEPS.length, foot: { enter: this.stuck ? 'Skip this step, come back later' : 'Skip this step' } });
   }
   event(e: SimEvent, s: Sim) { const st = STEPS[this.i]; if (st && !this.wait) this.got(st.on?.(e, s, this) ?? 0); }
   private got(n: number) { if (!n) return; this.count += n; this.t = 0; if (this.count >= STEPS[this.i].need) { this.wait = 1; this.show({ title: ['Nice.', 'That is it.', 'Clean.', 'You have got it.'][this.i % 4], steps: [''], bar: (this.i + 1) / STEPS.length, foot: { enter: 'Next' } }); this.onStep(); } else this.draw(); }

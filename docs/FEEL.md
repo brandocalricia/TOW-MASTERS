@@ -32,10 +32,10 @@ Camera let the rider slide to the edge of the picture on wide cuts: it now follo
 
 | | Middle | Slowest | Over 60 s |
 |---|---|---|---|
-| First clean landing the game names and pays as a trick (a plain jump with 0.75 s of air is a "Straight Air") | 37 s | 69 s | 2 of 24 |
-| First grab, spin or flip landed clean | 44 s | 69 s | 3 of 24 |
+| First clean landing the game names and pays as a trick (a plain jump with 0.75 s of air is a "Straight Air") | 32 s | 48 s | 0 of 16 |
+| First grab, spin or flip landed clean | 37 s | 66 s | 1 of 16 |
 
-So the goal of 60 seconds is met by most, not by everyone. What costs the slowest ones their time is the first card, "Steer": it wants one swing to each side, and a robot that chooses the side blindly needed 32 to 44 s for that. Somebody who reads "to the left, then to the right" is faster. Seed 6, the unluckiest thrower, needed 64 to 69 s in every round. The release check uses seeds 1 to 8 and has two lines: one fails when something is broken (tutorial not finished, a page error, no clean landing after 90 s), the other, `first-trick`, when anybody needs more than 60 s for the first landing or the middle player more than 60 s for a grab, spin or flip. Because of seed 6 the second one fails at the moment. In each round one robot rides the whole tutorial: a little over two minutes, with one step skipped.
+Before, the middle was 37 s and 2 of 24 needed 64 to 69 s. They lost their time on the first card, "Steer", which wanted a swing of 4.5 m to each side and did not say which side was still missing. Now 3.5 m is enough, and once one side is done the card shows only the other key. The robot looks at that single key in three of four tries. With the shorter swing alone, 1 of 16 still needed 63 s.
 
 ## How long runs last
 `node tools/bots/run-bots.ts 40 all start` and `... end`: an average player's middle run lasts 164 to 233 s with starter gear and 126 to 195 s with the best gear, depending on the map. The spec wants 2 to 4 minutes, and the check fails outside that.

@@ -22,16 +22,6 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Tried:** Brave hides what the computer can do, so the game starts on High there. The cause of the slow start was not found.
 - **Next:** `node tests/browser/firstkey.ts <port> brave 10` counts the time to the title over ten fresh starts; when it happens again, note `longPieces` and `title` of that line.
 
-## The first trick within 60 seconds, for everyone
-- **Measured:** 24 clumsy robots need 37 s in the middle for the first clean landing and 44 s for the first grab, spin or flip, but 2 and 3 of them took 64 to 69 s (docs/FEEL.md). The line `first-trick` of the release check fails because of this, and it is not accepted here: that is a decision to make, not a measuring error.
-- **Tried:** nothing in the game yet; it was measured for the first time.
-- **Next:** in the first lesson "Steer", accept 3.5 m instead of 4.5 m to each side, or show which side is still missing. To live with it instead, put the id in square brackets into this heading.
-
-## Dawn and dusk are often darker than night
-- **Measured:** average brightness of the pictures, 0 to 255, against the night of the same map. Dawn: Pine 31 against 40, Redrock 50/60, Neon 54/84, Sunken 74/77, Storm 44/60. Dusk: Coral 47/55, Redrock 55/60, Neon 74/84, Sunken 45/77, Storm 48/60. A rider in dark clothes barely stands out in dawn on Pine and Redrock and in dusk on Redrock. Coins, rails and the boat stay clear.
-- **Tried:** nothing yet. The release check prints these as a note and does not fail for them.
-- **Next:** more light from the sky at the two hours in `src/data/daylight.ts`, or the lamps on earlier and off later; then `node tools/checks/pictures.ts <port> hours`.
-
 ## Weak players wait longer for something new
 - **Measured:** a weak robot's career takes about 43 hours, with a new thing every 45 to 47 minutes; single waits are longer than 90 minutes (`npm run economy`).
 - **Tried:** prizes for time on the water instead of tricks and distance (DECISIONS.md 41); that holds for average players at every pay from 90 to 100 %.

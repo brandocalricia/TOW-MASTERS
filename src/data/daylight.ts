@@ -14,4 +14,4 @@ function hourAt(map: MapId, height: number, after: boolean): number {
 }
 export type TimeWord = [string, number];
 /** The words of the time row with the clock time they mean on this map, so "Dusk" always shows a sunset sky. Same order and number everywhere. */
-export const timesOf = (map: MapId): TimeWord[] => [['Dawn', hourAt(map, -0.045, false)], ['Morning', Math.max(8.5, hourAt(map, 0.2, false))], ['Noon', 12.5], ['Golden hour', hourAt(map, 0.14, true)], ['Dusk', hourAt(map, -0.05, true)], ['Night', 22], ['Midnight', 0]];
+export const timesOf = (map: MapId): TimeWord[] => [['Dawn', hourAt(map, 0.03, false)], ['Morning', Math.max(8.5, hourAt(map, 0.2, false))], ['Noon', 12.5], ['Golden hour', hourAt(map, 0.14, true)], ['Dusk', hourAt(map, 0.022, true)], ['Night', 22], ['Midnight', 0]];
