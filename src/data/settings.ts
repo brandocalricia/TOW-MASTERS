@@ -89,7 +89,7 @@ export const SETTINGS: Setting[] = [
   T('access', 'contrast', 'High contrast', false, 'Plain solid panels and stronger outlines, no textures behind text.', 'Reading'),
   T('access', 'subtitles', 'Subtitles', true, 'Writes out what the driver says.', 'Reading'),
   P('access', 'subSize', 'Subtitle size', '1', [['1', 'Normal'], ['1.3', 'Large'], ['1.7', 'Largest']], 'How big the driver’s words are written.', 'Reading'),
-  P('access', 'markers', 'Hazard markers', 'shape', [['off', 'Off'], ['shape', 'Shapes'], ['high', 'Bold shapes']], 'Striped shapes above hazards that do not depend on colour.', 'Hazards and colours'),
+  P('access', 'markers', 'Hazard markers', 'shape', [['off', 'Off'], ['shape', 'Shapes'], ['high', 'Bold shapes']], 'Warning shapes above hazards that do not depend on colour. On Storm Front they stand over the waves, for ramps and rails too.', 'Hazards and colours'),
   P('access', 'palette', 'Colour set', 'normal', [['normal', 'Standard'], ['rg', 'Red-green safe'], ['by', 'Blue-yellow safe']], 'Changes the display’s signal colours so they stay easy to tell apart.', 'Hazards and colours'),
   T('access', 'calm', 'Reduced motion', false, 'No camera shake, swooping or slow motion, and menus fade instead of slapping in.', 'Motion and light'),
   T('access', 'still', 'Still menus', false, 'Pages change at once, without the paint stroke, tilt or slap.', 'Motion and light'),
