@@ -49,7 +49,7 @@ export class Foliage implements RenderModule {
     for (const t of b.trees) this.makePool(growTree(t.kind)); if (this.pools.length) this.bake(ctx);
     if (b.small.length) { this.tuft = growTuft(); this.smallMat = this.smallMaterial(); }
     if (b.rocks.length) for (const det of [5, 2, 1]) for (let i = 0; i < 3; i++) { const { g, a, b: bb } = inst(growRock(i + 1, det), det === 5 ? 90 : 420), m = new THREE.Mesh(g, this.rockMaterial(det)); m.frustumCulled = false; m.castShadow = det === 5; m.receiveShadow = true; m.name = 'boulders'; m.renderOrder = 4; this.group.add(m); const rk = { g, a, b: bb, n: 0 }; this.rock.push(rk); m.onBeforeShadow = (_r: any, _o: any, _c: any, cam: any) => { g.instanceCount = ringOf(cam) ? rk.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rk.n; }; }
-    for (const w of b.weeds ?? []) { const { g, a, b: bb } = inst(growWeed(w.kind), WEED_CAP[w.kind]), m = new THREE.Mesh(g, this.weedMaterial(w.kind)); m.name = 'weeds'; m.frustumCulled = false; m.userData.noMirror = true; m.renderOrder = 4; this.group.add(m); this.weed[w.kind] = { g, a, b: bb, m, n: 0 }; }
+    for (const w of b.weeds ?? []) { if (this.weed[w.kind]) continue; const { g, a, b: bb } = inst(growWeed(w.kind), WEED_CAP[w.kind]), m = new THREE.Mesh(g, this.weedMaterial(w.kind)); m.name = 'weeds'; m.frustumCulled = false; m.userData.noMirror = true; m.renderOrder = 4; this.group.add(m); this.weed[w.kind] = { g, a, b: bb, m, n: 0 }; }
     this.ready = true;
   }
   /** Instance lists are rebuilt as the camera moves, so motion vectors must treat plants as standing still. */
@@ -109,8 +109,8 @@ export class Foliage implements RenderModule {
     m.positionNode = Fn(() => { const d: N = iA.xyz.sub(cameraPosition).length(), grow: N = sst(LOD.weed, (LOD.weed as N).mul(0.7), d.add(iB.y.mul(10))), t: N = G.time, wave: N = iA.x.mul(0.22).add(iA.z.mul(0.31)), k: N = info.w.mul(info.w).mul(swing), ph: N = info.y;
       const p: N = place(positionGeometry, vec4(iA.xyz, iA.w.mul(grow)), iB).toVar(), s1: N = t.mul(0.85).add(wave).sin(), s2: N = t.mul(1.9).add(wave.mul(2.3)).add(ph).sin(), h: N = iA.w.mul(grow); p.x.addAssign(k.mul(h).mul(s1.mul(0.9).add(s2.mul(0.25)).add(0.5))); p.z.addAssign(k.mul(h).mul(t.mul(0.6).add(wave.mul(1.4)).add(ph.mul(0.3)).sin().mul(0.7).add(s2.mul(0.2)))); p.y.subAssign(k.mul(h).mul(s1.abs()).mul(0.12));
       const w: N = p.add(iA.xyz); (positionPrevious as N).assign(w); return w; })();
-    const hue: N = varying(iB.y), up: N = varying(info.x), tone: N = varying(info.z), warm: N = kind === 2 ? sst(0.55, 0.62, hue) : hue; // coral comes in two colours, weed in every shade between
-    const base: N = mix(vec3(...c0), vec3(...c1), warm).mul(kind === 2 ? fract(hue.mul(7.3)).mul(0.5).add(0.7) : tone.mul(0.5).add(0.7)), c: N = kind === 2 ? mix(base, base.add(0.12), sst(0.72, 1, tone)) : mix(base, base.mul(vec3(1.35, 1.12, 0.8)), up.mul(up).mul(0.6)); m.colorNode = c; m.roughnessNode = float(0.8);
+    const hue: N = varying(iB.y), tall: N = varying(sst(2.6, 3.6, iA.w)) /* stems from a deep bed: their tops are pale young leaves, all one sees of them */, up: N = varying(info.x), tone: N = varying(info.z), warm: N = kind === 2 ? sst(0.55, 0.62, hue) : hue; // coral comes in two colours, weed in every shade between
+    const base: N = mix(vec3(...c0), vec3(...c1), warm).mul(kind === 2 ? fract(hue.mul(7.3)).mul(0.5).add(0.7) : tone.mul(0.5).add(0.7)), c: N = kind === 2 ? mix(base, base.add(0.12), sst(0.72, 1, tone)) : mix(base, base.mul(vec3(1.35, 1.12, 0.8)), up.mul(up).mul(0.6)).mul(kind === 1 ? tall.mul(up.pow(5)).mul(1.35).add(1) : 1); m.colorNode = c; m.roughnessNode = float(0.8);
     m.aoNode = up.mul(0.7).add(0.3); m.emissiveNode = glow(c, up.mul(0.8)); m.normalNode = transformNormalToView(normalize(varying(turn(normalGeometry as N, iB)))) as N; this.keep(m); return m;
   }
   private rockMaterial(det: number): THREE.Material {

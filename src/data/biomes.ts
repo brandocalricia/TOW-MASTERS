@@ -19,7 +19,7 @@ export interface Biome {
   trees: { kind: TreeKind; share: number; size: [number, number] }[]; treeStep: number; farTreeStep: number; treeLine: number;
   /** atlas cell, plants per m2, s range, height in metres, needs shallow water */
   small: { cell: number; per: number; s: [number, number]; h: [number, number]; clump: number; wet?: boolean }[];
-  /** plants that live under the surface: shape, how many per m2 at most, height in metres, water they need over their root, metres of water always left over their tips, where they gather */
+  /** plants that live under the surface: shape, how many per m2 at most, height in metres, water they need over their root, metres of water always left over their tips, where they gather. Beds up to 4 m carry meadows; where a river is deeper than that near the riders, tall stems reach up from the bed, for only their tops can be seen */
   weeds?: { kind: WeedKind; per: number; h: [number, number]; depth: [number, number]; clear: number; clump: number }[]; /** colours of the shapes in weeds: two ends of a range each */ weedTint?: Record<WeedKind, [RGB, RGB]>;
   rocks: { per: number; s: [number, number]; r: [number, number] }[]; rockTint: RGB; moss: number;
 }
@@ -31,7 +31,7 @@ export const BIOMES: Record<MapId, Biome> = {
     rock: [0.24, 0.4], cap: [640, 230, 0.42], beach: [0.35, 1.0], bedTint: [0.75, 0.85, 0.7], forest: [0.021, 0.034, 0.013], wetDark: 0.45,
     trees: PINE_TREES, treeStep: 4.7, farTreeStep: 9.6, treeLine: 540,
     small: [{ cell: 12, per: 1.35, s: [0.8, 22], h: [0.28, 0.72], clump: 0.12 }, { cell: 15, per: 0.12, s: [2.5, 22], h: [0.5, 0.95], clump: 0.35 }, { cell: 13, per: 0.55, s: [-3.6, 0.9], h: [1.3, 2.4], clump: 0.42, wet: true }, { cell: 7, per: 0.07, s: [6, 34], h: [0.7, 1.3], clump: 0.2 }, { cell: 6, per: 0.02, s: [4, 40], h: [1.2, 2.4], clump: 0.2 }],
-    weeds: [{ kind: 1, per: 0.55, h: [0.7, 2.7], depth: [1, 4], clear: 0.4, clump: 0.02 }, { kind: 0, per: 0.7, h: [0.35, 0.9], depth: [0.8, 3], clear: 0.4, clump: 0.05 }], weedTint: { 0: [[0.05, 0.085, 0.02], [0.13, 0.16, 0.035]], 1: [[0.06, 0.08, 0.018], [0.16, 0.15, 0.035]], 2: [[0, 0, 0], [0, 0, 0]] },
+    weeds: [{ kind: 1, per: 0.55, h: [0.7, 2.7], depth: [1, 4], clear: 0.4, clump: 0.02 }, { kind: 0, per: 0.7, h: [0.35, 0.9], depth: [0.8, 3], clear: 0.4, clump: 0.05 }, { kind: 1, per: 1.7, h: [3, 6.6], depth: [4, 6.8], clear: 0.42, clump: 0.3 }], weedTint: { 0: [[0.05, 0.085, 0.02], [0.13, 0.16, 0.035]], 1: [[0.06, 0.08, 0.018], [0.16, 0.15, 0.035]], 2: [[0, 0, 0], [0, 0, 0]] },
     rocks: [{ per: 0.012, s: [-5, 5], r: [0.4, 1.7] }, { per: 0.0016, s: [-3, 40], r: [1.6, 4.2] }, { per: 0.34, s: [-1.8, 2.4], r: [0.15, 0.54] }, { per: 0.014, s: [2, 16], r: [0.2, 0.7] }], rockTint: [0.17, 0.16, 0.148], moss: 0.55,
   },
   coral: {
@@ -70,7 +70,7 @@ export const BIOMES: Record<MapId, Biome> = {
     rock: [0.3, 0.45], cap: [1e6, 1, 0], beach: [0.2, 0.7], bedTint: [0.7, 0.85, 0.6], forest: [0.03, 0.05, 0.013], wetDark: 0.45,
     trees: [{ kind: 'jungle', share: 4, size: [0.6, 1.25] }, { kind: 'jungle2', share: 3, size: [0.55, 1.15] }, { kind: 'palm', share: 0.8, size: [0.7, 1.1] }], treeStep: 10.5, farTreeStep: 15, treeLine: 400,
     small: [{ cell: 7, per: 0.2, s: [0.4, 28], h: [0.8, 1.8], clump: 0.1 }, { cell: 12, per: 0.45, s: [0.2, 20], h: [0.3, 0.75], clump: 0.15 }, { cell: 13, per: 0.3, s: [-3, 0.6], h: [1.3, 2.3], clump: 0.5, wet: true }, { cell: 11, per: 0.03, s: [1, 30], h: [1.2, 2.6], clump: 0.1 }],
-    weeds: [{ kind: 0, per: 0.9, h: [0.6, 2.4], depth: [0.8, 4], clear: 0.4, clump: 0.02 }, { kind: 1, per: 0.4, h: [0.7, 2.6], depth: [1, 4], clear: 0.4, clump: 0.08 }], weedTint: { 0: [[0.06, 0.12, 0.025], [0.17, 0.23, 0.05]], 1: [[0.05, 0.1, 0.03], [0.15, 0.17, 0.04]], 2: [[0, 0, 0], [0, 0, 0]] },
+    weeds: [{ kind: 0, per: 0.9, h: [0.6, 2.4], depth: [0.8, 4], clear: 0.4, clump: 0.02 }, { kind: 1, per: 0.4, h: [0.7, 2.6], depth: [1, 4], clear: 0.4, clump: 0.08 }, { kind: 1, per: 1.5, h: [3, 7.4], depth: [4, 7.6], clear: 0.42, clump: 0.3 }], weedTint: { 0: [[0.06, 0.12, 0.025], [0.17, 0.23, 0.05]], 1: [[0.05, 0.1, 0.03], [0.15, 0.17, 0.04]], 2: [[0, 0, 0], [0, 0, 0]] },
     rocks: [{ per: 0.006, s: [-4, 12], r: [0.4, 1.8] }, { per: 0.12, s: [-1.6, 2.4], r: [0.15, 0.54] }], rockTint: [0.13, 0.135, 0.09], moss: 0.8,
   },
   storm: { land: 'none', lat: 55, layers: null, rock: [1, 1], cap: [0, 1, 1], beach: [0, 1], bedTint: [1, 1, 1], forest: [0, 0, 0], wetDark: 1, trees: [], treeStep: 1, farTreeStep: 1, treeLine: 0, small: [], rocks: [], rockTint: [0, 0, 0], moss: 0 },

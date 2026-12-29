@@ -105,8 +105,8 @@ export function weeds(d0: number): Float32Array {
     const d = d0 + r() * 128, u = r() * WEED_OUT, a = r(), c = r(), e = r(), sh = land.shore(d, side), q = u - sh; if (q > -0.8) continue;
     const X = side * u, cl = fbm(d / 15, X / 15, land.seed + 211 + m.kind * 9, 2); if (cl < m.clump - 0.12 + 0.3 * c) continue; // beds with ragged edges and bare sand between them
     if (-land.height(d, side, q) < m.depth[0] || placeTaken(land.map, d, X)) continue; const y = land.drawn(d, side, q), deep = -y; if (deep < m.depth[0] || deep > m.depth[1]) continue;
-    const most = deep - m.clear - (u < LANE ? 0.35 : 0), h = Math.min(most, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.8 + cl * 0.6)); if (h < m.h[0] * 0.6) continue; // the wake digs into the water of the riders' lane
-    list.push([land.x(d, side, q), y - 0.04, -d, h, c * 6.283, e, m.kind, m.kind === 1 ? Math.min(1, 0.55 / h + 0.18) : m.kind === 0 ? Math.min(1.7, 0.62 / h + 0.3) : 1]);
+    const most = deep - m.clear - (u < LANE ? 0.35 : 0), h = Math.min(most, (m.h[0] + (m.h[1] - m.h[0]) * (m.depth[0] >= 4 ? Math.sqrt(a) : a)) * (0.8 + cl * 0.6)); if (h < m.h[0] * 0.6) continue; // the wake digs into the water of the riders' lane
+    list.push([land.x(d, side, q), y - 0.04, -d, h, c * 6.283, e, m.kind, m.kind === 1 ? Math.min(1, 0.55 / h + (h > 2.9 ? 0.21 : 0.18)) : m.kind === 0 ? Math.min(1.7, 0.62 / h + 0.3) : 1]);
   }
   list.sort((p, q) => q[2] - p[2]); const o = new Float32Array(list.length * 8); list.forEach((p, i) => o.set(p, i * 8)); return o;
 }
