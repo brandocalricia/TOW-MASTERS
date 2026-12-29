@@ -3,7 +3,7 @@
 import { HEARD, ShoreSounds } from '../data/heard.ts';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, float, floor, fract, mix, mx_noise_float, normalGeometry, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3 } from 'three/tsl';
-import type { Ctx, View } from './types.ts'; import type { SimEvent } from '../sim/rider.ts'; import { G, skyIrradiance } from './shared.ts'; import { Structures, placed, turnN, type Cell } from './landStructures.ts'; import { soft } from './landMaterial.ts'; import { loadTexture } from './foliage.ts'; import { kitLook, kitTextures } from './kitSurface.ts'; import { KIT, person } from './dressingKit.ts'; import { rig, shipwreck } from './landKit.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { rnd2 } from './landNoise.ts';
+import type { Ctx, View } from './types.ts'; import type { SimEvent } from '../sim/rider.ts'; import { G, skyIrradiance } from './shared.ts'; import { Structures, placed, turnN, type Cell } from './landStructures.ts'; import { soft } from './landMaterial.ts'; import { loadTexture } from './foliage.ts'; import { kitLook, kitTextures } from './kitSurface.ts'; import { KIT, person } from './dressingKit.ts'; import { MACHINES, machineMaterial, machineSheet } from './kitShips.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { rnd2 } from './landNoise.ts';
 type N = any; const at = attribute as N, sst = soft, varying = varying_ as N, vec2 = vec2_ as N, normalize = normalize_ as N, cross = cross_ as N;
 /** Half width of the riding lane kept free of anything solid, metres from the boat's line. */
 const LANE = 15.4;
@@ -26,7 +26,9 @@ export class Dressing extends Structures {
   private rad = new Map<string, number>(); private cheerAt = uniform(new THREE.Vector3(0, -999, 0)); private cheerT = uniform(-99); protected override label = 'dressing';
   override async init(ctx: Ctx) {
     ctx.scene.add(this.group); this.seed = ctx.seed; this.kind = ctx.map.id; this.storm = this.kind === 'storm'; this.ahead = this.storm ? 6500 : 2600; this.kit = await kitTextures(); const still = this.dressed(false), float_ = this.dressed(true);
-    for (const [name, reach, cap, floats] of SETS[this.kind]) { const g = name === 'ship2' ? shipwreck() : name === 'platform' ? rig() : KIT[name](); g.computeBoundingBox(); const b = g.boundingBox!; this.rad.set(name, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)); this.model(name, g, floats ? float_ : still, cap, reach, !floats && reach < 1700 && name !== 'bridge'); }
+    const sets = SETS[this.kind], mine = sets.filter(([n]) => MACHINES.includes(n)), pic = mine.length ? await machineSheet() : null, mats = pic && [machineMaterial(pic, { storm: this.storm }), machineMaterial(pic, { storm: this.storm, roll: (p) => this.roll(p), lift: () => swell(at('iA', 'vec4')) })].map((m) => this.keep(m));
+    for (const [name, reach, cap, floats] of mine) { const b = await this.machine(name, mats![floats ? 1 : 0], cap, reach, !floats && reach < 1700); this.rad.set(name, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)); }
+    for (const [name, reach, cap, floats] of sets) { if (MACHINES.includes(name)) continue; const g = KIT[name](); g.computeBoundingBox(); const b = g.boundingBox!; this.rad.set(name, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)); this.model(name, g, floats ? float_ : still, cap, reach, !floats && reach < 1700 && name !== 'bridge'); }
     if (!this.storm) { const m = this.crowd(); this.model('stand', person(false), m, 420, 330); this.model('sit', person(true), m, 120, 260); }
     const quad = () => new THREE.PlaneGeometry(1, 1); this.model('halo', quad(), this.halo(), 700, this.storm ? 7000 : 1600); this.model('smoke', quad(), this.smoke(), 260, 1300);
     if (this.kind === 'neon') { const t = await loadTexture('signs.webp', true); this.tex.push(t); this.model('sign', quad(), this.signs(t), 60, 1600); }
@@ -146,7 +148,7 @@ export class Dressing extends Structures {
       case 1: cargo(6, 0); o('nets', 10, 4); break;
       case 2: buoy(-26, 0); buoy(0, 8); buoy(26, 0); break;
       case 3: o('mastdown', 0, 0); o('nets', 14, 8); buoy(-24, 14); break;
-      case 4: { const u = o('freighter', 0, 60, 0.8, -1, 0.2 + (r() < 0.5 ? Math.PI : 0)); light(0, u, 20, 60, 1); light(-34, u, 11, 26, 0); break; }
+      case 4: { const a = 0.2 + (r() < 0.5 ? Math.PI : 0), u = o('freighter', 0, 60, 0.8, -1, a), at_ = (z: number, y: number, size: number, col: number) => light(-z * 0.8 * Math.cos(a), u + z * 0.8 * Math.sin(a), y * 0.8 - 1, size, col); at_(-50, 25, 24, 1); at_(41, 27, 28, 1); at_(36, 13, 34, 0); break; }
       case 5: { for (let i = 0; i < 3; i++) light(-9 + i * 9, o('raft', -9 + i * 9, 2 + (i % 2) * 7), 1.6, 5, 2, 1); break; }
       case 6: { const u = o('ship2', 0, 14, 0.9, -2.5, 1.2 + r()); light(0, u, 14, 18, 2, 1); cargo(2, 40); break; }
       case 7: cargo(3, 6); buoy(20, 0); o('mastdown', 34, 12); break;
@@ -156,6 +158,8 @@ export class Dressing extends Structures {
   }
   // ---- materials
   /** Painted parts with per-copy colour, flapping cloth and, for anything afloat, a slow roll. */
+  /** The slow roll of anything afloat. */
+  private roll(p: N): N { const t: N = G.time, sd: N = at('iB', 'vec4').w.mul(6.28), tip: N = t.mul(0.9).add(sd).sin().mul(this.storm ? 0.16 : 0.045), nod: N = t.mul(0.71).add(sd.mul(1.7)).sin().mul(this.storm ? 0.1 : 0.025), a: N = vec3(p.x.sub(p.y.mul(tip)), p.y.add(p.x.mul(tip)), p.z); return vec3(a.x, a.y.sub(a.z.mul(nod)), a.z.add(a.y.mul(nod))); }
   private dressed(afloat: boolean) {
     const m = this.keep(new THREE.MeshStandardNodeMaterial()) as THREE.MeshStandardNodeMaterial, iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), pr: N = at('prop', 'vec3'), t: N = G.time, sd: N = iB.w.mul(6.28), big: N = sst(4, 40, iB.x.mul(0).add(this.storm ? 20 : 4));
     const tip: N = t.mul(0.9).add(sd).sin().mul(this.storm ? 0.16 : 0.045), nod: N = t.mul(0.71).add(sd.mul(1.7)).sin().mul(this.storm ? 0.1 : 0.025); void big;
