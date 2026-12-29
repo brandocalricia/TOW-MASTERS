@@ -27,7 +27,7 @@ const swell = (a: N): N => { let y: N = float(0); for (let i = 0; i < 4; i++) { 
 export class Dressing extends Structures {
   private rad = new Map<string, number>(); private cheerAt = uniform(new THREE.Vector3(0, -999, 0)); private cheerT = uniform(-99); protected override label = 'dressing';
   override async init(ctx: Ctx) {
-    ctx.scene.add(this.group); this.seed = ctx.seed; this.kind = ctx.map.id; this.storm = this.kind === 'storm'; this.ahead = this.storm ? 6500 : 2600; this.kit = await kitTextures(); const still = this.dressed(false), float_ = this.dressed(true);
+    ctx.scene.add(this.group); this.group.userData.farShadow = true; this.seed = ctx.seed; this.kind = ctx.map.id; this.storm = this.kind === 'storm'; this.ahead = this.storm ? 6500 : 2600; this.kit = await kitTextures(); const still = this.dressed(false), float_ = this.dressed(true);
     const sets = SETS[this.kind], mine = sets.filter(([n]) => MACHINES.includes(n)), pic = mine.length ? await machineSheet() : null, mats = pic && [machineMaterial(pic, { storm: this.storm }), machineMaterial(pic, { storm: this.storm, roll: (p) => this.roll(p), lift: () => swell(at('iA', 'vec4')) })].map((m) => this.keep(m));
     for (const [name, reach, cap, floats] of mine) { const b = await this.machine(name, mats![floats ? 1 : 0], cap, reach, !floats && reach < 1700); this.rad.set(name, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)); }
     for (const [name, reach, cap, floats] of sets) { if (MACHINES.includes(name)) continue; const g = this.pair(name, KIT[name], floats ? float_ : still, cap, reach, !floats && reach < 1700 && name !== 'bridge'); g.computeBoundingBox(); const b = g.boundingBox!; this.rad.set(name, Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)); }
