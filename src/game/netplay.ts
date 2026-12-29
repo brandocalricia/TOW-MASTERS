@@ -34,7 +34,7 @@ export class NetPlay {
     const code = new URLSearchParams(link.search).get('party')?.toUpperCase() ?? ''; if (/^[A-Z]{5}$/.test(code)) this.wanted = code;
     this.on = new Online(serverOf(link), acc && acc.id && acc.key ? acc : null, () => this.kit());
     this.on.hooks = {
-      change: () => { this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => this.tell((e) => e.say?.(t, bad)), notice: (n) => this.tell((e) => e.notice?.(n)), emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
+      change: () => { this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => { if (!this.erasing) this.tell((e) => e.say?.(t, bad)); }, notice: (n) => this.tell((e) => e.notice?.(n)), emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
       note: (from, n) => { this.thread(from).push(n); this.tell((e) => e.note?.(from, n)); },
       history: (who, l, more) => { if (l.length) { const t = this.thread(who), have = new Set(t.map((x) => x.n)); t.push(...l.filter((x) => !have.has(x.n))); t.sort((a, b) => a.n - b.n); this.older.set(who, more); } else for (const x of this.thread(who)) if (x.mine) x.seen = true; this.tell((e) => e.history?.(who, more)); },
       chat: (m) => { const l: Line = { from: m.from.name, id: m.from.id, text: m.text, at: m.at, mine: m.from.id === this.on.account?.id }; this.chat.push(l); if (this.chat.length > 100) this.chat.shift(); if (!l.mine) this.unreadChat++; this.tell((e) => e.chat?.(l)); },
@@ -55,7 +55,8 @@ export class NetPlay {
   async signUp(name: string): Promise<Answer<Account>> { const r = await this.on.create(name, true); if (r.ok) { this.keep(); this.on.connect(); } return r; }
   async signBack(who: string, code: string): Promise<Answer<Account>> { const r = await this.on.recover(who, code); if (r.ok) { this.keep(); this.on.connect(); } return r; }
   /** Takes the account off this computer. It lives on: the recovery code brings it back anywhere. */
-  signOut() { this.quick = null; this.alone = false; this.on.close(); this.on.account = null; this.notes.clear(); this.older.clear(); this.chat.length = 0; try { this.store.removeItem(KEY); this.store.removeItem(RECENT); } catch { /* nothing was kept */ } this.tell((e) => e.change?.()); }
+  /** The account is being deleted: the server's goodbye is expected and needs no words. */ erasing = false;
+  signOut() { this.erasing = false; this.quick = null; this.alone = false; this.on.close(); this.on.account = null; this.notes.clear(); this.older.clear(); this.chat.length = 0; try { this.store.removeItem(KEY); this.store.removeItem(RECENT); } catch { /* nothing was kept */ } this.tell((e) => e.change?.()); }
   /** Opens the line to the server. Nothing online is ever contacted before the player has an account or asks for one. */
   open() { if (this.known) this.on.connect(); }
   /** What this player rides with, as the others and the server see it. */
