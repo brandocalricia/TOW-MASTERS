@@ -132,13 +132,13 @@ export function music(a: App): Screen {
   function playList(o: { song?: string; shuffle?: boolean }) { if (!M.playList(list, o)) say(a.v.lang === 'clean' ? 'Language is set to Clean, so songs with swearing are skipped. Change it in Settings under Sound.' : 'These songs do not load right now. Check your internet connection.'); }
   /** A song from the search carries on in the open playlist when it is in there, otherwise in its own genre. */
   function pressSong(id: string) { if (id === p.s.now?.id) { M.toggle(); return; } if (!find && !adding) { playList({ song: id }); return; } const t = p.track(id)!, from = !adding && p.songs(list).includes(id) ? list : 'genre:' + t.genre; if (!M.playList(from, { song: id })) sayClean(t.title); }
-  const sayClean = (title: string) => say(`“${title}” is skipped, because clean language is on. Change it in Settings under Audio.`), barred = (id: string) => { const t = p.track(id)!; if (!p.clean || !t.explicit) return false; sayClean(t.title); return true; };
+  const sayClean = (title: string) => say(`“${title}” is skipped, because clean language is on. Change it in Settings under Sound.`), barred = (id: string) => { const t = p.track(id)!; if (!p.clean || !t.explicit) return false; sayClean(t.title); return true; };
   const queue = (id: string, by: HTMLElement) => { if (barred(id)) return; const n = p.s.queue.length; p.add(id); M.changed(); if (p.s.queue.length === n) { say('The queue is full.'); return; } flash(n); by.classList.add('on'); fill(by, ic('check'), 'Queued'); clearTimeout(Number(by.dataset.t)); by.dataset.t = String(setTimeout(() => { by.classList.remove('on'); fill(by, ic('plus'), 'Queue'); }, 1100)); };
   const rows = new Map<number, HTMLElement>(); let H = 40; const pad = 6, people = () => list === ARTISTS && !find && !adding;
   function person(i: number): HTMLElement {
     const x = p.artists()[i], id = who(x.name), g = [...new Set(x.songs.map((s) => p.track(s)!.genre))].map((q) => p.info('genre:' + q)?.name ?? q).join(', ');
     return h('div', { class: 'mp-row', 'data-row': i, style: `transform:translateY(${i * H}px)` }, b('mp-main', '', () => toArtist(x.name), [h('span', { class: 'mp-art' }, h('img', { src: listCover(id, listSongs(id)), alt: '' }), bars()), h('span', { class: 'mp-names' }, h('b', null, x.name), h('span', null, `${count(x.songs.length)}, ${g}`))], { 'data-c': 'play', 'aria-label': `Open ${x.name}` }),
-      b('mp-add mp-act', `Play ${x.name}`, () => { if (!M.playList(id)) say('These songs are skipped, because clean language is on. Change it in Settings under Audio.'); }, [ic('play'), 'Play'], { 'data-c': 'go' }));
+      b('mp-add mp-act', `Play ${x.name}`, () => { if (!M.playList(id)) say('These songs are skipped, because clean language is on. Change it in Settings under Sound.'); }, [ic('play'), 'Play'], { 'data-c': 'go' }));
   }
   function song(i: number): HTMLElement {
     const id = ids[i], t = p.track(id)!, own = !!p.own(list) && !find && !adding, name = `${t.title} by ${t.artist}`;

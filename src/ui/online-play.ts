@@ -8,7 +8,7 @@ import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import type { Mode } from '../net/match.ts';
 import type { BoardRow, RoomState, Rules, Seat } from '../net/lobby.ts';
 import { css } from '../game/netplay.ts';
-import { FACT, MODES, copyBtn, face, field, gate, gearLine, minutes, modeName, painter, person, who } from './online-kit.ts';
+import { ADULT, FACT, MODES, copyBtn, face, field, gate, gearLine, minutes, modeName, painter, person, who } from './online-kit.ts';
 import { Talk, account, friends, friendsBtn, join } from './online-friends.ts';
 import { garage } from './garage.ts';
 import { character } from './character.ts';
@@ -26,9 +26,9 @@ export function online(a: App): Screen {
   const start = (): Kid[] => [
     h('div', { class: 'tm-panel now' }, h('h2', null, 'Play now'), h('p', null, 'Rides you with people of about your level. Free places go to clearly marked bots.'), pickMode(last.mode, (m) => { last.mode = m; draw(true); }), last.mode !== 'free' && h('div', { class: 'two' }, [['Solo', false], ['2 against 2', true]].map(([t, v]) => btn(t as string, () => { last.teams = v as boolean; a.sound('toggle'); draw(true); }, 'pick', { 'aria-pressed': String(last.teams === v), 'data-go': 'teams' + v }))), h('div', { class: 'grow' }), btn('Find riders', play, 'main go', { 'data-go': 'find' })),
     h('div', { class: 'stackcol' }, h('div', { class: 'tm-panel yellow with' }, h('h2', null, 'Ride with friends'), h('p', null, 'Up to four of you. You choose the map and what counts.'), btn('Make a party', make, 'main', { 'data-go': 'make' }), h('div', { class: 'write' }, code, btn('Join with a code', () => join(a, code.value), '', { 'data-go': 'join' }))),
-      h('div', { class: 'tm-panel more' }, h('button', { class: 'row', 'data-go': 'boards', onclick: () => gate(a, () => a.go('boards', boards)) }, h('span', { class: 'grow' }, h('b', null, 'Best scores'), h('small', null, 'Friends, this week and all time, for every map'))), n.known && h('button', { class: 'row', 'data-go': 'account', onclick: () => gate(a, () => a.over(account)) }, h('span', { class: 'grow' }, h('b', null, 'Your account'), h('small', null, on.account ? `${on.account.name}#${on.account.tag}` : ''))), h('p', { class: 'dim small' }, FACT))),
+      h('div', { class: 'tm-panel more' }, h('button', { class: 'row', 'data-go': 'boards', onclick: () => gate(a, () => a.go('boards', boards)) }, h('span', { class: 'grow' }, h('b', null, 'Best scores'), h('small', null, 'Friends, this week and all time, for every map'))), n.known && h('button', { class: 'row', 'data-go': 'account', onclick: () => gate(a, () => a.over(account)) }, h('span', { class: 'grow' }, h('b', null, 'Your account'), h('small', null, on.account ? `${on.account.name}#${on.account.tag}` : ''))), h('p', { class: 'small adult' }, ADULT), h('p', { class: 'dim small fact' }, FACT))),
   ];
-  const clock = h('b', { class: 'big' }, '0:00'), search = (): Kid[] => [h('div', { class: 'tm-panel seek' }, h('h2', null, n.sought.teams ? 'Looking for riders, 2 against 2' : 'Looking for riders'), h('div', { class: 'wake', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), clock, h('p', { class: 'big' }, modeName(n.sought.mode)), h('p', null, 'We look for people with gear and points like yours. The longer it takes, the wider we look, and after half a minute bots fill the free places.'), h('div', { class: 'btns' }, btn('Stop looking', () => n.stopSearch(), 'main', { 'data-go': 'stop' })))];
+  const clock = h('b', { class: 'big' }, '0:00'), search = (): Kid[] => [h('div', { class: 'tm-panel seek' }, h('h2', null, !n.ownSearch ? 'Your leader is looking for riders' : n.sought.teams ? 'Looking for riders, 2 against 2' : 'Looking for riders'), h('div', { class: 'wake', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), n.ownSearch && clock, h('p', { class: 'big' }, modeName(n.ownSearch ? n.sought.mode : on.party!.rules.mode)), h('p', null, 'We look for people with gear and points like yours. The longer it takes, the wider we look, and after half a minute bots fill the free places.'), h('div', { class: 'btns' }, n.ownSearch ? btn('Stop looking', () => n.stopSearch(), 'main', { 'data-go': 'stop' }) : btn('Leave the party', () => { n.leave(); }, 'danger', { 'data-go': 'leave' })))];
 
   const seat = (r: RoomState, i: number): Kid => {
     const s = r.seats.find((x) => x.slot === i), lead = n.host, mine = !!s && s.slot === on.partySlot, bot = !s && empties(r).indexOf(i) < r.rules.bots;
@@ -54,7 +54,7 @@ export function online(a: App): Screen {
     const m = mode(), r = on.party; title.textContent = m === 'party' ? 'Your party' : 'Ride online'; body.className = 'body ' + m;
     fill(tools, m === 'party' && r && [h('span', { class: 'codetag', title: 'The party code' }, r.code), copyBtn('Copy link', () => n.link(r.code), 'small', { 'data-go': 'copylink' }), on.lines.party.link !== 'open' && h('span', { class: 'stamp' }, 'Connecting...')]);
     fill(body, m === 'search' ? search() : m === 'party' && r ? party(r) : start()); if (m === 'party') { body.append(chat); talk.show('party', ''); }
-    if (a.top?.el === el && !el.contains(document.activeElement)) (body.querySelector('.go:not([disabled])') as HTMLElement | null)?.focus({ preventScroll: true });
+    if (a.top?.el === el && !el.contains(document.activeElement)) ((body.querySelector('.go:not([disabled])') ?? body.querySelector('button:not([disabled])')) as HTMLElement | null)?.focus({ preventScroll: true });
   });
   const tick = () => { if (n.searching) clock.textContent = minutes((Date.now() - n.since) / 1000); }, t = window.setInterval(tick, 500); tick();
   const el = h('div', { class: 'page online scrim' }, h('header', null, title, tools), pal.el, body, feet); draw(true); n.open(); n.geared();
