@@ -1,24 +1,38 @@
 # Built things: beams, trusses, railings, windows, doors, ship hulls, fenders, bollards, pipes, lamps. Everything has bevels, joints and fixings.
 from common import *
+import lib as _lib
+_tube, _box, _cyl, _split = tube, box, cyl, _lib.split
+def tube(pts, r, seg=10, *a, **k):
+    """Thin things need few sides and no inner rings."""
+    q = r if not callable(r) else r(.3); seg = min(seg, 5 if q < .02 else 6 if q < .04 else 8 if q < .075 else 12); _lib.split = _split if q > .12 or k.get('bump') else (lambda P, step=.4: P)
+    try: return _tube(pts, r, seg, *a, **k)
+    finally: _lib.split = _split
+def box(sx, sy, sz, b=.012, seg=2):
+    big = max(sx, sy, sz); small = sorted((sx, sy, sz))[1]
+    if big > 1.2 and small > .5: return _box(sx, sy, sz, b, seg)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)  # no inner points
+    if b > .001 and min(sx, sy, sz) > .025: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(b, min(sx, sy, sz) * .3), segments=1 if small < .35 else seg, profile=.6, affect='EDGES', clamp_overlap=True)
+    return bm
+def cyl(r, h, seg=24, b=.01, *a, **k): return _cyl(r, h, min(seg, 8 if r < .05 else 14 if r < .16 else 24), b if r > .04 else 0, *a, **k)
 STEEL, DARKST, CONC, RUBBER, GLASS, YELLOW = (.32, .34, .36), (.1, .11, .125), (.34, .335, .32), (.035, .035, .038), (.05, .09, .12), (.82, .47, .03)
 def sm(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t)
 def mix(a, b, k): return tuple(p * (1 - k) + q * k for p, q in zip(a, b))
 def along(a, b, up=(0, 0, 1)):
     """Matrix with +y from a to b (its middle at the origin) and +z as near to `up` as it can be."""
     a, b = Vector(a), Vector(b); y = (b - a).normalized(); u = Vector(up); u = Vector((1, 0, 0)) if abs(y.dot(u)) > .97 else u; x = y.cross(u).normalized(); z = x.cross(y); M = Matrix((x, y, z)).transposed().to_4x4(); M.translation = (a + b) / 2; return M, (b - a).length
-def beam(m, a, b, w=.3, h=.4, t=.05, layer='paintrust', tint=STEEL, up=(0, 0, 1), plates=True, **k):
+def beam(m, a, b, w=.3, h=.4, t=.05, layer='plain', tint=STEEL, up=(0, 0, 1), plates=True, **k):
     """I beam with end plates."""
     M, L = along(a, b, up)
     for s in (-1, 1): m.add(box(w, L, t, .008, 1), layer, tint, m=M @ T(0, 0, s * (h - t) / 2), **k)
     m.add(box(t * .7, L, h - t, .004, 1), layer, tint, m=M, **k)
     if plates: [m.add(box(w * 1.06, .03, h * 1.04, .006, 1), layer, tint, m=M @ T(0, s * L / 2, 0), **k) for s in (-1, 1)]
-def tubebeam(m, a, b, w, h, layer='paintrust', tint=STEEL, bays=2.0, up=(0, 0, 1), bolts=True, **k):
+def tubebeam(m, a, b, w, h, layer='plain', tint=STEEL, bays=2.0, up=(0, 0, 1), bolts=True, **k):
     """Box girder with flanged joints."""
     M, L = along(a, b, up); n = max(1, round(L / bays)); m.add(box(w, L, h, min(w, h) * .07, 2), layer, tint, m=M, **k)
     for i in range(n + 1):
         y = -L / 2 + L * i / n; m.add(box(w + .07, .05, h + .07, .01, 1), layer, tint, m=M @ T(0, y, 0), **k)
         if bolts and 0 < i < n: [m.add(bolt(.026, .02), 'steel', IRON, m=M @ T(sx * (w / 2 + .035), y + sy * .055, z * h * .34) @ Rot(y=sx * pi / 2)) for sx in (-1, 1) for sy in (-1, 1) for z in (-1, 0, 1)]
-def truss(m, a, b, w=.8, h=.8, r=.045, bays=None, layer='paintrust', tint=STEEL, up=(0, 0, 1), seg=8):
+def truss(m, a, b, w=.8, h=.8, r=.045, bays=None, layer='plain', tint=STEEL, up=(0, 0, 1), seg=8):
     """Square lattice: four chords with crossed bracing."""
     M, L = along(a, b, up); n = bays or max(2, round(L / w)); C = [Vector((sx * w / 2, 0, sz * h / 2)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; P = lambda c, y: M @ (c + Vector((0, y, 0)))
     for c in C: m.add(tube([P(c, -L / 2), P(c, L / 2)], r, seg), layer, tint)
@@ -27,7 +41,7 @@ def truss(m, a, b, w=.8, h=.8, r=.045, bays=None, layer='paintrust', tint=STEEL,
         for q in range(4):
             m.add(tube([P(C[q], y), P(C[(q + 1) % 4], y)], r * .62, 6), layer, tint)
             if i < n: m.add(tube([P(C[(q + i) % 2 and (q + 1) % 4 or q], y) if False else P(C[q if i % 2 else (q + 1) % 4], y), P(C[(q + 1) % 4 if i % 2 else q], y + L / n)], r * .62, 6), layer, tint)
-def railing(m, pts, h=1.0, gap=1.4, r=.024, layer='paintrust', tint=YELLOW, mid=2, kick=True):
+def railing(m, pts, h=1.0, gap=1.4, r=.024, layer='plain', tint=YELLOW, mid=2, kick=True):
     P = [Vector(p) for p in pts]; Z = Vector((0, 0, 1))
     for k in range(mid + 1): m.add(tube([p + Z * h * (1 - k / (mid + 1)) for p in P], r if k == 0 else r * .75, 8), layer, tint)
     for a, b in zip(P, P[1:]):
@@ -41,7 +55,7 @@ def window(m, M, w, h, glow=None, glass=GLASS, frame=DARKST, bars=(1, 0), depth=
     for i in range(bars[0]): m.add(box(.03, depth * .7, h, .006, 1), layer, frame, m=M @ T(-w / 2 + w * (i + 1) / (bars[0] + 1), -.005, 0))
     for i in range(bars[1]): m.add(box(w, depth * .7, .03, .006, 1), layer, frame, m=M @ T(0, -.005, -h / 2 + h * (i + 1) / (bars[1] + 1)))
     m.add(box(w + .2, .13, .035, .008, 1), layer, frame, m=M @ T(0, -.06, -h / 2 - .07))
-def door(m, M, w=.8, h=1.9, tint=(.2, .25, .28), layer='paintrust'):
+def door(m, M, w=.8, h=1.9, tint=(.2, .25, .28), layer='plain'):
     m.add(box(w + .14, .08, h + .12, .015, 2), layer, tuple(c * .6 for c in tint), m=M @ T(0, .02, h / 2)); m.add(box(w, .07, h, .02, 2), layer, tint, m=M @ T(0, -.02, h / 2)); [m.add(box(w * .74, .02, h * .36, .015, 2), layer, tuple(c * 1.12 for c in tint), m=M @ T(0, -.06, h * z)) for z in (.27, .73)]
     m.add(tube([(w * .38, -.06, h * .5), (w * .38, -.12, h * .5), (w * .22, -.12, h * .5)], .014, 6), 'steel', STEEL, m=M); [m.add(cyl(.022, .14, 8, .004), 'steel', IRON, m=M @ T(-w / 2 - .01, -.05, h * z)) for z in (.15, .5, .85)]
 def panels(m, M, W, H, nx, nz, t=.1, gap=.018, layer='stone', tint=CONC, holes=True, jit=.09):
@@ -51,16 +65,16 @@ def panels(m, M, W, H, nx, nz, t=.1, gap=.018, layer='stone', tint=CONC, holes=T
         for j in range(nz):
             Q = M @ T(-W / 2 + w * (i + .5), 0, h * (j + .5)); m.add(box(w - gap, t, h - gap, .012, 1), layer, tint, m=Q, jit=jit)
             if holes: [m.add(cyl(.035, .012, 10, 0), 'plain', (.05, .05, .05), m=Q @ T(sx * w * .3, -t / 2 - .004, sz * h * .28) @ Rot(x=pi / 2)) for sx in (-1, 1) for sz in (-1, 1)]
-def tyre(m, M, r=.42, w=.24): m.add(lathe(smooth_profile([(r * .58, -w * .42), (r * .8, -w * .5), (r * .98, -w * .4), (r, 0), (r * .98, w * .4), (r * .8, w * .5), (r * .58, w * .42), (r * .55, 0), (r * .58, -w * .42)], 3), 28), 'tread', RUBBER, m=M, rough=1.2)
+def tyre(m, M, r=.42, w=.24): m.add(lathe(smooth_profile([(r * .58, -w * .42), (r * .8, -w * .5), (r * .98, -w * .4), (r, 0), (r * .98, w * .4), (r * .8, w * .5), (r * .58, w * .42)], 2), 20), 'tread', RUBBER, m=M, rough=1.2)
 def fender(m, x, y, z, face, r=.42, drop=1.2):
     """Old tyre on two chains against a quay; face = direction it looks to (radians)."""
     M = T(x, y, z) @ Rot(z=face); tyre(m, M @ T(.13, 0, 0) @ Rot(y=pi / 2), r)
     for s in (-1, 1): chain(m, M @ Vector((.05, s * r * .5, drop)), M @ Vector((.12, s * r * .55, r * .72)))
-def chain(m, a, b, r=.016, link=.1, layer='rust', tint=(.16, .1, .07)):
+def chain(m, a, b, r=.016, link=.13, layer='rust', tint=(.16, .1, .07)):
     a, b = Vector(a), Vector(b); L = (b - a).length; n = max(2, int(L / link)); Q = (b - a).normalized().to_track_quat('Y', 'Z').to_matrix().to_4x4()
-    for i in range(n): m.add(tube([(math.cos(t) * link * .28, math.sin(t) * link * .62, 0) for t in [2 * pi * k / 8 for k in range(9)]], r, 5, False), layer, tint, m=Matrix.Translation(a.lerp(b, (i + .5) / n)) @ Q @ Rot(y=(i % 2) * pi / 2))
-def bollard(m, x, y, z, s=1.0, tint=(.75, .43, .03)): m.add(lathe(smooth_profile([(.3, 0), (.3, .05), (.2, .09), (.15, .3), (.2, .42), (.26, .47), (.24, .56), (.1, .6), (0, .6)], 3), 22), 'paintrust', tint, m=T(x, y, z) @ S(s)); [m.add(bolt(.03, .03), 'steel', IRON, m=T(x, y, z) @ S(s) @ T(.25 * math.cos(a), .25 * math.sin(a), .045)) for a in [i * pi / 3 for i in range(6)]]
-def pipe(m, pts, r=.09, layer='paintrust', tint=STEEL, flanges=True, clamps=0):
+    for i in range(n): m.add(tube([(math.cos(t) * link * .28, math.sin(t) * link * .62, 0) for t in [2 * pi * k / 6 for k in range(7)]], r, 4, False), layer, tint, m=Matrix.Translation(a.lerp(b, (i + .5) / n)) @ Q @ Rot(y=(i % 2) * pi / 2))
+def bollard(m, x, y, z, s=1.0, tint=(.75, .43, .03)): m.add(lathe(smooth_profile([(.3, 0), (.3, .05), (.2, .09), (.15, .3), (.2, .42), (.26, .47), (.24, .56), (.1, .6), (0, .6)], 3), 22), 'plain', tint, m=T(x, y, z) @ S(s)); [m.add(bolt(.03, .03), 'steel', IRON, m=T(x, y, z) @ S(s) @ T(.25 * math.cos(a), .25 * math.sin(a), .045)) for a in [i * pi / 3 for i in range(6)]]
+def pipe(m, pts, r=.09, layer='plain', tint=STEEL, flanges=True, clamps=0):
     m.add(tube(pts, r, 12), layer, tint); P = [Vector(p) for p in pts]
     if flanges:
         for a, b in ((P[0], P[1]), (P[-1], P[-2])): M, _ = between(a, a + (b - a).normalized() * .05); m.add(cyl(r * 1.6, .05, 14, .008), layer, tint, m=M); [m.add(bolt(.018, .07), 'steel', IRON, m=M @ T(r * 1.32 * math.cos(q), r * 1.32 * math.sin(q), 0)) for q in [i * pi / 3 for i in range(6)]]
@@ -90,11 +104,11 @@ def hull(m, M, L, B, D, draft, top, low, boot=(.75, .73, .68), nu=76, nv=34, fla
         return surf(f if s > 0 else (lambda u, v: f(1 - u, v)), nu, nv)
     r0 = random.Random(seed)
     def paint(c):
-        c = M.inverted() @ c; run = fbm((c.x * 2.3, c.y * .4, c.z * .16), 1, 4, seed); band = .045 * (D + draft); base = low if c.z < -.02 else boot if c.z < band else top; k = sm(.16, .5, run + .24 * sm(1.2, .1, abs(c.z - (D - draft) * .82)) - (1 - rust) * .4); b = mix(base, tuple(q * .72 for q in base), .5 + n3((round(c.x / L * plates[0] * 2) * 3.3, round(c.z * 1.6), seed), 1)); return (mix(b, (.23, .085, .035), k * .85), 'wreck' if k > .72 else 'paintrust')
-    for s in (-1, 1): m.add(skin(s), 'paintrust', top, m=M, paint=paint, jit=0)
-    m.add(surf(lambda u, v: Vector((pt(0, v, 1).x, (1 - 2 * u) * pt(0, v, 1).y, pt(0, v, 1).z)), 18, nv), 'paintrust', top, m=M, paint=paint, jit=0)  # transom
+        c = M.inverted() @ c; run = fbm((c.x * 2.3, c.y * .4, c.z * .16), 1, 4, seed); band = .045 * (D + draft); base = low if c.z < -.02 else boot if c.z < band else top; k = sm(.16, .5, run + .24 * sm(1.2, .1, abs(c.z - (D - draft) * .82)) - (1 - rust) * .4); b = mix(base, tuple(q * .72 for q in base), .5 + n3((round(c.x / L * plates[0] * 2) * 3.3, round(c.z * 1.6), seed), 1)); return (mix(b, (.23, .085, .035), k * .85), 'rust' if k > .74 else 'plain')
+    for s in (-1, 1): m.add(skin(s), 'plain', top, m=M, paint=paint, jit=0)
+    m.add(surf(lambda u, v: Vector((pt(0, v, 1).x, (1 - 2 * u) * pt(0, v, 1).y, pt(0, v, 1).z)), 18, nv), 'plain', top, m=M, paint=paint, jit=0)  # transom
     edge_ = [pt(i / 60, 1, 1) for i in range(61)]
-    for s in (-1, 1): m.add(tube([Vector((p.x, s * p.y, p.z)) for p in edge_], .05 * B / 4 + .02, 8), 'paintrust', mix(top, (.8, .8, .78), .5), m=M); m.add(tube([pt(.02 + .9 * i / 50, .8, s) + Vector((0, s * .02, 0)) for i in range(51)], .055 * B / 4 + .02, 8), 'plain', RUBBER, m=M)
+    for s in (-1, 1): m.add(tube([Vector((p.x, s * p.y, p.z)) for p in edge_], .05 * B / 4 + .02, 8), 'plain', mix(top, (.8, .8, .78), .5), m=M); m.add(tube([pt(.02 + .9 * i / 50, .8, s) + Vector((0, s * .02, 0)) for i in range(51)], .055 * B / 4 + .02, 8), 'plain', RUBBER, m=M)
     return lambda t: (pt(t, 1, 1).x, pt(t, 1, 1).y, pt(t, 1, 1).z), pt
 def deckplate(m, M, dk, drop, layer='wood', tint=(.32, .23, .15), n=40, t0=0, t1=.97): m.add(surf(lambda u, v: (lambda q: Vector((q[0], (2 * u - 1) * max(0, q[1] - .04), q[2] - drop)))(dk(t0 + (t1 - t0) * (1 - v))), 14, n), layer, tint, m=M)
 def anchor(m, M, s=1.0): m.add(tube([(0, 0, .1), (0, 0, 1.0)], .05, 8), 'rust', (.12, .1, .09), m=M @ S(s)); m.add(torus(.09, .025, 14, 6), 'rust', (.12, .1, .09), m=M @ S(s) @ T(0, 0, 1.08) @ Rot(x=pi / 2)); m.add(tube([(-.42, 0, .38), (-.34, 0, .12), (0, 0, 0), (.34, 0, .12), (.42, 0, .38)], lambda t: .045 + .035 * (1 - abs(2 * t - 1)), 8), 'rust', (.12, .1, .09), m=M @ S(s))
