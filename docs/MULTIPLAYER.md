@@ -26,8 +26,12 @@ Everything below was written before building. It is kept for its reasons and is 
 | Small fixed pay | The pay of a ride alone, plus 25 % for the winner and 10 % for the second place; free rides pay nothing (33) |
 | After 20 s a match starts, with bots if the player agrees | After 30 s at the latest, or 15 s with two or more riders (an even number for 2 against 2); bots always fill the free places of a public match |
 | Queue by region | The queue has a place for a region, but every search sends it empty |
-| Watching 2 s late, with a free camera and replays | Watchers get the same pictures at the same time as the riders; they can switch between riders |
+| Watching 2 s late, with a free camera and best-trick replays | Watchers get the same pictures at the same time as the riders and see them with the camera of the rider they follow; they can switch between riders. No free camera, no replays |
 | Setting "Outline only" | It is called "Outline" |
+| Full, solid riders at the party screen and the results | Party page and Friends panel show a small drawn portrait in the rider's colours, the results are a table with coloured dots. Portraits in the results too. Whole riders are shown while watching and at the start line until Go |
+| Snapshots 2 s late in ranked matches | There are no ranked matches, so nothing is held back |
+| 30 wake-ups of the server per second | 20, together with the pictures it sends (`SNAP_MS`) |
+| Load test with 50 rooms on a test copy | Not done, it would use up the free day. One room with four riders and hostile messages is tested on this computer |
 
 Rules that are easy to miss:
 - Sides (`src/net/sides.ts`): in a public match the server makes them fair and keeps two friends together. A party picks its own, but cannot start with an empty side or three on one. A win counts only if a person rode on the other side.
