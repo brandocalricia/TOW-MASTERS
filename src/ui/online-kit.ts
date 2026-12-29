@@ -102,7 +102,7 @@ export const person = (p: Person, seat?: { slot: number; lead: boolean }) => (a:
     fill(list, b, btn('Close', () => a.back(), '', { 'data-go': 'p-close' }));
   }); draw(true);
   const card = isBlocked(a, p.id) || p.tag === 'BOT' ? null : playerCard(a, p, seat?.slot ?? a.net.room?.seats.find((s) => s.id === p.id)?.slot ?? 0), off = a.net.listen({ change: () => { draw(); card?.draw(); } });
-  return box('person', h('div', { class: 'tm-panel slap person' + (card ? '' : ' plain') }, h('h2', null, who(p)), card?.el, h('div', { class: 'can' }, list, h('p', { class: 'dim small' }, 'Whoever you block cannot write to you, invite you or see when you are online.'))), list.querySelector('button'), () => a.back(), () => { off(); card?.off(); });
+  return box('person', h('div', { class: 'tm-panel slap person' + (card ? '' : ' plain') }, h('h2', null, who(p)), card?.el, h('div', { class: 'can' }, list, h('p', { class: 'dim small' }, 'Whoever you block cannot write to you, invite you or see when you are online.'))), list.querySelector('.main') ?? list.querySelector('[data-go=p-close]'), () => a.back(), () => { off(); card?.off(); });
 };
 /** The ride a friend may be watched in, unless this player is in there too. */
 export const rideOf = (a: App, f: Friend) => (f.ride && f.ride !== a.net.on.match?.code && f.ride !== a.net.on.party?.code ? f.ride : '');
