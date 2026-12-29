@@ -9,9 +9,19 @@ def frost(m, z0=.25, amt=.45, sharp=.16):
         if k > .5: v[m.mat] = (LAYERS.index('snow'), 0, .4, 1.1)
 def icicles(m, pts, r=.035, lo=.12, hi=.5):
     for p in pts: l = R.uniform(lo, hi); m.add(cyl(r * R.uniform(.6, 1.2), l, 7, 0, r1=.003), 'snow', (.62, .8, .9), m=T(*p) @ Rot(x=pi + R.uniform(-.06, .06)), rough=.2)
-# ---- bergs: a main block and a broken shoulder
-for i, (sx, sy, zt, sh) in enumerate(((2.15, 1.85, 3.0, (1.25, .75, 1.3)), (1.85, 2.15, 3.3, (-1.15, .9, 1.7)), (2.1, 1.95, 2.8, (.9, -1.15, 1.9)))):
-    m = Model(f'solid_iceberg_{i}'); m.add(body(i * 11 + 4, sx, sy, zt, 1.9, 8, 6), 'snow', ICE, jit=0); m.add(body(i * 7 + 60, .8, .85, sh[2], 1.4, 7, 4, .1), 'snow', ICE, at=(sh[0], sh[1], 0), jit=0); look(m, i * 3 + 1, .5, .4, .62); P.add(m, (.42, .06), tri=True, ao=1.6, sharp=.5)
+# ---- bergs, each its own kind: 0 a leaning twin peak, 1 a tall tower with a broken foot, 2 a table that has cracked and tipped
+at = lambda x, y, z, rx=0, ry=0, rz=0: T(x, y, z) @ Rot(rx, ry, rz)
+KIND = (([(block(4, 1.3, 1.4, 2.1, (.24, .05), 7, .86), at(-.55, -.2, .8, .05, -.12, .3)), (block(9, .95, 1.05, 1.6, (.35, -.1), 5, .85), at(.85, .45, .5, -.1, .2, 1.1)), (block(14, 1.9, 1.6, .85, (0, 0), 6, .2), at(0, 0, -.45, 0, .06, .5)), (block(21, .5, .7, .55, (.1, 0), 4, .4), at(1.45, -.85, .1, .1, .1, .4))], [(block(31, .28, 1.6, 1.1, (0, 0), 2, .1), at(.38, .1, 1.75, 0, .42, .35))], dict(flute=.1, melt=.52)),
+        ([(block(5, 1.05, 1.2, 2.15, (-.1, .12), 8, .5), at(-.35, .35, .95, .08, .07, .7)), (block(12, .75, .8, 1.15, (.2, .1), 5, .55), at(.85, -.7, .35, .1, .25, .2)), (block(17, 1.55, 1.85, .8, (0, 0), 6, .15), at(0, 0, -.45, .05, 0, .1)), (block(24, .6, .5, .7, (-.2, 0), 4, .5), at(-1.05, -1.0, .15, 0, .1, .9))], [(block(33, 1.5, .16, 1.4, (0, .2), 1, 0), at(-.9, -.35, 1.7, .5, 0, .8)), (block(35, .8, .6, .5, (0, 0), 3, .2), at(-1.5, .9, .45, 0, 0, .4))], dict(flute=.12, melt=.4)),
+        ([(block(6, 1.55, 1.5, .8, (.05, .05), 6, .1), at(.05, .1, 1.2, .16, -.2, .2)), (block(13, 1.3, 1.25, .8, (0, 0), 5, .0), at(.05, .0, .25, .05, -.05, .6)), (block(18, 1.75, 1.7, .8, (0, 0), 6, .1), at(0, 0, -.5, 0, 0, .3)), (block(25, .55, .8, .75, (.3, 0), 4, .4), at(-1.35, .55, .4, 0, -.3, .1))], [(block(34, .13, 2.4, 1.1, (.25, 0), 0, 0), at(.55, 0, 1.9, .1, .1, .45)), (block(36, .7, .55, .32, (0, 0), 3, .1), at(1.35, -.9, .75, 0, 0, .5))], dict(flute=.07, melt=.62)))
+for i, (add, cut, kw) in enumerate(KIND):
+    m = Model(f'solid_iceberg_{i}'); berg(m, i * 3 + 2, add, cut, .055, 12500, **kw); berg_look(m, i * 3 + 2); tree = BVHTree.FromBMesh(m.bm); rr = random.Random(i); n = 0
+    for _ in range(700):  # icicles where the ice hangs over
+        p = Vector((rr.uniform(-2, 2), rr.uniform(-2, 2), .42)); h = tree.ray_cast(p, Vector((0, 0, 1)), 1.6)
+        if h[0] is None or h[1].z > -.45 or n > 26: continue
+        n += 1; l = min(rr.uniform(.1, .42), h[0].z - .3); m.add(cyl(rr.uniform(.018, .04), l, 6, 0, r1=.002), 'snow', (.62, .8, .9), m=T(h[0].x, h[0].y, h[0].z + .03) @ Rot(x=pi), rough=.2)
+    for k in range(6): a = rr.uniform(0, 2 * pi); q = rr.uniform(1.95, 2.35); m.add(block(k + i * 9, .2 * rr.uniform(.5, 1.3), .15, .1, (.2, 0), 4, .3), 'snow', (.42, .66, .82), m=T(math.cos(a) * q, math.sin(a) * q, -.085) @ Rot(rr.uniform(-.3, .3), rr.uniform(-.3, .3), a), jit=.05, rough=.5)  # crumbs, too low to count as solid
+    P.add(m, (1, .1), tri=True, ao=1.3, sharp=.5)
 # ---- floes: a broken plate of sea ice, snow crust on top, edges pushed up into plates
 for i in range(3):
     m = Model(f'solid_icefloe_{i}'); rr = random.Random(i * 3 + 1); A = sorted(2 * pi * (k + rr.uniform(-.3, .3)) / 8 for k in range(8)); C = [Vector((math.cos(a), math.sin(a))) * rr.uniform(1.12, 1.42) for a in A]
