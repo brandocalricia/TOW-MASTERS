@@ -26,7 +26,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   })();
   const P = positionWorld as N, n0: N = varying(at('nrm', 'vec4')), aux: N = varying(at('aux', 'vec4')), dist: N = P.sub(cameraPosition).length();
   const c = Math.cos(TILE_ROT), s = Math.sin(TILE_ROT), muv: N = vec2(P.x.mul(c).sub(P.z.mul(s)), P.x.mul(s).add(P.z.mul(c))).div(TILE);
-  const macro: N = S(tx.macro, muv).toVar(), d1: N = S(tx.macro, muv.mul(9.7).add(0.31)).toVar(), d2: N = S(tx.macro, muv.mul(53.3).add(0.17)).toVar(), d3: N = cheap ? d2 : S(tx.macro, muv.mul(187).add(0.63)).toVar(), A: N = n0.w.mul(A_MAX);
+  const macro: N = S(tx.macro, muv).toVar(), d1: N = S(tx.macro, muv.mul(9.7).add(0.31)).toVar(), d2: N = S(tx.macro, muv.mul(53.3).add(0.17)).toVar(), d3: N = b.land === 'ice' || b.land === 'quay' || (cheap && !b.trees.length) ? d2 : S(tx.macro, muv.mul(cheap ? 131 : 187).add(0.63)).toVar(), A: N = n0.w.mul(A_MAX);
   const slopeOf = (g: N): N => vec3(g.x.mul(c).add(g.y.mul(s)).negate(), 0, g.x.mul(s).sub(g.y.mul(c)));
   const base: N = normalize(n0.xyz).toVar();
   const crag: N = A.mul(sst(0.05, 0.4, macro.xy.length().mul(A))).mul(0.42);
@@ -63,14 +63,14 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   // the forest floor is dark; far away the crowns themselves take over
   const wood: N = !b.trees.length ? float(0) : aux.x.mul(sst(b.treeLine * 1.15, b.treeLine * 0.75, y.add(wob.mul(90))));
   col = col.mul(mix(float(1), float(0.6), wood));
-  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' ? 0.35 : 0.92));
+  if (b.trees.length) col = mix(col, vec3(...b.forest).mul(cheap ? d3.w.mul(1.5).add(d2.w.mul(0.5)).add(0.2) : d2.w.mul(0.7).add(0.72)), wood.mul(sst(140, 620, dist)).mul(land === 'canyon' ? 0.35 : 0.92));
   col = mix(col, sh.rgb, wShore);
   // what the last high water left behind: a broken dark line of weed and twigs
-  if (!cheap && land !== 'quay' && land !== 'ice') { const at0 = land === 'islets' ? 0.75 : 0.62; col = mix(col, vec3(0.045, 0.034, 0.02), sst(0.13, 0.02, y.sub(at0).sub(d3.x.mul(0.16)).sub(d2.z.sub(0.8).mul(0.4)).abs()).mul(sst(0.3, 0.6, d3.w.add(sh.w.mul(0.12)))).mul(near).mul(0.75)); }
+  if (!cheap && land !== 'quay' && land !== 'ice') { const at0 = land === 'islets' ? 0.75 : 0.62; col = mix(col, vec3(0.045, 0.034, 0.02), sst(0.2, 0, y.sub(at0).sub(d3.x.mul(0.07)).sub(d2.z.sub(0.8).mul(0.5)).abs()).mul(sst(0.5, 0.95, d3.w.mul(0.8).add(sh.w.mul(0.55)))).mul(near).mul(land === 'islets' ? 0.5 : 0.75)); }
   // washed-out gravel fans on high ground
   if (land === 'mountain') col = mix(col, vec3(...L[3][2]).mul(0.95).mul(g0.w.mul(0.5).add(0.75)), sst(0.45, 0.8, macro.w.add(wob.mul(0.3))).mul(sst(b.treeLine * 0.7, b.treeLine * 1.2, y)));
   col = mix(col, rockC.rgb, wRock); rough = mix(rough, rockR, wRock);
-  let bump: N = mix(vec3(tn.x, 0, tn.y.negate()), rockN, wRock).mul(near);
+  let bump: N = mix(vec3(tn.x, 0, tn.y.negate()), rockN, wRock).mul(near); if (cheap && b.trees.length && land !== 'canyon') bump = vec3(d3.x, 0, d3.y).mul(wood.mul(1.1)); // crowns of a wood too far away for single trees
   if (b.cap[0] < 1e5) {
     const line: N = y.add(wob.mul(260 * Math.min(1, b.cap[0] / 300))).add(geo.z.mul(70 * Math.min(1, b.cap[0] / 300))), w: N = sst(b.cap[0], b.cap[0] + b.cap[1], line).mul(sst(b.cap[2] + 0.12, b.cap[2] - 0.06, steep)).toVar();
     col = mix(col, cap.rgb, w); rough = mix(rough, float(0.62), w); bump = mix(bump, bump.mul(0.35), w);

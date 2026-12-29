@@ -62,7 +62,7 @@ export class Foliage implements RenderModule {
       const barkTint: N = shape.bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(shape.bark === 1 ? 0.8 : 1.15);
       const leaf: N = hueShift(c, hue).mul(varying((at('info', 'vec4').y.floor().mul(1.7).sin() as N)).mul(0.17).add(near ? 0.95 : 0.7)).toVar(), ao: N = info.x, fN = fadeOut(d, LOD.near), fM = fadeOut(d, LOD.mid);
       m.colorNode = isB.select(barkTint, leaf); m.roughnessNode = isB.select(float(0.92), float(0.62)); m.aoNode = ao.mul(ao).mul(0.8).add(0.2);
-      const cut: N = isB.or(al.mul(d.mul(0.006).add(1)).greaterThan(0.42)); m.maskNode = near ? cut.and(still.lessThan(fN)) : cut.and(still.greaterThanEqual(fN)).and(still.lessThan(fM)); m.maskShadowNode = isB.or(al.greaterThan(0.35));
+      const cut: N = isB.or(shape.bark === 1 ? al.greaterThan(still.mul(0.62).add(0.22)) : al.mul(d.mul(0.006).add(1)).greaterThan(0.42)); /* the gaps between the leaflets of a palm are finer than a pixel: there the frond is see-through, not solid */ m.maskNode = near ? cut.and(still.lessThan(fN)) : cut.and(still.greaterThanEqual(fN)).and(still.lessThan(fM)); m.maskShadowNode = isB.or(al.greaterThan(0.35));
       m.normalNode = transformNormalToView(normalize(turn(varying(normalGeometry as N), varying(iB)))) as N; m.emissiveNode = isB.select(vec3(0), glow(leaf, ao.mul(ao)));
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.castShadow = near; mesh.receiveShadow = near; mesh.name = near ? 'trees-near' : 'trees-mid'; mesh.renderOrder = near ? 2 : 4; this.group.add(mesh); this.keep(m); return { g, a, b, mesh };
     };
@@ -71,7 +71,7 @@ export class Foliage implements RenderModule {
   /** Draws every tree from 8 sides and 2 heights into one picture, once. */
   private bake(ctx: Ctx) {
     const kinds = this.pools.length, rows = kinds * 2, cell = 256, sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, VIEWS, 0, -rows, 0.1, 20); cam.position.z = 10; const meshes: THREE.Mesh[] = [], mk = (geo: THREE.BufferGeometry, bark: number, nrm: boolean) => {
-      const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), { c, a } = this.leafColour(), info: N = at('info', 'vec4'), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5); m.maskNode = isB.or(a.greaterThan(0.3)); m.toneMapped = false; m.fog = false;
+      const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }), { c, a } = this.leafColour(), info: N = at('info', 'vec4'), bk: N = S(this.bark, uv()), isB: N = info.z.greaterThan(0.5); m.maskNode = isB.or(a.greaterThan(bark === 1 ? 0.55 : 0.3)); m.toneMapped = false; m.fog = false;
       const bt: N = bark === 2 ? mix(vec3(0.62, 0.58, 0.5), vec3(0.06, 0.05, 0.045), sst(0.6, 0.35, bk.a.mul(2).sub(1).add(bk.r))) : bk.rgb.mul(bark === 1 ? 0.8 : 1.15), k = bark === 1 ? 0.7 : 1; m.colorNode = nrm ? vec4(normalize(varying(normalGeometry as N)).mul(0.5).add(0.5), 1) : vec4(isB.select(bt, c).mul(info.x.mul(info.x).mul(k * 0.8).add(info.x.mul(k * 0.2)).add(0.12 * k)), 1); return m;
     };
     const depth = new THREE.DepthTexture(VIEWS * cell, rows * cell, THREE.UnsignedIntType); // only for the baking: 42 MB that no ride needs
