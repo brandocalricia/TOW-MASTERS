@@ -1,9 +1,10 @@
 // A party or a public match: the people, the rules, and while a match runs, the referee. Everybody in it has one socket here.
 import { DurableObject } from 'cloudflare:workers';
-import { EMOTES, LIMIT, RULES, WHY, type Kit, type Person, type Phase, type Refusal, type RoomDown, type RoomState, type RoomUp, type Rules, type Seat } from '../src/net/lobby.ts';
+import { EMOTES, FULL_TODAY, LIMIT, NO_ACCOUNT, RULES, WHY, type Kit, type Person, type Phase, type Refusal, type RoomDown, type RoomState, type RoomUp, type Rules, type Seat } from '../src/net/lobby.ts';
 import { Match, type Course, type Entry, type Mode } from '../src/net/match.ts';
 import { HZ, MAX_IN, MAX_RIDERS, SNAP_MS, VERSION, enum_, packClock, readClock, readKeys } from '../src/net/protocol.ts';
 import { cleanKit, gearOf, strength } from '../src/net/kit.ts';
+import { fairSides, realWin, teaches, uneven } from '../src/net/sides.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../src/data/maps.ts';
 import { BOATS, RIDES } from '../src/data/gear.ts';
 import { ID, Rate, accept, line, parse, reason, type Env } from './tools.ts';
@@ -46,9 +47,11 @@ export class Room extends DurableObject<Env> {
   /** Makes the room. False: the code is taken. */
   async open(o: { code: string; open: boolean; mode?: Mode; teams?: boolean; parties?: string[][] }): Promise<boolean> {
     if (this.s && (this.ctx.getWebSockets().length || this.s.members.some((m) => !m.bot))) return false; await this.ctx.storage.deleteAlarm();
-    this.s = { code: o.code, open: o.open, host: '', rules: { ...RULES, mode: o.mode ?? RULES.mode, teams: !!o.teams, map: o.open ? 'vote' : 'any', bots: o.open ? 3 : 0 }, members: [], expected: (o.parties ?? []).flat(), seeking: false, live: o.open }; this.parties = o.parties ?? []; this.phase = 'wait'; this.places = this.sides = this.course = null; this.match = null; this.save(); await this.ctx.storage.setAlarm(Date.now() + 120_000);
+    this.s = { code: o.code, open: o.open, host: '', rules: { ...RULES, mode: o.mode ?? RULES.mode, teams: !!o.teams, bots: o.open ? 3 : 0 }, members: [], expected: (o.parties ?? []).flat(), seeking: false, live: o.open }; this.parties = o.parties ?? []; this.phase = 'wait'; this.places = this.sides = this.course = null; this.match = null; this.save(); await this.ctx.storage.setAlarm(Date.now() + 120_000);
     if (o.open) { this.due = Date.now() + 12_000; this.after(12_000, () => this.gather(true)); } return true;
   }
+  /** Are these two in here together, riding or watching? */
+  async both(a: string, b: string): Promise<boolean> { const here = new Set([...(this.s?.members ?? []).map((m) => m.id), ...this.ctx.getWebSockets().map((w) => this.tagOf(w)?.id)]); return here.has(a) && here.has(b); }
   async look(): Promise<{ phase: Phase; free: number; watch: boolean; people: number } | null> { return this.s ? { phase: this.phase, free: MAX_RIDERS - this.s.members.filter((m) => !m.bot).length, watch: this.watchable(), people: this.s.members.length } : null; }
   async go(code: string): Promise<void> { if (!this.s?.seeking) return; this.s.seeking = false; this.save(); if (this.phase === 'wait' || this.phase === 'end') this.tell({ t: 'go', code }); this.show(); }
   /** Forgets a room nobody is in. */
@@ -59,8 +62,8 @@ export class Room extends DurableObject<Env> {
   // ---- telling
   private tell(m: RoomDown, but?: WebSocket) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets()) if (w !== but && this.tagOf(w)) try { w.send(s); } catch { /* just closed */ } }
   private to(w: WebSocket, m: RoomDown) { try { w.send(JSON.stringify(m)); } catch { /* just closed */ } }
-  private refuse(w: WebSocket, what: string, why: Refusal, text: string = WHY[why], shut = false) { this.to(w, { t: 'no', what, why, text }); if (shut) try { w.close(4000, why); } catch { /* closed */ } }
-  private state(): RoomState { const s = this.s!; return { code: s.code, open: s.open, phase: this.phase, host: s.host, rules: s.rules, seats: s.members.map(({ skill: _s, lost: _l, again: _a, shy: _h, blocked: _b, ...m }) => m), watchers: this.ctx.getWebSockets().filter((w) => this.tagOf(w)?.watch).length, vote: this.vote, until: this.until, course: this.course, startAt: this.startAt, places: this.places, sides: this.sides, seeking: s.seeking }; }
+  private refuse(w: WebSocket, what: string, why: Refusal, text: string = WHY[why], shut = false) { this.to(w, { t: 'no', what, why, text }); if (shut) try { w.close(why === 'today' ? FULL_TODAY : 4000, why); } catch { /* closed */ } }
+  private state(): RoomState { const s = this.s!; return { code: s.code, open: s.open, phase: this.phase, host: s.host, rules: s.rules, seats: s.members.map(({ skill: _s, lost: _l, again: _a, shy: _h, blocked: _b, ...m }) => m), watchers: this.ctx.getWebSockets().filter((w) => this.tagOf(w)?.watch).length, watch: this.watchable(), vote: this.vote, until: this.until, course: this.course, startAt: this.startAt, places: this.places, sides: this.sides, seeking: s.seeking }; }
   /** Everything about the room, to everyone. It is small, so there are no partial updates that could go wrong. */
   private show(only?: WebSocket) { if (!this.s) return; const room = this.state(), now = Date.now(); for (const w of only ? [only] : this.ctx.getWebSockets()) { const t = this.tagOf(w); if (t) this.to(w, { t: 'room', you: t.watch ? -1 : (this.s.members.find((m) => m.id === t.id)?.slot ?? -1), now, room }); } }
   private watchable() { return !!this.s?.rules.watch && !this.s.members.some((m) => m.shy); }
@@ -87,15 +90,15 @@ export class Room extends DurableObject<Env> {
 
   private async join(w: WebSocket, m: Extract<RoomUp, { t: 'join' }>) {
     const s = this.s!; if (m.v !== VERSION) return this.refuse(w, 'join', 'old', WHY.old, true); if (typeof m.id !== 'string' || !ID.test(m.id) || typeof m.key !== 'string') return this.refuse(w, 'join', 'key', WHY.key, true);
-    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code, s.open); if (typeof v === 'string') return this.refuse(w, 'join', v, WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
+    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code, m.watch && !s.members.some((x) => x.id === m.id) ? 'eye' : s.open ? 'match' : 'party'); if (typeof v === 'string') return this.refuse(w, 'join', v, v === 'unknown' ? NO_ACCOUNT : WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
     const old = s.members.find((x) => x.id === m.id); if (!old && s.members.some((x) => v.blocked.includes(x.id) || x.blocked.includes(m.id))) return this.refuse(w, 'join', 'blocked', 'You cannot join this party.', true);
     if (m.watch && !old) { if (!this.watchable()) return this.refuse(w, 'join', 'gone', 'This ride cannot be watched.', true); if (this.ctx.getWebSockets().filter((x) => this.tagOf(x)?.watch).length >= 20) return this.refuse(w, 'join', 'full', 'Too many people are watching.', true); w.serializeAttachment({ id: m.id, slot: -1, watch: true, name: v.who.name, tag: v.who.tag } satisfies Tag); this.show(); return; }
     const kit = cleanKit(m.kit); if (!kit) return this.refuse(w, 'join', 'bad', WHY.bad, true);
     if (old) { for (const x of this.ctx.getWebSockets()) if (x !== w && this.tagOf(x)?.id === m.id) { x.serializeAttachment(null); x.close(4001, 'moved'); } Object.assign(old, v.who, { here: true, lost: 0, shy: v.private, blocked: v.blocked }); this.eyes(v.blocked); const h = s.members.find((x) => x.id === s.host); if (!h || !h.here && Date.now() - h.lost > 6000) s.host = m.id; /* after a restart the leader gets a moment to come back */ if (this.phase !== 'ride' && this.phase !== 'load') old.kit = kit; const run = this.match?.rider(old.slot); if (run) run.here = true; w.serializeAttachment({ ...v.who, slot: old.slot, watch: false } satisfies Tag); this.save(); this.show(); if (Date.now() - this.cut < 40_000) this.to(w, CUT); if (this.phase === 'ride' && run) this.to(w, { t: 'full', slot: old.slot, ...run.full() }); return; }
     if (s.open && s.expected.length && !s.expected.includes(m.id)) return this.refuse(w, 'join', 'full', 'This match is for others.', true); if (this.phase !== 'wait' && this.phase !== 'vote' && this.phase !== 'end') return this.refuse(w, 'join', 'started', WHY.started, true);
     s.members = s.members.filter((x) => !x.bot); const used = new Set(s.members.map((x) => x.slot)), slot = [0, 1, 2, 3].find((i) => !used.has(i)); if (slot === undefined) return this.refuse(w, 'join', 'full', WHY.full, true);
-    const mates = this.parties.findIndex((p) => p.includes(m.id)), count = (t: number) => s.members.filter((x) => x.team === t).length; let team: 0 | 1 = count(1) < count(0) ? 1 : 0; if (mates >= 0 && this.parties[mates].length === 2) { const pal = s.members.find((x) => this.parties[mates].includes(x.id)); team = pal ? pal.team : count(0) > 0 ? 1 : 0; }
-    s.members.push({ ...v.who, slot, team, ready: false, here: true, bot: false, kit, loading: false, skill: v.skill, lost: 0, again: false, shy: v.private, blocked: v.blocked }); this.eyes(v.blocked); s.members.sort((a, b) => a.slot - b.slot); if (!s.host) s.host = m.id; w.serializeAttachment({ ...v.who, slot, watch: false } satisfies Tag); await this.unseek(); this.save(); this.show(); if (s.open && this.phase === 'wait' && (this.humans().length >= s.expected.length || Date.now() >= this.due)) this.gather(true);
+    const count = (t: number) => s.members.filter((x) => x.team === t).length, team: 0 | 1 = count(1) < count(0) ? 1 : 0;
+    s.members.push({ ...v.who, slot, team, ready: false, here: true, bot: false, kit, loading: false, skill: v.skill, lost: 0, again: false, shy: v.private, blocked: v.blocked }); this.eyes(v.blocked); s.members.sort((a, b) => a.slot - b.slot); this.fair(); if (!s.host) s.host = m.id; w.serializeAttachment({ ...v.who, slot, watch: false } satisfies Tag); await this.unseek(); this.save(); this.show(); if (s.open && this.phase === 'wait' && (this.humans().length >= s.expected.length || Date.now() >= this.due)) this.gather(true);
   }
 
   private async act(w: WebSocket, t: Tag, m: RoomUp, r: { talk: Rate; full: Rate; edit: Rate }) {
@@ -114,7 +117,7 @@ export class Room extends DurableObject<Env> {
       case 'rules': { if (!host || !idle) return this.refuse(w, 'rules', 'bad', 'Only the leader can change this.'); const q = m.rules ?? {}, o = s.rules, was = JSON.stringify(o); if (q.mode === 'trick' || q.mode === 'last' || q.mode === 'free') o.mode = q.mode; if (typeof q.teams === 'boolean') o.teams = q.teams; if (typeof q.watch === 'boolean') o.watch = q.watch; if ([60, 120, 180, 300, 600].includes(q.seconds as number)) o.seconds = q.seconds as number; if (q.map === 'any' || q.map === 'vote' || MAP_ORDER.includes(q.map as MapId)) o.map = q.map as Rules['map']; if ([0, 1, 2, 3].includes(q.bots as number)) o.bots = q.bots as Rules['bots']; if (o.mode === 'free') o.teams = false; if (was !== JSON.stringify(o)) { this.eyes(); this.soon(); this.show(); } return; }
       case 'host': { const x = s.members.find((y) => y.slot === m.slot && !y.bot); if (host && x && x !== me) { s.host = x.id; this.soon(); this.show(); } return; }
       case 'kick': { const x = s.members.find((y) => y.slot === m.slot && !y.bot); if (!host || !x || x === me || !idle) return; for (const y of this.ctx.getWebSockets()) if (this.tagOf(y)?.id === x.id) { this.refuse(y, 'kick', 'gone', 'The leader removed you from the party.'); y.serializeAttachment(null); y.close(4005, 'kick'); } await this.gone(x); return; }
-      case 'start': if (!host) return this.refuse(w, 'start', 'bad', 'Only the leader can start.'); if (!idle) return; await this.unseek(); this.gather(true); return;
+      case 'start': if (!host) return this.refuse(w, 'start', 'bad', 'Only the leader can start.'); if (!idle) return; { const no = this.uneven(); if (no) return this.refuse(w, 'start', 'bad', no); } await this.unseek(); this.gather(true); return;
       case 'stop': if (host && this.phase === 'ride' && this.match) { this.match.finish(); await this.end(); } return;
       case 'seek': {
         if (!host) return this.refuse(w, 'seek', 'bad', 'Only the leader can search for a match.'); if (!idle) return; if (!m.on) { await this.unseek(); this.show(); return; } const mode: Mode = m.mode === 'last' || m.mode === 'free' ? m.mode : 'trick', all = this.humans().filter((x) => x.here); if (m.teams && all.length === 3) return this.refuse(w, 'seek', 'bad', 'Two against two needs a party of one, two or four.');
@@ -133,12 +136,17 @@ export class Room extends DurableObject<Env> {
     if (fresh) { if (this.phase !== 'wait' && this.phase !== 'end') return; this.tidyBots(); for (const m of s.members) { m.again = false; } if (s.rules.map === 'vote') { const maps = [...MAP_ORDER].map((m) => [Math.random(), m] as const).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]); this.phase = 'vote'; this.voted = false; s.live = true; this.save(); this.votes.clear(); this.vote = { maps, count: [0, 0, 0] }; this.until = Date.now() + VOTE * 1000; this.places = this.sides = null; this.show(); this.after(VOTE * 1000, () => this.begin()); } else this.begin(); return; }
     if (this.phase === 'load' && this.humans().every((m) => !m.loading || !m.here)) this.start();
   }
-  private tidyBots() { const s = this.s!; s.members = s.members.filter((m) => !m.bot && (m.here || Date.now() - m.lost < BACK)); }
+  private staying() { return this.s!.members.filter((m) => !m.bot && (m.here || Date.now() - m.lost < BACK)); }
+  private tidyBots() { this.s!.members = this.staying(); this.fair(); }
+  /** Public matches: nobody chooses a side there, so they are always fair. Friends who came as two stay together. */
+  private fair() { const s = this.s!; if (!s.open || !s.rules.teams) return; const l = this.humans(), t = fairSides(l, this.parties); l.forEach((m, i) => { m.team = t[i]; }); }
+  /** A party chooses its sides itself. Why they cannot ride like this, or null. */
+  private uneven(): string | null { const s = this.s!; return s.open || !s.rules.teams ? null : uneven(this.staying().map((m) => m.team), s.rules.bots); }
   private begin() {
-    const s = this.s!; if (this.phase === 'load' || this.phase === 'ride') return; this.tidyBots(); if (!this.humans().some((m) => m.here)) { this.stop(); this.save(); this.show(); return; } const best = this.vote ? Math.max(...this.vote.count) : 0, tied = this.vote ? this.vote.maps.filter((_, i) => this.vote!.count[i] === best) : MAP_ORDER, map = s.rules.map === 'any' || s.rules.map === 'vote' ? tied[Math.floor(Math.random() * tied.length)] : s.rules.map, W = MAPS[map].weather;
+    const s = this.s!; if (this.phase === 'load' || this.phase === 'ride') return; this.tidyBots(); if (!this.humans().some((m) => m.here)) { this.stop(); this.save(); this.show(); return; } const no = this.uneven(); if (no) { this.stop(); this.save(); this.tell({ t: 'no', what: 'start', why: 'bad', text: no }); this.show(); return; } /* somebody left during the vote */ const best = this.vote ? Math.max(...this.vote.count) : 0, tied = this.vote ? this.vote.maps.filter((_, i) => this.vote!.count[i] === best) : MAP_ORDER, map = s.rules.map === 'any' || s.rules.map === 'vote' ? tied[Math.floor(Math.random() * tied.length)] : s.rules.map, W = MAPS[map].weather;
     this.addBots(); this.course = { map, seed: 1 + Math.floor(Math.random() * 2e9), weather: Math.random() < 0.6 ? W[0] : W[Math.floor(Math.random() * W.length)], hour: Math.round((7 + Math.random() * 13) * 4) / 4, mode: s.rules.mode, seconds: s.open ? 180 : s.rules.seconds, teams: s.rules.teams };
     this.match = new Match(this.course, s.members.map((m): Entry => ({ slot: m.slot, name: m.name, gear: gearOf(m.kit)!, team: m.team, ...(m.bot ? { bot: m.skill < 1500 ? 'weak' : m.skill < 6000 ? 'average' : 'strong' } : {}) }))); for (const r of this.match.riders) r.here = !!s.members.find((m) => m.slot === r.slot)?.here;
-    for (const m of s.members) { m.loading = !m.bot && m.here; m.ready = false; } this.vote = null; this.places = this.sides = null; this.startAt = 0; this.phase = 'load'; s.live = true; this.entrants = s.members.filter((m) => !m.bot).map((m) => ({ slot: m.slot, id: m.id, name: m.name, tag: m.tag })); this.until = Date.now() + LOAD * 1000; this.save(); this.show(); this.after(LOAD * 1000, () => this.start());
+    for (const m of s.members) { m.loading = !m.bot && m.here; m.ready = false; } this.vote = null; this.places = this.sides = null; this.startAt = 0; this.phase = 'load'; s.live = true; this.entrants = s.members.filter((m) => !m.bot).map((m) => ({ slot: m.slot, id: m.id, name: m.name, tag: m.tag, kit: m.kit })); this.until = Date.now() + LOAD * 1000; this.save(); this.show(); this.after(LOAD * 1000, () => this.start());
   }
   /** Bots as good as the people, clearly marked, on fitting gear. */
   private addBots() {
@@ -152,12 +160,12 @@ export class Room extends DurableObject<Env> {
     const M = this.match, n = this.step(); if (!M || n <= 0) return; try { M.advance(n); } catch (e) { console.error('match', e); this.stop(); this.save(); this.show(); return; } for (const x of M.notes) this.tell(x); M.notes.length = 0; const b = M.shots(n); for (const w of this.ctx.getWebSockets()) if (this.tagOf(w)) try { w.send(b); } catch { /* just closed */ } if (M.over) void this.end();
     else if (this.humans().some((m) => m.here)) this.alone = 0; else if (!this.alone) this.alone = Date.now(); else if (Date.now() - this.alone > BACK) { this.stop(); this.save(); this.show(); this.tidy(); } // nobody rides any more, whoever watches
   }
-  /** Who rode in this match, as they were at its start: results never go to somebody who came later. */ private entrants: (Person & { slot: number })[] = [];
+  /** Who rode in this match, as they were at its start: results never go to somebody who came later. */ private entrants: (Person & { slot: number; kit: Kit })[] = [];
   private async end() {
-    const M = this.match, s = this.s; if (!M || !s) return; if (this.timer) { clearInterval(this.timer); this.timer = null; } const c = M.course, places = M.places(), who = this.entrants, real = who.length > 1;
+    const M = this.match, s = this.s; if (!M || !s) return; if (this.timer) { clearInterval(this.timer); this.timer = null; } const c = M.course, places = M.places(), who = this.entrants, rode = who.filter((m) => (M.rider(m.slot)?.known ?? 0) > 0).map((m) => m.slot), counts = teaches(c, M.riders.every((r) => r.n >= M.end));
     this.places = places; this.sides = c.teams ? M.sides() : null; this.phase = 'end'; this.match = null; for (const m of s.members) { m.ready = m.again = false; if (!m.bot && !m.here && !m.lost) m.lost = Date.now(); } this.until = s.open ? Date.now() + AFTER * 1000 : 0; s.live = s.open; this.save(); this.show();
     if (s.open) this.after(AFTER * 1000, () => this.onward()); else this.tidy(); // set before anything is waited for below
-    if (c.mode !== 'free') await Promise.all(who.map(async (m) => { const p = places.find((x) => x.slot === m.slot); if (!p) return; try { await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).result(p.place === 1 && real, p.score, c.mode === 'trick'); if (c.mode === 'trick' && c.seconds === 180) await this.desk().score(c.map, { id: m.id, name: m.name, tag: m.tag }, p.score); } catch (e) { console.error('result', e); } }));
+    await Promise.all(who.map(async (m) => { const p = places.find((x) => x.slot === m.slot); if (!p) return; try { await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).result({ free: c.mode === 'free', won: realWin(places, m.slot, rode, c.teams), score: p.score, counts, ride: m.kit.ride, look: m.kit.look, met: who.filter((x) => x !== m).map((x) => x.id) }); if (c.mode === 'trick' && c.seconds === 180) await this.desk().score(c.map, { id: m.id, name: m.name, tag: m.tag }, p.score); } catch (e) { console.error('result', e); } }));
   }
   /** A public match goes on with everyone who wants to, and lets the others go. */
   private onward() {

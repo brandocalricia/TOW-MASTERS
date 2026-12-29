@@ -55,6 +55,9 @@ export class Desk extends DurableObject<Env> {
     const top = all.slice(0, 50).map((x, i) => row(x, i + 1)), at = mine ? all.indexOf(mine) : -1; if (at >= 50) top.push(row(mine!, at + 1)); return top;
   }
 
+  /** For the player's card: the best result on every map, best first. */
+  async bests(id: string): Promise<{ map: MapId; score: number }[]> { return [...this.sql.exec('SELECT map, score FROM board WHERE id=? AND week=0 ORDER BY score DESC', id)].map((r) => ({ map: r.map as MapId, score: r.score as number })).filter((r) => MAP_ORDER.includes(r.map)); }
+
   // ---- reports and bans, for the owner's page
   async report(by: string, who: string, why: string, text: string, said: string): Promise<void> { if ((this.one<{ n: number }>('SELECT COUNT(*) AS n FROM (SELECT 1 FROM reports WHERE by=? AND at>? LIMIT 20)', by, Date.now() - 86400_000)?.n ?? 0) >= 10) return; const p = this.one<{ name: string; tag: string }>('SELECT name, tag FROM names WHERE id=?', who); if (p) this.sql.exec('INSERT INTO reports(by, who, name, why, text, said, at) VALUES(?,?,?,?,?,?,?)', by, who, `${p.name}#${p.tag}`, why.slice(0, 40), text.slice(0, 400), said.slice(0, 3300), Date.now()); if (p && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 7 * 86400_000); this.sql.exec('DELETE FROM reports WHERE at<?', Date.now() - 180 * 86400_000); }
   async reports(): Promise<unknown[]> { return [...this.sql.exec('SELECT r.*, (SELECT 1 FROM bans b WHERE b.id=r.who) AS banned FROM reports r ORDER BY open DESC, n DESC LIMIT 200')]; }
