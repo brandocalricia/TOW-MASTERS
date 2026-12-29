@@ -12,7 +12,7 @@ export function kitTextures(): Promise<KitTextures> {
   const one = async (file: string, srgb: boolean) => {
     const im = await createImageBitmap(await (await fetch(`textures/land/${file}.webp`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(SIZE, SIZE), g = c.getContext('2d', { willReadFrequently: true })!, px = new Uint8Array(SIZE * SIZE * 4 * COUNT);
     g.globalCompositeOperation = 'copy'; g.setTransform(1, 0, 0, -1, 0, SIZE); for (let i = 0; i < COUNT; i++) { g.drawImage(im, 0, i * SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE); px.set(g.getImageData(0, 0, SIZE, SIZE).data, i * SIZE * SIZE * 4); } im.close();
-    const t = new THREE.DataArrayTexture(px, SIZE, SIZE, COUNT); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+    const t = new THREE.DataArrayTexture(px, SIZE, SIZE, COUNT); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
   };
   return (made ??= Promise.all([one('kit_c', true), one('kit_n', false)]).then(([col, nrm]) => ({ col, nrm })).catch((e) => { made = null; throw e; }));
 }
