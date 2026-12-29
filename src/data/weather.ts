@@ -16,6 +16,6 @@ export function gust(d: number, seed: number): number {
 }
 /** How gusty each weather is: share of the wind and of the fog that comes and goes. Missing: a light breeze. */
 export const GUSTY: Record<string, { wind: number; fog: number }> = {
-  whiteout: { wind: 0.85, fog: 0.6 }, storm: { wind: 0.7, fog: 0.5 }, squall: { wind: 0.85, fog: 0.5 }, dust: { wind: 0.6, fog: 0.4 }, drylightning: { wind: 0.5, fog: 0 }, snow: { wind: 0.4, fog: 0.25 }, downpour: { wind: 0.4, fog: 0.15 }, rain: { wind: 0.35, fog: 0.1 }, swell: { wind: 0.4, fog: 0 }, eye: { wind: 0.3, fog: 0 },
+  whiteout: { wind: 0.85, fog: 0.52 }, storm: { wind: 0.7, fog: 0.5 }, squall: { wind: 0.85, fog: 0.5 }, dust: { wind: 0.6, fog: 0.4 }, drylightning: { wind: 0.5, fog: 0 }, snow: { wind: 0.4, fog: 0.25 }, downpour: { wind: 0.4, fog: 0.15 }, rain: { wind: 0.35, fog: 0.1 }, swell: { wind: 0.4, fog: 0 }, eye: { wind: 0.3, fog: 0 },
 };
 export const BREEZE = { wind: 0.2, fog: 0 };
