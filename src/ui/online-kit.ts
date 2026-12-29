@@ -23,7 +23,7 @@ export const ADULT = WHY.adult;
 /** The sign for "Do not disturb". */
 export const moon = (): HTMLElement => h('span', { class: 'moon', title: 'Do not disturb is on', 'aria-label': 'Do not disturb is on', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a9.500 9.500 0 1 0 6 13A8 8 0 0 1 15 3z" fill="currentColor"/></svg>' });
 /** "Ana#4821", the tag quieter than the name. */
-export const who = (p: { name: string; tag: string }): Kid => h('span', { class: 'who' }, h('b', null, p.name), h('span', { class: 'tag' }, p.tag === 'BOT' ? 'Bot' : '#' + p.tag));
+export const who = (p: { name: string; tag: string }): Kid => h('span', { class: 'who' }, h('b', null, p.name), h('span', { class: 'tag' }, p.tag === 'BOT' ? ' (bot)' : '#' + p.tag));
 export const dot = (color: string) => h('i', { class: 'pdot', style: `background:${color}` });
 export const seen = (f: Friend) => (f.state === 'riding' ? 'Riding' : f.state === 'on' ? 'Online' : 'Away');
 export const gearLine = (k: Kit) => { const n = Object.values(k.levels ?? {}).reduce((x, y) => x + (Number(y) || 0), 0); return `${ride(k.ride as RideId)?.name ?? 'Own ride'}, ${boat(k.boat as BoatId)?.name ?? 'own boat'}${n ? ` with ${n} ${n === 1 ? 'upgrade' : 'upgrades'}` : ''}`; };

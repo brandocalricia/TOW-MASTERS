@@ -60,7 +60,7 @@ class Overlay {
   dispose() { this.rt.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
 }
 
-interface One { g: Ghost; body: GhostBody | null; now: Shares; goal: Shares; seen: Seen; name: HTMLElement; shown: number; /** last written place and strength of the name */ x: number; y: number; o: number }
+interface One { g: Ghost; body: GhostBody | null; now: Shares; goal: Shares; seen: Seen; name: HTMLElement; shown: number; /** the name stands under the feet: at the start line the big count is above the heads */ low: boolean; /** last written place and strength of the name */ x: number; y: number; o: number }
 export class Ghosts implements RenderModule {
   private list: readonly Ghost[] | null = null; private all: One[] = []; private over: Overlay | null = null; private mats: [THREE.NodeMaterial, THREE.NodeMaterial] | null = null; private readonly scene = new THREE.Scene(); private ctx!: Ctx; private turn = 0; private show = 0; /** the ride has begun: until then prepared riders wait, however long the loading takes */ private joined = false; private ready = false; /** nobody was drawn yet, so nothing has to fade */ private fresh = true; private dead = false;
   private readonly size = new THREE.Vector2(); private readonly clear = new THREE.Color(); private readonly black = new THREE.Color(0, 0, 0); private readonly p = new THREE.Vector3(); private readonly mine = new THREE.Vector4(); private readonly spot = new THREE.Vector4();
@@ -70,7 +70,7 @@ export class Ghosts implements RenderModule {
     if (list === this.list) { if (!this.ready) await this.work; return; } this.list = list; this.ready = false; const turn = ++this.turn, ctx = this.ctx; this.empty(); if (!list.length) return;
     this.work = (async () => {
       this.mats ??= materials(); if (!this.over) { this.over = new Overlay(); ctx.scene.add(this.over.mesh); }
-      const made = await Promise.all(list.slice(0, MOST).map(async (g): Promise<One> => { const body = await GhostBody.make(g, this.mats![0], this.mats![1]).catch((e) => { console.info('a rider could not be drawn', g.ride, g.boatId, e); return null; }); return { g, body, now: shares(), goal: shares(), seen: { shown: false, stale: false, near: 99, cam: 99, off: 1, own: 0, covers: 0, boatCovers: 0, boats: 99, time: 0 }, name: label(g), shown: 0, x: 0, y: 0, o: -1 }; }));
+      const made = await Promise.all(list.slice(0, MOST).map(async (g): Promise<One> => { const body = await GhostBody.make(g, this.mats![0], this.mats![1]).catch((e) => { console.info('a rider could not be drawn', g.ride, g.boatId, e); return null; }); return { g, body, now: shares(), goal: shares(), seen: { shown: false, stale: false, near: 99, cam: 99, off: 1, own: 0, covers: 0, boatCovers: 0, boats: 99, time: 0 }, name: label(g), shown: 0, low: false, x: 0, y: 0, o: -1 }; }));
       if (turn !== this.turn || this.dead) { for (const o of made) { o.body?.dispose(); o.name.remove(); } return; }
       made.forEach((o, i) => { if (!o.body) return; for (const m of [o.body.body, o.body.craft]) { m.userData.nr = i; this.scene.add(m); } const c = new THREE.Color(o.g.colour); this.over!.tint[i].set(c.r, c.g, c.b, 0); }); this.all = made; this.fresh = true; this.fit();
       const r = ctx.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.over.rt); const job = r.compileAsync(this.scene, ctx.camera); r.setRenderTarget(was); await job; if (turn !== this.turn) return; this.ready = true; this.show = performance.now() + (this.joined ? 5000 : 180000); // the rectangle stands there empty until the ride begins, so its shader is built behind the cover
@@ -95,7 +95,7 @@ export class Ghosts implements RenderModule {
         if (D > 0.5) { x0 = Math.min(x0, (X - R * 1.4) / A); x1 = Math.max(x1, (X + R * 1.4) / A); y0 = Math.min(y0, Y - R * 1.4); y1 = Math.max(y1, Y + R * 1.4); } else { x0 = y0 = -1; x1 = y1 = 1; }
         const tw = this.screen(g.boat.tow, this.spot), Q = (0.4 * tw.z) / Math.max(1, tw.w); if (tw.w > 0.5) { x0 = Math.min(x0, (tw.x - Q) / A); x1 = Math.max(x1, (tw.x + Q) / A); y0 = Math.min(y0, tw.y - Q); y1 = Math.max(y1, tw.y + Q); } else { x0 = y0 = -1; x1 = y1 = 1; }
         if (boat) { const q = this.screen(g.boat.pos, this.spot), K = (5.5 * q.z) / Math.max(1, q.w); if (q.w > 6) { x0 = Math.min(x0, (q.x - K) / A); x1 = Math.max(x1, (q.x + K) / A); y0 = Math.min(y0, q.y - K); y1 = Math.max(y1, q.y + K); } else { x0 = y0 = -1; x1 = y1 = 1; } } }
-      this.tag(o, X, Y + R * 1.12, mode === 'hidden' || D < 1 ? 0 : g.lined ? 1 - over1 : nameShare(s, over1), v.dt || 1 / 60);
+      if (g.lined) o.low = true; else if (o.shown < 0.05) o.low = false; this.tag(o, X, o.low ? Y - R * 0.98 : Y + R * 1.12, mode === 'hidden' || D < 1 ? 0 : g.lined ? 1 - over1 : nameShare(s, over1), v.dt || 1 / 60);
     }
     x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); const draw = any && x1 > x0 && y1 > y0, m = over.mesh; m.visible = draw || (this.show > 0 && performance.now() < this.show); if (!m.visible) return;
     m.matrixWorld.copy(cam.matrixWorld); const P = cam.projectionMatrix.elements; over.lens.value.set(P[0], P[5]); if (!draw) { over.rect.value.set(2, 2, 2, 2); return; } over.rect.value.set(x0, y0, x1, y1); this.fit(); this.paint(ctx);
