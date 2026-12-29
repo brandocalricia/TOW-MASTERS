@@ -27,11 +27,6 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Tried:** prizes for time on the water instead of tricks and distance (DECISIONS.md 41); that holds for average players at every pay from 90 to 100 %.
 - **Next:** a few more prizes for time early in a career.
 
-## The backup copy on GitHub Pages was not opened itself
-- **Measured:** `node tools/checks/plainhost.ts <port>` passes on this computer with a host that behaves the same (no special headers, so no shared memory). The page itself was not tested.
-- **Tried:** the water's ripples work without shared memory.
-- **Next:** open the page after the next release and ride once.
-
 ## Small things in the picture
 Seen by eye, so without a number where none is given.
 - The tow handle passes through a very small rider in spins. A grass skirt covers the knees when seated. Eleven of 792 pairs of trick and ride brush the ride for a few frames. The inner hem of the shorts is ragged on the heaviest bodies. On the two darkest skins the face sinks into shadow under the studio lamps.

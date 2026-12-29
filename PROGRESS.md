@@ -43,4 +43,4 @@ What falls short of the bar, with numbers and the next step, is in PARKED.md. In
 - 59 of 246445 pictures in the ten-minute rides came late (2 to 15 on each map); the average is 60 a second everywhere.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; some tricks brush the ride for a few frames; the shorts have a ragged inner hem on the heaviest bodies; faces with the darkest skins sink into shadow in the studio; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
-- The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.
+- The backup copy on GitHub Pages: the water's ripples work without shared memory. Opened and ridden once on 30 December 2026 without console errors; ready after 17 s, slower than the main link. Riding online from there is set up but was not tried.
