@@ -2,7 +2,7 @@
 // The table is a part of the riding display (hud.ts): it can be moved, sized and switched off like the rest.
 import { h, num, Txt } from './dom.ts';
 import type { App } from '../game/app.ts';
-import type { Row } from '../game/netplay.ts';
+import { called, type Row } from '../game/netplay.ts';
 import { Table, mmss, nth } from './online-table.ts';
 import { EMOTES } from '../net/lobby.ts';
 import { audio } from '../audio/audio.ts';
@@ -15,7 +15,7 @@ export class LiveBoard {
     this.a = a; this.table = new Table((s) => { if (a.net.watching) void a.net.watch(s); }); this.spot = a.hud.part('live'); this.spot.replaceChildren(this.table.el, this.news);
     this.look.append('Watching ', this.lookAt.el, h('span', { class: 'key' }, '←'), h('span', { class: 'key' }, '→'), h('small', null, 'somebody else')); this.root.append(this.big.el, this.under.el, this.look, this.line.el);
   }
-  private name(s: number) { return this.a.net.room?.seats.find((x) => x.slot === s)?.name ?? 'Somebody'; }
+  private name(s: number) { const x = this.a.net.room?.seats.find((q) => q.slot === s); return x ? called(x) : 'Somebody'; }
   private say(t: string, slot: number) { const e = h('div', null, h('i', { style: `background:${this.a.net.board().find((x) => x.slot === slot)?.colour ?? '#fff'}` }), h('span', null, t)); this.news.append(e); while (this.news.children.length > 3) this.news.firstChild!.remove(); setTimeout(() => e.remove(), 3500); }
   private shout(t: string, u: string, sec: number) { this.big.set(t); this.under.set(u); this.note = sec; }
   show() {
@@ -39,5 +39,5 @@ export class LiveBoard {
     else if (close && l.length > 1) { const other = l[0] === me ? l[1] : l[0], d = me.score - other.score; gap = d === 0 ? 'Level' : `${num(Math.abs(d))} ${d > 0 ? 'ahead' : 'behind'}`; }
     this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score))), gap); this.spot.classList.toggle('late', !!close);
   }
-  private row(x: Row, place: string, score: string) { return { slot: x.slot, place, name: x.me ? 'You' : x.name + (x.bot ? ' (bot)' : x.here ? '' : ' (gone)'), colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
+  private row(x: Row, place: string, score: string) { return { slot: x.slot, place, name: x.me ? 'You' : called(x) + (x.bot || x.here ? '' : ' (gone)'), colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
 }

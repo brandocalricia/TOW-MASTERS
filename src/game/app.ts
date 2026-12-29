@@ -96,7 +96,7 @@ export class App {
     window.setTimeout(() => this.land()?.prepare(this.seed), 600); // the first ride
     window.setTimeout(() => void audio.warm(), 300);
     window.setInterval(() => this.lookAhead(), 500);
-    this.net.open(); if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded)); else if (this.net.wanted) this.over(O.invited(this.net.wanted));
+    this.net.open(); if (this.loaded === 'backup' || this.loaded === 'reset' || this.loaded === 'newer') this.over(S.notice(this.loaded)); else if (this.net.wanted) this.over(O.invited(this.net.wanted)); else if (this.net.wantedFriend) O.friendAsked(this);
   }
   private attractOptions(): RunOptions { const m = this.save.pick.map; return { map: mapOpen(this.save, m) ? m : 'pine', seed: this.nextSeed(mapOpen(this.save, m) ? m : 'pine'), ride: { edge: 7, pop: 7, spin: 7, stability: 9, glide: 6 }, boat: DEMO_GEAR.boat, cls: rideDef(this.save.pick.ride).cls, rideBonus: 1, hour: this.save.clock, weather: MAPS[m].weather[0], freeRide: true }; }
   private readonly links = new SoundLinks(); /** The signs and counts for open goals during a ride. */ private guide!: Guide;
@@ -105,7 +105,7 @@ export class App {
   private async loadMap(o: RunOptions, progress: (share: number, what: string) => void = IDLE) {
     const g = this.game, total = Math.max(1, g.set.length), from = performance.now(); let seen = 0, mb = 0; const none = !this.mapKey; if (progress !== IDLE) performance.setResourceTimingBufferSize(2000);
     // The bar is made of what really happened: files that arrived first, then parts of the world that are standing.
-    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || none) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? `Getting the files, ${mb.toFixed(1)} MB so far` : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
+    const step = () => { const l = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; for (; seen < l.length; seen++) if (l[seen].responseEnd > from || none) mb += l[seen].encodedBodySize / 1e6; const k = Math.min(1, g.modules.length / total), f = 1 - Math.exp(-mb / 3.5); progress(0.9 * k + (1 - k) * 0.4 * f, !g.modules.length ? 'Packing the boat' : k < 1 ? BUILDING[g.set[g.modules.length].name] ?? 'Building the shore' : 'Mixing the light and the colours'); };
     const t = progress === IDLE ? 0 : window.setInterval(step, 60);
     try { const q = qualityFrom(this.v, this.auto); this.mapKey = ''; await g.load(o, q); g.frame(1 / 60); await this.frame.setup(g.ctx, g.view); this.quality = JSON.stringify(q); this.mapKey = o.map; this.gearKey = this.gear(); for (const { m } of g.modules) if ('onSeen' in m) (m as any).onSeen = (id: string) => { if (id !== 'leviathan') this.discover(id, EVENT_NAMES[id]); }; this.links.attach(g); this.moduleOptions(); progress(1, 'Ready'); } finally { clearInterval(t); }
   }
@@ -421,7 +421,7 @@ export class App {
     this.v[id] = value;
     if (id === 'preset' && value !== 'custom') Object.assign(this.v, presetValues(value === 'auto' ? this.auto : (value as QualityName))); else if (id.startsWith('g.') && this.v.preset !== 'custom') { Object.assign(this.v, presetValues(this.v.preset === 'auto' ? this.auto : (this.v.preset as QualityName)), { [id]: value }); this.v.preset = 'custom'; }
     if (id === 'fullscreen') { if (value) void document.documentElement.requestFullscreen?.().catch(() => { this.v.fullscreen = false; }); else if (document.fullscreenElement) void document.exitFullscreen(); }
-    if (id.startsWith('v.')) { this.volumes(); this.persist(); return; }
+    if (id === 'quiet') this.net.nudge(); /* the sign on the Friends button */ if (id.startsWith('v.')) { this.volumes(); this.persist(); return; }
     this.applySettings(); if (/^(cam|fov$|motion$)/.test(id) && this.game.paused) this.game.cam.snap(); this.persist();
   }
   resetSection(sec: SectionId) { for (const s of SETTINGS) if (s.section === sec) this.v[s.id] = s.def; if (sec === 'controls') { this.binds = { ...DEFAULT_KEYS }; this.save.binds = {}; } if (sec === 'hud') this.save.hud = {}; if (sec === 'graphics') Object.assign(this.v, presetValues(this.auto)); this.applySettings(); this.persist(); }

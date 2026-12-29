@@ -1,21 +1,27 @@
 // Pieces every online page shares: faces, names, the first questions, the menu behind a name, and drawing again without losing the place.
 // Whatever other players typed goes into the page as plain text only.
-import { h, type Kid } from './dom.ts';
+import { h, fill, num, type Kid } from './dom.ts';
 import { btn } from './controls.ts';
 import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
 import type { Mode } from '../net/match.ts';
-import type { Friend, Kit, Person } from '../net/lobby.ts';
+import { WHY, type Friend, type Kit, type Person } from '../net/lobby.ts';
+import { MAPS, MAP_ORDER } from '../data/maps.ts';
 import { boat, ride, type BoatId, type RideId } from '../data/gear.ts';
 import { cleanLook, NEUTRAL } from '../data/look.ts';
 import { visibleOutfit } from '../data/outfits.ts';
 import { css } from '../game/netplay.ts';
+import { join, watchRide } from './online-friends.ts';
 
 export const MODES: [Mode, string, string][] = [['trick', 'Trick battle', 'Most points when the time is up wins. A fall costs your combo and three seconds.'], ['last', 'Last one riding', 'One fall and you are out. The last one on the water wins.'], ['free', 'Free ride together', 'No points and no clock. Just ride side by side.']];
 export const modeName = (m: Mode) => MODES.find((x) => x[0] === m)![1];
 export const nth = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const minutes = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 export const FACT = 'Riding online stores your name and tag, your friends, your messages for 30 days, and your scores. A report keeps the last messages for up to 180 days. No email, no password.';
+/** Said wherever riding online begins. */
+export const ADULT = WHY.adult;
+/** The sign for "Do not disturb". */
+export const moon = (): HTMLElement => h('span', { class: 'moon', title: 'Do not disturb is on', 'aria-label': 'Do not disturb is on', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a9.500 9.500 0 1 0 6 13A8 8 0 0 1 15 3z" fill="currentColor"/></svg>' });
 /** "Ana#4821", the tag quieter than the name. */
 export const who = (p: { name: string; tag: string }): Kid => h('span', { class: 'who' }, h('b', null, p.name), h('span', { class: 'tag' }, p.tag === 'BOT' ? 'Bot' : '#' + p.tag));
 export const dot = (color: string) => h('i', { class: 'pdot', style: `background:${color}` });
@@ -54,11 +60,11 @@ export function gate(a: App, then: () => void): void { if (a.net.known) { a.net.
 export const signUp = (then: () => void) => (a: App): Screen => {
   const el = sheet(), step = (first: HTMLElement, ...k: Kid[]) => { el.replaceChildren(); el.append(h('div', { class: 'signup' }, ...k)); if (a.nav.screen === me) a.nav.focus(first); }, msg = h('p', { class: 'msg bad', role: 'alert' }), finish = () => { a.back(); then(); };
   const busy = async <T,>(b: HTMLElement, f: () => Promise<{ ok: T | null; text?: string }>, good: (x: T) => void) => { if ((b as HTMLButtonElement).disabled) return; (b as HTMLButtonElement).disabled = true; msg.textContent = 'One moment...'; const r = await f(); (b as HTMLButtonElement).disabled = false; if (!el.isConnected) return; if (r.ok) { msg.textContent = ''; good(r.ok); } else { msg.textContent = r.text ?? 'That did not work. Try again.'; a.sound('error'); } };
-  const age = () => { const yes = btn('Yes, I am', name, 'main', { 'data-go': 'yes' }); return [yes, h('h2', null, 'Are you 18 or older?'), h('p', null, 'Online you ride and write with other people, so it is only for adults.'), h('div', { class: 'btns' }, btn('No', young, '', { 'data-go': 'no' }), yes)] as const; };
+  const age = () => { const yes = btn('Yes, I am', name, 'main', { 'data-go': 'yes' }); return [yes, h('h2', null, 'Are you 18 or older?'), h('p', null, ADULT, ' You ride and write with other people there.'), h('div', { class: 'btns' }, btn('No', young, '', { 'data-go': 'no' }), yes)] as const; };
   const young = () => { const ok = btn('Back', () => a.back(), 'main'); step(ok, h('h2', null, 'Not yet, then'), h('p', null, 'Riding online opens at 18. Everything else in the game is yours.'), h('div', { class: 'btns' }, ok)); };
   const name = () => {
     msg.textContent = ''; const make = btn('Create my account', () => { void busy(make, () => a.net.signUp(i.value.trim()), code); }, 'main', { 'data-go': 'make' }), i = field('Your name online', 'Your name', 16, () => make.click(), { 'data-go': 'name' });
-    step(i, h('h2', null, 'Pick a name'), h('p', null, 'Others see it. It does not have to be your real one. 3 to 16 letters or numbers.'), i, msg, h('div', { class: 'btns' }, btn('I already have an account', again, '', { 'data-go': 'have' }), make), h('p', { class: 'dim small' }, FACT));
+    step(i, h('h2', null, 'Pick a name'), h('p', null, 'Others see it. It does not have to be your real one. 3 to 16 letters or numbers.'), i, msg, h('div', { class: 'btns' }, btn('I already have an account', again, '', { 'data-go': 'have' }), make), h('p', { class: 'dim small' }, ADULT, ' ', FACT));
   };
   const again = () => {
     msg.textContent = ''; const go = btn('Bring it back', () => { void busy(go, () => a.net.signBack(w.value.trim(), c.value.trim()), code); }, 'main', { 'data-go': 'bring' }), w = field('Name and tag', 'Name#1234', 24, () => c.focus(), { 'data-go': 'who' }), c = field('Recovery code', 'ABCD-EFGH-JKLM-NPQR', 24, () => go.click(), { 'data-go': 'code' });
@@ -70,17 +76,38 @@ export const signUp = (then: () => void) => (a: App): Screen => {
 export const groups = (c: string) => c.replace(/[^A-Za-z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-');
 
 // ---------- behind a name
-const isFriend = (a: App, id: string) => !!a.net.on.me?.friends.some((f) => f.id === id), isBlocked = (a: App, id: string) => !!a.net.on.me?.blocked.some((f) => f.id === id);
-/** What can be done with a person: the same everywhere a name stands. */
+const isBlocked = (a: App, id: string) => !!a.net.on.me?.blocked.some((f) => f.id === id);
+/** Portrait, favourite ride, wins and best scores. Every line has its place from the start, so nothing jumps when the answer comes. */
+function playerCard(a: App, p: Person, slot: number): { el: HTMLElement; draw: () => void; off: () => void } {
+  const el = h('div', { class: 'pcard' }), n = a.net; n.askCard(p.id);
+  const draw = painter(el, () => [n.card(p.id)], () => {
+    const { card: c, late } = n.card(p.id), wait = c === undefined && !late, w = wait ? '...' : '', best = new Map((Array.isArray(c?.best) ? c.best : []).map((b) => [b.map, Number(b.score) || 0]));
+    const fact = (t: string, v: string) => h('div', null, h('small', null, t), h('b', null, v)); el.className = 'pcard' + (c ? '' : wait ? ' wait' : ' none');
+    fill(el, h('div', { class: 'head' }, c ? face(c.look, slot) : h('span', { class: 'face blank' }), h('div', { class: 'facts' }, fact('Favourite ride', c ? (c.ride && ride(c.ride as RideId)?.name) || 'None yet' : w), fact('Wins online', c ? `${num(Number(c.wins) || 0)} in ${num(Number(c.played) || 0)} ${c.played === 1 ? 'ride' : 'rides'}` : w))),
+      h('h3', null, 'Best scores online'), h('div', { class: 'best' }, MAP_ORDER.map((m) => h('div', { class: best.get(m) ? '' : 'no' }, h('span', null, MAPS[m].name), h('b', null, c ? (best.get(m) ? num(best.get(m)!) : 'None yet') : w)))),
+      !c && !wait && h('p', { class: 'nocard' }, late ? 'The card did not arrive. Try again in a moment.' : 'There is no card to see. This player keeps it to themselves, or is gone.'));
+  }); draw(true); const t = window.setTimeout(draw, 6100), t0 = n.card(p.id).late; if (t0) clearTimeout(t); return { el, draw: () => draw(), off: () => clearTimeout(t) };
+}
+/** What can be done with a person: the same everywhere a name stands. Their card is beside it. */
 export const person = (p: Person, seat?: { slot: number; lead: boolean }) => (a: App): Screen => {
-  const on = a.net.on, home = (m: Parameters<typeof on.tell>[0]) => { if (!on.tell(m)) a.notices.say('Not connected right now. Try again in a moment.', true); }, b: HTMLElement[] = [], act = (t: string, f: () => void, cls = '') => { b.push(btn(t, () => { a.back(); f(); }, cls)); };
-  if (seat?.lead) { act('Make leader', () => on.act({ t: 'host', slot: seat.slot }, 'party')); act('Remove from the party', () => on.act({ t: 'kick', slot: seat.slot }, 'party')); }
-  if (isBlocked(a, p.id)) act('Unblock', () => home({ t: 'block', id: p.id, on: false })); else {
-    if (!isFriend(a, p.id)) act('Add as a friend', () => home({ t: 'add', who: p.id }), 'main'); else { act('Delete our messages', () => { home({ t: 'forget', with: p.id }); a.net.notes.set(p.id, []); a.net.older.set(p.id, false); a.notices.say('Deleted for you. Your friend keeps their copy.', false); a.net.nudge(); }); act('Remove friend', () => home({ t: 'remove', id: p.id })); }
-    b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); })); act('Block', () => home({ t: 'block', id: p.id, on: true }), 'danger');
-  }
-  const no = btn('Close', () => a.back()); return box('person', sheet(h('h2', null, who(p)), h('p', { class: 'dim' }, 'Whoever you block cannot write to you, invite you or see when you are online.'), h('div', { class: 'btns stack' }, ...b, no)), b[0] ?? no, () => a.back());
+  const on = a.net.on, home = (m: Parameters<typeof on.tell>[0]) => { if (!on.tell(m)) a.notices.say('Not connected right now. Try again in a moment.', true); }, list = h('div', { class: 'btns stack' }), pal = () => on.me?.friends.find((f) => f.id === p.id);
+  const draw = painter(list, () => { const f = pal(); return [f && [rideOf(a, f), partyOf(a, f)], isBlocked(a, p.id)]; }, () => {
+    const b: HTMLElement[] = [], act = (id: string, t: string, f: () => void, cls = '') => { b.push(btn(t, () => { a.back(); f(); }, cls, { 'data-go': 'p-' + id })); }, f = pal(), blocked = isBlocked(a, p.id), code = f && rideOf(a, f), party = f && partyOf(a, f);
+    if (code && !blocked) act('watch', 'Watch', () => watchRide(a, p, code), 'main'); if (party && !blocked) act('join', code ? 'Join their party' : 'Join', () => join(a, party));
+    if (seat?.lead) { act('lead', 'Make leader', () => on.act({ t: 'host', slot: seat.slot }, 'party')); act('kick', 'Remove from the party', () => on.act({ t: 'kick', slot: seat.slot }, 'party')); }
+    if (blocked) act('unblock', 'Unblock', () => home({ t: 'block', id: p.id, on: false })); else {
+      if (!f) act('add', 'Add as a friend', () => home({ t: 'add', who: p.id }), 'main'); else { act('forget', 'Delete our messages', () => { home({ t: 'forget', with: p.id }); a.net.notes.set(p.id, []); a.net.older.set(p.id, false); a.notices.say('Deleted for you. Your friend keeps their copy.', false); a.net.nudge(); }); act('remove', 'Remove friend', () => home({ t: 'remove', id: p.id })); }
+      b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); }, '', { 'data-go': 'p-report' })); act('block', 'Block', () => home({ t: 'block', id: p.id, on: true }), 'danger');
+    }
+    fill(list, b, btn('Close', () => a.back(), '', { 'data-go': 'p-close' }));
+  }); draw(true);
+  const card = isBlocked(a, p.id) || p.tag === 'BOT' ? null : playerCard(a, p, seat?.slot ?? a.net.room?.seats.find((s) => s.id === p.id)?.slot ?? 0), off = a.net.listen({ change: () => { draw(); card?.draw(); } });
+  return box('person', h('div', { class: 'tm-panel slap person' + (card ? '' : ' plain') }, h('h2', null, who(p)), card?.el, h('div', { class: 'can' }, list, h('p', { class: 'dim small' }, 'Whoever you block cannot write to you, invite you or see when you are online.'))), list.querySelector('button'), () => a.back(), () => { off(); card?.off(); });
 };
+/** The ride a friend may be watched in, unless this player is in there too. */
+export const rideOf = (a: App, f: Friend) => (f.ride && f.ride !== a.net.on.match?.code && f.ride !== a.net.on.party?.code ? f.ride : '');
+/** The party a friend can be joined in. */
+export const partyOf = (a: App, f: Friend) => (f.party && f.party !== a.net.on.party?.code ? f.party : '');
 const REASONS = ['Insults or threats', 'Hate', 'Sexual messages', 'Rude name', 'Cheating', 'Something else'];
 export const report = (p: Person) => (a: App): Screen => {
   let why = REASONS[0]; const text = h('textarea', { rows: 3, maxlength: 300, 'aria-label': 'What happened', placeholder: 'What happened? (optional)', spellcheck: 'false' }) as HTMLTextAreaElement;
