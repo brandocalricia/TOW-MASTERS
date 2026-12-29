@@ -38,7 +38,7 @@ export interface RoomState { code: string; open: boolean; phase: Phase; host: st
 export type RoomUp =
   | { t: 'join'; v: number; id: string; key: string; kit: Kit; watch: boolean }
   | { t: 'kit'; kit: Kit } | { t: 'ready'; on: boolean } | { t: 'team'; team: 0 | 1 } | { t: 'rules'; rules: Partial<Rules> } | { t: 'vote'; map: number } | { t: 'loaded' }
-  | { t: 'start' } | { t: 'seek'; on: boolean; mode: Mode; teams: boolean } | { t: 'kick'; slot: number } | { t: 'host'; slot: number } | { t: 'chat'; text: string } | { t: 'emote'; n: number }
+  | { t: 'start' } | /** the leader ends a ride that has no end of its own */ { t: 'stop' } | { t: 'seek'; on: boolean; mode: Mode; teams: boolean } | { t: 'kick'; slot: number } | { t: 'host'; slot: number } | { t: 'chat'; text: string } | { t: 'emote'; n: number }
   | { t: 'full' } | { t: 'again' } | { t: 'leave' };
 export type RoomDown =
   | { t: 'room'; you: number; now: number; room: RoomState } | { t: 'full'; slot: number; n: number; mask: number; sim: SavedSim; score: SavedScore }

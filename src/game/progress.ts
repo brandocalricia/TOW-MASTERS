@@ -1,4 +1,5 @@
 // Progress rules: payout, goals, unlocks, shopping. Pure functions on the save, shared by the game, the tests and the economy script.
+import type { Mode, Place } from '../net/match.ts';
 import { BOATS, RIDES, type BoatDef, type BoatId, type RideDef, type RideId } from '../data/gear.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { GOALS, COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals.ts';
@@ -198,6 +199,14 @@ export function finishRun(s: Save, f: RunFacts, paidGoals: Goal[] = [], openAtSt
   for (const m of MAP_ORDER) if (mapOpen(s, m) && !openAtStart.includes(m)) out.unlocks.push({ kind: 'map', id: m, name: MAPS[m].name, why: MAPS[m].tagline });
   out.unlocks.push(...claimFeats(s));
   const news = claimSponsor(s); if (news) out.unlocks.push(news); return out;
+}
+/** An online match, paid like a ride alone, from the points the server counted. The Trick Book and hidden places count too; records stay those of rides alone, because online a fall does not end the ride. */
+export function payOnline(s: Save, f: RunFacts, mine: Place, riders: number, mode: Mode): Payout {
+  const out = finishRun(s, { ...f, free: true }); if (mode === 'free') return out; const add = (label: string, note: string, amount: number, kind: PayLine['kind'] = 'bonus') => { amount = Math.round(amount); if (amount) out.lines.push({ label, note, amount, kind }); };
+  const base = PAY.scale * Math.pow(Math.max(0, mine.score) / PAY.par[f.map], PAY.power); add('Score', `${mine.score.toLocaleString('en-US')} points`, base, 'base'); add('Coins', `${f.stats.coins} picked up`, f.stats.coins * PAY.coin, 'base');
+  add('Mixed it up', `${f.stats.kinds} different ${f.stats.kinds === 1 ? 'trick' : 'tricks'}`, Math.min(PAY.kindMax, f.stats.kinds) * PAY.kind); if (riders > 1 && mine.score > 0 && mine.place < 3) add(mine.place === 1 ? 'Winner' : 'Second place', `${riders} riders`, base * (mine.place === 1 ? 0.25 : 0.1));
+  const sum = () => out.lines.reduce((a, l) => a + l.amount, 0), run = sum(), mapX = PAY.map[f.map], sp = sponsorOf(s).now, withMap = Math.round(run * mapX); add(`Map pays ${times(mapX)}`, MAPS[f.map].name, withMap - run, 'boost'); add(`Sponsor pays ${times(sp.pay)}`, sp.name, Math.round(withMap * sp.pay) - withMap, 'boost');
+  out.total = Math.max(0, sum()); earn(s, out.total); return out;
 }
 /** Something rare was seen, or the monster was survived ('leviathan'). The first time pays well and may unlock a secret; surviving the monster again still pays a little. */
 export function discover(s: Save, id: string): { first: boolean; pay: number; unlocks: Unlock[] } {
