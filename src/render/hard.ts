@@ -88,7 +88,7 @@ export function materialSet(look: Look = {}): MatSet {
     if (!look.fx) return { col: art() }; const c = k.y.greaterThan(0.5).select(top, k.x.greaterThan(k.z).select(side, end)) as N; return skinFx(look.fx, vec2(c.x.mul(A), c.y), c.x, T.grunge, art);
   };
   /** where the wrap goes: 1 painted, 0 as built */
-  const where = (tinted: N) => (look.wrap!.only ? max(tinted, smoothstep(0.2, 0.1, alb.sqrt().sub(vec3(Math.sqrt(look.wrap!.only.r), Math.sqrt(look.wrap!.only.g), Math.sqrt(look.wrap!.only.b))).length())) : float(1)) as N;
+  const where = (tinted: N, cloth = false) => (look.wrap!.only ? max(tinted, smoothstep(0.2, 0.1, (cloth ? c4.rgb.div(max(c4.r, max(c4.g, c4.b)).max(0.01)) : alb.sqrt()).sub(vec3(Math.sqrt(look.wrap!.only.r), Math.sqrt(look.wrap!.only.g), Math.sqrt(look.wrap!.only.b))).length())) : float(1)) as N;
   /** Lays the skin over a finished material. */
   const dress = <M extends THREE.MeshStandardNodeMaterial>(m: M, k: N, s: FxOut): M => {
     const w = look.wrap, sh = shade as N; m.colorNode = mix(m.colorNode as N, s.col.mul(sh), k) as N; const r = s.rough ?? (w?.rough === undefined ? null : float(w.rough)), me = s.metal ?? (w?.metal === undefined ? null : float(w.metal)); if (r) m.roughnessNode = mix(m.roughnessNode as N, r.mul(mix(float(1), float(0.55), G.wet)), k) as N; if (me) m.metalnessNode = mix((m.metalnessNode as N) ?? float(0), me, k) as N;
@@ -103,7 +103,7 @@ export function materialSet(look: Look = {}): MatSet {
   };
   const std = (rough: N, metal: number, col: N = alb) => { const m = new THREE.MeshStandardNodeMaterial(); grime(m, col, rough); m.metalnessNode = float(metal); return m; };
   const fres = () => float(1).sub(abs((normalView as N).dot(positionViewDirection)).clamp(0, 1)) as N;
-  const build = (s: Surface): THREE.Material => { const m = plain(s), w = look.wrap; if (!w?.on.includes(s) || !look.graphic) return m; dress(m as THREE.MeshStandardNodeMaterial, w.split ? outer.x : where(s === 'gel' ? kind : float(0)), wrapped()); if (w.ink) (m as N).colorNode = mix((m as N).colorNode, vec3(uniform(w.ink) as N), outer.y); return m; };
+  const build = (s: Surface): THREE.Material => { const m = plain(s), w = look.wrap; if (!w?.on.includes(s) || !look.graphic) return m; dress(m as THREE.MeshStandardNodeMaterial, w.split ? outer.x : where(s === 'gel' ? kind : float(0), s === 'fabric'), wrapped()); if (w.ink) (m as N).colorNode = mix((m as N).colorNode, vec3(uniform(w.ink) as N), outer.y); return m; };
   const plain = (s: Surface): THREE.Material => {
     const g = tx(T.grunge, U.mul(0.8));
     switch (s) {
@@ -112,7 +112,7 @@ export function materialSet(look: Look = {}): MatSet {
       case 'metal': return std(mix(float(0.06).add(g.r.mul(g.r).mul(wearU).mul(0.7)).add(g.g.mul(0.03)), float(0.27).add(tx(T.grunge, U.mul(vec2(1.2, 2.4))).a.mul(0.22)).add(g.r.mul(0.16)), kind), 1);
       case 'poly': { const m = std(mix(float(0.44).add(g.r.mul(0.16)), float(0.78).add(g.r.mul(0.15)), kind), 0, alb.mul(mix(float(1), g.g.mul(0.3).add(0.85), kind))); m.normalNode = nm(T.vinyl, U.mul(16), 0.14); return m; }
       case 'vinyl': { const m = std(float(0.44).add(tx(T.vinyl, U.mul(9)).a.oneMinus().mul(0.25)), 0, alb.mul(g.r.mul(0.12).add(0.94))); m.normalNode = nm(T.vinyl, U.mul(9), 0.3); return m; }
-      case 'fabric': { const m = std(float(0.92), 0, alb.mul(tx(T.cloth, U.mul(22)).a.mul(0.5).add(0.72)).mul(g.r.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(22), 0.8); m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); m.emissiveNode = (m.emissiveNode as N).add(alb.mul((throughLight as N)(normalWorld, positionWorld, float(0.8)))); return m; }
+      case 'fabric': { const wv = tx(T.cloth, U.mul(6)).a, m = std(float(0.92), 0, alb.mul(wv.mul(0.9).add(0.42)).mul(g.r.mul(0.5).add(0.75)).mul(tx(T.grunge, U.mul(2.4)).b.mul(0.3).add(0.85))); m.normalNode = nm(T.cloth, U.mul(6), 1.3); /* threads of 1 cm: finer ones melt into a flat colour at riding distance */ m.colorNode = (m.colorNode as N).add(alb.mul(fres().pow(3)).mul(0.6)); if (!look.wrap) m.emissiveNode = (m.emissiveNode as N).add(alb.mul((throughLight as N)(normalWorld, positionWorld, float(0.8)))); /* padding under a skin lets no light through */ return m; }
       case 'wood': { const wu = U.mul(vec2(1.25, 2.6)), w = tx(T.wood, wu), m = std(float(0.55).sub(w.a.mul(0.15)).add(wearU.mul(0.3)), 0, alb.mul(w.a.mul(1.15).add(0.32)).mul(g.r.mul(0.4).add(0.8))); m.normalNode = nm(T.wood, wu, 0.35); return m; }
       case 'deck': { const du = U.div(0.22), d = tx(T.deck, du), m = std(float(0.86), 0, alb.mul(mix(float(0.22), float(1), smoothstep(0.35, 0.72, d.a))).mul(g.r.mul(0.25).add(0.87))); m.normalNode = nm(T.deck, du, 0.55); return m; }
       case 'carbon': {

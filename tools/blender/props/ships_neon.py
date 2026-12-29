@@ -105,7 +105,7 @@ def van():
     ys = lambda z: 2.1 - (z - 1.24) / (2.1 - 1.24) * .5; m.t(sheet([[(x * (1 - .12 * j / 3), ys(1.3 + j * .23) + .035 - abs(x) ** 3 * .05, 1.3 + j * .23) for x in (-.86, -.6, -.3, 0, .3, .6, .86)] for j in range(4)], lambda i, j: (i * .3, j * .25), lambda c: (0, 1, .5)), 'plain', GL, rough=.1, wear=0, jit=0); m.t(poly_tube([(-.9, ys(1.28) + .01, 1.28), (0, ys(1.28) + .05, 1.28), (.9, ys(1.28) + .01, 1.28)], .025, 5), 'plain', BLK, wear=0); [m.t(poly_tube([(x, 2.13, 1.28), (x - .55, 2.0, 1.52)], .01, 4), 'plain', BLK, wear=0) for x in (.7, .05)]
     for s in (-1, 1):
         w_ = [(1.86, 1.28), (.98, 1.28), (.98, 1.92), (1.52, 1.92)]; bm = bmesh.new(); bm.faces.new([bm.verts.new((s * (.99 - .02 * (z > 1.5)), y, z)) for y, z in w_]); m.t(facing(bm, lambda c, s=s: (s, 0, 0)), 'plain', GL, rough=.1, wear=0, jit=0); m.t(poly_tube([(s * (.99 - .02 * (z > 1.5)), y, z) for y, z in w_ + w_[:1]], .018, 5), 'plain', BLK, wear=0)
-        m.t(box(.012, 4.0, .16, 0), 'plain', WHT, at=(s * .988, -.4, 1.12), wear=0); m.t(letters('PRONTO', .5, 1.1, cut=0), 'plain', WHT, m=T(s * .982, -.75, 1.62) @ Rot(z=s * pi / 2) @ Rot(x=-.02), wear=0); m.t(letters('anything, any night', .15, 1.1, cut=0), 'plain', WHT, m=T(s * .988, -.75, 1.3) @ Rot(z=s * pi / 2), wear=0)
+        m.t(box(.012, 4.0, .16, 0), 'plain', WHT, at=(s * .988, -.4, 1.12), wear=0); q_ = panel(2.24, .56, 'box'); L_ = q_.loops.layers.uv.active; [setattr(l[L_], 'uv', (64.5 + 63 * (l.vert.co.x / 2.24 + .5), .5 + 63 * (l.vert.co.z / .56 + .5))) for f in q_.faces for l in f.loops]; m.p(q_, own=True, rough=.42, wear=0, jit=0, m=T(s * .987, -.75, 1.535) @ Rot(z=s * pi / 2) @ Rot(x=-.02))
         for y0 in (.9, -.35): m.t(poly_tube([(s * .955, y0, 2.14), (s * .985, y0, 1.6), (s * .99, y0, .5), (s * .98, y0, .34)], .007, 4), 'plain', (.005, .005, .005), wear=0)
         m.t(box(.02, 2.2, .035, .005), 'steel', (.3, .3, .3), at=(s * .99, -1.25, 1.22)); [m.t(box(.035, .2, .04, .012), 'plain', BLK, at=(s * .998, y, 1.12), wear=0) for y in (1.06, .75)]; m.t(box(.14, .1, .3, .04, 2), 'plain', BLK, at=(s * 1.04, 1.9, 1.44), wear=0); m.t(poly_tube([(s * 1.0, 1.0, .66), (s * 1.0, -1.1, .66)], .03, 5), 'plain', BLK, wear=0)
         m.t(box(.32, .12, .2, .03, 2), 'plain', (1, .92, .74), m=T(s * .62, 2.475, .84) @ Rot(z=-s * .1), glow=.42, rough=.15, wear=0); m.t(box(.14, .06, .5, .02), 'plain', (1, .03, .02), at=(s * .87, -2.485, 1.1), glow=.4, rough=.2, wear=0); m.t(box(.12, .065, .12, .01), 'plain', (1, .42, .04), at=(s * .87, -2.487, .9), glow=.1, rough=.3, wear=0)
@@ -156,5 +156,5 @@ def vending():
 MAKE = {'crane': (crane, 2.5), 'crate': (crate, .3), 'car': (car, .6), 'van': (van, .7), 'scaffold': (scaffold, .8), 'vending': (vending, .4)}
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1].split(',') if '--' in sys.argv else list(MAKE); pk = Pack('try_ships.bin' if '--' in sys.argv else 'ships_neon.bin')
-    for n in want: f, ao = MAKE[n]; pk.add(f(), lods=(1, .2), ao=ao, sharp=.6)
+    for n in want: f, ao = MAKE[n]; packed(pk, f(), ao)
     pk.save()

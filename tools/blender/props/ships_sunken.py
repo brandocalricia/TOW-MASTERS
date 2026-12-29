@@ -49,5 +49,5 @@ def bus():
 MAKE = {'bus': (bus, .9)}
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1].split(',') if '--' in sys.argv else list(MAKE); pk = Pack('try_ships.bin' if '--' in sys.argv else 'ships_sunken.bin')
-    for n in want: f, ao = MAKE[n]; pk.add(f(), lods=(1, .2), ao=ao, sharp=.6)
+    for n in want: f, ao = MAKE[n]; packed(pk, f(), ao)
     pk.save()
