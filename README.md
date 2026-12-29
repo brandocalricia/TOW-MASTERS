@@ -2,6 +2,8 @@
 
 A free wakeboarding game that runs in your browser. Hang on behind a boat, jump the wake, spin, grab, grind, and try not to eat the water.
 
+![Pine Hollow, Neon Harbor, Coral Cay and Glacier Fjord while riding](docs/shots/maps.jpg)
+
 **Play:** https://tow-masters.brandocalricia.workers.dev
 Backup: https://brandocalricia.github.io/TOW-MASTERS/
 
@@ -12,7 +14,7 @@ Best in Chrome on a computer with a keyboard. Nothing to install, no account, no
 - 18 things to ride and 7 boats, with upgrades you can see and feel
 - Spins, flips, grabs, surface tricks, rails and signature tricks, all explained in the Trick Book
 - Your own rider: body, face, hair, paint and clothes. Clothes only change how you look
-- Real songs by real artists, in a player with playlists and a queue
+- 299 real songs by real artists, from surf to hip-hop, in a player with playlists and a queue
 - Sea monsters and other surprises, at random moments
 
 ## Run it on your own computer

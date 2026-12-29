@@ -18,7 +18,7 @@ Cost is graphics-chip time per picture at 2880x1864 on High, M4 MacBook, measure
 | Emissive bloom | `post.ts`, strong at night and light by day | Neon, lamps, sun glitter | 0.6 | Glow |
 | ACES filmic tone mapping | `filmic` in `post.ts`, see DECISIONS.md 7 | The whole picture | Not measured on its own | None, it is the look |
 
-The rim light needs a few lines in three material files (rider, boat, props). Until those are in, its switch has nothing to act on; the sheet was made with them in place.
+The rim light is in the materials of the rider, the boat, the hazards and the props.
 
 ## Notes for later work
 - A buffer flagged `DynamicDrawUsage` is sent to the graphics chip on every draw, changed or not. `engine.ts` takes the flag off; use `needsUpdate` for real changes.
