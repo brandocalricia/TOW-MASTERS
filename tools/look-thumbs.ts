@@ -1,5 +1,5 @@
 // Small pictures of every hair style, beard, face paint and piece of clothing for the rider maker: public/looks/<kind>-<id>.webp, 128 x 128, loaded only when their list is open.
-// node tools/look-thumbs.ts <port of a running dev server> [only: hair,beard,paint,top,...]
+// node tools/look-thumbs.ts <port of a running dev server> [only: hair,beard,paint,top,...  or single pieces: full:crown,top:tee]
 import { chromium } from 'playwright';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { BEARDS, HAIR, NEUTRAL, PAINTS, type RiderLook } from '../src/data/look.ts';
@@ -11,6 +11,7 @@ const VIEW: Record<string, [number, number]> = { Hair: [0.92, 1.8], Clothes: [0.
 const jobs: { kind: string; id: string; look: RiderLook }[] = [], bare = (f: (l: RiderLook) => void) => { const l = structuredClone(NEUTRAL); l.outfit = {}; f(l); return l; }, want = (k: string) => !only || only.split(',').includes(k);
 if (want('hair')) for (const x of HAIR) jobs.push({ kind: 'hair', id: x.id, look: bare((l) => { l.hair.id = x.id; }) }); if (want('beard')) for (const x of BEARDS) jobs.push({ kind: 'beard', id: x.id, look: bare((l) => { l.beard.id = x.id; }) }); if (want('paint')) for (const x of PAINTS) jobs.push({ kind: 'paint', id: x.id, look: bare((l) => { l.paint.id = x.id; l.paint.color = '#e23b2e'; }) });
 for (const x of [...OUTFITS].sort((a, b) => a.slot.localeCompare(b.slot))) if (want(x.slot)) jobs.push({ kind: x.slot, id: x.id, look: bare((l) => { l.outfit[x.slot] = wear(x.id); }) });
+if (only.includes(':')) { const l = only.split(','); jobs.length = 0; for (const x of OUTFITS) if (l.includes(`${x.slot}:${x.id}`)) jobs.push({ kind: x.slot, id: x.id, look: bare((q) => { q.outfit[x.slot] = wear(x.id); }) }); }
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 2 }), q = await b.newPage(); p.on('pageerror', (e) => console.error('page error', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 300)); });
 await p.route('**/look-thumbs', (r) => r.fulfill({ contentType: 'text/html', headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }, body: '<!doctype html><body style="margin:0"><div id="host" style="position:fixed;inset:0;background:#cfe3e6"></div>' })); await p.goto(`http://localhost:${port}/look-thumbs`);
 await p.addStyleTag({ content: '.tmc{display:block!important}.tmc-view{position:absolute!important;inset:0}.tmc-side,.tmc-tools,.tmc-busy{position:absolute;left:-9999px!important;opacity:0!important}' });
