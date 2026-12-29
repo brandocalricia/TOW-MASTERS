@@ -153,18 +153,18 @@ export class World {
         for (let i = 0; i < n; i++) out.push(this.solid(r, d + 6 + (i * 40) / n, (i % 2 ? -s : s) * (3.6 + r() * 4.4)));
         this.coins(out, d + 10, s * 3, -s * 3, 5);
       } else if (roll < 0.84) { // drifting hazard that crosses the calm lane, so parking in the middle is not safe
-        const n = it > 0.75 && r() < 0.5 ? 2 : 1;
+        const n = it > 0.75 && r() < 0.5 ? 2 : 1; let free = -s; // the side the coins lead to
         for (let i = 0; i < n; i++) {
           let skin = this.map.movers[Math.floor(r() * this.map.movers.length)]; if (i && skin === 'ferry') skin = this.map.movers[0]; /* one ferry at a time */ const sh = SOLID_SHAPE[skin];
           const dir = i ? -s : s;
           // position when the rider arrives; while the boat passes it is still well outside the hull
           const ferry = skin === 'ferry', arrive = ferry ? -dir * (2.9 + r() * 1) : dir * r() * 1.2; // the long ferry has just put its bow over the calm lane; there is room ahead of it and more behind it
           const r2 = r();
-          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r2 * 0.05), variant: 1000 + i })));
+          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r2 * 0.05), variant: 1000 + (ferry ? hash2(this.seed, ci * 2 + half) % 3 : i) }))); if (ferry) free = s;
           // quick enough to have cleared the widest hull before its stern has gone by
           { const m = out[out.length - 1]; m.rate = dir * Math.max(Math.abs(m.rate), (Math.abs(arrive) + m.r + HULL + 0.2) / (RIDER_LAG - 3.2 - m.r)); if (ferry) m.rate = dir * ((m.r + HULL + 0.7 - Math.abs(arrive)) / run(RIDER_LAG - 3.2 - m.len / 2) + r2 * 0.03); }
         }
-        this.coins(out, d + 12, -s * 5, -s * 8, 5);
+        this.coins(out, d + 12, free * 5, free * 8, 5); // a ferry lies over the other side, so the row leads round it
       } else { // scatter
         const n = 1 + Math.round(it * 3.4);
         for (let i = 0; i < n; i++) out.push(this.solid(r, d + r() * 44, (r() * 2 - 1) * 11.5));
