@@ -46,8 +46,8 @@ export const SPOTS: Record<string, [string, string]> = {
 const POWERS: PowerId[] = ['magnet', 'boost', 'slowmo', 'magnet', 'boost', 'slowmo', 'boost', 'shield'];
 
 /** 0..1 pressure. Rises over the first few minutes, in waves with breathers between. */
-export function intensity(d: number): number {
-  const base = smoothstep(120, 3000, d) * 0.85 + smoothstep(3000, 9000, d) * 0.3;
+export function intensity(d: number, early = 1): number {
+  const base = smoothstep(120, 3000 / early, d) * 0.85 + smoothstep(3000 / early, 9000 / early, d) * 0.3;
   const wave = 0.5 + 0.5 * Math.sin(d / 88 - 1.2);
   return clamp(0.12 + base * (0.45 + 0.65 * wave), 0, 1.15);
 }
@@ -115,7 +115,7 @@ export class World {
     const d0 = ci * CHUNK;
     if (d0 + CHUNK <= 60) return out;
     const side = r() < 0.5 ? -1 : 1;
-    const it = intensity(d0 + 50) * this.map.density;
+    const it = intensity(d0 + 50, this.map.early ?? 1) * this.map.density;
     const [spotRamp, spotRail] = SPOTS[this.map.id];
     const showEvery = this.map.showpiece.every;
     const showIdx = Math.floor((d0 + 700) / showEvery), showAt = showIdx * showEvery - 700 + 300;

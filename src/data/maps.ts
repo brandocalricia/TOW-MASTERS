@@ -10,7 +10,7 @@ export interface MapDef {
   shore: { half: number; vary: number; bed: number };
   sea: SeaDef;
   solids: [SolidSkin, number][]; movers: SolidSkin[]; ramp: RampSkin; rail: RailSkin;
-  density: number; startHour: number;
+  density: number; /** how much sooner the pressure rises than on the other maps, where the boat is slower */ early?: number; startHour: number;
   weather: string[]; showpiece: { id: string; name: string; every: number };
   areas: [string, string];
 }
@@ -21,14 +21,14 @@ export const MAPS: Record<MapId, MapDef> = {
     path: { amp: 34, len: 760 }, shore: { half: 46, vary: 26, bed: -6 },
     sea: { swell: 0.1, swellLen: 26, chop: 0.16, dir: 0.6, steep: 0.7 },
     solids: [['buoy', 4], ['log', 3], ['dock', 2], ['rock', 2], ['canoe', 1]], movers: ['log', 'duck'], ramp: 'wood', rail: 'lograil',
-    density: 0.85, startHour: 18.1, weather: ['clear', 'mist', 'rain'], showpiece: { id: 'waterfall', name: 'The Ledge', every: 1500 }, areas: ['Mill Pond', 'Lantern Cove'],
+    density: 0.95, early: 1.8, startHour: 18.1, weather: ['clear', 'mist', 'rain'], showpiece: { id: 'waterfall', name: 'The Ledge', every: 1500 }, areas: ['Mill Pond', 'Lantern Cove'],
   },
   coral: {
     id: 'coral', name: 'Coral Cay', tagline: 'Water so clear it feels like flying.', needGoals: 4,
     path: { amp: 44, len: 900 }, shore: { half: 62, vary: 34, bed: -3.4 },
     sea: { swell: 0.34, swellLen: 38, chop: 0.17, dir: 0.2, steep: 0.75 },
     solids: [['reefpole', 3], ['sandbar', 2], ['catamaran', 2], ['buoy', 2], ['rock', 2]], movers: ['catamaran', 'jetski'], ramp: 'slider', rail: 'pontoon',
-    density: 0.92, startHour: 11, weather: ['clear', 'sunshower', 'swell'], showpiece: { id: 'dolphins', name: 'Dolphin Escort', every: 1400 }, areas: ['Blue Hole', 'Shipwreck Lagoon'],
+    density: 1, early: 1.8, startHour: 11, weather: ['clear', 'sunshower', 'swell'], showpiece: { id: 'dolphins', name: 'Dolphin Escort', every: 1400 }, areas: ['Blue Hole', 'Shipwreck Lagoon'],
   },
   redrock: {
     id: 'redrock', name: 'Redrock Run', tagline: 'Narrow river. Tall walls. Big echo.', needGoals: 4,

@@ -459,7 +459,7 @@ export class Sim {
     this.place();
     const from = this.prevSurf, had = this.over; let surf = this.surfaceAt(this.u, this.r, this.d);
     if (this.beside) { if (this.hitSide(this.beside, this.beside.w / 2 + (SKIRT[this.beside.skin] ?? 0.2))) return; this.place(); surf = this.surfaceAt(this.u, this.r, this.d); }
-    if (this.over && had === this.over && this.y < surf) { const up = (surf - from) / dt; if (this.vy < up && this.vy >= 1) { this.y = surf; this.vy = up; } } // still in touch with the deck while it rises
+    if (this.over && had === this.over && this.y < surf) { const up = Math.min((surf - from) / dt, this.vy + 3) /* a deck that slides in under the feet is a step in height, not a speed */; if (this.vy < up && this.vy >= 1) { this.y = surf; this.vy = up; } } // still in touch with the deck while it rises
     this.prevSurf = surf; this.surfV = 0;
     const mast = this.over && this.foil ? this.under() : 0;
     if (this.y <= surf + mast && this.vy < 1) { if (mast) this.rampLift = Math.max(0.05, this.y - surf); this.land(surf); if (mast && (this.mode as string) === 'water') this.y = surf + this.rampLift; }

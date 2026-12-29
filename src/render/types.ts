@@ -23,7 +23,7 @@ export interface View {
     /** pos = sole of the feet / top of the ride. quat = travel direction, lean, spin and flip together, pivoting at hip height. */
     pos: THREE.Vector3; quat: THREE.Quaternion; heading: number;
     u: number; vu: number; vy: number; d: number; mode: Sim['mode']; edge: number; tension: number; crouch: number; load: number;
-    yaw: number; flip: number; airT: number; ttl: number; landImpact: number; wobble: number; wobbleDir: number;
+    yaw: number; flip: number; airT: number; ttl: number; landImpact: number; wobble: number; wobbleDir: number; /** which way the board points across the river, as drawn, and when that was (see cutOf) */ cut: number; cutT: number;
     grab: string | null; grabT: number; surface: string | null; sig: string | null; sigT: number; sigLen: number; pass: number;
     railB: number; switched: boolean; foilH: number; waterY: number; fallT: number; fallWhy: FallWhy | null; flow: number; power: string | null; shield: boolean;
   };

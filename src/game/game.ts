@@ -1,5 +1,6 @@
 // Runs the simulation at 120 Hz, draws at screen rate, and hands every module the same interpolated View.
 import * as THREE from 'three/webgpu';
+import { cutOf } from '../render/rider/cut.ts';
 import { Sim, DT, noInput, type Input, type RideClass, type SimEvent } from '../sim/rider.ts';
 import { Scorer } from '../sim/score.ts';
 import { Bot, SKILLS } from '../sim/bot.ts';
@@ -24,12 +25,12 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), X = new THREE.Ve
 interface Snap { x: number; y: number; d: number; u: number; bd: number; by: number; yaw: number; flip: number; edge: number }
 /** Fills in where a rider's feet are and how the body is turned. s: a simulation, or what the server said about another player. */
 export function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'wobble' | 'railB'>, t: number, x: number, y: number, d: number, hr: number) {
-  const cut = s.mode === 'water' ? Math.atan2(s.vu, Math.max(6, s.speed)) * 0.9 : 0, wob = s.wobble * Math.sin(t * 13) * 0.35;
+  const cut = cutOf(r, s, t), wob = s.wobble * Math.sin(t * 13) * 0.35;
   r.quat.setFromAxisAngle(Y, hr - cut).multiply(q1.setFromAxisAngle(Z, -r.edge * 0.62 - wob - (s.mode === 'rail' ? s.railB * 0.5 : 0))).multiply(q1.setFromAxisAngle(X, -r.flip)).multiply(q2.setFromAxisAngle(Y, -r.yaw));
   r.pos.set(0, -PIVOT, 0).applyQuaternion(r.quat); const w = s.mode === 'air' ? 1 : 0; // spin about the hips in the air, about the board on water
   r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
 }
-const noRider = (): View['rider'] => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false });
+const noRider = (): View['rider'] => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, cut: 0, cutT: -1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false });
 export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look' | 'calm'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
 /** Numbers of a simulation that the server's picture of a rider can stand in for, when somebody watches. */
 const SEEN = ['bd', 'u', 'y', 'd', 'r', 'by', 'vu', 'vy', 'yaw', 'flip', 'edge', 'crouch', 'load', 'tension', 'airT', 'landImpact', 'foilH', 'waterY', 'fallT', 'wobble', 'wobbleDir', 'railB', 'grabT', 'surfaceT', 'sigT', 'passAnim', 'speed', 'bpitch', 'broll', 'mode', 'switched', 'shield', 'grab', 'surface', 'sig', 'power'] as const;
@@ -54,7 +55,7 @@ export class Game {
     const V = () => new THREE.Vector3();
     this.view = {
       time: 0, dt: 0, simT: 0, hour: 12, weather: 'clear', speed: 0, boat: { pos: V(), quat: new THREE.Quaternion(), yaw: 0, tow: V(), stern: V(), d: 0 },
-      rider: { pos: V(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false },
+      rider: { pos: V(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, cut: 0, cutT: -1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false },
     };
   }
 
