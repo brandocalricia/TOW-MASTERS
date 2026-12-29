@@ -17,11 +17,11 @@ class Line {
   open(url: string) { this.close(); this.on = true; this.url = url; this.tries = 0; this.go(); }
   private set(l: Link, why = '') { if (l !== this.link || why) { this.link = l; this.change(l, why); } }
   private go() {
-    this.set(this.tries ? 'lost' : 'opening'); const ws = (this.ws = new WebSocket(this.url)); ws.binaryType = 'arraybuffer'; const late = setTimeout(() => { if (ws.readyState === 0) ws.close(); }, 9000);
+    this.inside = false; this.set(this.tries ? 'lost' : 'opening'); const ws = (this.ws = new WebSocket(this.url)); ws.binaryType = 'arraybuffer'; const late = setTimeout(() => { if (ws.readyState === 0) ws.close(); }, 9000);
     ws.onopen = () => { if (this.ws !== ws) return; clearTimeout(late); ws.send(this.hello()); this.set('open'); }; ws.onmessage = (e) => { if (this.ws === ws) this.got(e.data); };
     ws.onclose = (e) => { clearTimeout(late); if (this.ws !== ws) return; this.ws = null; if (!this.on) return; if (e.code >= 4000 && e.code !== 4008 || e.code === 1000) { this.on = false; this.set('off', e.reason || 'bye'); return; } if (this.tries > 12) { this.on = false; this.set('off', 'busy'); return; } this.set('lost'); this.timer = setTimeout(() => this.go(), Math.max(e.code === 4008 ? 10_000 : 0, Math.min(8000, 250 * 1.7 ** this.tries++)) * (0.8 + Math.random() * 0.4)); };
   }
-  /** The server let us in. Only now does the next break start with quick tries again. */ good() { this.tries = 0; }
+  /** The server let us in. Only now does the next break start with quick tries again. */ good() { this.tries = 0; this.inside = true; } /** signed in on this socket */ inside = false;
   send(m: string | ArrayBuffer): boolean { if (this.ws?.readyState !== 1) return false; this.ws.send(m); return true; }
   close() { this.on = false; if (this.timer) clearTimeout(this.timer); this.timer = null; const w = this.ws; this.ws = null; if (w) try { w.close(1000, 'bye'); } catch { /* never opened */ } this.set('off'); }
   /** For the tests: the cable is pulled. */ cut() { this.ws?.close(3000, 'cut'); }
@@ -93,7 +93,7 @@ export class Online {
   /** Back from a public match to the party, or out of the party. */
   leave(k: 'party' | 'match' = this.where) { if (this.code[k]) this.lines[k].send(JSON.stringify({ t: 'leave' } satisfies RoomUp)); this.lines[k].close(); }
   act(m: RoomUp, k: 'party' | 'match' = this.where): boolean { return this.lines[k].send(JSON.stringify(m)); }
-  sendKeys(b: ArrayBuffer): boolean { return this.lines[this.where].send(b); }
+  sendKeys(b: ArrayBuffer): boolean { const l = this.lines[this.where]; return l.inside && l.send(b); }
   private roomHeard(k: 'party' | 'match', raw: unknown) {
     if (raw instanceof ArrayBuffer) { const now = this.tick(), kind = new Uint8Array(raw)[0]; if (k !== this.where) return; if (kind === enum_.clock) { const c = readClock(raw); if (c) this.clock.add(c.mine, now, c.server); return; } const s = readShots(raw); if (s) this.hooks.shots(s.step, s.riders); return; }
     const m = this.json<RoomDown>(raw); if (!m) return;
