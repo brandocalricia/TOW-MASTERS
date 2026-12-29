@@ -7,17 +7,33 @@ import { sampleWaves } from '../sim/waves.ts';
 import { MAPS, type MapId } from '../data/maps.ts';
 import type { BoatStats, RideStats } from '../data/stats.ts';
 import { G } from '../render/shared.ts';
-import type { Ctx, Quality, RenderModule, View } from '../render/types.ts';
+import type { Ctx, Ghost, Quality, RenderModule, View } from '../render/types.ts';
+import type { NetRide } from '../net/ride.ts';
+import type { Shot } from '../net/protocol.ts';
+import { STERN } from '../sim/rider.ts';
 import { QUALITY } from '../render/types.ts';
 import { Recorder, ReplayPlayer } from './replay.ts';
 import { ChaseCam } from '../render/camera.ts';
 
-export interface RunOptions { map: MapId; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass; rideBonus: number; freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; hour?: number; safeUntil?: number }
+export interface RunOptions { map: MapId; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass; rideBonus: number; freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; hour?: number; safeUntil?: number; respawnAfter?: number; together?: boolean }
 export type ModuleSet = { name: string; make: () => RenderModule }[];
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), v1 = new THREE.Vector3(), PIVOT = 0.95;
 
 interface Snap { x: number; y: number; d: number; u: number; bd: number; by: number; yaw: number; flip: number; edge: number }
+/** Fills in where a rider's feet are and how the body is turned. s: a simulation, or what the server said about another player. */
+export function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'wobble' | 'railB'>, t: number, x: number, y: number, d: number, hr: number) {
+  const cut = s.mode === 'water' ? Math.atan2(s.vu, Math.max(6, s.speed)) * 0.9 : 0, wob = s.wobble * Math.sin(t * 13) * 0.35;
+  r.quat.setFromAxisAngle(Y, hr - cut).multiply(q1.setFromAxisAngle(Z, -r.edge * 0.62 - wob - (s.mode === 'rail' ? s.railB * 0.5 : 0))).multiply(q1.setFromAxisAngle(X, -r.flip)).multiply(q2.setFromAxisAngle(Y, -r.yaw));
+  r.pos.set(0, -PIVOT, 0).applyQuaternion(r.quat); const w = s.mode === 'air' ? 1 : 0; // spin about the hips in the air, about the board on water
+  r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
+}
+const noRider = (): View['rider'] => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false });
+export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
+/** Numbers of a simulation that the server's picture of a rider can stand in for, when somebody watches. */
+const SEEN = ['bd', 'u', 'y', 'd', 'r', 'by', 'vu', 'vy', 'yaw', 'flip', 'edge', 'crouch', 'load', 'tension', 'airT', 'landImpact', 'foilH', 'waterY', 'fallT', 'wobble', 'wobbleDir', 'railB', 'grabT', 'surfaceT', 'sigT', 'passAnim', 'speed', 'bpitch', 'broll', 'mode', 'switched', 'shield', 'grab', 'surface', 'sig', 'power'] as const;
+
+const HZ_WAIT = 600;
 const snap = (): Snap => ({ x: 0, y: 0, d: 0, u: 0, bd: 0, by: 0, yaw: 0, flip: 0, edge: 0 });
 
 export class Game {
@@ -55,6 +71,8 @@ export class Game {
     for (const p of parts) { await (slow.includes(p) ? early[slow.indexOf(p)] : p.m.init(this.ctx)); this.modules.push(p); }
     this.pushFeatures(this.sim.world.features);
   }
+  /** Joins an online match with the ride that was just loaded, or leaves it (null). */
+  join(n: NetRide | null, ghosts: Ghost[] = []) { this.net = n; this.follow = -1; this.ghosts = ghosts; this.ctx.ghosts = ghosts; this.ctx.together = !!n; }
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
   restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
   /** Sets the present run aside, so that another one can play in the same world. The result brings it back exactly as it was. */
@@ -85,6 +103,14 @@ export class Game {
   invertFlips = false; private swapped = { ...this.input };
   /** the ride has read the keys */ onStepped: () => void = () => {};
   private flipped() { const i = this.input; if (!this.invertFlips || this.sim.mode !== 'air') return i; const o = Object.assign(this.swapped, i), f = i.fwd; o.fwd = i.back; o.back = f; return o; }
+  /** One step of the ride with these keys, and everything that hears about it. */
+  private once(inp: Input) {
+    const v = this.view, t = this.a; this.a = this.b; this.b = t; this.sim.step(inp); this.take(this.b);
+    if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
+    this.score.tick(this.sim, DT); this.recorder.step(this.sim);
+    for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); this.cam.event(e); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
+    this.sim.events.length = 0;
+  }
   frame(rawDt: number) {
     const dt = Math.min(rawDt, 0.1), v = this.view;
     const speed = this.timeScale * (this.paused || this.replay || this.freeCam ? 1 : this.cam.ramp(v, dt));
@@ -95,23 +121,23 @@ export class Game {
       for (const { m } of this.modules) m.update(v, this.ctx);
       if (this.replay.done) this.stopReplay(); return;
     }
+    if (this.net && !this.replay) { v.dt = dt; if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24; const k = this.ride(dt), e = this.net.predict.shift; this.net.predict.fade(dt); this.fillView(k, dt); if (e.u || e.y || e.bd) { const f = -this.sim.heading(this.sim.d), x = e.u - Math.sin(f) * e.bd, z = -Math.cos(f) * e.bd; for (const p of [v.rider.pos, v.boat.pos, v.boat.tow, v.boat.stern]) { p.x += x; p.z += z; } v.rider.pos.y += e.y; } this.placeGhosts(dt); if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh); this.uploadSea(); this.draw(v); return; }
     if (!this.paused) {
       if (!this.timePaused) this.hour = (this.hour + (dt * 24) / (this.dayMinutes * 60)) % 24;
       this.acc += dt * speed * (this.sim.power === 'slowmo' ? 0.62 : 1);
       let stepped = false;
       while (this.acc >= DT) {
         stepped = true;
-        this.acc -= DT; const t = this.a; this.a = this.b; this.b = t;
-        this.sim.step(this.bot ? this.bot.step(this.sim) : this.flipped()); this.take(this.b);
-        if (Math.abs(this.b.yaw - this.a.yaw) > 1) this.a.yaw = this.b.yaw; if (Math.abs(this.b.flip - this.a.flip) > 1) this.a.flip = this.b.flip;
-        this.score.tick(this.sim, DT); this.recorder.step(this.sim);
-        for (const e of this.sim.events) { const n = this.score.done.length; this.score.handle(e, this.sim); this.cam.event(e); if (e.t === 'pop' || e.t === 'takeoff') this.recorder.takeoff(); if (this.score.done.length > n) { const q = this.score.done[n]; if (q.air) this.recorder.scored(q.name, q.pts, this.sim); } if (e.t === 'fall') this.fallWhy = e.why; if (e.t === 'respawn') { this.fallWhy = null; this.take(this.a); } for (const { m } of this.modules) m.onEvent?.(e, v, this.ctx); this.onEvent(e); }
-        this.sim.events.length = 0;
+        this.acc -= DT; this.once(this.bot ? this.bot.step(this.sim) : this.flipped());
       }
       if (stepped) this.onStepped();
       if (this.sim.fresh.length) this.pushFeatures(this.sim.fresh);
     }
     this.fillView(this.acc / DT, v.dt); this.uploadSea();
+    this.draw(v);
+  }
+  /** Camera, then every module. */
+  private draw(v: View) {
     if (v.rider.mode === 'fall') { if (!this.cam.body) for (const { name, m } of this.modules) if (name === 'rider') this.cam.body = (m as unknown as { where?: THREE.Vector3 }).where ?? null; } else this.cam.body = null;
     if (!this.freeCam) this.cam.update(this.ctx.camera, v, (d) => this.sim.path.centre(d), this.ctx.waterY);
     this.ctx.camera.updateMatrixWorld();
@@ -130,12 +156,23 @@ export class Game {
     r.d = d; r.u = L('u'); r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = L('edge'); r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = L('yaw'); r.flip = L('flip');
     r.airT = s.airT; r.ttl = s.mode === 'air' ? s.timeToLand() : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0;
     r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? this.fallWhy : null; r.flow = s.flow; r.power = s.power; r.shield = s.shield;
-    const cut = s.mode === 'water' ? Math.atan2(s.vu, Math.max(6, s.speed)) * 0.9 : 0;
-    const wob = s.wobble * Math.sin(s.t * 13) * 0.35;
-    r.quat.setFromAxisAngle(Y, hr - cut).multiply(q1.setFromAxisAngle(Z, -r.edge * 0.62 - wob - (s.mode === 'rail' ? s.railB * 0.5 : 0))).multiply(q1.setFromAxisAngle(X, -r.flip)).multiply(q2.setFromAxisAngle(Y, -r.yaw));
-    r.pos.set(0, -PIVOT, 0).applyQuaternion(r.quat); const w = s.mode === 'air' ? 1 : 0; // spin about the hips in the air, about the board on water
-    r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
-    void dt;
+    pose(r, s, s.t, x, y, d, hr); void dt;
+  }
+  /** The online match this ride is part of. */ net: NetRide | null = null; /** whose ride the picture shows; -1: the own one */ follow = -1; ghosts: Ghost[] = [];
+  /** Puts the server's picture of another rider into the simulation, so everything else draws them as if they rode here. */
+  private watch(o: Shot, time: number) { const s = this.sim as unknown as Record<string, unknown>; for (const k of SEEN) s[k] = o[k]; this.sim.t = Math.max(0, time) / 120; this.sim.x = this.sim.path.centre(o.d) + o.u; this.sim.distance = o.bd; for (const f of this.sim.world.ensure(o.bd)) this.sim.fresh.push(f); this.score.s.score = o.score; this.score.combo = o.mult ? o.combo / o.mult : 0; this.score.mult = o.mult; this.take(this.a); this.take(this.b); }
+  /** One picture of an online ride. Returns how far the next step has begun. */
+  private ride(dt: number): number {
+    const N = this.net!, now = performance.now(); if (this.follow >= 0) { const T = N.clock(now), r = N.others.get(this.follow); if (r) this.watch(r.at(T, dt), T - r.delay); return 1; }
+    let stepped = false; const k = N.advance(now, () => (this.bot ? this.bot.step(this.sim) : this.flipped()), (inp) => { stepped = true; this.once(inp); }); if (stepped) this.onStepped(); return k;
+  }
+  private placeGhosts(dt: number) {
+    const N = this.net!, p = this.sim.path; for (const g of this.ghosts) {
+      const R = N.others.get(g.slot); if (!R || g.slot === this.follow) { g.shown = false; continue; } const s = R.at(N.time, dt), r = g.rider, hr = -Math.atan(p.slope(s.d)), hb = -Math.atan(p.slope(s.bd)); g.shown = N.time > -HZ_WAIT && !(s.out && s.fallT > 2.5); g.stale = R.stale || !s.here; g.speed = s.speed;
+      g.boat.yaw = hb; g.boat.pos.set(p.centre(s.bd), s.by, -s.bd); g.boat.quat.setFromAxisAngle(Y, hb).multiply(q1.setFromAxisAngle(X, s.bpitch)).multiply(q2.setFromAxisAngle(Z, s.broll)); g.boat.tow.set(0, 2.4, 0.4).applyQuaternion(g.boat.quat).add(g.boat.pos);
+      r.d = s.d; r.u = s.u; r.heading = hr; r.vu = s.vu; r.vy = s.vy; r.mode = s.mode; r.edge = s.edge; r.tension = s.tension; r.crouch = s.crouch; r.load = s.load; r.yaw = s.yaw; r.flip = s.flip; r.airT = s.airT; r.ttl = s.mode === 'air' ? Math.max(0, (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 21 * Math.max(0, s.y - s.waterY)))) / 10.6) : 0; r.landImpact = s.landImpact; r.wobble = s.wobble; r.wobbleDir = s.wobbleDir; r.grab = s.grab; r.grabT = s.grabT; r.surface = s.surface; r.sig = s.sig?.id ?? null; r.sigT = s.sigT; r.sigLen = s.sig?.time ?? 0; r.pass = s.passAnim; r.railB = s.railB; r.switched = s.switched; r.foilH = s.foilH; r.waterY = s.waterY; r.fallT = s.fallT; r.fallWhy = s.mode === 'fall' ? 'solid' : null; r.power = s.power; r.shield = s.shield;
+      pose(r, s, N.time / 120, p.centre(s.d) + s.u, s.y, s.d, hr);
+    }
   }
   private uploadSea() {
     const s = this.sim, v = this.view;

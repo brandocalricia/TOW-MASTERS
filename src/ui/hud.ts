@@ -1,6 +1,7 @@
 // The on-screen display. Elements are built once; every frame changes only transforms, opacity and text that really changed.
 import { h, fill, num, speed, Txt, type Kid } from './dom.ts';
 import { ICON } from './art.ts';
+import { Table } from './online-table.ts';
 import { keyLabel, type Bindings } from '../game/input.ts';
 import { TRICK_BOOK, SIGNATURES, type Action, type BookTrick } from '../data/tricks.ts';
 import type { Scorer } from '../sim/score.ts';
@@ -8,8 +9,8 @@ import type { Sim } from '../sim/rider.ts';
 import type { Values } from '../data/settings.ts';
 import type { Goal } from '../data/goals.ts';
 
-export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['ahead', 'Goal signs', '50% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%']];
-const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', ahead: 'h.ahead', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed' };
+export const HUD_PARTS: [string, string, string][] = [['score', 'Score', '0 0'], ['pins', 'Pinned tricks', '0 0'], ['trick', 'Trick names', '50% 0'], ['power', 'Power-up timer', '100% 0'], ['toast', 'Goal messages', '100% 0'], ['ahead', 'Goal signs', '50% 0'], ['song', 'Now playing', '0 50%'], ['subs', 'Subtitles', '50% 100%'], ['combo', 'Combo', '50% 100%'], ['flow', 'Flow', '50% 100%'], ['hints', 'Key hints', '0 100%'], ['speed', 'Speed', '100% 100%'], ['live', 'Live board', '100% 0']];
+const SHOW: Record<string, string> = { score: 'h.score', pins: 'h.pins', trick: 'h.trick', power: 'h.power', toast: 'h.goals', ahead: 'h.ahead', song: 'h.music', subs: 'subtitles', combo: 'h.combo', flow: 'h.flow', hints: 'hints', speed: 'h.speed', live: 'h.live' };
 const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], boost: ['Score boost', 10], slowmo: ['Slow motion', 6] };
 /** How big the display may get before its parts touch: the keys at the left and the flow bar in the middle need the width, everything above each other needs the height. In text units, so larger text counts too. */
 export const hudFit = (size: number, wide: number, high: number) => Math.min(size, Math.max(0.6, Math.min((wide / 2 - 3) / 31, high / 40)));
@@ -32,7 +33,7 @@ export class Hud {
     this.spd = t('span', 'o'); this.unit = t('small', 'o'); part('speed', this.spd.el, this.unit.el);
     this.name = t('span', 'name'); this.grade = t('span', 'grade'); this.sub = t('span', 'o'); this.trick = { el: part('trick', this.name.el, h('div', { class: 'sub' }, this.grade.el, this.sub.el)), left: 0, len: 1.9 };
     this.power = t('span', 'o'); this.powBar = h('i'); this.pow = part('power', this.power.el, h('div', { class: 'meter' }, this.powBar));
-    part('pins'); part('hints'); part('ahead'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
+    part('pins'); part('hints'); part('ahead'); part('live'); this.toast = { el: part('toast'), left: 0, len: 3.6 }; this.song = { el: part('song'), left: 0, len: 5 }; this.subs = { el: part('subs'), left: 0, len: 3 };
     this.fps = t('span'); this.fpsEl = h('div', { class: 'fpsbox', style: 'display:none' }, this.fps.el); this.root.append(this.fpsEl, this.teachEl); window.addEventListener('resize', () => { if (this.bind && this.root.isConnected) this.fit(); }); for (const q of [this.trick, this.toast, this.song, this.subs]) q.el.style.opacity = '0';
   }
   apply(v: Values, bind: Bindings, pos: Record<string, [number, number]>, pins: string[]) {
@@ -87,10 +88,10 @@ export class Hud {
     const s: Record<string, () => Kid[]> = {
       water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), 'Hold, then let go to jump'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
       waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Grab')],
-      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
+      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */
-  sample(units = 'kmh') { this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set(POWER.boost[0]); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
+  sample(units = 'kmh') { const t = new Table(); t.sample(); this.p.live.replaceChildren(t.el); this.p.live.classList.add('on'); this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set(POWER.boost[0]); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); }
   part(id: string) { return this.p[id]; }
 }

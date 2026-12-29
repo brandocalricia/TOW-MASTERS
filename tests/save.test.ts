@@ -82,3 +82,7 @@ test('two tabs: the newer one writes, the older one stops and never overwrites i
   a.s.bucks = 11; a.k.soon(); a.run(); assert.equal(a.k.now(), false); assert.deepEqual(a.log, ['taken']); assert.equal(loadSave(st).save.bucks, 20); assert.deepEqual(b.log, []); assert.equal(a.k.replace(rich()), false);
   const c = kept(st, 'c'); c.k.claim(); assert.equal(b.k.check(), false); assert.ok(c.k.now(), 'the first tab, loaded again, takes it back');
 });
+test('a save from before online play has no wins: it loads, with none', () => {
+  const st = mem(), s = rich(); storeSave(st, s); const old = JSON.parse(st.getItem(SAVE_KEY)!); const box = old.save ?? old.data ?? old; delete box.wins; st.setItem(SAVE_KEY, JSON.stringify(old)); const r = loadSave(st).save; assert.equal(r.wins, 0); assert.equal(r.bucks, s.bucks); assert.deepEqual(r.goals, s.goals);
+  for (const junk of ['x', -3, null, {}]) { const q = repair({ ...structuredClone(s), wins: junk } as any); assert.equal(q.wins, 0); }
+});
