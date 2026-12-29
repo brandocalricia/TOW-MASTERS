@@ -213,7 +213,7 @@ def shaft(m, M, h, cut=False, seed=1, flutes=16, drums=4, ornate=True, tint=PALE
     if ornate:
         for row, (n, z, l, w, o) in enumerate(((8, h - .1, .44, .58, 0), (8, h + .06, .56, .5, .5))):  # two rows of leaves that curl outwards
             for i in range(n):
-                q = Rot(z=2 * pi * (i + o) / n); g = [[(u * w / 2 * (1, .95, .6, .2)[j], -(a + .1 + ((.0, .1, .27, .4), (.0, .05, .2, .34))[row][j] - abs(u) * .1), z + l * (0, .55, .95, .74)[j]) for u in (-1, 0, 1)] for j in range(4)]; lf = sheet(g, lambda i, j: (i * .3, j * .2), lambda c: (0, -1, .2)); m.d(lf, tint, m=M @ q, jit=.1)
+                q = Rot(z=2 * pi * (i + o) / n); g = [[(u * w / 2 * (1, .95, .6, .2)[j], -(a + .1 + ((-.09, .08, .27, .4), (-.05, .05, .2, .34))[row][j] - abs(u) * .1), z + l * (0, .55, .95, .74)[j]) for u in (-1, 0, 1)] for j in range(4)]; lf = sheet(g, lambda i, j: (i * .3, j * .2), lambda c: (0, -1, .2)); m.d(lf, tint, m=M @ q, jit=.1)
         for i in range(4): q = Rot(z=pi / 4 + i * pi / 2); m.d(cyl(.17, .24, 12, .03), tint, m=M @ q @ T(0, -1.2, h + .5) @ Rot(y=pi / 2) @ T(0, 0, -.12)); m.d(tube([(0, -.78, h + .3), (0, -.95, h + .5), (0, -1.12, h + .64)], .09, 6), tint, m=M @ q)
     ab = []
     for z in (h + .62, h + .7, h + .74, h + 1.0): e = 1.25 if z > h + .72 else 1.16; ab.append([(e * x - .16 * e * (1 - abs(q) ** 2) * abs(nx) * (1 if x > 0 else -1), e * y - .16 * e * (1 - abs(q) ** 2) * abs(ny) * (1 if y > 0 else -1), z) for nx, ny, dx, dy in ((0, -1, 1, 0), (1, 0, 0, 1), (0, 1, -1, 0), (-1, 0, 0, -1)) for q in (-1, -.5, 0, .5) for x, y in [(nx + dx * q, ny + dy * q)]])
