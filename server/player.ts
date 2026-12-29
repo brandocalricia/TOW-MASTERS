@@ -5,7 +5,7 @@ import { VERSION } from '../src/net/protocol.ts';
 import { MAP_ORDER } from '../src/data/maps.ts';
 import { ID, ROOM_CODE, Rate, accept, code, hash, line, parse, reason, secret, type Env } from './tools.ts';
 
-interface Profile extends Person { key: string; recover: string; hide: boolean; requests: 'all' | 'none'; private: boolean; banned: boolean; wins: number; played: number; skill: number; made: number; /** friends may join without an invite */ open: boolean; /** the last rooms, so that a lost key or a ban reaches them too */ rooms: string[]; /** the last public matches, counted apart: they must not push the party off the list */ halls: string[]; /** day and count of new names; hour and count of parties made */ renames: [number, number]; parties: [number, number]; /** for the card, since version 2: what they looked like in the last ride, how often each ride was used online, and whom they rode with, newest first */ look?: unknown; rides?: Record<string, number>; met?: string[] }
+interface Profile extends Person { key: string; recover: string; hide: boolean; requests: 'all' | 'none'; private: boolean; banned: boolean; wins: number; played: number; skill: number; made: number; /** friends may join without an invite */ open: boolean; /** the last rooms, so that a lost key or a ban reaches them too */ rooms: string[]; /** the last public matches, counted apart: they must not push the party off the list */ halls: string[]; /** the last rooms only watched, since version 2: they take no place in the other two lists */ eyes?: string[]; /** day and count of new names; hour and count of parties made */ renames: [number, number]; parties: [number, number]; /** for the card, since version 2: what they looked like in the last ride, how often each ride was used online, and whom they rode with, newest first */ look?: unknown; rides?: Record<string, number>; met?: string[] }
 /** What a room says about one rider after a ride. */
 export interface Result { /** a ride together without a winner */ free: boolean; won: boolean; score: number; /** the skill number learns from it */ counts: boolean; ride: string; look: unknown; met: string[] }
 /** What friends hear: what they do, the party to join, the ride to watch. */
@@ -18,7 +18,9 @@ export class Player extends DurableObject<Env> {
   private room(c: string) { return this.env.ROOM.get(this.env.ROOM.idFromName(c)); }
   private shut(w: WebSocket, n: number, why: string) { w.serializeAttachment(null); try { w.close(n, why); } catch { /* closed already */ } }
   /** Signs out every page and every room this player sits in. */
-  private async out(n: number, why: 'moved' | 'banned' | 'unknown') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off'); await Promise.all([...(this.p?.rooms ?? []), ...(this.p?.halls ?? [])].map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
+  private async out(n: number, why: 'moved' | 'banned' | 'unknown') { for (const w of this.ctx.getWebSockets()) this.shut(w, n, why); if (this.state !== 'off') await this.appear('off'); await Promise.all(this.around().map((c) => this.room(c).expel(this.p!.id, why).catch(() => {}))); }
+  /** Every room this player may be in, riding or watching. */
+  private around() { const p = this.p; return p ? [...new Set([...p.rooms, ...p.halls, ...(p.eyes ?? [])])] : []; }
   private save() { this.ctx.storage.kv.put('p', this.p); }
   private rows(q: string, ...a: SqlStorageValue[]): Row[] { return [...this.sql.exec(q, ...a)] as Row[]; }
   private other(id: string) { return this.env.PLAYER.get(this.env.PLAYER.idFromName(id)); }
@@ -33,9 +35,14 @@ export class Player extends DurableObject<Env> {
     this.p = { ...who, key: await hash(key), recover: await hash(recover), hide: false, requests: 'all', private: false, banned: false, wins: 0, played: 0, skill: 2000, made: Date.now(), open: true, rooms: [], halls: [], renames: [0, 0], parties: [0, 0] }; this.save(); return { key, recover };
   }
   /** For rooms: is this really that player, and how good are they? */
-  async verify(key: string, room = '', hall = false): Promise<{ who: Person; skill: number; private: boolean; blocked: string[] } | Refusal> {
-    if (!this.p) return 'unknown'; if ((await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; const had = hall ? p.halls : p.rooms; if (room && had[0] !== room) { const l = [room, ...had.filter((x) => x !== room)]; if (hall) p.halls = l.slice(0, 2); else p.rooms = l.slice(0, 2); this.save(); for (const c of l.slice(2)) this.ctx.waitUntil(this.room(c).expel(p.id, 'moved').catch(() => {})); } // nobody sits in more than a party and a match
+  async verify(key: string, room = '', as: 'party' | 'match' | 'eye' = 'party'): Promise<{ who: Person; skill: number; private: boolean; blocked: string[] } | Refusal> {
+    if (!this.p) return 'unknown'; if ((await hash(key)) !== this.p.key) return 'key'; const p = this.p; if (p.banned) return 'banned'; if (room) this.enter(p, room, as);
     return { who: this.who, skill: p.skill, private: p.private, blocked: (this.rows('SELECT id FROM blocked LIMIT 200') as { id: string }[]).map((x) => x.id) };
+  }
+  /** Nobody sits in more than two parties and two matches or watches more than two rides: the oldest of the same kind is left. Watching never costs a seat, and a seat never a ride that is watched. */
+  private enter(p: Profile, room: string, as: 'party' | 'match' | 'eye') {
+    const k = as === 'eye' ? 'eyes' : as === 'match' ? 'halls' : 'rooms', had = p[k] ?? [], seen = as !== 'eye' && !!p.eyes?.includes(room); if (had[0] === room && !seen) return; const l = [room, ...had.filter((x) => x !== room)]; p[k] = l.slice(0, 2); if (seen) p.eyes = p.eyes!.filter((x) => x !== room); this.save();
+    const left = this.around(); for (const c of l.slice(2)) if (!left.includes(c)) this.ctx.waitUntil(this.room(c).expel(p.id, 'moved').catch(() => {}));
   }
   /** May this player make another party? null: yes. */
   async mayOpen(key: string): Promise<Refusal | null> { const v = await this.verify(key); if (typeof v === 'string') return v; const h = Math.floor(Date.now() / 3600_000), p = this.p!; if (p.parties[0] !== h) p.parties = [h, 0]; if (p.parties[1] >= 30) return 'fast'; p.parties[1]++; this.save(); return null; }
@@ -131,7 +138,7 @@ export class Player extends DurableObject<Env> {
   /** The card this player may see: their own, a friend's, or of somebody they rode with or share a room with. */
   private async cardOf(id: string): Promise<Card | null> {
     const p = this.p!; if (this.isBlocked(id)) return null; if (id === p.id) return this.shown();
-    if (!this.isFriend(id) && !p.met?.includes(id) && !(await Promise.all([...p.rooms, ...p.halls].map((c) => this.room(c).both(p.id, id).catch(() => false)))).includes(true)) return null; return (await this.other(id).showCard(p.id)) as unknown as Card | null;
+    if (!this.isFriend(id) && !p.met?.includes(id) && !(await Promise.all(this.around().map((c) => this.room(c).both(p.id, id).catch(() => false)))).includes(true)) return null; return (await this.other(id).showCard(p.id)) as unknown as Card | null;
   }
   async showCard(to: string): Promise<Card | null> { return !this.p || this.p.hide || this.p.banned || this.isBlocked(to) ? null : this.shown(); }
   /** The scores come from the desk and are kept for two minutes, so that looking at cards costs next to nothing. */

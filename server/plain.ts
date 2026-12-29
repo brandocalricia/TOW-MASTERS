@@ -25,7 +25,7 @@ const drawn = (s: string) => new RegExp(rot(s).replace(/[a-z]/g, (c) => (c === '
 /** Refused wherever they stand, also spread over several words. */
 const HARD = 'avttre avttn snttbg (?<!j)uvgyre fvrturvy puvyqcbea puvatpubat jrgonpx(?!sy|eb)'.split(' ').map(drawn);
 /** Refused inside a word, but not where two innocent words meet. */
-const INSIDE = ['sntbg genaal puvax ergneq (?<!g|gur|fr)encvfg crqbcuvy cnrqbcuvy ornare(?!l) juber ovgpu (?<!f)phag(?!ube) fyhg(?!fx|r|g) avtyrg'.split(' ').map(drawn), '(?<![tu]|xr)a+n+mv+(?!z(?!na|nfg|bo)|e(?!vq|hy)|s(?!na)|n(?!ez)|fu|u(?!rnq)|y(?!b)|l|xn?$|c(?![bvneh])) ^a+n+m+v+f?$ ^s+n+t(?=[xzwqgj]|y(?!r)) s+n+t+f?$ xxx ^avtre(?!v)'.split(' ').map((s) => new RegExp(rot(s)))].flat();
+const INSIDE = ['sntbg genaal puvax ergneq (?<!g|gur|fr)encvfg crqbcuvy cnrqbcuvy ornare(?!l) juber ovgpu (?<!f)phag(?!ube) fyhg(?!fx|r|g) avtyrg'.split(' ').map(drawn), 's+n+t+(?:o+b+l|t+l|x+v+a+t) (?<!^(?:ny)?[nr](?=anmv(?:(.)\\1*)?$))(?<![tu]|xr)a+n+mv+(?!z(?!na|nfg|bo)|e(?!vq|hy)|s(?!na)|n(?!ez)|fu|u(?:$|n(?![yaevzpjh]|g[n-m])|v$|([tgofmbr])\\2*$)|y(?:n(?!a|q|j|ob[lfz]|f[n-m]|h)|r(?=$|u)|v(?=$|a|r)|y|l)|l|xn?$|c(?![bvneh])) ^a+n+m+v+f?$ ^s+n+t+(?!na(?!hf|ny)|ny[qv]|o(?:r[za]|bu|byn|nzv|hl)|r(?:e|y(?!v))|tva$|v$|tv(?:na[vb]|ba|by)|u(?:vu|nav|ev)|v(?:u|b|na[vb])|va(?!ng|t$)|yrl|yv|a(?:n(?!g|m)|b|v)|b(?:ar|e)$|fge|ha(?!v)) s+n+t+f?$ xxx ^avtre(?!v)'.split(' ').map((s) => new RegExp(rot(s)))].flat();
 /** Short ones are refused only as a whole word: Grape, Torpedo and Raccoon are fine names. */
 const WHOLE = new RegExp('^(' + rot('xvxr fcvp cnxv pbba qlxr tbbx jbt encr encre crqb cnrqb cqsvyr avtn avtnm avtre avt genal').replace(/[il]/g, '[il]').replace(/ /g, '|') + ')s?$');
 

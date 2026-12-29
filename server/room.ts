@@ -90,7 +90,7 @@ export class Room extends DurableObject<Env> {
 
   private async join(w: WebSocket, m: Extract<RoomUp, { t: 'join' }>) {
     const s = this.s!; if (m.v !== VERSION) return this.refuse(w, 'join', 'old', WHY.old, true); if (typeof m.id !== 'string' || !ID.test(m.id) || typeof m.key !== 'string') return this.refuse(w, 'join', 'key', WHY.key, true);
-    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code, s.open); if (typeof v === 'string') return this.refuse(w, 'join', v, v === 'unknown' ? NO_ACCOUNT : WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
+    const v = await this.env.PLAYER.get(this.env.PLAYER.idFromName(m.id)).verify(m.key, s.code, m.watch && !s.members.some((x) => x.id === m.id) ? 'eye' : s.open ? 'match' : 'party'); if (typeof v === 'string') return this.refuse(w, 'join', v, v === 'unknown' ? NO_ACCOUNT : WHY[v], true); if (!this.s || this.s !== s) return this.refuse(w, 'join', 'gone', WHY.gone, true);
     const old = s.members.find((x) => x.id === m.id); if (!old && s.members.some((x) => v.blocked.includes(x.id) || x.blocked.includes(m.id))) return this.refuse(w, 'join', 'blocked', 'You cannot join this party.', true);
     if (m.watch && !old) { if (!this.watchable()) return this.refuse(w, 'join', 'gone', 'This ride cannot be watched.', true); if (this.ctx.getWebSockets().filter((x) => this.tagOf(x)?.watch).length >= 20) return this.refuse(w, 'join', 'full', 'Too many people are watching.', true); w.serializeAttachment({ id: m.id, slot: -1, watch: true, name: v.who.name, tag: v.who.tag } satisfies Tag); this.show(); return; }
     const kit = cleanKit(m.kit); if (!kit) return this.refuse(w, 'join', 'bad', WHY.bad, true);
