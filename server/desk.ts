@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { BoardRow, Person, Refusal } from '../src/net/lobby.ts';
 import type { Mode } from '../src/net/match.ts';
 import { MAP_ORDER, type MapId } from '../src/data/maps.ts';
-import { code, goodName, newRoomCode, secret, type Env } from './tools.ts';
+import { hash, code, goodName, newRoomCode, secret, type Env } from './tools.ts';
 
 /** A party that looks for a match. */
 export interface Seeker { code: string; ids: string[]; size: number; skill: number; gear: number; /** players blocked by somebody in this party */ avoid: string[]; mode: Mode; teams: boolean; region: string; at: number }
@@ -27,10 +27,12 @@ export class Desk extends DurableObject<Env> {
   private one<T>(q: string, ...a: (string | number)[]): T | null { return ([...this.sql.exec(q, ...a)][0] as T) ?? null; }
 
   // ---- names
-  async register(raw: string, from: string): Promise<{ id: string; name: string; tag: string } | Refusal> {
-    const name = goodName(raw); if (!name) return 'name'; const hour = Math.floor(Date.now() / 3600_000), n = this.one<{ n: number }>('SELECT n FROM signups WHERE who=? AND hour=?', from, hour)?.n ?? 0; if (n >= 6) return 'fast'; // stored, because this object sleeps; the address itself never is
-    if (!n) this.sql.exec('DELETE FROM signups WHERE hour<?', hour); this.sql.exec('INSERT INTO signups VALUES(?,?,1) ON CONFLICT(who, hour) DO UPDATE SET n=n+1', from, hour); const id = secret(12), tag = this.freeTag(name); if (!tag) return 'name'; this.sql.exec('INSERT INTO names VALUES(?,?,?,?)', id, name.toLowerCase(), name, tag); return { id, name, tag };
+  async register(raw: string, addr: string): Promise<{ id: string; name: string; tag: string } | Refusal> {
+    let salt = this.ctx.storage.kv.get('salt') as string | undefined; if (!salt) this.ctx.storage.kv.put('salt', (salt = secret(24))); const from = (await hash(salt + addr)).slice(0, 16);
+    const name = goodName(raw); if (!name) return 'name'; const hour = Math.floor(Date.now() / 3600_000), n = this.one<{ n: number }>('SELECT n FROM signups WHERE who=? AND hour=?', from, hour)?.n ?? 0; if (n >= 6) return 'fast'; // stored, because this object sleeps: a mark mixed with a secret, never the address, and only for some hours
+    if (!n) { this.sql.exec('DELETE FROM signups WHERE hour<?', hour); if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 2 * 3600_000); } this.sql.exec('INSERT INTO signups VALUES(?,?,1) ON CONFLICT(who, hour) DO UPDATE SET n=n+1', from, hour); const id = secret(12), tag = this.freeTag(name); if (!tag) return 'name'; this.sql.exec('INSERT INTO names VALUES(?,?,?,?)', id, name.toLowerCase(), name, tag); return { id, name, tag };
   }
+  override async alarm() { this.sql.exec('DELETE FROM signups WHERE hour<?', Math.floor(Date.now() / 3600_000)); if (this.one('SELECT 1 FROM signups LIMIT 1')) await this.ctx.storage.setAlarm(Date.now() + 2 * 3600_000); }
   private freeTag(name: string): string | null { for (let i = 0; i < 40; i++) { const t = i < 30 ? code(4, '0123456789') : code(6, '0123456789'); if (!this.one('SELECT 1 FROM names WHERE low=? AND tag=?', name.toLowerCase(), t)) return t; } return null; }
   async rename(id: string, raw: string): Promise<{ name: string; tag: string } | Refusal> {
     const name = goodName(raw), was = this.one<{ low: string; tag: string }>('SELECT low, tag FROM names WHERE id=?', id); if (!name || !was) return 'name'; const free = was.low === name.toLowerCase() || !this.one('SELECT 1 FROM names WHERE low=? AND tag=?', name.toLowerCase(), was.tag), tag = free ? was.tag : this.freeTag(name); if (!tag) return 'name';
@@ -40,7 +42,7 @@ export class Desk extends DurableObject<Env> {
 
   // ---- boards: only results the server worked out itself
   async score(map: MapId, p: Person, score: number): Promise<void> {
-    if (!MAP_ORDER.includes(map) || !(score > 0) || this.one('SELECT 1 FROM bans WHERE id=?', p.id)) return; const now = week(); if (this.swept !== now) { this.swept = now; this.sql.exec('DELETE FROM board WHERE week>0 AND week<?', now - 1); } for (const w of [0, now]) this.sql.exec('INSERT INTO board VALUES(?,?,?,?,?,?,?) ON CONFLICT(map, week, id) DO UPDATE SET score=excluded.score, name=excluded.name, tag=excluded.tag, at=excluded.at WHERE excluded.score > board.score', map, w, p.id, score, p.name, p.tag, Date.now());
+    if (!MAP_ORDER.includes(map) || !(score > 0) || this.one('SELECT 1 FROM bans WHERE id=?', p.id) || !this.one('SELECT 1 FROM names WHERE id=?', p.id)) return; const now = week(); if (this.swept !== now) { this.swept = now; this.sql.exec('DELETE FROM board WHERE week>0 AND week<?', now - 1); } for (const w of [0, now]) this.sql.exec('INSERT INTO board VALUES(?,?,?,?,?,?,?) ON CONFLICT(map, week, id) DO UPDATE SET score=excluded.score, name=excluded.name, tag=excluded.tag, at=excluded.at WHERE excluded.score > board.score', map, w, p.id, score, p.name, p.tag, Date.now());
   }
   private swept = 0; private kept = new Map<string, { at: number; rows: Record<string, SqlStorageValue>[] }>();
   /** The best 300 of a map, read again at most every two minutes: a page that asks all day cannot use up the day's reading. */
@@ -77,7 +79,7 @@ export class Desk extends DurableObject<Env> {
       for (const first of [...this.queue]) {
         if (!this.queue.includes(first)) continue; const group = [first]; let n = first.size; for (const q of this.queue) if (n < 4 && !group.includes(q) && n + q.size <= 4 && group.every((g) => this.fits(g, q, now))) { group.push(q); n += q.size; }
         const waited = (now - first.at) / 1000; if (n < 4 && waited < PATIENCE && !(n >= 2 && waited > PATIENCE / 2 && (!first.teams || n % 2 === 0))) continue;
-        this.queue = this.queue.filter((q) => !group.includes(q)); const c = newRoomCode(), room = this.env.ROOM.get(this.env.ROOM.idFromName(c)); try { await room.open({ code: c, open: true, mode: first.mode, teams: first.teams, parties: group.map((g) => g.ids) }); await Promise.all(group.map((g) => this.env.ROOM.get(this.env.ROOM.idFromName(g.code)).go(c))); } catch (e) { console.error('match', e); }
+        this.queue = this.queue.filter((q) => !group.includes(q)); const c = newRoomCode(), room = this.env.ROOM.get(this.env.ROOM.idFromName(c)); try { await room.open({ code: c, open: true, mode: first.mode, teams: first.teams, parties: group.map((g) => g.ids) }); await Promise.all(group.map((g) => this.env.ROOM.get(this.env.ROOM.idFromName(g.code)).go(c))); } catch (e) { console.error('match', e); this.queue.push(...group); }
       }
       if (!this.queue.length && this.timer) { clearInterval(this.timer); this.timer = null; }
     } finally { this.busy = false; }

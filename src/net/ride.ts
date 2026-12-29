@@ -22,6 +22,6 @@ export class NetRide {
     const t = Math.min(this.end, this.clock(now)), p = this.predict; if (this.watching || t <= 0) return 0; let n = 0; while (p.n + 1 <= t && n++ < 240) { const k = keys(); p.keys(k, now); step(k); p.stepped(); }
     const m = p.flush(now); if (m && !this.on.sendKeys(m)) { p.unsent(); this.broke = true; } return Math.max(0, Math.min(1, t - p.n));
   }
-  shots(list: Shot[], now: number) { for (const s of list) { this.latest.set(s.slot, s); if (s.slot === this.slot) { if (this.waiting) this.waiting = false; if (this.predict.check(s, now)) this.on.act({ t: 'full' }); } else { const r = this.others.get(s.slot); if (r) r.add(s, this.time); else this.others.set(s.slot, new Remote(s)); } } }
+  shots(list: Shot[], now: number) { for (const s of list) { this.latest.set(s.slot, s); if (s.slot === this.slot) { if (this.waiting) this.waiting = false; if (!s.out && this.predict.check(s, now)) this.on.act({ t: 'full' }); } else { const r = this.others.get(s.slot); if (r) r.add(s, this.time); else this.others.set(s.slot, new Remote(s)); } } }
   full(m: Extract<RoomDown, { t: 'full' }>) { if (m.slot !== this.slot) return; if (m.n > this.predict.n + HZ) this.predict.resume(m); else this.predict.correct(m, (k) => keysOf(k)); if (this.broke) { this.broke = false; this.predict.again(m.n); } }
 }
