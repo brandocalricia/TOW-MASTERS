@@ -14,6 +14,9 @@ const { uniform, uniformArray, texture, uv, float, vec2, vec4, mix, exp, abs, sm
 export const FOAM_SIZE = 116; // metres
 const RINGS = 12, SPLATS = 6, VEIL = [[-14.5, -8.5], [-4, 1.5], [8, 14.5]] as const, WATERFALL = (f: { kind: string; skin: string }) => f.kind === 'show' && f.skin === 'waterfall';
 
+/** Lets other parts of the picture (falling ice) leave foam on the water. Set by the map in use. */
+export const WATER_FOAM: { burst: ((x: number, z: number, r: number, s: number) => void) | null } = { burst: null };
+
 export class FoamMap {
   private rt: THREE.RenderTarget[]; private quad: THREE.QuadMesh; private mat: THREE.NodeMaterial; private flip = 0; private prev: N;
   /** foam texture node to sample, and the window centre relative to SEA.origin */
@@ -26,7 +29,7 @@ export class FoamMap {
   readonly res: number;
 
   constructor(res: number, pattern: N, whitecaps: number, flow: boolean, streaks: number) {
-    this.res = res; this.streaks.value = streaks; this.flow = flow ? new FlowMap(FOAM_SIZE, pattern, this.splats) : null;
+    WATER_FOAM.burst = (x, z, r, s) => this.burst(x, z, r, s); this.res = res; this.streaks.value = streaks; this.flow = flow ? new FlowMap(FOAM_SIZE, pattern, this.splats) : null;
     const o = { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const;
     this.rt = [new THREE.RenderTarget(res, res, o), new THREE.RenderTarget(res, res, o)]; this.rt[0].texture.name = 'foamA'; this.rt[1].texture.name = 'foamB';
     this.prev = texture(this.rt[0].texture); this.tex = texture(this.rt[1].texture);
