@@ -3,6 +3,8 @@
 /** Share of the tuned distance for tree and grass detail. More than sqrt(1.5) would overfill the draw lists. */
 const MOST = Math.sqrt(1.5);
 export interface TreeLod { near: number; mid: number; small: number; /** beyond this no single trees are drawn, the ground carries the forest's colour */ far: number }
+/** Plants under water: farther out the surface mirrors the sky. */
+export const weedReach = (view: number) => 52 * Math.min(1.15, Math.max(0.7, view));
 export const NO_LIMIT = 1e9;
 /** Distances at which trees turn from full models to light ones to pictures. foliage = the plants setting. */
 export function treeLod(foliage: number, view: number): TreeLod {

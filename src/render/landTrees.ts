@@ -1,5 +1,5 @@
 // Grows trees and boulders as plain geometry. Leaves are folded cards from the leaf atlas; real metres, base at the origin.
-import * as THREE from 'three/webgpu'; import { mulberry32, type Rng } from '../core/rng.ts'; import { fbm, noise } from './landNoise.ts'; import type { TreeKind } from '../data/biomes.ts';
+import * as THREE from 'three/webgpu'; import { mulberry32, type Rng } from '../core/rng.ts'; import { fbm, noise } from './landNoise.ts'; import type { TreeKind, WeedKind } from '../data/biomes.ts';
 export interface TreeShape { near: THREE.BufferGeometry; mid: THREE.BufferGeometry; height: number; radius: number; bark: 0 | 1 | 2 }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -88,6 +88,30 @@ export function growRock(seed: number, detail: number): THREE.BufferGeometry {
     ix.push(j);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+/** A plant that lives under water, one metre high, about one wide. info: height 0..1, phase, shape, how far it swings. Real blades and twigs instead of pictures: nothing to cut out, so the bed behind them is never shaded twice. */
+export function growWeed(kind: WeedKind): THREE.BufferGeometry {
+  const pos: number[] = [], nrm: number[] = [], info: number[] = [], ix: number[] = [], r = (() => { let s = 77 + kind * 31; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+  const vert = (x: number, y: number, z: number, n: THREE.Vector3, ph: number, tone: number, loose: number) => { pos.push(x, y, z); nrm.push(n.x, n.y, n.z); info.push(y, ph, tone, loose); return pos.length / 3 - 1; };
+  /** a flat blade along points, widest in its lower third */
+  const blade = (at: (t: number) => [number, number, number], w: number, face: number, seg: number, ph: number, tone: number) => {
+    const sx = Math.cos(face), sz = Math.sin(face), n = V(-sz * 0.45, 0.9, sx * 0.45).normalize(); let a = -1, b = -1;
+    for (let i = 0; i <= seg; i++) { const t = i / seg, [x, y, z] = at(t), k = w * (t < 0.3 ? 0.7 + t : 1) * (i === seg ? 0 : 1 - 0.35 * t); if (i === seg) { const c = vert(x, y, z, n, ph, tone, t); ix.push(a, b, c); break; } const p = vert(x - sx * k, y, z - sz * k, n, ph, tone, t), q = vert(x + sx * k, y, z + sz * k, n, ph, tone, t); if (i) ix.push(a, b, p, b, q, p); a = p; b = q; }
+  };
+  if (kind === 0) for (let i = 0; i < 15; i++) { const a = r() * 6.283, R = 0.42 * Math.sqrt(r()), h = 0.55 + 0.45 * r(), lean = 0.12 + 0.3 * r(), x = Math.cos(a) * R, z = Math.sin(a) * R, c = Math.cos(a + r() - 0.5), s = Math.sin(a + r() - 0.5); blade((t) => [x + c * lean * t * t, h * t * (1 - 0.12 * t), z + s * lean * t * t], 0.022 + 0.014 * r(), a + 1.57 + (r() - 0.5), 3, a, r()); }
+  if (kind === 1) for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(), R = 0.2 + 0.18 * r(), h = i ? 0.6 + 0.35 * r() : 1, x = Math.cos(a) * R, z = Math.sin(a) * R, lx = (r() - 0.5) * 0.4, lz = (r() - 0.5) * 0.4, on = (t: number): [number, number, number] => [x + lx * t * t, h * t, z + lz * t * t]; blade(on, 0.016, a, 4, a, 0.1);
+    for (let j = 1; j <= 11; j++) { const t = 0.08 + (0.9 * j) / 11, p = on(t), f = j * 2.4 + i, L = (0.34 - 0.16 * t) * (0.8 + 0.4 * r()), c = Math.cos(f), s = Math.sin(f), n = V(-c * 0.3, 0.95, -s * 0.3).normalize(), W = 0.075, o = pos.length / 3; // a leaf: two triangles, a little lifted
+      vert(p[0], p[1], p[2], n, a, 0.35, t); vert(p[0] + c * L * 0.5 - s * W, p[1] + 0.035, p[2] + s * L * 0.5 + c * W, n, a, 0.35 + 0.65 * r(), t); vert(p[0] + c * L * 0.5 + s * W, p[1] + 0.035, p[2] + s * L * 0.5 - c * W, n, a, 0.35 + 0.65 * r(), t); vert(p[0] + c * L, p[1] + 0.01, p[2] + s * L, n, a, 1, t); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
+  if (kind === 2) { // twigs with three sides, forking upward and outward in one fan, slightly bowed
+    const twig = (x: number, y: number, z: number, a: number, len: number, w: number, deep: number) => {
+      const b = a + (r() - 0.5) * 0.3, x1 = x + Math.sin(b) * len, y1 = y + Math.cos(b) * len, z1 = z + (r() - 0.5) * len * 0.7, o = pos.length / 3, w1 = deep ? w * 0.72 : w * 0.55;
+      for (const [X, Y, Z, W] of [[x, y, z, w], [x1, y1, z1, w1]]) for (let k = 0; k < 3; k++) { const q = k * 2.094 + 0.5, nx = Math.cos(q) * Math.cos(b), ny = -Math.cos(q) * Math.sin(b), nz = Math.sin(q); vert(X + nx * W, Math.max(0, Y + ny * W), Z + nz * W, V(nx, ny + 0.35, nz).normalize(), 0, Math.min(1, Y), Y * 0.45); }
+      for (let k = 0; k < 3; k++) { const e = (k + 1) % 3; ix.push(o + k, o + e, o + 3 + k, o + e, o + 3 + e, o + 3 + k); } ix.push(o + 3, o + 4, o + 5);
+      if (deep) { const n = deep > 2 || r() < 0.35 ? 3 : 2; for (let k = 0; k < n; k++) twig(x1, y1, z1, b * 0.75 + (k - (n - 1) / 2) * (0.75 + 0.2 * r()), len * (0.74 + 0.14 * r()), w1, deep - 1); }
+    };
+    twig(0, 0, 0, 0, 0.2, 0.036, 4); let top = 0; for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i]); for (let i = 0; i < pos.length; i++) pos[i] /= top; for (let i = 0; i < info.length; i += 4) { info[i] /= top; info[i + 2] /= top; info[i + 3] /= top; }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3)); g.setAttribute('info', new THREE.BufferAttribute(new Float32Array(info), 4)); g.setIndex(ix); return g;
 }
 /** Three crossed cards for grass, reeds and bushes, one metre high, 1.15 wide. */
 export function growTuft(): THREE.BufferGeometry {

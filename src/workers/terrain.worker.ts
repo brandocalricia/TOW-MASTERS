@@ -94,7 +94,21 @@ export function plants(d0: number, outer: boolean) {
       }
     }
   }
-  return { trees: new Float32Array(trees), small: new Float32Array(small), rocks: new Float32Array(rocks) };
+  return { trees: new Float32Array(trees), small: new Float32Array(small), rocks: new Float32Array(rocks), weeds: outer ? new Float32Array(0) : weeds(d0) };
+}
+/** Beyond this distance from the boat's line the water mirrors the sky and shows no bed. */
+const WEED_OUT = 46, LANE = 15.5;
+/** Plants under the surface of a block, nearest first. x, y of the root, z, height, turn, hue, shape, width against height. They have dice of their own, so nothing else on the land moves. */
+export function weeds(d0: number): Float32Array {
+  const b = land.biome, list: number[][] = [], r = mulberry32(hash2(land.seed * 3 + 77, Math.round(d0 / 128)));
+  for (const m of b.weeds ?? []) for (let side = -1; side < 2; side += 2) for (let i = 0, n = m.per * 128 * WEED_OUT; i < n; i++) {
+    const d = d0 + r() * 128, u = r() * WEED_OUT, a = r(), c = r(), e = r(), sh = land.shore(d, side), q = u - sh; if (q > -0.8) continue;
+    const X = side * u, cl = fbm(d / 15, X / 15, land.seed + 211 + m.kind * 9, 2); if (cl < m.clump - 0.12 + 0.3 * c) continue; // beds with ragged edges and bare sand between them
+    if (-land.height(d, side, q) < m.depth[0] || placeTaken(land.map, d, X)) continue; const y = land.drawn(d, side, q), deep = -y; if (deep < m.depth[0] || deep > m.depth[1]) continue;
+    const most = deep - m.clear - (u < LANE ? 0.35 : 0), h = Math.min(most, (m.h[0] + (m.h[1] - m.h[0]) * a) * (0.8 + cl * 0.6)); if (h < m.h[0] * 0.6) continue; // the wake digs into the water of the riders' lane
+    list.push([land.x(d, side, q), y - 0.04, -d, h, c * 6.283, e, m.kind, m.kind === 1 ? Math.min(1, 0.55 / h + 0.18) : m.kind === 0 ? Math.min(1.7, 0.62 / h + 0.3) : 1]);
+  }
+  list.sort((p, q) => q[2] - p[2]); const o = new Float32Array(list.length * 8); list.forEach((p, i) => o.set(p, i * 8)); return o;
 }
 async function unpack(url: string) {
   const im = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
@@ -116,6 +130,6 @@ if (W) W.onmessage = async (e: MessageEvent) => {
     if (m.tile) { l.tile = parseTile(new Uint8Array(await new Response((await fetch(m.tile)).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); if (m.wantTile) tex = tileTexture(l.tile.h, l.tile.wash); }
     setLand(l); lands.set(l.seed, l); W.postMessage({ t: 'ready', tex }, tex ? [tex.buffer] : []);
   } else if (m.t === 'block') { use(m.seed); const b = buildBlock(m.kind, m.d0, m.old); W.postMessage({ t: 'block', kind: m.kind, d0: m.d0, gen: m.gen, seed: m.seed, ...b }, [b.pos.buffer, b.mor.buffer, b.nrm.buffer, b.aux.buffer]); }
-  else if (m.t === 'plants') { use(m.seed); const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, seed: m.seed, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer]); }
+  else if (m.t === 'plants') { use(m.seed); const p = plants(m.d0, m.outer); W.postMessage({ t: 'plants', d0: m.d0, outer: m.outer, gen: m.gen, seed: m.seed, ...p }, [p.trees.buffer, p.small.buffer, p.rocks.buffer, p.weeds.buffer]); }
   else if (m.t === 'image') { const px = await unpack(m.url); W.postMessage({ t: 'image', id: m.id, px }, [px.buffer]); }
 };
