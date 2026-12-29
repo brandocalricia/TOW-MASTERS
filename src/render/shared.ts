@@ -38,6 +38,8 @@ export const G = share({
   night: uniform(0), wet: uniform(0), rain: uniform(0), snow: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
   fogDensity: uniform(0.00022), fogHeight: uniform(180), fogTint: uniform(new THREE.Color(1, 1, 1)),
   cloudCover: uniform(0.4),
+  /** Brightness of the haze far away. Below 1 where a dark wall stands behind it (Storm Front), or ships at the horizon turn into white ghosts. */
+  farHaze: uniform(1),
   /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
   airScatter: uniform(new THREE.Vector3(9e-6, 20e-6, 46e-6)),
   /** Sunlight that reaches the ground through the clouds, a square map around the rider. Use cloudShadow(). */
@@ -111,7 +113,7 @@ export const aerial = Fn(([col, wpos]: N[]) => {
   const dy: N = v.y.div(G.fogHeight), sdy: N = dy.abs().max(1e-3).mul(dy.lessThan(0).select(-1, 1)); // fog thins out with height
   const layer = float(1).sub(exp(sdy.negate().clamp(-20, 20))).div(sdy).mul(exp(cameraPosition.y.max(0).div(G.fogHeight).negate()));
   const f = vec3(1).sub(exp(vec3(G.airScatter).add(G.fogDensity.mul(layer)).mul(dist).negate()));
-  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint);
+  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint).mul(mix(float(1), G.farHaze, dist.smoothstep(500, 3200)));
   return mix(col, inscatter, f);
 });
 
