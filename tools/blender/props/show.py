@@ -6,7 +6,7 @@ from redrock_pal import B
 import bpy
 def slab(m, fn, nu, nv, layer, tint, paint=None, flip=False, **k): m.add(surf((lambda u, v: fn(1 - u, v)) if flip else fn, nu, nv), layer, tint, paint=paint, jit=0, **k)
 def check(m):
-    bad = sum(1 for v in m.bm.verts if abs(v.co.x) < 14.6 and .2 < v.co.z < 13.5); print('CLEAR' if not bad else f'BLOCKED {bad}', m.name, flush=True)
+    bad = sum(1 for v in m.bm.verts if abs(v.co.x) < 14.6 and .2 < v.co.z < 13.5); bad and print('AT', [tuple(round(q, 1) for q in v.co) for v in m.bm.verts if abs(v.co.x) < 14.6 and .2 < v.co.z < 13.5][:18]); print('CLEAR' if not bad else f'BLOCKED {bad}', m.name, flush=True)
 def bed(b, f): i = math.floor(b); q = b - i; return f(i) + (f(i + 1) - f(i)) * smooth(.5, 1, q)  # beds of rock meet in a rounded step, never in a saw
 def pine():
     P = Pack('show_pine.bin'); R.seed(3); m = Model('cliff')
@@ -96,7 +96,7 @@ def sunken():
     for s in (-1, 1):
         def spandrel(u, v, s=s): b = pi / 2 - s * pi * u; inner = Vector((math.cos(b) * 5.8, math.sin(b) * 5.8)); ox = s * 16.4 * min(1, 1.5 * abs(math.cos(b)) + .0); oz = (12 if math.sin(b) > 0 else -8.2) * abs(math.sin(b)) ** .7; return (inner.x * (1 - v) + ox * v, 46 + .2 * fbm((u * 9, v * 9, s), 1, 3), 25.8 + inner.y * (1 - v) + oz * v)
         m.add(surf(spandrel, 26, 12, thick=.8), 'stone', OLD, jit=0)
-        for i in range(0, 9, 2): y = YS[i]; ivy(m, [(s * (15.75 + k * .02), y + .8 + .3 * math.sin(k), sp + 1 - k * .75) for k in range(15)], .26, 80, .4)
+        for i in range(0, 9, 2): y = YS[i]; ivy(m, [(s * (15.75 + k * .02), y + .8 + .3 * math.sin(k), sp + 1 - k * .75) for k in range(15)], .2, 80, .4)
         for i in range(7): x0 = R.uniform(-10, 10); y0 = R.uniform(-38, 38); ivy(m, [(x0 + .1 * math.sin(k), y0, 23 - (x0 / 16) ** 2 * 7 - k * .4) for k in range(9)], .28, 46, .36)
     moss(m, .3, 60, (.075, .12, .03), .8, 3, .5); waterline(m, .5, (.04, .06, .025), .9, .8); check(m); P.add(m, (.45,), tri=True, ao=5); P.save()
 for f in sys.argv[sys.argv.index('--') + 1:]: globals()[f]()
