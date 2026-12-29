@@ -9,6 +9,6 @@ test('a friend link gives name and number, also with spaces, dashes and letters 
 });
 test('a card is asked for once, and "nothing to see" is not the same as "still coming"', () => {
   const n = make(''); let asked = 0, up = true; n.on.tell = () => { if (up) asked++; return up; }; n.askCard('a'); n.askCard('a'); assert.equal(asked, 1); assert.deepEqual(n.card('a'), { card: undefined, late: false });
-  (n.on.hooks as { card(id: string, c: null): void }).card('a', null); assert.deepEqual(n.card('a'), { card: null, late: false }); n.askCard('a'); assert.equal(asked, 1); up = false; n.askCard('b'); assert.equal(n.card('b').late, true, 'without a line it says so at once'); up = true; n.askCard('b'); assert.equal(asked, 2, 'and asks again the next time');
+  (n.on.hooks as unknown as { card(id: string, c: null): void }).card('a', null); assert.deepEqual(n.card('a'), { card: null, late: false }); n.askCard('a'); assert.equal(asked, 1); up = false; n.askCard('b'); assert.equal(n.card('b').late, true, 'without a line it says so at once'); up = true; n.askCard('b'); assert.equal(asked, 2, 'and asks again the next time');
 });
 test('a bot is marked by its name', () => { assert.equal(called({ name: 'Bo Splash', bot: true }), 'Bo Splash (bot)'); assert.equal(called({ name: 'Ana', bot: false }), 'Ana'); });
