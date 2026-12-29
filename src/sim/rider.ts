@@ -70,11 +70,13 @@ export type FallWhy = 'landing' | 'solid' | 'wobble' | 'signature' | 'rail';
 export interface SimOptions {
   map: MapDef; seed: number; ride: RideStats; boat: BoatStats; cls: RideClass;
   freeRide?: boolean; hazards?: boolean; weather?: string; landHelp?: number; safeUntil?: number; speedScale?: number;
+  /** Seconds a fall costs where the ride goes on after it. */ respawnAfter?: number;
+  /** Riding with others: everyone's clock runs the same, so there is no slow motion to pick up. */ together?: boolean;
 }
 
 export class Sim {
   readonly map: MapDef; readonly path: Path; readonly world: World; readonly waves: Wave[]; readonly tun: Tuning;
-  readonly cls: RideClass; readonly free: boolean; readonly rng: Rng; readonly landHelp: number;
+  readonly cls: RideClass; readonly free: boolean; readonly rng: Rng; readonly landHelp: number; readonly respawnAfter: number;
   events: SimEvent[] = [];
   fresh: Feature[] = [];
   t = 0;
@@ -103,11 +105,11 @@ export class Sim {
   summon(seed = this.world.seed + Math.floor(this.bd), at = 0, size = 0.5) { if (!this.monster || this.monster.phase === 'done') this.monster = new Monster(seed, at, size); }
 
   constructor(o: SimOptions) {
-    this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1;
+    this.map = o.map; this.cls = o.cls; this.free = !!o.freeRide; this.landHelp = o.landHelp ?? 1; this.respawnAfter = o.respawnAfter ?? 1.7;
     this.tun = tune(o.ride, o.boat);
     this.path = new Path(o.seed, o.map.path.amp, o.map.path.len);
     this.waves = makeWaves(o.map.sea, o.seed);
-    this.world = new World(o.map, o.seed, o.hazards ?? true, o.safeUntil ?? 150);
+    this.world = new World(o.map, o.seed, o.hazards ?? true, o.safeUntil ?? 150, !!o.together);
     this.rng = mulberry32(o.seed ^ 0x77);
     this.speed = this.tun.vStart;
     if (o.weather === 'swell' || o.weather === 'squall') { this.swellAmt = 1.25; this.chopAmt = 1.15; }
@@ -616,7 +618,7 @@ export class Sim {
   }
   private stepFall(dt: number) {
     this.fallT += dt;
-    if (this.free && this.fallT > 1.7) this.respawn();
+    if (this.free && this.fallT > this.respawnAfter) this.respawn();
   }
   respawn() {
     this.bounce = 0;

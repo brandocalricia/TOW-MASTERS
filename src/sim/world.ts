@@ -55,10 +55,10 @@ export class World {
   private reach: Uint8Array = new Uint8Array(REACH * 2 + 1).fill(1);
   private reachD = 0;
   removedForFairness = 0;
-  readonly map: MapDef; readonly seed: number; readonly hazards: boolean; readonly safeUntil: number;
+  readonly map: MapDef; readonly seed: number; readonly hazards: boolean; readonly safeUntil: number; readonly together: boolean;
 
-  constructor(map: MapDef, seed: number, hazards = true, safeUntil = 150) {
-    this.map = map; this.seed = seed; this.hazards = hazards; this.safeUntil = safeUntil;
+  constructor(map: MapDef, seed: number, hazards = true, safeUntil = 150, together = false) {
+    this.map = map; this.seed = seed; this.hazards = hazards; this.safeUntil = safeUntil; this.together = together;
   }
 
   /** Generates ahead of the boat and drops what is far behind. Returns newly made features. */
@@ -165,7 +165,7 @@ export class World {
         for (let i = 0; i < n; i++) out.push(this.solid(r, d + r() * 44, (r() * 2 - 1) * 11.5));
       }
     }
-    if (ci % 5 === 2 && ci > 2) out.push(this.f('power', POWERS[Math.floor(r() * POWERS.length)], d0 + 48, (r() * 2 - 1) * 9, { y: 1.1, r: 1.1 }));
+    if (ci % 5 === 2 && ci > 2) { const p = POWERS[Math.floor(r() * POWERS.length)]; out.push(this.f('power', this.together && p === 'slowmo' ? 'boost' : p, d0 + 48, (r() * 2 - 1) * 9, { y: 1.1, r: 1.1 })); }
     if (ci % 4 === 1 && ci > 3) out.push(this.f('item', 'item', d0 + 92, (r() < 0.5 ? -1 : 1) * (10 + r() * 2.5), { y: 1.1, r: 1.1, variant: Math.floor(ci / 4) % 5 }));
     // Hidden areas: a marker far out past two obstacles, needing a late, hard cut.
     if (ci % 13 === (showEvery % 1300 === 0 ? 5 : 9)) { // never the chunk the showpiece takes
