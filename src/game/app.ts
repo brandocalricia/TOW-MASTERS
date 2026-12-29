@@ -279,11 +279,11 @@ export class App {
   /** A ride alone is paid out before a shared one begins. */
   private endAlone() { if (this.game.net) return; if (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout') { this.settle(); this.game.paused = true; this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); audio.setPaused(false); this.keys.enabled = false; this.state = 'results'; } }
   /** Builds the map and the gear of a shared ride and stands ready at the first step. False: something else came in between. */
-  async netLoad(c: NetCourse, k: Kit, watch: boolean): Promise<boolean> {
+  async netLoad(c: NetCourse, k: Kit, watch: boolean, ghosts: Ghost[]): Promise<boolean> {
     while (this.busy || this.testing || this.state === 'loading' || this.state === 'boot') await new Promise((ok) => setTimeout(ok, 60)); const n = ++this.turnNo; await this.moving; if (n !== this.turnNo) return false; const g = this.game;
     this.endAlone(); if (g.replay) g.replay = null; this.unjoin(); this.clear(); this.run = { free: true, net: true }; this.state = 'loading'; this.keys.enabled = false; this.wipeEl.className = 'wipe'; const l = (this.netCover = S.loading(this, c.map)); this.ui.append(l.el); await this.demo.close(); await this.settleQuality(); this.netGear(k, !watch);
     const o = this.netOptions(c, k); g.bot = null; g.freeCam = false; g.paused = false; if (this.mapKey !== c.map) { await this.loadMap(o, l.set); g.restart(o); } else { l.set(0.5, 'Getting the shore ready'); await this.swapGear(o); this.frame.setHour?.(c.hour, true); } if (n !== this.turnNo) return false;
-    await this.whole(l.set); if (n !== this.turnNo) return false; l.set(1, 'Waiting for the others'); return true;
+    l.set(0.93, 'Calling the other riders'); (g.ctx as any).others = this.v.others; await (g.modules.find((m) => m.name === 'ghosts')?.m as unknown as { prepare(l: Ghost[]): Promise<void> } | undefined)?.prepare(ghosts); if (n !== this.turnNo) return false; await this.whole(l.set); if (n !== this.turnNo) return false; l.set(1, 'Waiting for the others'); return true;
   }
   netStart(n: NetRide, ghosts: Ghost[]) { this.game.join(n, ghosts); this.startRun(); this.netCover?.el.remove(); this.netCover = null; this.live.show(); }
   /** Another rider's boat, board and clothes, for whoever watches. */
