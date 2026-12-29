@@ -37,6 +37,8 @@ export interface Feat { kind: 'ride' | 'boat' | 'driver' | 'outfit' | 'look'; id
 const feat = (kind: Feat['kind'], id: string, name: string, hint: string, n: (s: Save) => number, need: number): Feat => ({ kind, id, name, hint, done: (s) => n(s) >= need, progress: (s) => [Math.min(need, n(s)), need] });
 /** Clothes for finishing a whole map. */
 export const MAP_PRIZE: Record<MapId, string> = { pine: 'checkshorts', coral: 'captain', redrock: 'heartshades', neon: 'discosuit', glacier: 'viking', sunken: 'knight', storm: 'carbonsuit' };
+/** Clothes for winning online, and how many wins each takes. */
+export const WIN_PRIZE: [string, number][] = [['winfirst', 1], ['winfive', 5], ['winfifteen', 15], ['winforty', 40]];
 /** Things that are earned, never bought. */
 export const FEATS: Feat[] = [
   feat('driver', 'randy', 'Randy', 'He only drives for people who finish what they start.', (s) => s.goals.length, 4),
@@ -51,6 +53,7 @@ export const FEATS: Feat[] = [
   feat('outfit', 'astronaut', outfit('astronaut')!.name, outfit('astronaut')!.earn!, (s) => Math.floor(s.totals.night / 60), 320),
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
   ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
+  ...WIN_PRIZE.map(([id, n]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => s.wins, n)),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),
 ];
 export function owns(s: Save, kind: Feat['kind'], id: string): boolean { return kind === 'ride' ? s.rides.includes(id as RideId) : kind === 'boat' ? !!s.boats[id as BoatId] : kind === 'driver' ? s.drivers.includes(id as DriverId) : s.cosmetics.includes(id); }
