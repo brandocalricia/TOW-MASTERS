@@ -130,7 +130,7 @@ def scaffold():
     # debris netting with folds, laced to the rails, and a sheet hanging loose
     def net(y0, y1, z0, z1, tint, sd):
         f = lambda u, v: (-.09 - .07 * abs(math.sin(u * 14 + sd)) * (.3 + v) - .05 * v * math.sin(u * 5 + sd), y0 + (y1 - y0) * u, z1 - (z1 - z0) * v - .06 * math.sin(u * 9.4) ** 2 * (1 - v)); m.t(surf(f, 26, 9, thick=.008), 'plain', tint, rough=1.7, wear=0)
-    net(-4.5, 1.45, 6.2, 12.7, (.05, .24, .16), 1); net(1.55, 4.5, 8.7, 12.7, (.06, .27, .18), 4); m.t(box(.03, 2.4, 1.1, .01), 'plain', (.62, .61, .57), at=(-.16, 3, 6.4), wear=0); m.t(letters('OAK & IRON', .34, cut=0), 'plain', (.05, .12, .3), m=T(-.18, 3, 6.58) @ Rot(z=-pi / 2), wear=0); m.t(letters('SCAFFOLDING', .22, cut=0), 'plain', (.05, .12, .3), m=T(-.18, 3, 6.2) @ Rot(z=-pi / 2), wear=0)
+    net(-4.5, 1.45, 6.2, 12.7, (.03, .11, .075), 1); net(1.55, 4.5, 8.7, 12.7, (.035, .125, .085), 4); m.t(box(.03, 2.4, 1.1, .01), 'plain', (.62, .61, .57), at=(-.16, 3, 6.4), wear=0); m.t(letters('OAK & IRON', .34, cut=0), 'plain', (.05, .12, .3), m=T(-.18, 3, 6.58) @ Rot(z=-pi / 2), wear=0); m.t(letters('SCAFFOLDING', .22, cut=0), 'plain', (.05, .12, .3), m=T(-.18, 3, 6.2) @ Rot(z=-pi / 2), wear=0)
     m.t(poly_tube([(.65, 4.3, 12.5), (.65, 5.3, 12.55)], .03, 6, True), 'steel', GAL) if False else None; m.t(cyl(.15, .3, 14, .01, r1=.17), 'plain', (.03, .03, .03), at=(.9, -3.4, Z[0] + .02)); [m.t(box(.3, .42, .13, .02), 'stone', (.4, .39, .36), at=(.7, -1 + (k % 2) * .03, Z[1] + .06 + k * .135)) for k in range(4)]; lamp(m, (-.08, -4.5, 2.9), .07, (1, .5, .06)); lamp(m, (-.08, 4.5, 2.9), .07, (1, .5, .06))
     fit(m, (-.1, -4.54, -.02), (1.34, 4.54, 13)); return m
 def vending():
