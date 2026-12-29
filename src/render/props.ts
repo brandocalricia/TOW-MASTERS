@@ -10,7 +10,7 @@ import { G } from './shared.ts';
 import { layerBank, loadPack, makePropMaterial, type PropModel } from './propbank.ts';
 import { pickupLods } from './pickuplooks.ts';
 import { Signs } from './signs.ts';
-import { ROUGH } from './signplace.ts';
+import { RISE, ROUGH, riseSign, risen, type SignKind } from './signplace.ts';
 import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seaforms.ts';
 
 type N = any;
@@ -74,9 +74,13 @@ export class Props implements RenderModule {
     const b = this.bat.get(model); if (!b || this.n >= MAX) return null; const i = this.items[this.n++];
     i.f = f; i.b = b; i.kind = kind; i.x = ctx.sim.path.centre(d) + u; i.z = -d; i.yaw = -ctx.sim.heading(d); i.y = f.y; i.sx = i.sz = 1; i.tilt = 0; i.gone = -1; i.ph = 0; i.mark = 0; i.h = f.h; i.pitch = i.roll = 0; i.seen = false; i.my = NaN; return i;
   }
+  /** Only the sign: the sea monster draws its own body (monster.ts), but the waves hide it like anything else. */
+  private sign(f: Feature, mark: SignKind, ctx: Ctx) {
+    if (this.n >= MAX) return; const i = this.items[this.n++], d = mark === 3 ? f.d - f.len / 2 + 2 : f.d; i.f = f; i.b = null; i.kind = mark === 1 ? K.solid : mark === 2 ? K.ramp : K.rail; i.mark = mark; i.x = ctx.sim.path.centre(d) + f.u; i.z = -d; i.y = f.y; i.h = f.h; i.gone = -1; i.ph = 0; i.my = NaN;
+  }
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
-      if (f.skin === 'monster' || f.hidden) continue;
+      if (f.hidden) continue; if (f.skin === 'monster') { if (this.marks instanceof Signs) this.sign(f, f.kind === 'solid' ? 1 : f.kind === 'ramp' ? 2 : 3, ctx); continue; }
       if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; i.yaw += solidYaw(f); } }
       else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) { i.mark = 2; i.sz = 1 / Math.cos(i.yaw); i.sx = Math.cos(i.yaw); } } // the river runs at an angle, lengths are measured along it
       else if (f.kind === 'rail') {
@@ -97,6 +101,9 @@ export class Props implements RenderModule {
       if (dd < -40) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; }
       let x = i.x, y = i.y, sc = 1; if (f.rate) x += -f.rate * (f.d + RIDER_LAG - bd);
       if (f.hidden) { i.gone = i.gone < 0 ? 0 : i.gone + v.dt; if (i.gone > 3) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; } y -= i.gone * i.gone * 1.2; }
+      if (!i.b) { // a piece of the sea monster: its sign comes up with it
+        const ahead = f.d - rd; i.ph += ((ctx.sim.monster?.phase === 'done' && ahead > 0 ? 0 : risen(ahead)) - i.ph) * (1 - Math.exp(-RISE * v.dt)); if (!f.done && dd > 6) this.marks.put(x, y + ctx.sim.liftOf(f, -i.z) + Math.min(i.h, 9.5), i.z, i.mark, 0, dd, i, riseSign(i.ph)); continue;
+      }
       const near = dd < NEAR;
       if (i.kind === K.solid) {
         if (i.tilt && (dd < 150 || !i.seen || ((this.frame + k) & 7) === 0)) {
@@ -113,10 +120,10 @@ export class Props implements RenderModule {
         if (i.kind === K.coin) { if (this.dark > 0.02 && dd < 90 && dd > -4) this.glow.put(x, y, i.z, 1.7, 3, this.dark * Math.min(1, (90 - dd) / 25) * (sc > 1 ? 0 : 1)); }
         else this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
       } else { y += ctx.sim.liftOf(f, -i.z); const sl = Math.atan(ctx.sim.liftSlope); e.set(Math.abs(i.yaw - -ctx.sim.heading(-i.z)) > 1.6 ? -sl : sl, i.yaw, 0); }
-      i.b!.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
-      if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd, i);
+      i.b.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
+      if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd, i, i.gone > 0 ? Math.max(0, 1 - i.gone * 2.5) : 1);
     }
-    for (const b of this.bat.values()) b.end(warm); this.marks.end(warm); this.glow.end();
+    for (const b of this.bat.values()) b.end(warm); this.marks.end(warm, ctx.camera.position); this.glow.end();
   }
   setQuality(_q: Quality) {}
   dispose() { this.group.removeFromParent(); for (const b of this.bat.values()) { b.near.dispose(); b.far.dispose(); } this.uvMat.dispose(); for (const m of this.extra) m.dispose(); this.triMat.dispose(); this.marks.dispose(); this.glow.dispose(); }
@@ -140,12 +147,12 @@ class Markers {
     this.mesh = new THREE.InstancedMesh(g, m, 128); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.count = 1;
   }
   begin(mode: HazardMarkers, _swell: number) { this.n = 0; this.mode = mode; this.hi.value = mode === 'high' ? 1 : 0; }
-  put(x: number, y: number, z: number, kind: number, _w: number, dd: number, _was?: unknown) {
+  put(x: number, y: number, z: number, kind: number, _w: number, dd: number, _was?: unknown, _k = 1) {
     if (this.mode === 'off' || dd > 125 || this.n >= 128 || (this.mode === 'shape' && kind !== 1)) return; const high = this.mode === 'high';
     const a = Math.min(1, (125 - dd) / 25) * Math.min(1, (dd - 6) / 10) * (high ? 0.95 : 0.5), s = (high ? 0.7 : 0.42) * (1 + dd * (high ? 0.016 : 0.011));
     m4.compose(p.set(x, y + 0.55 + s * 0.6, z), q.identity(), s3.set(s, s, s)); m4.toArray(this.mesh.instanceMatrix.array, this.n * 16); this.a.setXY(this.n++, kind, a);
   }
-  end(_warm: boolean) { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
+  end(_warm: boolean, _eye?: THREE.Vector3) { this.mesh.visible = this.n > 0; this.mesh.count = Math.max(1, this.n); if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.a.needsUpdate = true; } }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
 const GLOWS = 96;

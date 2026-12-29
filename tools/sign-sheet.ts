@@ -1,13 +1,13 @@
-// node tools/sign-sheet.ts [port] [storm|coins|both]
+// node tools/sign-sheet.ts [port] [storm|coins|both|monster]
 // Contact sheets in .scratch/signs, taken in full motion: Storm Front in a real ride at top speed with a hazard, ramp or rail 2.5 s and 4 s ahead, by day, at dusk, at night and in a squall;
-// and the coin with the four power-ups on all seven maps.
+// and the coin with the four power-ups on all seven maps. monster: the pieces of the sea monster 2.5 s ahead, by day and in a squall.
 import { chromium } from 'playwright'; import { spawnSync } from 'node:child_process'; import { mkdirSync } from 'node:fs'; import { MAP_ORDER } from '../src/data/maps.ts';
 const [port = '5313', what = 'both', marks = 'shape'] = process.argv.slice(2), DIR = '.scratch/signs'; mkdirSync(DIR, { recursive: true });
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const open = async (q: string, w: number, h: number) => { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 }); p.on('console', (m) => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 400)); }); p.on('pageerror', (e) => console.log('page:', e.message)); await p.goto(`http://localhost:${port}/?${q}`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 90000 }); return p; };
 const tile = (files: string[], out: string, cols: number, w: number) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', files.map((_, i) => `[${i}]scale=${w}:-2[a${i}]`).join(';') + ';' + files.map((_, i) => `[a${i}]`).join('') + `xstack=inputs=${files.length}:layout=${files.map((_, i) => `${i % cols ? Array.from({ length: i % cols }, () => 'w0').join('+') : 0}_${i >= cols ? Array.from({ length: Math.floor(i / cols) }, () => 'h0').join('+') : 0}`).join('|')}`, '-q:v', '3', out]); if (r.status) console.log(String(r.stderr)); };
 try {
-  if (what !== 'coins') {
+  if (what === 'storm' || what === 'both') {
     const files: string[] = [];
     for (const [name, weather, hour] of [['day', 'storm', 13], ['dusk', 'storm', 18.6], ['night', 'storm', 23.5], ['squall', 'squall', 14]] as const) {
       const p = await open(`map=storm&weather=${weather}&hour=${hour}&bot=strong&seed=11`, 1440, 900);
@@ -22,7 +22,7 @@ try {
     }
     tile(files.filter((f) => /mine|ramp/.test(f)), `${DIR}/storm-sheet.jpg`, 4, 720);
   }
-  if (what !== 'storm') {
+  if (what === 'coins' || what === 'both') {
     const files: string[] = [];
     for (const map of MAP_ORDER) {
       const p = await open(`map=${map}&bot=strong&seed=5`, 1200, 420);
@@ -33,5 +33,18 @@ try {
       const f = `${DIR}/coin_${map}.png`; await p.screenshot({ path: f }); files.push(f); await p.close();
     }
     tile(files, `${DIR}/coin-sheet.jpg`, 2, 900);
+  }
+  if (what === 'monster') {
+    const files: string[] = [];
+    for (const weather of ['storm', 'squall']) {
+      const p = await open(`map=storm&weather=${weather}&hour=13&bot=strong&seed=11`, 1440, 900);
+      await p.evaluate(async (mk) => { const t = (window as any).__tm, g = t.game, S = g.sim; t.hold(true); S.invuln = 9999; S.tun.vTop = 23; g.modules.find((m: any) => m.name === 'props').m.setHazardMarkers(mk); let i = 0; while (S.d < 2600 && i++ < 60000) { S.step(g.bot.step(S)); S.events.length = 0; if (S.mode === 'fall') S.respawn(); } S.summon(7, 0, 0.5); g.timePaused = true; }, marks);
+      let k = 0; for (const want of ['ramp', 'rail', 'solid']) {
+        const note = await p.evaluate(async (want) => { const t = (window as any).__tm, g = t.game, S = g.sim; let f: any = null, far = 0; for (let i = 0; i < 6000; i++) { t.draw(); await new Promise((r) => requestAnimationFrame(r)); if (S.mode === 'fall') S.respawn(); S.invuln = 9999; if (!f) f = S.monster?.parts.find((q: any) => q.kind === want && q.d - q.len / 2 - S.d > 75) ?? null; if (f && (far = f.d - (want === 'rail' ? f.len / 2 : 0) - S.d) <= 2.5 * S.speed) break; } return f ? `${want} ${far.toFixed(0)} m, ${S.speed.toFixed(1)} m/s` : 'none'; }, want);
+        const f = `${DIR}/monster_${weather}_${k++}_${want}.png`; await p.screenshot({ path: f }); console.log(f, note); files.push(f);
+      }
+      await p.close();
+    }
+    tile(files, `${DIR}/monster.jpg`, 3, 720);
   }
 } finally { await b.close(); }

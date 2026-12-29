@@ -17,3 +17,7 @@ export function signPlace(top: number, swell: number, dd: number, kind: SignKind
   out.s = s; out.y = low + (high - low) * far;
   out.a = (1 - smooth(SIGN_FULL, SIGN_FAR, dd)) * smooth(5, 17, dd) * (0.72 + 0.27 * smooth(24, 48, dd)); return out;
 }
+/** The sea monster comes out of the water as the rider gets near: how far its back wants to be up, 0 to 1, at dd metres, and how fast it follows (per second). render/monster.ts and its signs share this. */
+export const risen = (dd: number) => 1 - smooth(66, 112, dd), RISE = 3.2;
+/** Strength of the sign over a piece of the monster that is this far up. */
+export const riseSign = (rise: number) => smooth(0.12, 0.55, rise);
