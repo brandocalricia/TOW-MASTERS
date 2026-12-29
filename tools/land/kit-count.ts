@@ -1,0 +1,8 @@
+// node tools/land/kit-count.ts <port> <maps...>   Triangles and draw calls of the scenery lists (structures and dressing) along the first 6 km, without speed measurements.
+import { chromium } from 'playwright';
+const [port, ...maps] = process.argv.slice(2), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+for (const map of maps) {
+  const p = await b.newPage({ viewport: { width: 320, height: 200 } }); await p.goto(`http://localhost:${port}/?map=${map}&hour=15&seed=7`); await p.waitForFunction(() => (window as any).__tm?.ready, null, { timeout: 120000 });
+  console.log(map, await p.evaluate(() => { const t = (window as any).__tm, land = t.game.modules.find((m: any) => m.name === 'land').m; t.hold(true); let sum = 0, top = 0, draws = 0, near = 0, n = 0; const by: Record<string, number> = {}; for (let d = 0; d < 6000; d += 250, n++) { let q = 0, w = 0; for (const s of [land.structures, land.dressing]) { s.refresh(d, true); const l = s.bakeList(); q += l.tris; w += l.draws; for (const k in l.parts) by[k] = (by[k] ?? 0) + l.parts[k]; for (const m of s.models.values()) near += (m.g.index.count / 3) * m.s1; } sum += q; top = Math.max(top, q); draws = Math.max(draws, w); } return `mean ${Math.round(sum / n / 1000)}k, most ${Math.round(top / 1000)}k, near ${Math.round(near / n / 1000)}k, draws ${draws}, big: ${Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${Math.round(v / n / 1000)}k`).join(', ')}`; })); await p.close();
+}
+await b.close();
