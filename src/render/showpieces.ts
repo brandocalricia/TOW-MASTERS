@@ -6,6 +6,7 @@ import { smoothstep } from '../core/rng.ts';
 import { makePropMaterial } from './propbank.ts';
 import { Puffs, bendInto, boilGeometry, boilMaterial, bendable, fallGeometry, fallMaterial, hash, pack, shaftGeometry, shaftMaterial, swimMaterial } from './fx.ts';
 import { waveMaterial } from './seaforms.ts';
+import { IceFall } from './calving.ts';
 
 const V = THREE.Vector3;
 interface Piece { /** scenery that is bent into place */ s?: Set3; place(d: number, ctx: Ctx): void; update(p: number, v: View, ctx: Ctx): void; dispose(): void }
@@ -85,7 +86,7 @@ class Bridge implements Piece {
   update() {}
   dispose() { this.s.dispose(); }
 }
-/** A long ridge of water beside the river, used by the calving wave and the rogue wave. */
+/** A long ridge of water beside the river, used by the rogue wave. */
 function ridge(side: number, u0: number, u1: number, L: number, H: (u: number) => number, curl: number, nu = 60, nv = 70): THREE.BufferGeometry {
   const P: number[] = [], F: number[] = [], I: number[] = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = u0 + ((u1 - u0) * i) / nu, h = H(u), t = j / nv, w = Math.sin(u * 0.31) * 2.2 + Math.sin(u * 0.83 + 1) * 0.8; let d: number, y: number, f: number; if (t < 0.6) { const k = t / 0.6; d = -L * 0.62 + L * 0.62 * k; y = h * (0.2 * k + 0.8 * k ** 2.2); f = Math.max(0, k * 6 - 5.1); } else { const k = (t - 0.6) / 0.4, a = k * Math.PI; d = Math.sin(a) * h * curl * (1 - k * 0.3) + L * 0.12 * k; y = h * (0.5 + 0.5 * Math.cos(Math.min(1, k * 1.05) * Math.PI)); f = k < 0.5 ? 1 - k * 0.4 : 0.55 - k * 0.3; } P.push(side * u, y - 0.5 * (1 - Math.min(1, h)) - (j === 0 || j === nv ? 5 : 0) - (i === 0 ? 3 : 0), -(d + w * Math.min(1, h / 4))); F.push(f * Math.min(1, h / 3), (y / Math.max(h, 0.01)) * Math.min(1, h / 3)); }
@@ -93,27 +94,11 @@ function ridge(side: number, u0: number, u1: number, L: number, H: (u: number) =
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 class Calving implements Piece {
-  s: Set3; slabs: { m: THREE.Mesh; d: number; z: number; w: number; hit: boolean; x: number }[] = []; spray = new Puffs(150, { density: 0.95 }); wave: THREE.Mesh; private d = 0; private t = -1; private ctx: Ctx | null = null; private wm;
-  constructor(g: THREE.Group, m: Map<string, any>) {
-    const s = this.s = new Set3(g), ice = s.mat(makePropMaterial({ tri: true, ice: true })); s.add(bendable(m.get('face'), ice));
-    for (let i = 0; i < 3; i++) { const mesh = new THREE.Mesh(m.get('slab' + i).lods[0], ice); mesh.castShadow = true; g.add(mesh); this.slabs.push({ m: mesh, d: 12 + (i === 1 ? 11 : i === 2 ? -10 : 0), z: 17 + i * 2, w: i * 0.55, hit: false, x: 36.5 + i * 0.6 }); }
-    this.wm = s.mat(waveMaterial()); const q = ridge(1, -55, 55, 14, (u) => 9 * Math.exp(-((u / 34) ** 2)), 0.45, 80, 50); q.rotateY(Math.PI / 2); this.wave = new THREE.Mesh(q, this.wm); this.wave.frustumCulled = false; this.wave.visible = false; g.add(this.wave, this.spray.mesh); this.parts = q;
-  }
-  private parts: THREE.BufferGeometry;
-  place(d: number, ctx: Ctx) { this.d = d; this.t = -1; this.ctx = ctx; this.s.place(d, ctx); this.wave.visible = false; for (const s of this.slabs) { s.hit = false; const q = d + s.d; s.m.position.set(ctx.sim.path.centre(q) + s.x, s.z, -q); s.m.rotation.set(0, 0, 0); } }
-  update(p: number, v: View, ctx: Ctx) {
-    if (this.t < 0 && p > -78) this.t = 0; if (this.t >= 0) this.t += v.dt;
-    if (this.t >= 0) {
-      for (const s of this.slabs) {
-        const t = this.t - s.w; if (t < 0) continue; const q = this.d + s.d, x = ctx.sim.path.centre(q) + s.x, lean = Math.min(1.25, t * t * 0.16); s.m.rotation.z = lean; const fall = t > 0.7 ? 3.4 * (t - 0.7) ** 2 : 0; s.m.position.set(x - Math.sin(lean) * 8, Math.max(-12, s.z - fall), -q);
-        if (t < 2.4) for (let k = 0; k < 2; k++) { const a = hash(v.time * 9 + k), b = hash(v.time * 5 + k * 7); this.spray.spawn(x - 2, s.z - fall + (a - 0.3) * 14, -q + (b - 0.5) * 14, -2 * a, -3, 0, 4 + b * 3, 1.6, 0.4); }
-        if (!s.hit && s.z - fall < 7) { s.hit = true; for (let k = 0; k < 38; k++) { const a = hash(k * 1.7 + s.d), b = hash(k * 2.9 + s.d); this.spray.spawn(x - 6 - b * 5, 0.5, -q + (a - 0.5) * 20, -4 * b - 1, 8 + 11 * a, (a - 0.5) * 9, 5 + 6 * b, 2.4 + a, 0.95); } }
-      }
-      const w = this.t - 2.6; if (w > 0 && w < 9) { const k = w / 9, dist = 31 - 17 * Math.min(1, k * 1.5), grow = smoothstep(0, 0.25, k) * (1 - smoothstep(0.5, 1, k)); this.wave.visible = true; const q = this.d + 12; this.wave.position.set(ctx.sim.path.centre(q) + dist + 1, 0, -q); this.wave.rotation.y = -ctx.sim.heading(q); this.wave.scale.set(1, Math.max(0.01, grow), 1); if (hash(v.time * 31) < 0.6) this.spray.spawn(this.wave.position.x - 2, 5 * grow, -q + (hash(v.time * 13) - 0.5) * 60, -3, 2.5, 0, 4, 1.4, 0.5); } else this.wave.visible = false;
-    }
-    this.spray.update(v.dt, 6.5, 0.9); void this.ctx;
-  }
-  dispose() { this.s.dispose(); this.spray.dispose(); this.parts.dispose(); }
+  s: Set3; ice: IceFall;
+  constructor(g: THREE.Group, m: Map<string, any>) { const s = this.s = new Set3(g); s.add(bendable(m.get('face'), s.mat(makePropMaterial({ tri: true, ice: true })))); this.ice = new IceFall(m); g.add(this.ice.mesh, this.ice.bore.mesh, this.ice.jets.mesh, this.ice.spray.mesh); }
+  place(d: number, ctx: Ctx) { this.s.place(d, ctx); this.ice.place(d, ctx); }
+  update(p: number, v: View, ctx: Ctx) { this.ice.update(p, v, ctx); }
+  dispose() { this.s.dispose(); this.ice.dispose(); }
 }
 class Cathedral implements Piece {
   s: Set3;

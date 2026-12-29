@@ -70,23 +70,7 @@ def neon():
     for k in range(48): x = -94 + k * 4; m.add(box(.35, 12.6, .7, .04, 1), 'paintrust', ST, at=(x, 0, Z - .4)); m.add(box(.25, 12.6, .3, .03, 1), 'paintrust', ST, at=(x, 0, Z - 4.1)); (k % 2 == 0) and m.add(box(.5, 1.4, .08, .02, 1), 'plain', AM, at=(x, 0, Z - .8), emis=.55, jit=0)
     for k in range(20): x = -90 + k * 9.4; y = R.choice((-3, 3)); m.add(box(4.2, 1.8, 1.3, .3, 2), 'plain', R.choice(((.1, .1, .12), (.4, .05, .04), (.5, .5, .5))), at=(x, y, Z + 1.2), rough=.3); m.add(box(.1, 1.4, .25, .03, 1), 'plain', (1, .9, .7), at=(x + 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0); m.add(box(.1, 1.4, .2, .03, 1), 'plain', (1, .04, .02), at=(x - 2.1 * (1 if y > 0 else -1), y, Z + 1.1), emis=1, jit=0)
     check(m); P.add(m, (.5,), ao=3); P.save()
-def glacier():
-    P = Pack('show_glacier.bin'); ICE, DEEP, SNOW = (.09, .45, .84), (.015, .2, .52), (.86, .9, .94)
-    def ice(c): g = fbm(c, .12, 4, 3) + .4 * math.sin(c.z * .9 + fbm(c, .1, 2, 1) * 4) * .4; k = min(1, max(0, .5 + g * 1.3)); w = min(1, max(0, fbm(c, .35, 4, 9) * 2.2 + .35)); q = [a * k + b * (1 - k) for a, b in zip(ICE, DEEP)]; return (tuple(a * (1 - w * .28) + b * w * .28 for a, b in zip(q, (.7, .84, .93))),)
-    m = Model('face')
-    def f(u, v):
-        y = -95 + 190 * v; H = 36 + 7 * fbm((y * .03, 0, 0), 1, 3, 2) - 9 * (abs(y) / 95) ** 3; base = 33 + 14 * (y / 95) ** 2 + 46 * smooth(.76, 1, abs(y) / 95) ** 1.5 + 5 * fbm((y * .035, 4, 0), 1, 3, 1); t = min(u / .7, 1); z = -5 + (H + 5) * t; c = (y * .16 + .8 * n3((y * .05, 0, z * .02), 1)) % 1; crev = 4.2 * (abs(c - .5) * 2) ** 5; tooth = 4.5 * max(0, n3((math.floor(y * .16 + .8 * n3((y * .05, 0, 0), 1)) * 3.3, 1, 0), 1))
-        x = base + 3 * t + crev + tooth * t * .6 + 1.2 * fbm((y * .2, z * .13, 1), 1, 4, 5); notch = 9 * math.exp(-((y - 12) / 13) ** 4) * (t > .08); x += notch
-        if u > .7: q = (u - .7) / .3; x += 70 * q ** 1.3; z += 16 * q + (tooth * .9 - crev * .8) * (1 - q) + 2.5 * fbm((x * .08, y * .08, 2), 1, 3, 1)
-        else: z += (tooth * .9 - crev * .8) * t ** 6
-        z = (z + 6) * (1 - smooth(.8, 1, (u - .7) / .3)) - 6
-        return (x, y, z)
-    slab(m, f, 90, 230, 'snow', ICE, ice, rough=.5); m.bm.normal_update()
-    for v in m.bm.verts:
-        a = v.normal.z + .3 * fbm(v.co, .3, 3, 1) - .5; k = min(1, max(0, a * 5)) if v.co.z > 2 else 0; c = v[m.col]; v[m.col] = (*(c[i] * (1 - k) + SNOW[i] * k for i in range(3)), 1); q = v[m.mat]; v[m.mat] = (q.x, q.y, q.z, q.w * (1 - k) + k)
-    check(m); P.add(m, (1,), tri=True, ao=10)
-    for i, (sx, sy, sz) in enumerate(((5, 11, 17), (4, 7, 13), (3.5, 5, 9))): m = Model(f'slab{i}'); m.add(rock(i * 7 + 3, sx, sy, sz, 5, 20, .6, .06, 1.2), 'snow', ICE, paint=ice, rough=.45, jit=0); P.add(m, (1,), tri=True, ao=6)
-    P.save()
+# Glacier Fjord's wall and falling ice: calving.py
 def sunken():
     P = Pack('show_sunken.bin'); MARB, OLD = (.5, .46, .39), (.38, .35, .3); m = Model('nave'); R.seed(8); YS = [-40 + 10 * k for k in range(9)]; sp, ridge = 12.5, 25.0
     def pier(x, y, top=sp, broken=None):

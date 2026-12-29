@@ -16,7 +16,7 @@ export class Backdrop implements RenderModule {
     if (id === 'sunken') this.ring(range(40, 420, 9e9, [0.05, 0.07, 0.025], [0.035, 0.055, 0.02]), 6000, 8850);
     if (id === 'redrock') this.ring((a, R) => { const x = Math.sin(a) * R / 1000, z = Math.cos(a) * R / 1000, m = noise(x * 0.8, z * 0.8, s + 2) + 0.35 * noise(x * 3, z * 3, s + 4), st = Math.max(sstep(0.02, 0.07, m) * 210, sstep(0.24, 0.29, m) * 400) + 60 * fbm(x * 2, z * 2, s, 4), b = noise(st / 38, 1, 4) * 0.06; return { h: st * sstep(6000, 6600, R) - 30, c: [0.36 + b, 0.15 + b * 0.6, 0.07 + b * 0.3] }; }, 6000, 8850);
     if (id === 'coral') this.volcano(s);
-    if (id === 'storm') this.stormWall();
+    G.farHaze.value = id === 'storm' ? 0.42 : 1; if (id === 'storm') this.stormWall();
     this.update(null as unknown as View, ctx);
   }
   private lit(): THREE.MeshStandardNodeMaterial { const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 }); m.colorNode = attribute('color', 'vec3') as N; this.gone.push(m); return m; }

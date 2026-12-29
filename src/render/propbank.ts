@@ -1,6 +1,6 @@
 // Loads the packed prop models (tools/blender/props) and builds the one material they all share.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec3, Fn } from 'three/tsl';
+import { attribute, cameraPosition, cross, dFdx, dFdy, dot, faceDirection, float, int, max, mix, normalGeometry, normalView, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, Fn } from 'three/tsl';
 import { G, nightFill, rimLight, skyIrradiance } from './shared.ts';
 import { areaGlow } from './areaLight.ts';
 
@@ -116,10 +116,14 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
     let a: N = c.mul(2).mul(base); a = mix(a, c.mul(vec3(0.62, 0.36, 0.24)), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
     const macro = (texture(bk.col, positionWorld.xz.mul(0.07) as N) as N).depth(int(0)).g; a = a.mul(macro.mul(0.5).add(0.75));
+    if (o.ice) { // old snow layers squeezed into thin bands, clear against bubbly
+      const across = lp.x.add(lp.z.mul(0.8)), wave = (texture(bk.col, vec2(across, lp.y).mul(0.021)) as N).depth(li).g.toVar(), band = (texture(bk.col, vec2(across.mul(0.011), lp.y.add(wave.mul(1.6)).mul(0.19))) as N).depth(li).g, is = smoothstep(0.05, 0.16, base.b.sub(base.r));
+      a = a.mul(mix(float(1), smoothstep(0.36, 0.62, band).mul(0.5).add(0.72), is));
+    }
     return a.mul(tintU).mul(tint.a.mul(0.35).add(0.65)).mul(mix(float(1), float(0.5), o.noWaterline ? wet : wet.mul(smoothstep(-0.9, -0.15, lp.y).mul(0.75).add(0.25)))); // the dark band is at the waterline, not all the way down
   })();
   m.colorNode = colour as N;
-  m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(1.1), float(0.5), wet))), coords);
+  m.normalNode = bendNormal(grad.map((g) => g.mul(mix(float(o.ice ? 1.8 : 1.1), float(o.ice ? 1.1 : 0.5), wet))), coords);
   const dry = n.z.mul(e.z.mul(2)).clamp(0.06, 1); m.roughnessNode = mix(o.noWaterline ? dry : mix(dry, dry.min(0.42), (G.wet as N).mul(0.8)), float(0.13), o.noWaterline ? wet.mul(0.8) : wetLine.mul(0.8)); // rain wets, it does not turn rock into a mirror
   m.metalnessNode = bk.metal.element(li).mul(float(1).sub(chip.mul(0.8)));
   m.aoNode = tint.a.mul(tint.a);
@@ -129,9 +133,9 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   const ax = lp.x.abs(), side = guideU.w, deck = smoothstep(side.sub(0.2), side.sub(0.15), ax).mul(float(1).sub(smoothstep(side.sub(0.04), side.add(0.01), ax))), rail = smoothstep(-0.07, -0.02, lp.y).mul(float(1).sub(smoothstep(0.3, 0.42, ax)));
   em = em.add((guideU.xyz as N).mul(side.lessThan(0).select(rail, deck)).mul(smoothstep(0.35, 0.7, (normalWorld as N).y)).mul((G.night as N).smoothstep(0.05, 0.6)));
   if (o.ice) {
-    const icy = smoothstep(0.06, 0.3, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
-    const deep = mix(vec3(0.02, 0.2, 0.32), vec3(0.16, 0.55, 0.68), c.g.mul(1.6).clamp(0, 1));
-    em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)));
+    const icy = smoothstep(0.08, 0.42, base.b.sub(base.r)).mul(float(1).sub(wet.mul(0.4))), view = normalize((cameraPosition as N).sub(positionWorld)), through = dot(view, (G.sunDir as N).negate()).max(0).pow(3).add(0.18);
+    const deep = mix(vec3(0.02, 0.16, 0.36), vec3(0.14, 0.47, 0.72), c.g.mul(1.6).clamp(0, 1));
+    em = em.add(deep.mul(tintU).mul(icy).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.42).add((G.sunColor as N).mul(through).mul(0.075))).mul(tint.a.mul(0.7).add(0.3)).mul(c.g.mul(1.5).add(0.28)));
   }
   if (causticHook.fn) em = em.add(colour.mul(G.sunColor as N).mul(0.03).mul(causticHook.fn(positionWorld).min(2.5)).mul(smoothstep(1.5, 0.1, positionWorld.y)).mul(smoothstep(-0.1, 0.1, positionWorld.y)).mul(float(1).sub((normalWorld as N).y.max(0)))); // sun thrown up from the water: sides and undersides only
   if (o.glow) em = em.add(areaGlow(colour, normalWorld).mul(tint.a));
