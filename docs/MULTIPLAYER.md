@@ -98,7 +98,7 @@ Wish: other players never clutter the screen; ghost outlines as in skate games.
 
 ### Live leaderboard (owner, 29 Dec 2026)
 - **Trick battle:** a small board at the edge: place, colour dot, name, score, at most 4 lines, your own line highlighted, time left above it. Places slide when they change. Last 30 seconds: also how many points you are behind or ahead.
-- **Last one riding:** who is still riding, who is out and in which place, riders left.
+- **Last one riding:** who is still riding, who is out and in which place, riders left. Its courses have extra obstacles in the outer lanes, so waiting there does not win (DECISIONS.md 51).
 - **Free ride together:** no board, there is nothing to win. Only names in the party list.
 - **Watching:** the same board; click a line to follow that rider.
 - After the match the full board with best trick, longest combo and pay.

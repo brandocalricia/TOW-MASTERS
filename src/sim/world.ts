@@ -34,6 +34,11 @@ export const SOLID_SHAPE: Record<SolidSkin, { r: number; h: number }> = {
   column: { r: 0.9, h: 5 }, statue: { r: 1.2, h: 4 }, tree: { r: 0.9, h: 6 }, wreck: { r: 1.9, h: 1.5 }, mine: { r: 0.9, h: 1.1 }, spout: { r: 1.6, h: 30 }, duck: { r: 0.8, h: 0.8 }, ferry: { r: 4.7, h: 6 },
 };
 
+/** What a couch, a piano or a bathtub ploughs through. */
+export const breaks = (skin: string): boolean => { const s = SOLID_SHAPE[skin as SolidSkin]; return !!s && s.r <= 1.35 && s.h <= 1.6; };
+/** As far out as the rope lets a rider hang when the key is held. */
+const OUTER = 14.2;
+
 /** The ferry leaves its side of the river slowly and is under way when it matters: how far it still has to go, in metres of boat travel, never grows past this. So it stays on the water however early it is seen. */
 export const FERRY_RUN = 42;
 const run = (left: number) => (left > 0 ? FERRY_RUN * (1 - Math.exp(-left / FERRY_RUN)) : left);
@@ -59,10 +64,10 @@ export class World {
   private reach: Uint8Array = new Uint8Array(REACH * 2 + 1).fill(1);
   private reachD = 0;
   removedForFairness = 0;
-  readonly map: MapDef; readonly seed: number; readonly hazards: boolean; readonly safeUntil: number; readonly together: boolean;
+  readonly map: MapDef; readonly seed: number; readonly hazards: boolean; readonly safeUntil: number; readonly together: boolean; /** last one riding: no lane may be safe for somebody who only waits */ readonly last: boolean;
 
-  constructor(map: MapDef, seed: number, hazards = true, safeUntil = 150, together = false) {
-    this.map = map; this.seed = seed; this.hazards = hazards; this.safeUntil = safeUntil; this.together = together;
+  constructor(map: MapDef, seed: number, hazards = true, safeUntil = 150, together = false, last = false) {
+    this.map = map; this.seed = seed; this.hazards = hazards; this.safeUntil = safeUntil; this.together = together; this.last = last;
   }
 
   /** Generates ahead of the boat and drops what is far behind. Returns newly made features. */
@@ -177,6 +182,14 @@ export class World {
       const a = Math.floor(ci / 13) % 2, sg = a ? 1 : -1;
       out.push(this.f('secret', this.map.areas[a], d0 + 74, sg * 13.4, { y: 1.2, r: 1.5, variant: a }));
       if (danger) out.push(this.solid(r, d0 + 60, sg * 9.4));
+    }
+    // Everywhere else the outermost lane is empty, and whoever holds one key hangs there for ever. One for each side every sixth stretch, so no course is safe by luck, and some more at random.
+    if (this.last && danger) {
+      const e = mulberry32(hash2(this.seed, ci * 6007 + 29)), hard = this.map.solids.filter((s) => !breaks(s[0])), uid = this.uid; this.uid = 1000000 + ci * 2; // numbers of their own: size and look follow the number, and the rest of the course stays as it is
+      for (const sg of [-1, 1]) if ((e() < 0.03 + 0.08 * Math.min(1, it) || (ci + hash2(this.seed, 71 + sg)) % 6 === 0) && hard.length) {
+        const skin = hard[Math.floor(e() * hard.length)][0], sh = SOLID_SHAPE[skin], f = sizeSolid(this.map.id, this.f('solid', skin, d0 + 10 + e() * 80, 0, { r: sh.r, h: sh.h })); f.u = sg * (OUTER - f.r * 0.4); out.push(f);
+      }
+      this.uid = uid;
     }
     // Clear solids that overlap ramps, rails, their landings, each other or a drifting thing's way, also those of the stretch before.
     const near = this.features.filter((p) => p.d + p.len / 2 > d0 - 50 && p.kind !== 'coin'), keep: Feature[] = [];

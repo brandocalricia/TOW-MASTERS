@@ -61,3 +61,12 @@ test('another rider sets off from where it was drawn, without a leap when the se
   for (let t = pics[20].step + quiet; t < pics[60].step; t += 2) { while (i < 60 && pics[i].step + quiet <= t) R.add(pics[i++], t); const at = R.at(t, 2 / HZ).d; if (!Number.isNaN(was)) worst = Math.max(worst, at - was); was = at; }
   const pace = (pics[60].d - pics[20].d) / (pics[60].step - pics[20].step) * 2; assert.ok(worst < pace * 1.8, `moved ${worst.toFixed(2)} m in one picture, ${pace.toFixed(2)} m is its pace`);
 });
+
+test('last one riding: nobody survives by holding one key or none', () => {
+  const inputs = { nothing: noInput(), left: { ...noInput(), left: true }, right: { ...noInput(), right: true } };
+  for (const id of ['woodskis', 'proboard', 'couch', 'shark'] as const) for (const [name, inp] of Object.entries(inputs)) {
+    const r = RIDES.find((x) => x.id === id)!; let stayed = 0, rides = 0;
+    for (const map of MAP_ORDER) for (let k = 0; k < 4; k++) { const s = new Sim(rideOptions(course({ map, mode: 'last', seed: 7000 + k * 13 }), { ride: r.stats, cls: r.cls, bonus: r.bonus, boat: BOATS[k].base as never })); let fell = false; for (let n = 0; n < HZ * 360 && !fell; n++) { s.step(inp); fell = s.events.some((e) => e.t === 'fall'); s.events.length = 0; s.fresh.length = 0; } rides++; if (!fell) stayed++; }
+    assert.ok(stayed <= rides * 0.15, `${id}, ${name}: ${stayed} of ${rides} still ride after six minutes`);
+  }
+});

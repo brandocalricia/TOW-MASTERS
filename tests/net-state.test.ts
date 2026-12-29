@@ -19,5 +19,11 @@ test('a ride saved at any moment goes on exactly as if nothing had happened: in 
   assert.ok(falls > 500 && rails > 500 && airs > 5000, `${falls} ${rails} ${airs}: the test must see everything`);
 });
 test('with others there is no slow motion to pick up, and everything else lies where it always lies', () => {
-  const o = { map: MAPS.neon, seed: 5, ride: RIDES[0].stats, boat: BOATS[0].base as never, cls: RIDES[0].cls }; const a = new Sim(o).world, b = new Sim({ ...o, together: true }).world; a.ensure(0, 9000); b.ensure(0, 9000); assert.equal(a.features.length, b.features.length); let changed = 0; a.features.forEach((f, i) => { const g = b.features[i]; assert.equal(f.d, g.d); assert.equal(f.u, g.u); assert.notEqual(g.skin, 'slowmo'); if (f.skin !== g.skin) changed++; }); assert.ok(changed > 0);
+  const o = { map: MAPS.neon, seed: 5, ride: RIDES[0].stats, boat: BOATS[0].base as never, cls: RIDES[0].cls }; const a = new Sim(o).world, b = new Sim({ ...o, together: true, freeRide: true }).world; a.ensure(0, 9000); b.ensure(0, 9000); assert.equal(a.features.length, b.features.length); let changed = 0; a.features.forEach((f, i) => { const g = b.features[i]; assert.equal(f.d, g.d); assert.equal(f.u, g.u); assert.notEqual(g.skin, 'slowmo'); if (f.skin !== g.skin) changed++; }); assert.ok(changed > 0);
+});
+test('last one riding adds obstacles in the outer lanes and leaves the rest of the course as it is', () => {
+  for (const seed of [5, 314, 900]) { const o = { map: MAPS.pine, seed, ride: RIDES[0].stats, boat: BOATS[0].base as never, cls: RIDES[0].cls, together: true }, a = new Sim({ ...o, freeRide: true }).world, b = new Sim(o).world; a.ensure(0, 9000); b.ensure(0, 9000);
+    const key = (f: { kind: string; skin: string; d: number; u: number }) => [f.kind, f.skin, f.d.toFixed(3), f.u.toFixed(3)].join(), A = new Set(a.features.map(key)), B = new Set(b.features.map(key)), more = b.features.filter((f) => !A.has(key(f))), gone = a.features.filter((f) => !B.has(key(f)));
+    assert.ok(more.length >= 20 && more.every((f) => f.kind === 'solid' && Math.abs(f.u) > 12.5), `${more.length} more`); assert.ok(gone.length <= more.length / 2 && gone.every((f) => f.kind === 'solid'), `${gone.length} gone`);
+    for (const side of [-1, 1]) { const l = more.filter((f) => Math.sign(f.u) === side).map((f) => f.d); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] < 1900, `seed ${seed}: ${Math.round(l[i] - l[i - 1])} m without one`); } }
 });

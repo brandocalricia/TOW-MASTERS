@@ -6,7 +6,7 @@ import { GRABS, SIGNATURES, type GrabId, type Signature, type SurfaceId } from '
 import { makeWaves, sampleWaves, type Wave, type WaveSample } from './waves.ts';
 import { laneFactor, swellLane, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
-import { SOLID_SHAPE, World, type Feature, type PowerId, intensity } from './world.ts';
+import { SOLID_SHAPE, World, breaks, type Feature, type PowerId, intensity } from './world.ts';
 import { Monster } from './monster.ts';
 import { FLOATS, SQUARE, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts';
 
@@ -110,7 +110,7 @@ export class Sim {
     this.tun = tune(o.ride, o.boat);
     this.path = new Path(o.seed, o.map.path.amp, o.map.path.len);
     this.waves = makeWaves(o.map.sea, o.seed);
-    this.world = new World(o.map, o.seed, o.hazards ?? true, o.safeUntil ?? 150, !!o.together);
+    this.world = new World(o.map, o.seed, o.hazards ?? true, o.safeUntil ?? 150, !!o.together, !!o.together && !o.freeRide);
     this.rng = mulberry32(o.seed ^ 0x77);
     this.speed = this.tun.vStart;
     if (o.weather === 'swell' || o.weather === 'squall') { this.swellAmt = 1.25; this.chopAmt = 1.15; }
@@ -608,8 +608,8 @@ export class Sim {
       if (vn > 0.2) { this.vu += touch.nu * (1.4 * vn + 0.3); this.knock(f.skin, vn, out); }
       f.gap = -1; this.place(); return false;
     }
-    f.done = true; const shape = SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE] ?? f;
-    if ((this.cls === 'shark' && shape.r < 1.2) || (this.cls === 'heavy' && shape.r <= 1.35 && shape.h <= 1.6)) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; return false; }
+    f.done = true; const throws = this.world.last && f.rate !== 0; /* last one riding: what drifts across the middle throws everybody, or a couch could wait there for ever */ const shape = SOLID_SHAPE[f.skin as keyof typeof SOLID_SHAPE] ?? f;
+    if (!throws && ((this.cls === 'shark' && shape.r < 1.2) || (this.cls === 'heavy' && breaks(f.skin)))) { this.emit({ t: 'smash', skin: f.skin }); this.landImpact = 0.6; this.vu *= 0.6; return false; }
     if (this.shield) { this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); return false; }
     this.hitU = touch.nu; this.hitD = touch.nd; this.fall('solid', f.skin); return true;
   }
