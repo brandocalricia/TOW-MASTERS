@@ -29,6 +29,14 @@ Everything below was written before building. It is kept for its reasons and is 
 | Watching 2 s late, with a free camera and replays | Watchers get the same pictures at the same time as the riders; they can switch between riders |
 | Setting "Outline only" | It is called "Outline" |
 
+Rules that are easy to miss:
+- Sides (`src/net/sides.ts`): in a public match the server makes them fair and keeps two friends together. A party picks its own, but cannot start with an empty side or three on one. A win counts only if a person rode on the other side.
+- The hidden skill number learns only from trick battles of three minutes that were ridden to their end.
+- Friends get the code of a ride only while it may be watched (`RoomState.watch`), never while the rider looks away. Whoever wants friends to need an invite shows only public rides, because the code of a party also lets people in.
+- A player card goes to friends and to people met in a room, never to the blocked or while its owner looks away.
+- Names are checked in `server/plain.ts`, with the list unreadable in the source; `tests/names.test.ts` has the refused and the innocent ones.
+- When the day's free limit is reached, sockets are opened and closed with code 4029, because a page cannot read why a socket did not open. The page says it once and stops trying.
+
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 
 ## Why this game is a good fit
