@@ -35,9 +35,9 @@ export type Refusal = 'old' | 'full' | 'gone' | 'key' | 'name' | 'busy' | 'fast'
 export interface Seat extends Person { slot: number; team: 0 | 1; ready: boolean; here: boolean; bot: boolean; kit: Kit; /** still loading the map */ loading: boolean }
 /** What the host of a party decides; a public match has fixed ones and a vote for the map. */
 export interface Rules { mode: Mode; teams: boolean; seconds: number; map: MapId | 'vote' | 'any'; bots: 0 | 1 | 2 | 3; /** may anyone with the code watch */ watch: boolean }
-export const RULES: Rules = { mode: 'trick', teams: false, seconds: 180, map: 'vote', bots: 0, watch: true };
+export const RULES: Rules = { mode: 'trick', teams: false, seconds: 180, map: 'any', bots: 0, watch: true };
 export type Phase = 'wait' | 'vote' | 'load' | 'ride' | 'end';
-export interface RoomState { code: string; open: boolean; phase: Phase; host: string; rules: Rules; seats: Seat[]; watchers: number; /** may this be watched right now: the leader allows it and nobody here objects */ watch: boolean; /** maps to vote on and the votes so far */ vote: { maps: MapId[]; count: number[] } | null; /** server time at which the phase ends, 0 = open */ until: number; course: Course | null; /** server time of step 0 */ startAt: number; places: Place[] | null; sides: [number, number] | null; /** a party looking for a public match */ seeking: boolean }
+export interface RoomState { code: string; open: boolean; phase: Phase; host: string; rules: Rules; seats: Seat[]; watchers: number; /** maps to vote on and the votes so far */ vote: { maps: MapId[]; count: number[] } | null; /** server time at which the phase ends, 0 = open */ until: number; course: Course | null; /** server time of step 0 */ startAt: number; places: Place[] | null; sides: [number, number] | null; /** a party looking for a public match */ seeking: boolean }
 
 export type RoomUp =
   | { t: 'join'; v: number; id: string; key: string; kit: Kit; watch: boolean }
@@ -54,10 +54,6 @@ export const EMOTES = ['Nice!', 'Wow!', 'Oops', 'Again?', 'Good ride', 'Catch me
 export const LIMIT = { name: [3, 16], text: 300, chat: 200, friends: 100, notices: 50, keep: 30 * 86400_000, /** messages in ten seconds */ rate: 8 } as const;
 
 export interface BoardRow { rank: number; name: string; tag: string; score: number; you: boolean; at: number }
-/** Said to a page whose own account is not there any more, for example deleted on another computer. */
-export const NO_ACCOUNT = 'This account no longer exists. It was deleted. You can make a new one at any time, and riding alone always works.';
-/** Code with which a socket is closed when the day's limit is used up: the page stops trying. */
-export const FULL_TODAY = 4029;
 /** Plain sentences for refusals. */
 export const WHY: Record<Refusal, string> = {
   old: 'A newer version of the game is out. Reload the page to ride online.', full: 'This party is full.', gone: 'This party no longer exists.', key: 'This account could not be opened. Use your recovery code.', name: 'Please pick another name.', busy: 'The server is busy. Try again in a moment.',
