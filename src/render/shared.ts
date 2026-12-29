@@ -41,8 +41,8 @@ export const G = share({
   cloudCover: uniform(0.4),
   /** Brightness of the haze far away. Below 1 where a dark wall stands behind it (Storm Front), or ships at the horizon turn into white ghosts. */
   farHaze: uniform(1),
-  /** How much the air hides right now, about 0.3 in clear weather, 1 in thick or closed weather. standOut() answers it. Set by daynight.ts. */
-  veil: uniform(0.35),
+  /** How much the air hides right now, 0.5 in clear weather, 1 in thick or closed weather. standOut() answers it. Set by daynight.ts. */
+  veil: uniform(0.5),
   /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
   airScatter: uniform(new THREE.Vector3(9e-6, 20e-6, 46e-6)),
   /** Sunlight that reaches the ground through the clouds, a square map around the rider. Use cloudShadow(). */
@@ -123,7 +123,8 @@ const airLight = (dir: N, dist: N): N => (skyRadiance as N)(normalize(vec3(dir.x
 /** For what a rider can hit: pushes a finished, fogged colour away from the colour of the air behind it, so that it is dark against a bright haze and light against a dark one.
  * Nothing close by changes; from 15 to 45 m it grows with G.veil. Use as outputNode. Checked by tools/hazard-contrast.ts. */
 export const standOut = Fn(([col, wpos, amount]: N[]) => {
-  const v = (wpos as N).sub(cameraPosition), dist = length(v) as N; return col.add(col.sub(airLight(normalize(v), dist)).mul(dist.smoothstep(15, 45).mul(G.veil).mul(amount))).max(0);
+  const v = (wpos as N).sub(cameraPosition), dist = length(v) as N, air = airLight(normalize(v), dist).toVar() as N, off = col.sub(air).toVar() as N, far = length(off).div(length(air).max(1e-3)).mul(3) as N;
+  return col.add(off.mul(dist.smoothstep(15, 45).mul(G.veil).mul(amount)).div(far.mul(far).add(1))).max(0); // what differs clearly by itself is left as it is
 });
 
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
