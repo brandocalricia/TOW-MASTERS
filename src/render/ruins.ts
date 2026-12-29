@@ -10,7 +10,7 @@ export const RUINS = ['keep0', 'keep1', 'keep2', 'wall0', 'wall1', 'wall2', 'aqu
 /** Beyond this many metres the light build is drawn. */
 export const RUIN_NEAR: Record<string, number> = { keep0: 110, keep1: 110, keep2: 110, wall0: 95, wall1: 95, wall2: 95, aque0: 95, aque1: 95, col0: 60, col1: 60, dome: 120, arch0: 420, arch1: 420 };
 /** The finished pieces by name: [near, far]. */
-export async function ruinGeometry(name: string): Promise<[THREE.BufferGeometry, THREE.BufferGeometry]> { const t = new URLSearchParams(location.search).get('try') === '1', m = (await loadPack(t ? 'try_ruins.bin' : ARCHES.includes(name) ? 'arches.bin' : 'ruins.bin')).get(name); if (!m) throw new Error('no ruin ' + name); return [m.lods[0], m.lods[m.lods.length - 1]]; }
+export async function ruinGeometry(name: string): Promise<[THREE.BufferGeometry, THREE.BufferGeometry]> { const t = new URLSearchParams(location.search).get('try') === '1', p = await loadPack(t ? 'try_ruins.bin' : ARCHES.includes(name) ? 'arches.bin' : 'ruins.bin'), m = p.get(name), f = p.get(name + '_far'); if (!m || !f) throw new Error('no ruin ' + name); return [m.lods[0], f.lods[0]]; }
 const picture = async (f: string, srgb: boolean) => {
   const bmp = await createImageBitmap(await (await fetch(`models/props/tex/${f}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'none' });
   const t = new THREE.Texture(bmp as any); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;

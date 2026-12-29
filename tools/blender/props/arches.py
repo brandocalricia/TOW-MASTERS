@@ -3,8 +3,8 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shipkit import *
 from shipkit import _strip
-def arch(name, seed, U=560, V=190, tris=17000):
-    m = Machine(name); r = random.Random(seed); beds = []; z = -40.0
+def arch(name, seed, U=560, V=190, tris=17000, far=False):
+    m = Machine(name + '_far' * far); r = random.Random(seed); beds = []; z = -40.0
     while z < 70: h = r.uniform(.9, 2.2) if r.random() < .6 else r.uniform(2.4, 5.2); beds.append((z, h, r.uniform(-1, 1))); z += h
     def bed(z):
         """How far the bed at height z stands out: sharp lower lip, rounded shoulder, deep notch in the soft ones."""
@@ -25,6 +25,6 @@ def arch(name, seed, U=560, V=190, tris=17000):
     # laid out far finer than needed, because the beds run level while the mesh follows the arch; then thinned, which keeps the ledges straight
     me = bpy.data.meshes.new('a'); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('a', me); bpy.context.collection.objects.link(ob); q = ob.modifiers.new('d', 'DECIMATE'); q.ratio = tris / (U * V * 2); ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); bm = bmesh.new(); bm.from_mesh(ev.to_mesh()); ev.to_mesh_clear(); bpy.data.objects.remove(ob); m.t(bm, 'plain', (.5, .5, .5), jit=0, wear=0)
     for i in range(9):  # tall boulders beside the legs, sunk deep, since the shore under an arch is never at the same height
-        g = 1 if i % 2 else -1; s = r.uniform(3.6, 6.4); h = r.uniform(6, 8.5); m.t(rock(seed * 20 + i, s, s * r.uniform(.75, 1.1), h, 3, 26, .56, .07), 'plain', (.5, .5, .5), m=T(g * r.uniform(37, 50), r.choice((-1, 1)) * r.uniform(16, 22), -13) @ Rot(r.uniform(-.3, .3), r.uniform(-.3, .3), r.random() * 6), jit=0, wear=0)
+        g = 1 if i % 2 else -1; s = r.uniform(3.6, 6.4); h = r.uniform(6, 8.5); m.t(rock(seed * 20 + i, s, s * r.uniform(.75, 1.1), h, 2 if far else 3, 26, .56, .07), 'plain', (.5, .5, .5), m=T(g * r.uniform(37, 50), r.choice((-1, 1)) * r.uniform(16, 22), -13) @ Rot(r.uniform(-.3, .3), r.uniform(-.3, .3), r.random() * 6), jit=0, wear=0)
     a = [round(min(v.co[i] for v in m.bm.verts), 1) for i in range(3)]; b = [round(max(v.co[i] for v in m.bm.verts), 1) for i in range(3)]; print('BOX', name, a, b, 'old (-52.6, -18, -19) (52.6, 18, 51)'); return m
-if __name__ == '__main__': p = Pack('arches.bin'); p.add(arch('arch0', 3), lods=(1, .2), sharp=.62, ao=9); p.add(arch('arch1', 10), lods=(1, .2), sharp=.62, ao=9); p.save()
+if __name__ == '__main__': p = Pack('arches.bin'); [p.add(arch(n, s, tris=4200 if f else 17000, far=f), lods=(1,), sharp=.62, ao=9) for n, s in (('arch0', 3), ('arch1', 10)) for f in (False, True)]; p.save()
