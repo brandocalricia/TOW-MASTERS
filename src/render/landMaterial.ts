@@ -38,8 +38,10 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   const flat = (i: number) => P.xz.div(L[i][1]);
   // rock is projected from the two sides, so it never stretches down a face
   const ru = L[3][1], w2: N = geo.xz.abs().pow(4), wx: N = w2.x.div(w2.x.add(w2.y).add(1e-4)), ux: N = vec2(P.z, P.y.negate()).div(ru), uz: N = vec2(P.x, P.y.negate()).div(ru);
-  let rockC: N = mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = nor(3, ux), rz = nor(3, uz), rockN: N = cheap ? vec3(0) : mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
-  const g0: N = layer(0, flat(0)).toVar(), g1: N = layer(1, flat(1)), cap: N = layer(4, flat(4)).toVar(), gn: N = nor(0, flat(0)), sn: N = nor(2, flat(2));
+  // on Glacier the fifth layer is ice: the walls look it up in place of rock, and snow on high ground comes from the first layer
+  const isIce = b.land === 'ice' && !cheap, iceIx: N = isIce ? aux.x.greaterThan(0.06).select(float(4), float(3)).toInt() : null, iceC = (q: N): N => { const t: N = S(tx.col, q).depth(iceIx), ix = (i: number): N => t.rgb.div(vec3(...((means as any)[L[i][0]] as [number, number, number]))), on: N = iceIx.equal(4); return vec4(on.select(ix(4), mix(vec3(ix(3).dot(vec3(0.3, 0.55, 0.15))), ix(3), L[3][3]).mul(near.mul(0.85).add(0.15)).add(near.oneMinus().mul(0.85)).mul(vec3(...L[3][2]))), t.a.mul(2).sub(1)); }, iceN = (q: N): N => { const t: N = S(tx.nrm, q).depth(iceIx); return vec3(t.rg.mul(2).sub(1), t.b); };
+  let rockC: N = isIce ? mix(iceC(uz), iceC(ux), wx).toVar() : mix(layer(3, uz), layer(3, ux), wx).toVar(), rx = isIce ? iceN(ux) : nor(3, ux), rz = isIce ? iceN(uz) : nor(3, uz), rockN: N = cheap ? vec3(0) : mix(vec3(rz.x, rz.y, 0), vec3(0, rx.y, rx.x), wx), rockR: N = mix(rz.z, rx.z, wx);
+  const g0: N = layer(0, flat(0)).toVar(), g1: N = layer(1, flat(1)), cap: N = b.land === 'ice' ? g0 : layer(4, flat(4)).toVar(), gn: N = nor(0, flat(0)), sn: N = nor(2, flat(2));
   let sh: N = layer(2, flat(2)).toVar();
   const steep: N = geo.y.oneMinus().add(wob.mul(0.1)).add(rockC.w.sub(0.5).mul(0.12).mul(near));
   const y: N = P.y, wRock: N = sst(b.rock[0], b.rock[1], steep).toVar(), wShore: N = sst(b.beach[1], b.beach[0], y.add(sh.w.sub(0.5).mul(0.5)).add(wob.mul(0.6))).toVar();
@@ -67,10 +69,12 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
     col = mix(col, cap.rgb, w); rough = mix(rough, float(0.62), w); bump = mix(bump, bump.mul(0.35), w);
   }
   if (land === 'ice') {
-    // old ice: white and bubbly where the sun has worked on it, deep blue in the cracks and fresh breaks, dirt bands near the foot
-    const ice: N = aux.x.mul(sst(0.18, 0.5, geo.y.oneMinus())).toVar(), grain: N = rockC.w, face: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.0016), y.mul(0.0011))).toVar(), fresh: N = sst(0.25, 0.75, face.w.add(d2.z.sub(0.8)).add(grain.mul(0.2))), deep: N = aux.y.mul(1.4).add(fresh.mul(0.45)).add(sst(0.4, 0.1, grain).mul(0.35)).clamp(0, 1);
-    const blue: N = mix(vec3(0.66, 0.8, 0.87), mix(vec3(0.22, 0.56, 0.72), vec3(0.015, 0.17, 0.33), deep), deep.mul(1.15).add(0.12).clamp(0, 1)), dirt: N = S(tx.macro, vec2(P.x.add(P.z).mul(0.0006), y.mul(0.009))).w;
-    col = mix(col, blue.mul(mix(float(1), float(0.6), sst(0.62, 0.9, dirt).mul(sst(26, 6, y)))), ice); rough = mix(rough, mix(float(0.62), float(0.3), deep), ice); extra = vec3(0.012, 0.075, 0.12).mul(ice).mul(deep.mul(0.8).add(0.2)).mul((G.sunColor as N).length().mul(0.22).add(0.04));
+    // old ice: squeezed layers of snow, pale and dull where the weather worked on it, blue in the hollows and fresh breaks, lines of dirt
+    const ice: N = sst(0.03, 0.12, aux.x).mul(sst(0.12, 0.34, geo.y.oneMinus().add(rockC.w.sub(0.5).mul(0.25).mul(near)))).toVar(), lum: N = cheap ? vec3(d2.z.mul(0.4).add(0.68)) : rockC.rgb.mul(0.8).add(0.24), high: N = cheap ? float(0.5) : rockC.w, bed: N = y.add(P.x.mul(0.05)).sub(P.z.mul(0.07)).add(d1.w.mul(5)).add(macro.w.mul(9)).toVar();
+    const thin: N = S(tx.macro, vec2(0.37, bed.mul(0.021))).w, thick: N = S(tx.macro, vec2(0.71, bed.mul(0.0061))).w, band: N = thin.sub(0.45).mul(1.5).add(thick.sub(0.45).mul(1.6)).clamp(-1, 1).toVar(), soil: N = sst(0.62, 0.95, S(tx.macro, vec2(0.13, bed.mul(0.0093))).w.add(d2.z.sub(0.8).mul(0.35))).mul(sst(46, 8, y).mul(0.6).add(0.25)).toVar();
+    const fresh: N = sst(0.35, 1.15, S(tx.macro, vec2(P.x.add(P.z).mul(0.0019), y.mul(0.0035))).w.add(d1.z.sub(0.8).mul(0.6))), hollow: N = sst(0.55, 0.05, high), deep: N = aux.y.mul(1.2).add(hollow.mul(0.4)).clamp(0, 1).toVar();
+    const old: N = mix(mix(vec3(0.46, 0.6, 0.69), vec3(0.7, 0.8, 0.86), high), vec3(0.2, 0.42, 0.56), band.negate().max(0).mul(0.6).add(0.08)), torn: N = mix(vec3(0.15, 0.39, 0.56), vec3(0.5, 0.7, 0.8), band.max(0).mul(0.6).add(high.mul(0.3))), body: N = mix(mix(old, torn, fresh), vec3(0.012, 0.13, 0.29), deep.mul(0.8));
+    col = mix(col, mix(body, vec3(0.12, 0.125, 0.13), soil.mul(0.62)).mul(lum), ice); rough = mix(rough, (cheap ? float(0.6) : rockR.add(0.05)).add(soil.mul(0.25)).sub(fresh.mul(0.12)), ice); extra = vec3(0.012, 0.07, 0.115).mul(ice).mul(deep.mul(0.75).add(fresh.mul(0.25)).add(0.06)).mul(soil.oneMinus()).mul((G.sunColor as N).length().mul(0.16).add(0.03));
   }
   // under water: tint and light nets; above: a dark wet band
   const under: N = sst(0.05, -0.25, y), wetTop: N = land === 'quay' ? 0.9 : land === 'islets' ? 0.34 : 0.42, wet: N = sst(wetTop, wetTop * 0.35, y.add(wob.mul(0.35))).max(G.wet.mul(0.75)).toVar();
@@ -79,7 +83,7 @@ export function landMaterial(b: Biome, tx: LandTextures, kind: number, caustics?
   if (caustics) col = col.mul(caustics(P).mul(under).add(1));
   void night; void tslStep;
   m.colorNode = col; m.roughnessNode = rough.clamp(0.08, 1); m.metalnessNode = float(0);
-  m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? 0.75 : 0.8)))) as N;
+  m.normalNode = transformNormalToView(normalize(geo.add(bump.mul(land === 'ice' ? aux.x.mul(0.5).add(0.75) : 0.8)))) as N;
   m.aoNode = mix(float(1), macro.z, A.div(500).clamp(0, 1)).mul(mix(float(1), rockC.w.mul(0.5).add(0.62).min(1), wRock.mul(near)));
   const lamp: N = cheap || land === 'none' ? null : areaGlow(col, geo); if (land === 'ice') m.emissiveNode = lamp ? extra.add(lamp) : extra; else if (lamp) m.emissiveNode = lamp;
   return m;
