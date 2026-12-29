@@ -1,10 +1,11 @@
 # Progress
 
-## Now (29 Dec 2026, 15:40)
-All models and textures were rebuilt in a hard surface round: ships, vehicles, city, ruins, ice, shores, ramps, rails, hazards, hidden areas, people. The lag of the version from noon is found and fixed (DECISIONS.md 29 and 30): one minute on each of the seven maps in full-screen Brave on a warm Mac gave 7 late pictures out of 25,194 and none over 34 ms; before, Glacier alone lost 371 in a minute.
+## Now (29 Dec 2026, evening)
+Riding online is built: accounts without email, friends, messages, parties with a code or link, finding opponents, three modes, solo or two against two, bots for free places, map votes, watching, boards, dares, ghost riders, live table, pay, four outfits that can only be won online, block and report. The server works out every ride itself; pages that agree with it are never corrected (docs/MULTIPLAYER.md, DECISIONS.md 31 to 36).
 
-## Next
-Ten-minute rides on all seven maps for `docs/perf.json`, `npm run verify:release`, then the online version (docs/MULTIPLAYER.md).
+Checked: four riders at once at 150 ms, all three modes, Safari, a restart of the server in the middle of a ride, a pulled cable, hostile messages, the seams between riding alone and together. The server was reviewed three times and the game's side once by fresh eyes; what they found is fixed.
+
+Not checked: real players in different places, more than a handful of people at once, the free plan's limit in real use (measured from the messages: about 28 room hours a day).
 
 ## Extra wishes from the owner (all must be in the finished game)
 Playtest of 28 Dec, first in line:
