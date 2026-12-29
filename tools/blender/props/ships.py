@@ -411,5 +411,5 @@ def lighthouse():
 MAKE = {'freighter': (tanker, 3.5), 'ship2': (wreck, 3), 'rig': (rig, 4), 'adrift': (adrift, .8), 'navbuoy': (navbuoy, 1), 'sail': (sail, 1), 'lighthouse': (lighthouse, 2)}
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1].split(',') if '--' in sys.argv else list(MAKE); pk = Pack('try_ships.bin' if '--' in sys.argv else 'ships.bin')
-    for n in want: f, ao = MAKE[n]; pk.add(f(), lods=(1, .2), ao=ao, sharp=.6)
+    for n in want: f, ao = MAKE[n]; packed(pk, f(), ao)
     pk.save()

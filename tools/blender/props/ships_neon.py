@@ -156,5 +156,5 @@ def vending():
 MAKE = {'crane': (crane, 2.5), 'crate': (crate, .3), 'car': (car, .6), 'van': (van, .7), 'scaffold': (scaffold, .8), 'vending': (vending, .4)}
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1].split(',') if '--' in sys.argv else list(MAKE); pk = Pack('try_ships.bin' if '--' in sys.argv else 'ships_neon.bin')
-    for n in want: f, ao = MAKE[n]; pk.add(f(), lods=(1, .2), ao=ao, sharp=.6)
+    for n in want: f, ao = MAKE[n]; packed(pk, f(), ao)
     pk.save()

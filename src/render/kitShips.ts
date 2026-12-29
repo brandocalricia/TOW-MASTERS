@@ -10,11 +10,13 @@ const PACKS: Record<string, string> = { freighter: 'ships.bin', ship2: 'ships.bi
 /** Names the maps use for the same piece. */
 const SAME: Record<string, string> = { platform: 'rig', ship: 'ship2', shipwreck: 'ship2' };
 export const MACHINES = [...Object.keys(PACKS), ...Object.keys(SAME)];
-/** Beyond this many metres the light version is drawn. 1e9: few copies, so the full model is drawn all the way and saves a draw call. Else always below 340, where the view distance setting leaves reaches alone (src/data/viewdist.ts). */
-export const NEAR: Record<string, number> = { freighter: 330, ship2: 1e9, ship: 330, rig: 330, platform: 330, crane: 330, crate: 130, lighthouse: 330, adrift: 120, navbuoy: 1e9, sail: 1e9, car: 60, van: 70, vending: 60, scaffold: 90, bus: 130, snowcat: 1e9, station: 1e9 };
-/** The finished pieces by name: [near, far]. Load before the map's Structures and Dressing are built. */
-export async function machineGeometry(name: string): Promise<[THREE.BufferGeometry, THREE.BufferGeometry]> {
-  const id = SAME[name] ?? name, m = (await loadPack(new URLSearchParams(location.search).get('try') === '1' ? 'try_ships.bin' : PACKS[id])).get(id); if (!m) throw new Error('no machine ' + name); return [m.lods[0], m.lods[m.lods.length - 1]];
+/** From how many metres on the lighter builds are drawn: x_mid (no rods, rails, ladders), then x_far (the outline). Always below 340 for the first, where the view distance setting leaves reaches alone (src/data/viewdist.ts). Few steps for small things: every build is a draw call. */
+export const STEPS: Record<string, number[]> = { freighter: [150, 800], ship2: [150, 800], ship: [150, 800], rig: [150, 900], platform: [150, 900], crane: [160, 900], lighthouse: [150, 900], station: [130, 600], crate: [130], adrift: [90], navbuoy: [100], sail: [130], car: [60], van: [70], vending: [60], scaffold: [90], bus: [130], snowcat: [100] };
+/** The first step alone, for a build with two versions. */
+export const NEAR: Record<string, number> = Object.fromEntries(Object.entries(STEPS).map(([k, v]) => [k, v[0]]));
+/** The finished pieces by name, from full to outline, as many as STEPS has plus one. Load before the map's Structures and Dressing are built. */
+export async function machineGeometry(name: string): Promise<THREE.BufferGeometry[]> {
+  const id = SAME[name] ?? name, pack = await loadPack(new URLSearchParams(location.search).get('try') === '1' ? 'try_ships.bin' : PACKS[id]), m = [id, id + '_mid', id + '_far'].slice(0, STEPS[name].length + 1).map((n) => pack.get(n)?.lods[0]); if (m.some((g) => !g)) throw new Error('no machine ' + name); return m as THREE.BufferGeometry[];
 }
 type Pics = [THREE.Texture, THREE.Texture, THREE.Texture]; let sheet: Promise<Pics> | null = null;
 const picture = async (f: string, srgb: boolean) => {
