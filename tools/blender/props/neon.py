@@ -89,7 +89,7 @@ def container(i, c, tilt):
     R.seed(i); m = Model(f'solid_container_{i}'); L, W, H = 4.3, 2.3, 2.3
     def wall(l, hh, M):  # corrugated sheet
         def f(u, v): k = (u * l / .28) % 1; d = .045 * max(-1, min(1, math.sin(k * 2 * pi) * 1.8)); return ((u - .5) * l, -d, (v - .5) * hh)
-        m.add(surf(f, int(l / .28 * 6), 4), 'paintrust', c, m=M, jit=0)
+        m.add(surf(f, int(l / .28 * 8), 6), 'paintrust', c, m=M, jit=0)
     M0 = T(0, 0, .52) @ Rot(tilt[0], tilt[1], tilt[2]); 0
     for s, r in ((-1, 0), (1, pi)): wall(L - .2, H - .2, M0 @ T(0, s * (W / 2 - .06), 0) @ Rot(z=r))
     wall(W - .2, H - .2, M0 @ T(-(L / 2 - .06), 0, 0) @ Rot(z=-pi / 2)); m.add(surf(lambda u, v: ((u - .5) * (L - .15), (v - .5) * (W - .15), H / 2 - .05 + .02 * math.sin(u * L / .28 * 2 * pi)), 96, 4), 'paintrust', c, m=M0, jit=0); m.add(box(L - .2, W - .2, .1, .01), 'rust', (.2, .09, .05), m=M0 @ T(0, 0, -H / 2 + .08))

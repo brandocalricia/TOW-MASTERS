@@ -7,6 +7,7 @@ import bpy
 def slab(m, fn, nu, nv, layer, tint, paint=None, flip=False, **k): m.add(surf((lambda u, v: fn(1 - u, v)) if flip else fn, nu, nv), layer, tint, paint=paint, jit=0, **k)
 def check(m):
     bad = sum(1 for v in m.bm.verts if abs(v.co.x) < 14.6 and .2 < v.co.z < 13.5); print('CLEAR' if not bad else f'BLOCKED {bad}', m.name, flush=True)
+def bed(b, f): i = math.floor(b); q = b - i; return f(i) + (f(i + 1) - f(i)) * smooth(.5, 1, q)  # beds of rock meet in a rounded step, never in a saw
 def pine():
     P = Pack('show_pine.bin'); R.seed(3); m = Model('cliff')
     for s in (-1, 1):
@@ -14,7 +15,7 @@ def pine():
             y = -46 + 92 * v; e = math.exp(-((y - 8) / 27) ** 4); top = (5 + 15 * e) * (1 + .2 * fbm((y * .06, s, 0), 1, 3, 4)); base = 16.4 + 10 * (1 - e) + 1.6 * fbm((y * .12, s * 3, 1), 1, 3, 2)
             if u < .6: t = u / .6; z = -4 + (top + 4) * t; x = base + 3.4 * t ** 1.4
             else: t = (u - .6) / .4; z = top + 3 * math.sin(t * 2) - 10 * t * t * (1 - .5 * e); x = base + 3.4 + 26 * t
-            p = Vector((x, y, z)); n = fbm(p, .16, 4, s + 5); led = math.floor(z * .42 + n * 1.2); p.x += 1.7 * n3((led * 7, y * .11, s), 1) + 1.1 * n + .5 * abs(fbm(p, .55, 3, 2)); p.z += .8 * fbm(p, .3, 3, 8) * (u > .2); p.x = max(p.x, 15.6)
+            p = Vector((x, y, z)); n = fbm(p, .16, 4, s + 5); led = z * .42 + n * 1.2; p.x += 1.7 * bed(led, lambda i: n3((i * 7, y * .11, s), 1)) - .5 * math.exp(-(((led % 1) - .85) / .1) ** 2) * (u < .6) + 1.1 * n + .5 * abs(fbm(p, .55, 3, 2)); p.z += .8 * fbm(p, .3, 3, 8) * (u > .2); p.x = max(p.x, 15.6)
             p.z = (p.z + 5) * (1 - smooth(.72, 1, (u - .6) / .4)) * (1 - smooth(.9, 1, abs(y) / 46)) - 5
             return (s * p.x, p.y, p.z)
         slab(m, f, 64, 110, 'rock', (.2, .19, .175), flip=s < 0)
@@ -36,7 +37,7 @@ def redrock():
         def f(u, v, s=s):
             y = -72 + 144 * v; e = abs(y) / 72; w0 = 15.4 + 10 * e ** 2.6 + 44 * smooth(.7, 1, e) ** 1.5; H = 40 * (1 - .22 * e ** 3) + 6 * smooth(.7, 1, e); t = min(u / .72, 1); z = -5 + (H + 5) * t
             wave = math.sin(y * .075 + s * 1.3 + z * .06) * 2.1 + math.sin(y * .16 + z * .13 + s) * 1.0; over = 11.2 * smooth(13, 38, z) * (1 - e ** 2) ; x = w0 + max(-.1, wave + 1.6) * (1 if z < 13 else .8) - over
-            p = Vector((s * x, y, z)); b = z * .8 + fbm(p, .08, 3, 3) * 3; x += .42 * n3((math.floor(b) * 5.3, y * .05, s), 1) + .25 * ((b % 1) ** 3) + .8 * fbm(p, .11, 3, s) ; x = max(x, 15.0) if z < 14 else max(x, 3.2)
+            p = Vector((s * x, y, z)); b = z * .8 + fbm(p, .08, 3, 3) * 3; x += .55 * bed(b, lambda i: n3((i * 5.3, y * .05, s), 1)) - .22 * math.exp(-(((b % 1) - .86) / .12) ** 2) + .8 * fbm(p, .11, 3, s) ; x = max(x, 15.0) if z < 14 else max(x, 3.2)
             if u > .72: q = (u - .72) / .28; x += 34 * q ** 1.2; z += 4 * math.sin(q * 3) + 1.6 * fbm((x * .2, y * .2, 0), 1, 3, 1)
             z = (z + 6) * (1 - smooth(.75, 1, (u - .72) / .28)) - 6
             return (s * x, y, z)
@@ -50,7 +51,7 @@ def smooth(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 
 def sunken():
     P = Pack('show_sunken.bin'); MARB, OLD = (.5, .46, .39), (.38, .35, .3); m = Model('nave'); R.seed(8); YS = [-40 + 10 * k for k in range(9)]; sp, ridge = 12.5, 25.0
     def pier(x, y, top=sp, broken=None):
-        n = 32; prof = [(1.5, -5), (1.5, .9), (1.35, 1.1), (1.05, 1.4)] + [(1.0, 1.6 + (top - 2.4) * k / 9) for k in range(10)] + [(1.05, top - .7), (1.3, top - .35), (1.45, top - .1), (1.45, top)]
+        n = 32; prof = [(1.5, -5), (1.5, .9), (1.35, 1.1), (1.05, 1.4)] + [(q, 1.6 + (top - 2.4) * k / 6 + d) for k in range(7) for q, d in (((1.0, -.04), (.955, 0), (1.0, .04)) if 0 < k < 6 else ((1.0, 0),))]  # drums with open joints + [(1.05, top - .7), (1.3, top - .35), (1.45, top - .1), (1.45, top)]
         rows = lambda u, v: None; bm = lathe(prof, 48)
         for v in bm.verts:
             a = math.atan2(v.co.y, v.co.x); r = math.hypot(v.co.x, v.co.y)
