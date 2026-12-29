@@ -4,6 +4,8 @@
 Backup link: https://brandocalricia.github.io/TOW-MASTERS/
 Backup without internet: double-click `Play Tow Masters.command` in this folder.
 
+The first part is for one player. Riding online has its own 10 minutes further down.
+
 Use Chrome on the Mac, sound on, plugged in. The first load takes a little while; the next one is faster.
 
 ## Keys
@@ -49,4 +51,31 @@ Every key can be changed in Settings. The Trick Book shows each trick with its e
 8. Is the driver funny or annoying? Which language level do you keep? (Earl drives from the start, Randy comes after 4 goals, Captain Nigel after 12.)
 9. What would make you play again tomorrow?
 
+## Riding online, 10 minutes, with a friend or a second browser window
+Alone? Use a normal window and a private window, or two different browsers. Two tabs of the same browser do not work: only one of them can play. A private window forgets its account when you close it.
+
+The online part needs the internet. `Play Tow Masters.command` alone does not start it.
+
+| Minutes | Do this | Watch for |
+|---|---|---|
+| 0 to 2 | Press **Ride Online**, then **Make a party**. Answer **Yes, I am** if you are 18 or older, pick a name, press **Create my account**. Press **Copy the code**, keep it somewhere safe, then **I kept it**. | Is it clear why you need the code? |
+| 2 to 3 | Press **Copy link** at the top and send it, or open it in the second window. There: **Join**, the same questions, then **I am ready**. | Does the friend land in your party without help? |
+| 3 to 5 | Trick battle: the leader sets **Ride** to Trick battle and **Length** to 1 minute, then presses **Start**. A fall costs your combo and three seconds. | Do your own keys feel as quick as alone? Is the board easy to read? |
+| 5 to 7 | **Change map or rules**: set **Ride** to Last one riding and **Bots** to Up to 2. **Start**, then fall on purpose. After a moment you watch the others. ← and → change the rider. | Is it clear that you are out, and who you are watching? |
+| 7 to 9 | Set **Ride** to Free ride together. Ride close to each other. Press 1 to 6 to say something short. Press Esc: the ride goes on behind the menu. Open **Settings**, Gameplay, **Other riders** and try Ghost, Outline, Solid and Hidden. The leader ends it with **End the ride for everyone**. | Others are see-through, with an outline in their own colour, and fade when they come close. Do they ever hide a ramp or your landing? |
+| 9 to 10 | Open **Friends**. Type the other name with its number, press **Add**; the other one presses **Accept**. Write a message. At the end press **Leave the party**. | Does the message arrive at once? |
+
+Also worth a try:
+- **Watch from outside:** while the others ride, type the party code on the **Ride Online** page and press **Join with a code**. You watch until it is over. The leader can switch this off with **Watching**. **Nobody may watch me**, in **Your account**, switches it off for every ride you are in.
+- **Block and report:** in **Friends**, choose the friend, press **More**, then **Block** or **Report**. Blocking ends the friendship at once. Undo it in **Your account** with **Unblock**, then add each other again. A report on the public link really arrives, so write "test" in it.
+- **Ride with strangers:** **Find riders**. After about half a minute bots fill the free places.
+
+### Questions about riding online
+1. Did your own ride feel the same as alone, or did something lag or jump?
+2. Were the other riders easy to see, or in the way? Which setting for **Other riders** do you keep?
+3. Which of the three ways to ride was the most fun? Which one would you leave out?
+4. Where did you or your friend get stuck: name and code, link, party, start, results?
+5. Would you ride online again tomorrow? What is missing?
+
+## Send your notes
 Write short notes in any form. To report a bug, add the map name, what you did, and the seed shown with `?debug=1`.

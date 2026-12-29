@@ -15,6 +15,20 @@ Try it here: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .s
 Checks: `node tests/online/server.ts http://localhost:8790` (the real server, played by bots), `node tests/browser/netride.ts <port> <players> <seconds> <trick|last|free> <folder> <delay ms>` (real pages), `node tests/browser/online.ts <port>` (every page).
 Player reports: `/api/desk` on the game's address, opened with the owner's key.
 
+# The original plan
+Everything below was written before building. It is kept for its reasons and is not a description of the game. What came out differently:
+
+| The plan says | What was built |
+|---|---|
+| Boats run 40 m apart | Everyone rides at their true place; another boat is left out while it overlaps your own (DECISIONS.md 32) |
+| The server rewinds 250 ms for late keys | It waits up to half a second for them and plays them at the step they were pressed (31) |
+| `src/net/remote.ts`, `src/net/clock.ts`, `server/lobby.ts` | Not made. The queue is in `server/desk.ts`, accounts and friends in `server/player.ts`, the match itself in `src/net/match.ts` |
+| Small fixed pay | The pay of a ride alone, plus 25 % for the winner and 10 % for the second place; free rides pay nothing (33) |
+| After 20 s a match starts, with bots if the player agrees | After 30 s at the latest, or 15 s with two or more riders (an even number for 2 against 2); bots always fill the free places of a public match |
+| Queue by region | The queue has a place for a region, but every search sends it empty |
+| Watching 2 s late, with a free camera and replays | Watchers get the same pictures at the same time as the riders; they can switch between riders |
+| Setting "Outline only" | It is called "Outline" |
+
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 
 ## Why this game is a good fit
@@ -113,6 +127,7 @@ Each step ends with its check passing. Use one branch and worktree per part, as 
 Performance note: three extra riders and boats must fit the 60 fps rule. Boats already have simpler versions for distance; riders need them too. Other riders get simpler hair, cloth and shadows beyond 25 m.
 
 ## The owner's answers (29 Dec 2026)
+Still valid, except where the table at the top of the plan says otherwise.
 1. Everyone has their own boat on the same river; riders pass through each other.
 2. Up to 4 riders.
 3. All three modes: Trick battle, Last one riding, Free ride together.
