@@ -32,10 +32,10 @@ Camera let the rider slide to the edge of the picture on wide cuts: it now follo
 
 | | Middle | Slowest | Over 60 s |
 |---|---|---|---|
-| First clean landing the game names and pays as a trick (a plain jump with 0.75 s of air is a "Straight Air") | 32 s | 48 s | 0 of 16 |
-| First grab, spin or flip landed clean | 37 s | 66 s | 1 of 16 |
+| First clean landing the game names and pays as a trick (a plain jump with 0.75 s of air is a "Straight Air") | 34 s | 51 s | 0 of 16 |
+| First grab, spin or flip landed clean | 44 s | 52 s | 0 of 16 |
 
-Before, the middle was 37 s and 2 of 24 needed 64 to 69 s. They lost their time on the first card, "Steer", which wanted a swing of 4.5 m to each side and did not say which side was still missing. Now 3.5 m is enough, and once one side is done the card shows only the other key. The robot looks at that single key in three of four tries. With the shorter swing alone, 1 of 16 still needed 63 s.
+Before, the middle was 37 s and 2 of 24 needed 64 to 69 s. They lost their time on the first card, "Steer", which wanted a swing of 4.5 m to each side and did not say which side was still missing. Now 3.5 m is enough, and once one side is done the card shows only the other key. The robot looks at that single key in three of four tries. With the shorter swing alone, 1 of 16 still needed 63 s. One more robot once needed 76 s because it tipped over after four shaky landings; in the tutorial the board now settles by itself instead of tipping a beginner over.
 
 ## How long runs last
 `node tools/bots/run-bots.ts 160 all start` and `... end`: an average player's middle run lasts 164 to 233 s with starter gear and 126 to 195 s with the best gear, depending on the map. The spec wants 2 to 4 minutes, and the check fails outside that.

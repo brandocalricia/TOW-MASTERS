@@ -32,6 +32,7 @@ export interface Hooks {
   /** anything in `me`, `room` or the links changed: draw the menus again */ change(): void;
   /** a short line for the player */ say(text: string, bad: boolean): void;
   notice(n: Notice): void; note(from: string, n: Note): void; history(who: string, l: Note[], more: boolean): void; /** an answer to `card`; null: nothing to see */ card?(id: string, c: Card | null): void; chat(m: Extract<RoomDown, { t: 'chat' }>): void; emote(slot: number, n: number): void;
+  /** riders were found: `join` leaves whatever is on and goes there */ go?(join: () => void): void;
   /** match: everybody's place, about 20 times a second */ shots(step: number, l: Shot[]): void; full(m: Extract<RoomDown, { t: 'full' }>): void; news(m: Extract<RoomDown, { t: 'trick' | 'fall' | 'out' }>): void;
 }
 const NONE: Hooks = { change() {}, say() {}, notice() {}, note() {}, history() {}, chat() {}, emote() {}, shots() {}, full() {}, news() {} };
@@ -107,7 +108,7 @@ export class Online {
     const m = this.json<RoomDown>(raw); if (!m) return;
     switch (m.t) {
       case 'room': this.lines[k].good(); if (k === 'party') { this.party = m.room; this.partySlot = m.you; } else { this.match = m.room; this.matchSlot = m.you; } this.state(); this.hooks.change(); return;
-      case 'go': if (k === 'party') this.join(m.code, this.partySlot < 0, 'match'); return;
+      case 'go': if (k === 'party') { const go = () => this.join(m.code, this.partySlot < 0, 'match'); if (this.hooks.go) this.hooks.go(go); else go(); } return;
       case 'full': if (k === this.where) this.hooks.full(m); return;
       case 'trick': case 'fall': case 'out': if (k === this.where) this.hooks.news(m); return;
       case 'chat': this.hooks.chat(m); return; case 'emote': if (k === this.where) this.hooks.emote(m.slot, m.n); return;

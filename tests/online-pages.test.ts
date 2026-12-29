@@ -18,6 +18,11 @@ test('watching ends only a search of one\'s own, and says so', () => {
   const lead = party('me', true); lead.n.watchRide('FGHJK', 'x'); assert.deepEqual(lead.acts, ['seek', 'join FGHJK true match']); assert.equal(lead.said.length, 1);
   const none = party('me', false); none.n.watchRide('FGHJK', 'x'); assert.deepEqual(none.acts, ['join FGHJK true match']); assert.deepEqual(none.said, []);
 });
+test('riders are found while somebody watches a friend: no word of a ride cut short', () => {
+  const n = make(''), said: string[] = []; n.listen({ say: (t) => said.push(t) }); n.stage = 'riding'; const o = n.on as unknown as { hooks: { go(join: () => void): void } }; let went = 0;
+  Object.assign(n, { app: { netStop() {} } }); Object.defineProperty(n.on, 'room', { value: { phase: 'wait' }, configurable: true }); o.hooks.go(() => { went++; (n as unknown as { stop(): void }).stop(); });
+  assert.equal(went, 1); assert.deepEqual(said, ['Riders were found. Your match is starting.']);
+});
 test('nobody dips or leaps at Go, however late the first picture of the server comes', () => {
   const c: Course = { map: 'coral', seed: 77, weather: 'clear', hour: 12, mode: 'trick', seconds: 60, teams: false }, gear = { ride: RIDES[0].stats, cls: RIDES[0].cls, bonus: RIDES[0].bonus, boat: BOATS[0].base as never };
   for (const late of [2, 8, 16, 26, 48]) { // steps on the way, besides the 6 between two pictures

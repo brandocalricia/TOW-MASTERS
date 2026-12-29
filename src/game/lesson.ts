@@ -68,5 +68,7 @@ export class Course {
     return Math.abs(du) < 0.7 ? `Straight ahead, ${Math.ceil(to / 5) * 5} m.` : `${Math.abs(du) > 3 ? 'Go' : 'A little'} ${du > 0 ? 'right' : 'left'}. It starts in ${Math.ceil(to / 5) * 5} m.`;
   }
 }
+/** In the tutorial a shaky landing shakes, but it never tips a beginner over: after a second the board settles by itself. Steering against it is quicker, as in every ride. */
+export function catchFall(s: Sim, dt: number) { if (s.wobble <= 0) return; if (s.wobble > 0.85) s.wobble = 0.85; if (s.wobbleT > 1) { s.wobble -= 1.6 * dt; if (s.wobble < 0.05) s.wobble = 0; } }
 /** Keeps a lesson fair: no power-ups that bend time or points, and the Flow a signature trick needs is always there. */
 export function steady(s: Sim, sig: boolean) { for (const f of s.world.features) if (f.kind === 'power' && !f.done) f.done = f.hidden = true; if (sig && s.mode === 'water' && !s.sig) s.flow = 1; }

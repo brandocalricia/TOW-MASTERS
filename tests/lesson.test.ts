@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DemoBot, matches } from '../src/game/demo.ts';
-import { Course, LESSON_HOUR, lessonRun, lessonSteps, nextTrick, spinHold, steady, trickCard, trickGear, tutorialGear, type Card } from '../src/game/lesson.ts';
+import { Course, catchFall, LESSON_HOUR, lessonRun, lessonSteps, nextTrick, spinHold, steady, trickCard, trickGear, tutorialGear, type Card } from '../src/game/lesson.ts';
 import { DT, Sim, noInput, type Input } from '../src/sim/rider.ts';
 import { Tutorial } from '../src/ui/tutorial.ts';
 import { Scorer } from '../src/sim/score.ts';
@@ -97,4 +97,8 @@ test('a clumsy player gets onto the lesson rail: nine of ten within two rails', 
     if (got) two++;
   }
   assert.ok(two >= N * 0.9, `${two} of ${N}`);
+});
+test('in the tutorial a shaky landing never tips a beginner over, even with the wrong key held', () => {
+  for (const steer of [0, 1, -1]) { const s = new Sim({ ...gear('woodskis', 3), map: MAPS.pine }), i = noInput(); s.invuln = 99; for (let n = 0; n < 120; n++) s.step(i); s.wobble = 0.42; s.wobbleDir = 1; s.wobbleT = 0; if (steer > 0) i.right = true; if (steer < 0) i.left = true;
+    for (let n = 0; n < 360; n++) { catchFall(s, DT); s.step(i); assert.notEqual(s.mode, 'fall'); } assert.equal(s.wobble, 0); }
 });

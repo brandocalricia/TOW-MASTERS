@@ -5,7 +5,7 @@ import { keyText } from './goal.ts';
 import { keyLabel, type Bindings } from '../game/input.ts';
 import type { Action } from '../data/tricks.ts';
 import type { Sim, SimEvent } from '../sim/rider.ts';
-import { Course, flipHold, spinHold, steady, type Card } from '../game/lesson.ts';
+import { Course, catchFall, flipHold, spinHold, steady, type Card } from '../game/lesson.ts';
 import { seconds } from '../data/tricks.ts';
 
 /** The card on the screen, for the tutorial and for "Try it". */
@@ -48,7 +48,7 @@ export class Tutorial {
   skip() { if (this.step) this.next(); }
   private next() { this.wait = 0; this.i++; if (this.i >= STEPS.length) { this.show(null); this.done(); } else this.begin(); }
   tick(s: Sim, dt: number) {
-    this.sim = s; const st = STEPS[this.i]; if (!st) return; steady(s, false); if (st.flow && s.mode === 'water' && !this.wait) s.flow = Math.max(s.flow, st.flow);
+    this.sim = s; const st = STEPS[this.i]; if (!st) return; steady(s, false); catchFall(s, dt); if (st.flow && s.mode === 'water' && !this.wait) s.flow = Math.max(s.flow, st.flow);
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next(); return; }
     this.t += dt; this.all += dt; if (!this.hinted && this.t > 9) { this.hinted = true; this.draw(); }
     if (st.bring) { const had = this.course.mine; this.course.bring(st.bring, s); this.course.guide(s, dt); if (had !== this.course.mine && st.bring === 'solid') this.boxes = [...this.course.mine]; }
