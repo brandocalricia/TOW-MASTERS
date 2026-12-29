@@ -15,7 +15,7 @@ interface Part { p: number[]; n: number[]; c: C3; emis: number; i: number[] }
 const part = (c: C3, emis = 0): Part => ({ p: [], n: [], c, emis, i: [] });
 /** Two flat discs facing front and back. */
 export function fieldPart(c: C3, r = 0.28, z = 0.0292, n = 40): Part {
-  const o = part(c, 0.1); for (const s of [1, -1]) { const at = o.p.length / 3; o.p.push(0, 0, z * s); o.n.push(0, 0, s); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; o.p.push(Math.cos(a) * r, Math.sin(a) * r, z * s); o.n.push(0, 0, s); const b = at + 1 + k, d = at + 1 + ((k + 1) % n); if (s > 0) o.i.push(at, b, d); else o.i.push(at, d, b); } }
+  const o = part(c, 0.04); for (const s of [1, -1]) { const at = o.p.length / 3; o.p.push(0, 0, z * s); o.n.push(0, 0, s); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; o.p.push(Math.cos(a) * r, Math.sin(a) * r, z * s); o.n.push(0, 0, s); const b = at + 1 + k, d = at + 1 + ((k + 1) % n); if (s > 0) o.i.push(at, b, d); else o.i.push(at, d, b); } }
   return o;
 }
 /** Ring around the z axis with a rectangular section: r from a to b, z from -h to h. */
