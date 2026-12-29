@@ -91,7 +91,7 @@ export class Post {
       shade = mix(float(1), even, mask.mul(0.85));
     }
     if (q.godRays || q.fog) this.rays = new GodRays(ctx, sky, depth, scale, q.godRays, q.fog);
-    const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) c = this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)); return vec4(toWork(c), 1); })(), null, null, { resolutionScale: scale });
+    const inv: N = uniform(ctx.camera.projectionMatrixInverse), lit = this.litNode = (rtt as N)(Fn(() => { let c: N = colour.rgb.mul(shade); if (this.rays) { const plain = c; c = mix(this.rays.over(c, uv(), getViewPosition(uv(), depth.r, inv).length().min(20000)), plain, vel.z.clamp(0, 1).mul(0.85)); } /* the other riders leave no depth behind: their mark in the motion picture keeps the fog of the world behind them off them */ return vec4(toWork(c), 1); })(), null, null, { resolutionScale: scale });
     let img: N = lit; this.taa = null; if (q.taa) { this.taa = new (SteadyUpscaler as N)(lit, depth, vel, ctx.camera); img = this.taa.getTextureNode(); }
     const ev = () => this.meterNow.sample(vec2(0.5)).level(0).r;
     this.bloomNode = null; if (q.bloom) { this.bloomNode = (bloom as N)(vec4(fromWork(img.rgb).mul(ev()).min(12), 1), 0.2, 0.75, 1.0); this.bloomNode.smoothWidth.value = 0.6; this.bloomNode.setResolutionScale(0.2); }

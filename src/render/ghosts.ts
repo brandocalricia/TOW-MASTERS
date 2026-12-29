@@ -54,7 +54,7 @@ class Overlay {
       const plain = P.load(ivec2(cell)).rgb, lit = plain.mul((skyIrradiance as N)(nw).add(sun.mul(nw.dot(normalize(G.sunDir as N)).max(0).mul(0.318)))), whole = select(rope, T.w, select(craft, S.z, S.x)).mul(inside);
       return select((this.solid as N).greaterThan(0.5), vec4(lit, whole), vec4(rgb, a));
     })().toVar('ghostLook');
-    m.colorNode = look; (m as N).mrtNode = mrt({ velocity: vec4(0, 0, 0, smoothstep(0.25, 0.5, look.a)) }); // it hardly moves on the screen; where it is faint the world behind keeps its own motion
+    m.colorNode = look; (m as N).mrtNode = mrt({ velocity: vec4(0, 0, 1, smoothstep(0.25, 0.5, look.a)) }); // it hardly moves on the screen; where it is faint the world behind keeps its own motion. The 1 tells post.ts to leave out the fog of the world behind
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'ghosts'; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = this.mesh.matrixWorldAutoUpdate = false; this.mesh.renderOrder = 7; this.mesh.visible = false; this.mesh.userData.noMirror = true; // after the water, before the spray of the own ride
   }
   dispose() { this.rt.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
