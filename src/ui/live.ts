@@ -39,5 +39,5 @@ export class LiveBoard {
     else if (close && l.length > 1) { const other = l[0] === me ? l[1] : l[0], d = me.score - other.score; gap = d === 0 ? 'Level' : `${num(Math.abs(d))} ${d > 0 ? 'ahead' : 'behind'}`; }
     this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score))), gap); this.spot.classList.toggle('late', !!close);
   }
-  private row(x: Row, place: string, score: string) { return { slot: x.slot, place, name: x.me ? 'You' : called(x) + (x.bot || x.here ? '' : ' (gone)'), colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
+  private row(x: Row, place: string, score: string) { return { slot: x.slot, place, name: x.me ? 'You' : x.name, mark: x.me ? '' : x.bot ? '(bot)' : x.here ? '' : '(gone)', colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
 }
