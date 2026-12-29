@@ -22,7 +22,7 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), X = new THREE.Ve
 
 interface Snap { x: number; y: number; d: number; u: number; bd: number; by: number; yaw: number; flip: number; edge: number }
 /** Fills in where a rider's feet are and how the body is turned. s: a simulation, or what the server said about another player. */
-function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'wobble' | 'railB'>, t: number, x: number, y: number, d: number, hr: number) {
+export function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'wobble' | 'railB'>, t: number, x: number, y: number, d: number, hr: number) {
   const cut = s.mode === 'water' ? Math.atan2(s.vu, Math.max(6, s.speed)) * 0.9 : 0, wob = s.wobble * Math.sin(t * 13) * 0.35;
   r.quat.setFromAxisAngle(Y, hr - cut).multiply(q1.setFromAxisAngle(Z, -r.edge * 0.62 - wob - (s.mode === 'rail' ? s.railB * 0.5 : 0))).multiply(q1.setFromAxisAngle(X, -r.flip)).multiply(q2.setFromAxisAngle(Y, -r.yaw));
   r.pos.set(0, -PIVOT, 0).applyQuaternion(r.quat); const w = s.mode === 'air' ? 1 : 0; // spin about the hips in the air, about the board on water

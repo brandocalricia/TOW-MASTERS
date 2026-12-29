@@ -28,7 +28,7 @@ export interface News { change?(): void; say?(text: string, bad: boolean): void;
 export class NetPlay {
   readonly on: Online; stage: Stage = 'off'; ride: NetRide | null = null; places: Place[] | null = null; sides: [number, number] | null = null; pay: Payout | null = null; mode: Mode = 'trick';
   /** party chat, newest last */ readonly chat: Line[] = []; /** messages with friends, by their id, oldest first */ readonly notes = new Map<string, Note[]>(); /** more older ones on the server */ readonly older = new Map<string, boolean>(); /** a party code from an invite link */ wanted = '';
-  private readonly app: App; private readonly store: Store; private readonly ears = new Set<News>(); private key = ''; private follow = -1; private outAt = 0;
+  private ghosts: Ghost[] = []; private readonly app: App; private readonly store: Store; private readonly ears = new Set<News>(); private key = ''; private follow = -1; private outAt = 0;
   constructor(app: App, store: Store, link: { origin: string; hostname: string; search: string } = location) {
     this.app = app; this.store = store; let acc: Account | null = null; try { acc = JSON.parse(store.getItem(KEY) ?? 'null') as Account | null; } catch { /* damaged: sign up again or use the recovery code */ }
     const code = new URLSearchParams(link.search).get('party')?.toUpperCase() ?? ''; if (/^[A-Z]{5}$/.test(code)) this.wanted = code;
@@ -93,13 +93,13 @@ export class NetPlay {
   }
   private async load(r: RoomState, key: string) {
     this.key = key; this.stage = 'loading'; this.places = null; this.pay = null; this.follow = -1; this.outAt = 0; this.mode = r.course!.mode; for (const s of r.seats) if (!s.bot && s.slot !== this.slot) this.met(s);
-    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; try { ok = await a_load(this.app, r, seat.kit, this.slot < 0); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
+    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; const me = r.seats.find((s) => s.slot === this.slot); this.ghosts = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: s.name, colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look })); try { ok = await a_load(this.app, r, seat.kit, this.slot < 0, this.ghosts); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
     if (this.key !== key || !ok) return; this.stage = 'ready'; if (this.slot >= 0) this.on.act({ t: 'loaded' }); else this.follow = seat.slot; this.sync();
   }
   private start(r: RoomState) {
-    const g = this.app.game, me = r.seats.find((s) => s.slot === this.slot); this.ride = new NetRide(this.on, r, this.slot, { sim: g.sim, score: g.score }); this.stage = 'riding';
-    const ghosts: Ghost[] = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: s.name, colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look }));
-    this.app.netStart(this.ride, ghosts); g.follow = this.follow; if (r.startAt < Date.now() - 6000 && this.slot >= 0) this.on.act({ t: 'full' }); // came back in the middle
+    const g = this.app.game; this.ride = new NetRide(this.on, r, this.slot, { sim: g.sim, score: g.score }); this.stage = 'riding';
+
+    this.app.netStart(this.ride, this.ghosts); g.follow = this.follow; if (r.startAt < Date.now() - 6000 && this.slot >= 0) this.on.act({ t: 'full' }); // came back in the middle
   }
   private finish(r: RoomState) { this.places = r.places; this.sides = r.sides; this.stage = 'done'; const mine = r.places?.find((p) => p.slot === this.slot) ?? null; this.pay = this.app.netEnd(mine, r.places?.length ?? 1, this.mode); this.ride = null; this.tell((e) => e.change?.()); }
   /** The shared ride is gone: back to the menu. */
@@ -129,4 +129,4 @@ export class NetPlay {
   recent(): Recent[] { try { const l = JSON.parse(this.store.getItem(RECENT) ?? '[]') as Recent[]; return Array.isArray(l) ? l : []; } catch { return []; } }
   private met(s: Seat) { const l = [{ id: s.id, name: s.name, tag: s.tag, at: Date.now() }, ...this.recent().filter((x) => x.id !== s.id)].slice(0, 20); try { this.store.setItem(RECENT, JSON.stringify(l)); } catch { /* not important */ } }
 }
-const a_load = (a: App, r: RoomState, kit: Kit, watch: boolean) => a.netLoad(r.course!, kit, watch);
+const a_load = (a: App, r: RoomState, kit: Kit, watch: boolean, ghosts: Ghost[]) => a.netLoad(r.course!, kit, watch, ghosts);
