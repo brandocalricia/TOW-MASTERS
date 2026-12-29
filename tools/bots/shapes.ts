@@ -16,7 +16,7 @@ export function points(m: Model, step = 0.08): number[] {
   const o: number[] = [], { P, I } = m; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, L = Math.max(Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]), Math.hypot(P[a] - P[c], P[a + 1] - P[c + 1], P[a + 2] - P[c + 2]), Math.hypot(P[b] - P[c], P[b + 1] - P[c + 1], P[b + 2] - P[c + 2])), n = Math.max(1, Math.ceil(L / step));
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; o.push(P[a] * w + P[b] * u + P[c] * v, P[a + 1] * w + P[b + 1] * u + P[c + 1] * v, P[a + 2] * w + P[b + 2] * u + P[c + 2] * v); } } return o;
 }
-const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon' }, dir = 'public/models/props/';
+const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon', ferry: 'ferry' }, dir = 'public/models/props/';
 export const solidModel = (map: string, skin: string, v: number) => { const own = `${dir}${map}.bin`; return (existsSync(own) ? loadModels(own).get(`solid_${skin}_${v}`) : undefined) ?? (PACK[skin] ? loadModels(`${dir}${PACK[skin]}.bin`).get(`solid_${skin}_${v}`) : undefined); };
 const q = (a: number[], p: number) => a.length ? a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN;
 if (process.argv[1]?.endsWith('shapes.ts')) {
@@ -38,15 +38,15 @@ if (process.argv[1]?.endsWith('shapes.ts')) {
 // Names after --write (redrock/pillar sunken/tree) refit only those and leave every other line as it is.
 // Every slice covers what a body standing at that height would touch: from the slice's height to 1.5 m above it.
 export const AT = [0, 0.3, 0.6, 0.9, 1.2, 1.6, 2.2, 3, 4], INSIDE = 0.08;
-function fit(p: number[], y0: number, ang: number): number[] | null {
+function fit(p: number[], y0: number, ang: number, trim = 0.015): number[] | null {
   const c = Math.cos(ang), s = Math.sin(ang), seen = new Set<number>(), X: number[] = [], Z: number[] = []; for (let i = 0; i < p.length; i += 3) { if (p[i + 1] < y0 + 0.05 || p[i + 1] > y0 + 1.5) continue; const x = p[i] * c - p[i + 2] * s, z = p[i] * s + p[i + 2] * c, k = Math.floor(x / 0.08 + 500) * 1000 + Math.floor(z / 0.08 + 500); if (seen.has(k)) continue; seen.add(k); X.push(x); Z.push(z); }
-  if (X.length < 6) return null; const x0 = q(X, 0.015), x1 = q(X, 0.985), z0 = q(Z, 0.015), z1 = q(Z, 0.985), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = Math.max(0.06, (x1 - x0) / 2 - INSIDE), hz = Math.max(0.06, (z1 - z0) / 2 - INSIDE); let cr = Math.min(hx, hz);
+  if (X.length < 6) return null; const x0 = q(X, trim), x1 = q(X, 1 - trim), z0 = q(Z, trim), z1 = q(Z, 1 - trim), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = Math.max(0.06, (x1 - x0) / 2 - INSIDE), hz = Math.max(0.06, (z1 - z0) / 2 - INSIDE); let cr = Math.min(hx, hz);
   for (; cr > 0.05; cr -= 0.05) { let out = 0; for (let i = 0; i < X.length; i++) { const a = Math.abs(X[i] - cx) - hx + cr, b = Math.abs(Z[i] - cz) - hz + cr, d = Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - cr; if (d > INSIDE + 0.06) out++; } if (out < X.length * 0.04) break; }
   return [cx, cz, hx, hz, Math.max(0.05, cr)];
 }
 if (process.argv[1]?.endsWith('shapes.ts') && process.argv.includes('--write')) {
   const only = process.argv.slice(process.argv.indexOf('--write') + 1), had = new Map(readFileSync('src/data/solidshapes.ts', 'utf8').split('\n').flatMap((l) => { const m = /^ {2}'([^']+)'/.exec(l); return m ? [[m[1], l] as const] : []; }));
   const out: string[] = []; for (const map of MAP_ORDER) { const M = MAPS[map]; for (const skin of [...new Set([...M.solids.map((x) => x[0]), ...M.movers])].sort()) for (let v = 0; v < 3; v++) { const m = solidModel(map, skin, v), old = had.get(`${map}/${skin}/${v}`); if (!m) continue; if (only.length && old && !only.some((n) => `${map}/${skin}/${v}`.startsWith(n))) { out.push(old); continue; } const p = points(m, 0.06); let ang = 0, best = 1e9; for (let a = 0; a < 12; a++) { const f = fit(p, 0, (a * Math.PI) / 24); if (f) { const A = 4 * f[2] * f[3] - 0.858 * f[4] * f[4]; if (A < best * 0.96) { best = A; ang = (a * Math.PI) / 24; } } }
-    let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); const row = [ang, top]; for (const y of AT) { const f = fit(p, y, ang); if (!f) break; row.push(...f); } out.push(`  '${map}/${skin}/${v}': [${row.map((n) => +n.toFixed(2)).join(',')}],`); } }
+    let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); const row = [ang, top]; for (const y of AT) { const f = fit(p, y, ang, skin === 'ferry' ? 0.002 : undefined); /* the ferry's round ends hold few points, and nobody may ride through its bow */ if (!f) break; row.push(...f); } out.push(`  '${map}/${skin}/${v}': [${row.map((n) => +n.toFixed(2)).join(',')}],`); } }
   writeFileSync('src/data/solidshapes.ts', `// Written by node tools/bots/shapes.ts --write from the models in public/models/props. Do not edit by hand.\n// Turn, top, then for each height in AT: middle x and z, half size x and z, corner radius (metres, model axes after the turn).\nexport const AT = [${AT.join(', ')}];\nexport const SHAPES: Record<string, readonly number[]> = {\n${out.join('\n')}\n};\n`); console.log(out.length, 'shapes');
 }

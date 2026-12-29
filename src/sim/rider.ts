@@ -8,7 +8,7 @@ import { laneFactor, swellLane, wakeHeight, wakeWall } from './wake.ts';
 import { Path } from './path.ts';
 import { SOLID_SHAPE, World, type Feature, type PowerId, intensity } from './world.ts';
 import { Monster } from './monster.ts';
-import { FLOATS, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts';
+import { FLOATS, SQUARE, driftYaw, probe, sizeSolid, solidYaw, touch } from './solid.ts';
 
 export const DT = 1 / 120;
 const PI = Math.PI, DEG = PI / 180;
@@ -597,7 +597,8 @@ export class Sim {
   private solid(f: Feature, du: number, dd: number): boolean {
     const mast = MAST[this.cls] ?? 0, y = Math.max(0, this.y - (FLOATS.has(f.skin) || !f.shape ? this.waterY : 0) - mast);
     const low = this.cls === 'hover' && lowThing(f);
-    const g = probe(f, solidYaw(f) + driftYaw(f, this.bd) - this.heading(f.d), du, dd, y + 0.12) - BODY[this.cls];
+    const square = SQUARE.has(f.skin); if (square) du += this.path.centre(this.d) - this.path.centre(f.d); // its outline lies in the world, not along the river
+    const g = probe(f, solidYaw(f) + driftYaw(f, this.bd) - (square ? 0 : this.heading(f.d)), du, dd, y + 0.12) - BODY[this.cls];
     if (g > 0 || low) { f.gap = Math.min(f.gap ?? 9, Math.max(0.01, g)); return false; }
     if (this.invuln > 0 || this.mode === 'rail') { f.gap = 9; return false; }
     // how hard the two push together, along the way out

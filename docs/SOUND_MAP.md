@@ -102,6 +102,7 @@ Played on every landing; the height of the jump is the strength.
 | `mine` | Hit: old mine | it goes off, comically large | explode1, splashBig3, explodeFar, slapB | effects |
 | `spout` | Hit: water spout | swallowed by wind and water | whLow1, splashBig1, splashBig2, splashBig3, slapB | effects |
 | `duck` | Hit: giant rubber duck | one enormous squeak | squeak1, squeak2, squeak3, slapB | effects |
+| `ferry` | Hit: harbor ferry | a big hollow steel hull and its rail | drum1, drum2, heavy1, gate, chain, slapB | effects |
 | `monster` | Hit: sea monster | wet flesh and a growl | sack1, growl, slapB | effects |
 
 ## Ramps

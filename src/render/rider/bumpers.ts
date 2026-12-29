@@ -1,5 +1,5 @@
 // What a falling body and its loose board bump into: the same outlines the simulation uses, in world space.
-import { FLOATS, driftYaw, probe, solidYaw, touch } from '../../sim/solid.ts';
+import { FLOATS, SQUARE, driftYaw, probe, solidYaw, touch } from '../../sim/solid.ts';
 import { World, type Feature } from '../../sim/world.ts';
 import { railHalf, type Sim } from '../../sim/rider.ts';
 
@@ -9,7 +9,7 @@ export class Bumpers {
   /** Everything within reach of a fall that starts here. */
   gather(sim: Sim) { this.sim = sim; this.near.length = 0; for (const f of sim.world.features) if ((f.kind === 'solid' || f.kind === 'ramp' || f.kind === 'rail') && !f.hidden && f.d + f.len / 2 > sim.d - 8 && f.d - f.len / 2 < sim.d + 22 && this.near.length < MOST) this.near.push(f); }
   /** Once a frame: where they are now. */
-  update(water: (x: number, z: number) => number) { const s = this.sim; if (!s) return; for (let i = 0; i < this.near.length; i++) { const f = this.near[i], d = f.d; this.x[i] = s.path.centre(d) + World.offsetAt(f, s.bd); this.z[i] = -d; this.yaw[i] = f.kind === 'solid' ? solidYaw(f) + driftYaw(f, s.bd) - s.heading(d) : 0; this.base[i] = f.kind === 'solid' && FLOATS.has(f.skin) ? water(this.x[i], -d) : 0; } }
+  update(water: (x: number, z: number) => number) { const s = this.sim; if (!s) return; for (let i = 0; i < this.near.length; i++) { const f = this.near[i], d = f.d; this.x[i] = s.path.centre(d) + World.offsetAt(f, s.bd); this.z[i] = -d; this.yaw[i] = f.kind === 'solid' ? solidYaw(f) + driftYaw(f, s.bd) - (SQUARE.has(f.skin) ? 0 : s.heading(d)) : 0; this.base[i] = f.kind === 'solid' && FLOATS.has(f.skin) ? water(this.x[i], -d) : 0; } }
   /** The way out for a point, in out[0..2]; false when it touches nothing. */
   push(x: number, y: number, z: number, out: Float64Array): boolean {
     const s = this.sim; if (!s) return false;
