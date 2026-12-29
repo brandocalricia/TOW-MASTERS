@@ -29,7 +29,16 @@ export interface View {
   };
 }
 
+/** Another player in an online match, placed for this picture. Reused, never reallocated. */
+export interface Ghost {
+  slot: number; name: string; /** 0xrrggbb, also different in brightness */ colour: number; /** same side as you in a team match */ mate: boolean;
+  /** not drawn at all: not there yet, out, or gone */ shown: boolean; /** connection broken for a moment */ stale: boolean;
+  rider: View['rider']; boat: { pos: THREE.Vector3; quat: THREE.Quaternion; yaw: number; tow: THREE.Vector3 }; speed: number; ride: string; boatId: string; look: unknown;
+}
+
 export interface Ctx {
+  /** Riding with others: everyone's world must stay the same, so nothing may change the simulation from outside. */ together?: boolean;
+  /** The others. Empty when riding alone. */ ghosts?: readonly Ghost[];
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   map: MapDef; seed: number; quality: Quality; sim: Sim;
   /** Water height and slope at a world point, same as physics. */

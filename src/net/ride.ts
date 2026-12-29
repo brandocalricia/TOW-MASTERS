@@ -1,5 +1,5 @@
 // One online ride on the player's side: the own ride on the server's clock, and the others as they were a moment ago. No pictures in here.
-import { Sim, type Input, type SimEvent } from '../sim/rider.ts';
+import { Sim, type Input } from '../sim/rider.ts';
 import { Scorer } from '../sim/score.ts';
 import { HZ, keysOf, type Shot } from './protocol.ts';
 import { Match, rideOptions, type Course } from './match.ts';
@@ -17,9 +17,9 @@ export class NetRide {
   static ready(r: RoomState | null): r is RoomState { return !!r?.course && r.phase === 'ride' && r.startAt > 0; }
   /** The match's step at this page's time `now`; below 0 the countdown runs. */
   clock(now: number): number { return (this.time = ((this.on.clock.now(now) - this.startAt) / 1000) * HZ); }
-  /** Rides on to the present. `keys` is read once per step, `each` hears every event. Returns how far the next step has begun, 0 to 1. */
-  advance(now: number, keys: () => Input, step: (inp: Input) => void, each: (e: SimEvent) => void): number {
-    const t = Math.min(this.end, this.clock(now)), p = this.predict; if (this.watching || t <= 0) return 0; void each; let n = 0; while (p.n + 1 <= t && n++ < 240) { const k = keys(); p.keys(k, now); step(k); p.stepped(); }
+  /** Rides on to the present. `keys` is read once per step. Returns how far the next step has begun, 0 to 1. */
+  advance(now: number, keys: () => Input, step: (inp: Input) => void): number {
+    const t = Math.min(this.end, this.clock(now)), p = this.predict; if (this.watching || t <= 0) return 0; let n = 0; while (p.n + 1 <= t && n++ < 240) { const k = keys(); p.keys(k, now); step(k); p.stepped(); }
     const m = p.flush(now); if (m && !this.on.sendKeys(m)) { p.unsent(); this.broke = true; } return Math.max(0, Math.min(1, t - p.n));
   }
   shots(list: Shot[], now: number) { for (const s of list) { this.latest.set(s.slot, s); if (s.slot === this.slot) { if (this.waiting) this.waiting = false; if (this.predict.check(s, now)) this.on.act({ t: 'full' }); } else { const r = this.others.get(s.slot); if (r) r.add(s, this.time); else this.others.set(s.slot, new Remote(s)); } } }
