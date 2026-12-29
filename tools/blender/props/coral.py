@@ -68,19 +68,19 @@ for var in range(3):  # park rail: moulded beam on galvanised frames, on cube fl
         for y in (-1.92, 1.92): m.add(box(.03, .13, .1, .008, 1), 'steel', GAL, at=(s * .283, y, -.1)); m.add(cyl(.022, .02, 6, 0), 'steel', IRON, at=(s * .296, y, -.1), rot=(0, s * pi / 2, 0))
         for y in (-1.4, -.7, 0, .7, 1.4): m.add(cyl(.018, .012, 6, 0), 'steel', IRON, at=(s * .229, y, -.055), rot=(0, s * pi / 2, 0))
     for y in (-1, 1):
-        m.add(box(.5, .09, .05, .01, 1), 'steel', GAL, at=(0, y, -.155)); m.add(box(.84, .11, .05, .01, 1), 'steel', GAL, at=(0, y, -.985))
-        for s in (-1, 1): m.add(tube([(s * .2, y, -.16), (s * .36, y, -.98)], .032, 8), 'steel', GAL); m.add(cyl(.024, .03, 6, 0), 'steel', IRON, at=(s * .38, y + .035, -.965)); m.add(tube([(s * .24, y - .04, -.36), (s * .24, y - .75, -.13)], .02, 6), 'steel', GAL)
-        m.add(tube([(-.29, y, -.6), (.29, y, -.6)], .02, 6), 'steel', GAL)
+        m.add(box(.5, .09, .05, .01, 1), 'steel', GAL, at=(0, y, -.155)); m.add(box(.62, .11, .05, .01, 1), 'steel', GAL, at=(0, y, -.985))
+        for s in (-1, 1): m.add(tube([(s * .2, y, -.16), (s * .28, y, -.98)], .032, 8), 'steel', GAL); m.add(cyl(.024, .03, 6, 0), 'steel', IRON, at=(s * .28, y + .035, -.965)); m.add(tube([(s * .24, y - .04, -.36), (s * .24, y - .75, -.13)], .02, 6), 'steel', GAL)
+        m.add(tube([(-.24, y, -.6), (.24, y, -.6)], .02, 6), 'steel', GAL)
     if var != 1:
         for i in range(8):
-            for s in (-1, 1):
-                y = -1.75 + i * .5; c = (AQUA, WHITE, SUN, WHITE)[(i + (s > 0) * 2 + var) % 4] if var == 0 else (CORAL, WHITE, AQUA, WHITE)[(i + (s > 0)) % 4]
-                bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.488, .488, .46), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.055, segments=2, profile=.6, affect='EDGES'); m.add(bm, 'plain', c, at=(s * .25, y, -1.245), rough=.5, jit=.04, wear=.3)
-                m.add(box(.3, .3, .012, .004, 1), 'plain', tuple(q * .8 for q in c), at=(s * .25, y, -1.012), jit=0, rough=.6)
-        for i in range(9): [m.add(cyl(.05, .035, 8, 0), 'plain', (.04, .045, .05), at=(x, -2 + i * .5 + (.03 if i == 0 else -.03 if i == 8 else 0), -1.045)) for x in (-.46, 0, .46)]  # joining pins on the lugs
+            for s in (0,):
+                y = -1.75 + i * .5; c = (AQUA, WHITE, SUN, WHITE)[(i + var) % 4] if var == 0 else (CORAL, WHITE, AQUA, WHITE)[i % 4]
+                bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.62, .488, .46), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.055, segments=2, profile=.6, affect='EDGES'); m.add(bm, 'plain', c, at=(0, y, -1.245), rough=.5, jit=.04, wear=.3)
+                m.add(box(.4, .3, .012, .004, 1), 'plain', tuple(q * .8 for q in c), at=(0, y, -1.012), jit=0, rough=.6)
+        for i in range(9): [m.add(cyl(.05, .035, 8, 0), 'plain', (.04, .045, .05), at=(x, -2 + i * .5 + (.03 if i == 0 else -.03 if i == 8 else 0), -1.045)) for x in (-.26, .26)]  # joining pins on the lugs
     else:
-        for i, y in enumerate((-1.62, -.56, .56, 1.62)): barrel(m, T(0, y, -1.27) @ Rot(y=pi / 2), .27, .96, (AQUA, SUN, CORAL, AQUA)[i], 'plain'); [m.add(torus(.283, .012, 20, 5), 'plain', (.03, .03, .035), at=(x, y, -1.27), rot=(0, pi / 2, 0)) for x in (-.3, .3)]
-        for s in (-1, 1): m.add(box(.06, L - .02, .07, .01, 1), 'steel', GAL, at=(s * .3, 0, -.985)); m.add(box(.06, L - .02, .05, .01, 1), 'steel', GAL, at=(s * .3, 0, -1.55))
+        for i, y in enumerate((-1.62, -.56, .56, 1.62)): barrel(m, T(0, y, -1.27) @ Rot(y=pi / 2), .27, .63, (AQUA, SUN, CORAL, AQUA)[i], 'plain'); [m.add(torus(.283, .012, 20, 5), 'plain', (.03, .03, .035), at=(x, y, -1.27), rot=(0, pi / 2, 0)) for x in (-.2, .2)]
+        for s in (-1, 1): m.add(box(.06, L - .02, .07, .01, 1), 'steel', GAL, at=(s * .27, 0, -.985)); m.add(box(.06, L - .02, .05, .01, 1), 'steel', GAL, at=(s * .27, 0, -1.55))
     waterline(m, -1.22, (.1, .16, .08), .12, .5); P.add(m, (1, .24))
 m = Model('rail_pontoon_e0'); m.add(surf(lambda u, v: (lambda a, t: ((.23 - .06 * (1 - math.sqrt(max(0, 1 - t * t)))) * math.copysign(abs(math.cos(a)) ** .45, math.cos(a)), t * .3, -.075 + (.075 - .045 * t ** 3) * math.copysign(abs(math.sin(a)) ** .5, math.sin(a))))(-u * 2 * pi, v), 22, 8, True), 'plain', CORAL, rough=.34, jit=0); m.add(ball(.075, 12, 8), 'plain', CORAL, m=T(0, .29, -.07) @ S(2.2, .5, .8), rough=.34, jit=0)
 [m.add(cyl(.03, .02, 6, 0), 'steel', GAL, at=(s * .225, .06, -.07), rot=(0, s * pi / 2, 0)) for s in (-1, 1)]; m.add(tube([(0, .12, -.12), (0, .12, -1.4)], .045, 10), 'steel', GAL); P.add(m, (1, .4))

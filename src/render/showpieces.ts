@@ -81,9 +81,9 @@ class Slot implements Piece {
   dispose() { this.s.dispose(); this.dust.dispose(); }
 }
 class Bridge implements Piece {
-  s: Set3; constructor(g: THREE.Group, m: Map<string, any>) { const s = this.s = new Set3(g); s.add(bendable(m.get('bridge'), s.mat(makePropMaterial()), false)); }
+  s: Set3; near: THREE.Mesh; far: THREE.Mesh; constructor(g: THREE.Group, m: Map<string, any>) { const s = this.s = new Set3(g); const t = s.mat(makePropMaterial()); this.near = s.add(bendable(m.get('bridge'), t, false)).mesh; this.far = s.add(bendable(m.get('bridge_far'), t, false)).mesh; }
   place(d: number, ctx: Ctx) { this.s.place(d + 14, ctx); }
-  update() {}
+  update(p: number) { this.near.visible = p > -150; this.far.visible = !this.near.visible; }
   dispose() { this.s.dispose(); }
 }
 /** A long ridge of water beside the river, used by the rogue wave. */

@@ -114,8 +114,8 @@ export function makePropMaterial(o: PropMaterialOptions = {}): THREE.MeshStandar
   const base = tint.rgb.mul(tint.rgb), hi = max(c.r, max(c.g, c.b)), sat = hi.sub(c.r.min(c.g).min(c.b)), wear = e.y, wetLine = float(1).sub(smoothstep(0.02, 0.2, lp.y.add(c.r.sub(0.4).mul(0.25)))), wet = o.noWaterline ? float(0.35) : max(wetLine, (G.wet as N).mul(0.85));
   // rust on paint: the picture only gives the grain; where it may break through is decided by worn edges, corners that hold water, runs down the walls and pools on flat tops
   const kind = bk.chips.element(li), painted = float(1).sub(kind.sub(1).abs()).max(0), grain = smoothstep(0.09, 0.24, sat).mul(kind.min(1)), flat = smoothstep(0.6, 0.8, ln.y.abs());
-  const far = (texture(bk.col, mix(vec2(lp.x.add(lp.z).mul(0.42), lp.y.mul(0.035)), lp.xz.mul(0.11), flat)) as N).depth(li).rgb, run = smoothstep(0.1, 0.3, max(far.r, max(far.g, far.b)).sub(far.r.min(far.g).min(far.b)));
-  const from = wear.mul(0.62).add(float(1).sub(tint.a).mul(0.5)).add(run.mul(mix(float(0.4), float(0.2), flat))).add(smoothstep(0.5, 0.05, lp.y).mul(0.14)), chip = mix(grain, smoothstep(0.52, 0.74, from.add(sat.mul(0.75))), painted);
+  const far = (texture(bk.col, mix(vec2(lp.x.add(lp.z).mul(0.42), lp.y.mul(0.035)), lp.xz.mul(0.11), flat)) as N).depth(li).rgb, run = smoothstep(mix(float(0.2), float(0.1), flat), mix(float(0.42), float(0.3), flat), max(far.r, max(far.g, far.b)).sub(far.r.min(far.g).min(far.b)));
+  const from = wear.mul(0.34).add(float(1).sub(tint.a).mul(0.32)).add(run.mul(mix(float(0.36), float(0.2), flat))).add(smoothstep(0.5, 0.05, lp.y).mul(0.05)), chip = mix(grain, smoothstep(0.52, 0.74, from.add(sat.mul(0.75))), painted);
   const colour = Fn(() => {
     let a: N = mix(c.mul(2), vec3(c.g.mul(0.35).add(0.8)), grain.mul(painted)).mul(base); a = mix(a, mix(vec3(0.17, 0.07, 0.028).mul(c.g.mul(1.3).add(0.55)), c.mul(vec3(0.62, 0.36, 0.24)), grain), chip);
     a = mix(a, a.mul(1.55).add(0.02), wear.mul(c.g.mul(1.6)).clamp(0, 1)); // worn edges catch light
