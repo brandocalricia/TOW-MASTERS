@@ -37,7 +37,7 @@ export const SPONSORS: readonly Sponsor[] = [
 ];
 const nice = (n: number) => { const s = n < 1000 ? 10 : n < 5000 ? 50 : n < 20000 ? 100 : n < 100000 ? 500 : 1000; return Math.round(n / s) * s; };
 /** Price of something that only changes looks. The shop lists say how special a piece is (600 a simple cap, 9600 the best costume); pay grows through a career, so prices spread out much further than that. A more special piece always costs more. */
-export const LOOKS = { from: 600, price: 240, power: 1.98 };
+export const LOOKS = { from: 600, price: 250, power: 1.98 };
 export const lookPrice = (worth: number) => (worth <= 0 ? 0 : nice(LOOKS.price * (worth / LOOKS.from) ** LOOKS.power));
 export const MAX_LEVEL = 5;
 /** Boat upgrade price: the boat's own base cost, rising with the level being bought (1 to 5). */

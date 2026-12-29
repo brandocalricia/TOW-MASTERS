@@ -25,7 +25,7 @@ export class LiveBoard {
   hide() { this.root.style.display = 'none'; this.off?.(); this.off = null; this.spot.classList.remove('on', 'pick'); this.a.hud.root.classList.remove('online', 'watching'); }
   /** The start: a word first, then 3, 2, 1, Go, each with its sound. */
   private count(c: number, dt: number) {
-    const s = c > 0 ? Math.ceil(c) : 0; if (s !== this.sec) { const was = this.sec; this.sec = s; if (s > 3) { this.big.set('Get ready'); this.under.set(this.a.net.mode === 'trick' ? 'Most points win' : this.a.net.mode === 'last' ? 'Do not fall' : ''); } else if (s > 0) { this.big.set(String(s)); this.under.set(''); audio.cue('countdown'); } else if (was > 0) { this.shout('Go', '', 0.9); audio.cue('go'); } }
+    const s = c > 0 ? Math.ceil(c) : 0; if (s !== this.sec) { const was = this.sec; this.sec = s; if (s > 3) { this.big.set('Get ready'); this.under.set(this.a.net.mode === 'trick' ? 'Most points win' : this.a.net.mode === 'last' ? 'Do not fall' : ''); } else if (s > 0) { this.big.set(String(s)); this.under.set(''); audio.cue('countdown'); } else if (was > 0 && was < 3) /* not for somebody who comes to watch a ride under way */ { this.shout('Go', '', 0.9); audio.cue('go'); } }
     if (s === 0 && this.note > 0 && (this.note -= dt) <= 0) { this.big.set(''); this.under.set(''); }
   }
   tick(dt: number) {

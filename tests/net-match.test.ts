@@ -53,3 +53,11 @@ test('last one riding ends when one is left, places follow, and a fall in a tric
 });
 test('teams win together', () => { const M = new Match(course({ teams: true, seconds: 60 }), [0, 1, 2, 3].map((i) => ({ slot: i, name: 'B' + i, gear: gear(i), team: (i % 2) as 0 | 1, bot: 'average' as const }))); for (let n = 6; !M.over; n += 6) M.advance(n); const p = M.places(), [a, b] = M.sides(); assert.equal(p[0].team, a >= b ? 0 : 1); assert.deepEqual(p.map((x) => x.place), [1, 1, 2, 2]); assert.equal(p[0].team, p[1].team); void MAPS; });
 test('keys from the future, from the past or for a bot are refused', () => { const M = new Match(course(), [{ slot: 0, name: 'A', gear: gear(0), team: 0 }, { slot: 1, name: 'B', gear: gear(0), team: 0, bot: 'weak' }]), r = M.rider(0)!; assert.ok(r.press(100, [{ at: 5, mask: 1 }], 100)); assert.equal(r.press(400, [], 110), false); assert.equal(r.press(50, [], 110), false); assert.equal(r.press(120, [{ at: 20, mask: 1 }], 110), false); assert.equal(M.rider(1)!.press(10, [], 100), false); });
+
+test('another rider sets off from where it was drawn, without a leap when the second picture comes', () => {
+  const s = new Sim(rideOptions(course(), gear(1))), sc = new Scorer(), b = new Bot(SKILLS.strong, 3), pics: any[] = [], quiet = 60; // half a second between a picture and its arrival
+  for (let n = 0; n < HZ * 6; n++) { s.step(b.step(s)); s.events.length = 0; if (n % 6 === 0) pics.push(readShots(packShots(n, [{ slot: 0, n, sim: s, score: sc, out: false, here: true }]))!.riders[0]); }
+  const R = new Remote(pics[20]); let i = 21, was = NaN, worst = 0;
+  for (let t = pics[20].step + quiet; t < pics[60].step; t += 2) { while (i < 60 && pics[i].step + quiet <= t) R.add(pics[i++], t); const at = R.at(t, 2 / HZ).d; if (!Number.isNaN(was)) worst = Math.max(worst, at - was); was = at; }
+  const pace = (pics[60].d - pics[20].d) / (pics[60].step - pics[20].step) * 2; assert.ok(worst < pace * 1.8, `moved ${worst.toFixed(2)} m in one picture, ${pace.toFixed(2)} m is its pace`);
+});

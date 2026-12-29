@@ -61,7 +61,9 @@ export class Remote {
   constructor(first: Shot) { this.now = { ...first }; this.keys = KEYS_OF(first); this.list.push(first); }
   /** time: the match's step when the picture arrived. */
   add(s: Shot, time: number) {
-    const last = this.list[this.list.length - 1]; if (s.step <= last.step) { if (s.step === last.step) Object.assign(last, { out: s.out, here: s.here }); return; } this.list.push(s); if (this.list.length > 40) this.list.shift();
+    const last = this.list[this.list.length - 1]; if (s.step <= last.step) { if (s.step === last.step) Object.assign(last, { out: s.out, here: s.here }); return; }
+    if (this.list.length === 1) { this.delay = Math.max(10, Math.min(108, time - s.step + (SNAP_MS / 1000) * HZ + 2)); if (this.shown > last.step) this.shown = last.step; } // so far it stood in its first picture: it moves on from there, without a leap, and knows at once how slow the line is
+    this.list.push(s); if (this.list.length > 40) this.list.shift();
     this.ages.push({ t: time, age: time - s.step }); while (this.ages.length && this.ages[0].t < time - HZ * 4) this.ages.shift();
   }
   /** Where to draw this rider at match step `time`. */
