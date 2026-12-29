@@ -1,16 +1,21 @@
 # Tow Masters
 
-Single-player 3D browser game. The spec is `TOW_MASTERS_PROMPT.md`; read it at the start of every phase.
+3D browser game: riding alone, and online with up to 4 riders. Riding alone must always work without the server. The spec is `TOW_MASTERS_PROMPT.md`; read it at the start of every phase.
 
 ## Commands
 - `npm run dev` local server, `npm run build` type-check and build to `dist/`
 - `npm test` unit tests, `npm run bots` autopilot runs, `npm run economy` price simulation
-- `npm run verify:release` every automated check
+- `npm run verify:release` every automated check, the online server included
+- Server: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr` (needs `dist/`, so build once first); `npm run dev` passes `/api` on to it
+- Server tests, with it running: `node tests/online/server.ts http://localhost:8790`; pages: `node tests/browser/online.ts 5173`
+- `npx tsc -p server` type-checks the server; `npm run build` does not
 
 ## Layout
 - `src/sim/` pure game logic, 120 Hz, seeded, no three.js and no DOM
 - `src/data/` every tuning value and price, typed
 - `src/render/` three.js WebGPU/TSL, `src/ui/` menus and HUD, `src/audio/` sound
+- `src/net/` online rules, messages, prediction: shared by page, server and tests, no DOM
+- `server/` Cloudflare Worker and its Durable Objects; `src/game/netplay.ts` is the game's side. See `docs/MULTIPLAYER.md`
 - `tools/` asset scripts, bots, checks
 
 ## Conventions

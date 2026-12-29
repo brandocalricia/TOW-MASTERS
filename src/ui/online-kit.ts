@@ -15,7 +15,7 @@ export const MODES: [Mode, string, string][] = [['trick', 'Trick battle', 'Most 
 export const modeName = (m: Mode) => MODES.find((x) => x[0] === m)![1];
 export const nth = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const minutes = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-export const FACT = 'Riding online stores your name and tag, your friends, your messages for 30 days, your scores, and what you report. No email, no password.';
+export const FACT = 'Riding online stores your name and tag, your friends, your messages for 30 days, and your scores. A report keeps the last messages for up to 180 days. No email, no password.';
 /** "Ana#4821", the tag quieter than the name. */
 export const who = (p: { name: string; tag: string }): Kid => h('span', { class: 'who' }, h('b', null, p.name), h('span', { class: 'tag' }, p.tag === 'BOT' ? 'Bot' : '#' + p.tag));
 export const dot = (color: string) => h('i', { class: 'pdot', style: `background:${color}` });

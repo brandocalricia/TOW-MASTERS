@@ -34,6 +34,8 @@ export class Room extends DurableObject<Env> {
   private disband() { for (const w of this.ctx.getWebSockets()) { w.serializeAttachment(null); try { w.close(1000, 'bye'); } catch { /* closed already */ } } this.s!.members = []; this.stop(); this.save(); void this.ctx.storage.setAlarm(Date.now() + 30_000); }
   /** An account moved to another computer or was shut out. */
   async expel(id: string, why: string): Promise<void> { for (const w of this.ctx.getWebSockets()) if (this.tagOf(w)?.id === id) { w.serializeAttachment(null); try { w.close(4001, why); } catch { /* closed already */ } } const m = this.s?.members.find((x) => x.id === id); if (m) await this.gone(m); else this.show(); }
+  /** Somebody here blocked a player or let them back in: counts at once, also for the party chat. */
+  async avoid(id: string, blocked: string[]): Promise<void> { const m = this.s?.members.find((x) => x.id === id); if (!m) return; m.blocked = blocked; this.soon(); this.eyes(blocked); this.show(); }
   /** Somebody changed "nobody may watch me". */
   async shy(id: string, on: boolean): Promise<void> { const m = this.s?.members.find((x) => x.id === id); if (!m || m.shy === on) return; m.shy = on; this.soon(); this.eyes(); this.show(); }
   /** Sends watchers away once somebody here does not want to be watched, or not by them. */
@@ -99,7 +101,7 @@ export class Room extends DurableObject<Env> {
   private async act(w: WebSocket, t: Tag, m: RoomUp, r: { talk: Rate; full: Rate; edit: Rate }) {
     const s = this.s!, me = s.members.find((x) => x.id === t.id), host = !!me && s.host === me.id && !s.open, idle = this.phase === 'wait' || this.phase === 'end'; if (['vote', 'again', 'kit', 'ready', 'team', 'rules', 'host', 'start', 'seek'].includes(m.t) && !r.edit.ok()) return this.refuse(w, m.t, 'fast');
     switch (m.t) {
-      case 'chat': { if (t.watch || !r.talk.ok()) return; const text = line(m.text, LIMIT.chat); if (text) this.tell({ t: 'chat', from: { id: t.id, name: t.name, tag: t.tag }, text, at: Date.now() }); return; }
+      case 'chat': { if (t.watch || !r.talk.ok()) return; const text = line(m.text, LIMIT.chat); if (!text) return; const said: RoomDown = { t: 'chat', from: { id: t.id, name: t.name, tag: t.tag }, text, at: Date.now() }; for (const x of this.ctx.getWebSockets()) { const y = this.tagOf(x); if (y && !s.members.some((q) => q.id === y.id && q.blocked.includes(t.id))) this.to(x, said); } return; } // not to those who blocked this player
       case 'emote': if (me && r.talk.ok() && EMOTES[m.n]) this.tell({ t: 'emote', slot: me.slot, n: m.n }); return;
       case 'full': { const run = me && this.match?.rider(me.slot); if (run && r.full.ok()) this.to(w, { t: 'full', slot: me.slot, ...run.full() }); return; }
       case 'leave': w.serializeAttachment(null); w.close(1000, 'bye'); if (me) await this.gone(me); else this.show(); return;

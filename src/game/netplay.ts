@@ -85,16 +85,16 @@ export class NetPlay {
   leave() { this.on.leave(); }
   private keyOf(r: RoomState) { return r.course ? `${r.code} ${r.course.seed}` : ''; }
   private sync() {
-    const r = this.on.room, a = this.app, busy = this.stage === 'loading' || this.stage === 'ready' || this.stage === 'riding'; if (!r) { if (busy) this.stop(); this.key = ''; this.stage = 'off'; return; }
-    const key = this.keyOf(r); if (busy && this.key !== key && this.key) { this.stop(); if (r.phase !== 'load' && r.phase !== 'ride') return; }
+    const r = this.on.room, a = this.app, busy = this.stage === 'loading' || this.stage === 'ready' || this.stage === 'riding'; if (!r) { if (busy) this.stop(); else a.netVoteOver(); this.key = ''; this.stage = 'off'; return; }
+    const key = this.keyOf(r); if (busy && this.key !== key && this.key) { if (r.phase !== 'load' && r.phase !== 'ride') { this.stop(); return; } this.ride = null; this.stage = 'off'; a.netCancel(); }
     if (r.phase === 'vote') { a.netVote(); return; }
     if (r.phase === 'load' || r.phase === 'ride') { if (this.key !== key) void this.load(r, key); else if (this.stage === 'ready' && NetRide.ready(r)) this.start(r); return; }
-    if (r.phase === 'end' && busy) { if (this.stage !== 'loading') this.finish(r); return; } if (busy) this.stop();
+    if (r.phase === 'end' && busy) { if (this.stage !== 'loading') this.finish(r); return; } if (busy) this.stop(); else a.netVoteOver();
   }
   private async load(r: RoomState, key: string) {
     this.key = key; this.stage = 'loading'; this.places = null; this.pay = null; this.follow = -1; this.outAt = 0; this.mode = r.course!.mode; for (const s of r.seats) if (!s.bot && s.slot !== this.slot) this.met(s);
-    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; const me = r.seats.find((s) => s.slot === this.slot); this.ghosts = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: s.name, colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look })); try { ok = await a_load(this.app, r, seat.kit, this.slot < 0, this.ghosts); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
-    if (this.key !== key || !ok) return; this.stage = 'ready'; if (this.slot >= 0) this.on.act({ t: 'loaded' }); else this.follow = seat.slot; this.sync();
+    const seat = r.seats.find((s) => s.slot === this.slot) ?? r.seats.find((s) => s.here) ?? r.seats[0]; let ok = false; const me = r.seats.find((s) => s.slot === this.slot); this.ghosts = r.seats.filter((s) => s.slot !== this.slot).map((s) => newGhost({ slot: s.slot, name: s.name, colour: COLOURS[s.slot & 3], mate: r.course!.teams && s.team === me?.team, ride: s.kit.ride, boatId: s.kit.boat, look: s.kit.look })); try { ok = await a_load(this.app, r, seat.kit, this.slot < 0, this.ghosts, () => this.key === key); } catch (e) { console.warn('the shared ride could not be loaded', e); if (this.key === key) { this.key = ''; this.stage = 'off'; this.on.leave(); this.app.netFailed(); } return; }
+    if (this.key !== key) return; if (!ok) { this.key = ''; this.stage = 'off'; setTimeout(() => this.sync(), 300); return; } this.stage = 'ready'; if (this.slot >= 0) this.on.act({ t: 'loaded' }); else this.follow = seat.slot; this.sync();
   }
   private start(r: RoomState) {
     const g = this.app.game; this.ride = new NetRide(this.on, r, this.slot, { sim: g.sim, score: g.score }); this.stage = 'riding';
@@ -107,7 +107,7 @@ export class NetPlay {
   /** "Last one riding": out. After a moment the picture goes to somebody who still rides. */
   fell() { this.outAt = performance.now(); }
   /** Looks over the shoulder of another rider. */
-  async watch(slot: number) { const s = this.room?.seats.find((x) => x.slot === slot), g = this.app.game; if (!s || !this.ride || slot === this.follow || !this.watching && !this.outAt) return; this.outAt = 0; this.follow = slot; await this.app.netFollow(s.kit); if (this.ride && this.follow === slot) g.follow = slot; }
+  async watch(slot: number) { const s = this.room?.seats.find((x) => x.slot === slot), g = this.app.game; if (!s || !this.ride || slot === this.follow || !this.watching && !this.outAt) return; this.outAt = 0; this.follow = slot; await this.app.netFollow(s.kit, () => !!this.ride && this.follow === slot); if (this.ride && this.follow === slot) g.follow = slot; }
   /** by: 1 next, -1 the one before */
   other(by: number) { const l = this.board().filter((x) => !x.out && !x.me).map((x) => x.slot).sort(); if (l.length) void this.watch(l[(l.indexOf(this.follow) + by + l.length) % l.length]); }
   /** Every frame of a shared ride. */
@@ -129,4 +129,4 @@ export class NetPlay {
   recent(): Recent[] { try { const l = JSON.parse(this.store.getItem(RECENT) ?? '[]') as Recent[]; return Array.isArray(l) ? l : []; } catch { return []; } }
   private met(s: Seat) { const l = [{ id: s.id, name: s.name, tag: s.tag, at: Date.now() }, ...this.recent().filter((x) => x.id !== s.id)].slice(0, 20); try { this.store.setItem(RECENT, JSON.stringify(l)); } catch { /* not important */ } }
 }
-const a_load = (a: App, r: RoomState, kit: Kit, watch: boolean, ghosts: Ghost[]) => a.netLoad(r.course!, kit, watch, ghosts);
+const a_load = (a: App, r: RoomState, kit: Kit, watch: boolean, ghosts: Ghost[], alive: () => boolean) => a.netLoad(r.course!, kit, watch, ghosts, alive);
