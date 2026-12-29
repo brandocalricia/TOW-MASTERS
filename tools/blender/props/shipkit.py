@@ -124,14 +124,14 @@ def fit(m, lo, hi):
     """Last step of every piece: no picture place may be below zero (the pack would shift them all), then prints how the result sits in the old box."""
     lu = lv = lt = 0
     for f in m.bm.faces:
-        sh = f.verts[0][m.mat].w > .52
+        sh = f.verts[0][m.mat].w > 1
         for l in f.loops:
             u, v = l[m.uv].uv
             if sh: lu = min(lu, u); lv = min(lv, v)
             else: lt = min(lt, u, v)
     assert lv >= 0; ku = math.ceil(-lu / 64) * 64; kt = math.ceil(-lt)
     for f in m.bm.faces:
-        k = Vector((ku, 0)) if f.verts[0][m.mat].w > .52 else Vector((kt, kt))
+        k = Vector((ku, 0)) if f.verts[0][m.mat].w > 1 else Vector((kt, kt))
         if len(f.verts) == 3 and f.calc_area() < 1e-6 and all(l[m.uv].uv.length < 1e-6 for l in f.loops) and (f.verts[0].co - Vector((0, 0, .3))).length < .01: continue
         for l in f.loops: l[m.uv].uv += k
     a = [min(v.co[i] for v in m.bm.verts) for i in range(3)]; b = [max(v.co[i] for v in m.bm.verts) for i in range(3)]; print('BOX', m.name, [round(q, 2) for q in a], [round(q, 2) for q in b], 'old', lo, hi)
@@ -167,3 +167,36 @@ def walkway(m, a, b, w=1.0, tint=(.36, .37, .35), rails=(1, 1), rt=(.6, .48, .1)
     a, b = Vector(a), Vector(b); d = b - a; L = d.length; s = Vector((d.y, -d.x, 0)).normalized() * w / 2; n = max(1, round(L / w / 1.2))
     for z, up in ((0, 1), (-.06, -1)): m.p(sheet([[a + d * i / n - s + Vector((0, 0, z)), a + d * i / n + s + Vector((0, 0, z))] for i in range(n + 1)], lambda i, j: suv('grille', i, j % 2), lambda c, up=up: (0, 0, up)), tint)
     for q, on in ((-1, rails[0]), (1, rails[1])): m.t(poly_tube([a + s * q - Vector((0, 0, .09)), b + s * q - Vector((0, 0, .09))], .08, 4), 'plain', tint, wear=0); on and rail(m, [a + s * q, b + s * q], 1.05, step, rt)
+
+def cut(bm, *tools):
+    """Real holes: takes the tools away from a closed shape. Cut faces keep the shape's own surface."""
+    def ob(b): me = bpy.data.meshes.new('c'); b.to_mesh(me); b.free(); o = bpy.data.objects.new('c', me); bpy.context.collection.objects.link(o); return o
+    if not bm.loops.layers.uv.active: bm.loops.layers.uv.new('uv')
+    a = ob(bm); T_ = []
+    for t in tools:
+        if not t.loops.layers.uv.active: t.loops.layers.uv.new('uv')
+        b = ob(t); T_.append(b); k = a.modifiers.new('b', 'BOOLEAN'); k.object = b; k.operation = 'DIFFERENCE'; k.solver = 'EXACT'
+    ev = a.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); r = bmesh.new(); r.from_mesh(me); ev.to_mesh_clear()
+    for o in [a] + T_: bpy.data.objects.remove(o)
+    return r
+def smooth_rows(st, n):
+    """More stations on a soft curve through the given ones."""
+    q = [st[0]] + list(st) + [st[-1]]; o = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = (Vector(v) for v in (q[i - 1], q[i], q[i + 1], q[i + 2])); k = max(1, round((c[0] - b[0]) / (st[-1][0] - st[0][0]) * n + .6))
+        for j in range(k): t = j / k; v = .5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3); o.append(tuple(v))
+    return o + [tuple(st[-1])]
+def wells(bm, axles, r, z):
+    """Takes the inside of the wheel arches off a cut body, so it can be painted black: returns it as its own shape."""
+    on = lambda f: any(all(abs(math.hypot(v.co.y - y, v.co.z - z) - r) < .004 for v in f.verts) or (f.normal.x and abs(abs(f.normal.x) - 1) < .01 and all(math.hypot(v.co.y - y, v.co.z - z) < r + .004 for v in f.verts)) for y in axles)
+    bm.normal_update(); q = bm.copy(); bmesh.ops.delete(q, geom=[f for f in q.faces if not on(f)], context='FACES'); bmesh.ops.delete(bm, geom=[f for f in bm.faces if on(f)], context='FACES'); return q
+def shell(stations, prof, crown=.02, closed=True):
+    """Car body from front to back. stations: (y, half width, underside z, top z). prof: (share of width, share of height) up the side, sill to roof edge."""
+    rows = []
+    for y, w, z0, z1 in stations: h = z1 - z0; half = [(w * a, y, z0 + h * b) for a, b in prof]; rows.append([(0, y, z0)] + half + [(w * prof[-1][0] * .5, y, z1 + crown), (0, y, z1 + crown * 1.25), (-w * prof[-1][0] * .5, y, z1 + crown)] + [(-x, a, b) for x, a, b in half[::-1]])
+    bm = _strip(rows, True, lambda i, j: (i * .15, stations[j][0]), True, True); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def wheel(m, x, y, r, w, rim=(.5, .51, .52), spokes=5, side=1, tint=(.022, .022, .024)):
+    """Tyre with tread and shoulders, pressed rim, nuts and brake."""
+    M = T(x, y, r) @ Rot(y=side * pi / 2); q = [(r * .62, -w * .42), (r * .78, -w * .5), (r * .93, -w * .47), (r * .985, -w * .36), (r, -w * .2), (r, w * .2), (r * .985, w * .36), (r * .93, w * .47), (r * .78, w * .5), (r * .62, w * .42)]
+    m.t(lathe(q[1:9], 16), 'plain', tint, m=M, rough=1.3, wear=0); m.t(lathe([(0, w * .3), (r * .12, w * .31), (r * .17, w * .27), (r * .3, w * .2), (r * .52, w * .26), (r * .57, w * .43), (r * .8, w * .46)], 14), 'steel', rim, m=M, wear=.3)
+    for i in range(spokes): a = 2 * pi * i / spokes; m.t(prism([(r * .1, w * .3), (r * .56, w * .38), (r * .56, w * .24), (r * .1, w * .2)], r * .15, 0), 'steel', rim, m=M @ Rot(z=a), wear=.3); m.t(cyl(r * .13, w * .02, 6, 0), 'plain', (.01, .01, .01), m=M @ Rot(z=a + pi / spokes) @ T(0, r * .4, w * .24), wear=0)

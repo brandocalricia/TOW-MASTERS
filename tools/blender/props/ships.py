@@ -277,7 +277,139 @@ def rig():
     for i in range(24): x, y = ((r.uniform(-25, 25), (-1) ** i * 20.3) if i % 3 else ((-1) ** (i // 3) * 26.3, r.uniform(-18, 18))); lamp(m, (x, y, 33.4 + (i % 4 == 0) * 5.8), .24, (1, .1, .05) if i % 9 == 0 else (1, .76, .46))
     sg = letters('HALLOWAY  7', 2.0, cut=0); m.t(sg, 'plain', (.68, .67, .62), m=face(-6, -20.42, 31.1, '-y') @ T(0, 0, 0), wear=0); m.t(letters('HALLOWAY  7', 2.0, cut=0), 'plain', (.68, .67, .62), m=face(6, 20.42, 31.1, 'y'), wear=0)
     fit(m, (-42.3, -23, -15), (51.4, 27, 84)); return m
-MAKE = {'freighter': (tanker, 3.5), 'ship2': (wreck, 3), 'rig': (rig, 4)}
+# ------------------------------------------------------------------ small things on the open sea
+def container(m, M, L=6.06, own=True, tint=(1, 1, 1), name='BRISK & SONS', code='BSKU 417 306 2', dents=0):
+    """A real container: folded walls, corner castings, door gear, floor beams. Long side along y, doors toward +y."""
+    W, H = 2.44, 2.59; K = dict(own=own) if own else dict(tint=tint); L0 = L
+    def ribs(length, d=.036):
+        n = int(length / .278); p = length / n; o = []
+        for i in range(n): a = -length / 2 + i * p; o += [(a, 0), (a + p * .26, 0), (a + p * .38, d), (a + p * .62, d), (a + p * .74, 0)]
+        o.append((length / 2, 0)); return o
+    def side(length, h, seed=0, rows=(0, .25, .5, .75, 1)):
+        o = ribs(length); hit = lambda x, z: dents * .11 * max(0, n3((x * .9, z * 1.1, seed), 1, 4)) * (1 - abs(z / h * 2) ** 4)
+        return sheet([[(x, y * -1 + hit(x, -h / 2 + h * k) + .036, -h / 2 + h * k) for x, y in o] for k in rows], lambda i, j: suv('box', (o[i][0] / length + .5) * min(1, length / 12.2) * .98, .06 + .88 * rows[j]), lambda c: (0, -1, 0))
+    for s in (-1, 1): m.p(side(L - .3, H - .28, s * 3), rough=.9, m=M @ T(s * (W / 2 - .04), 0, 0) @ Rot(z=s * pi / 2), **K)
+    m.p(side(W - .3, H - .28, 9), rough=.9, m=M @ T(0, -L / 2 + .04, 0), **K); o = ribs(L - .3, .02); m.p(sheet([[(x, y, H / 2 - .06 + d) for y, d in o] for x in (-W / 2 + .1, 0, W / 2 - .1)], lambda i, j: suv('roof', o[i][0] / 13 + .5, j / 2 * .6), UP), rough=1.1, m=M, **K)
+    m.p(sheet([[(x, y, -H / 2 + .02) for y in (-L / 2, 0, L / 2)] for x in (-1.2, 1.2)], lambda i, j: suv('wreckhull', i * .05, j * .2), lambda c: (0, 0, -1)), (.2, .13, .09), m=M); n = int(L / .6); [m.t(box(W, .1, .13, 0), 'rust', (.2, .13, .09), m=M @ T(0, -L / 2 + (i + .5) * L / n, -H / 2 + .02), wear=.4) for i in range(n)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.t(box(.16, .16, H, .025), 'paintrust', m=M @ T(sx * (W / 2 - .08), sy * (L / 2 - .08), 0), **K)
+            for sz in (-1, 1): m.t(box(.19, .19, .13, .025, 2), 'steel', (.3, .28, .26), m=M @ T(sx * (W / 2 - .085), sy * (L / 2 - .085), sz * (H / 2 - .055))); m.t(cyl(.034, .012, 8, 0), 'plain', (.01, .01, .01), m=M @ T(sx * (W / 2 + .004), sy * (L / 2 - .085), sz * (H / 2 - .055)) @ Rot(y=pi / 2), wear=0)
+        for z in (-1, 1): m.t(box(.12, L - .3, .15, .02), 'paintrust', m=M @ T(sx * (W / 2 - .06), 0, z * (H / 2 - .075)), **K)
+    for sy in (-1, 1): [m.t(box(W - .3, .12, .15, .02), 'paintrust', m=M @ T(0, sy * (L / 2 - .06), z * (H / 2 - .075)), **K) for z in (-1, 1)]
+    D = M @ T(0, L / 2 - .05, 0) @ Rot(z=pi)
+    for s in (-1, 1):
+        m.p(side(1.07, H - .32, 0, (0, 1)), rough=.9, m=D @ T(s * .545, 0, 0), **K); m.t(box(.05, .06, H - .3, .01), 'plain', (.02, .02, .02), m=D @ T(s * .03, -.04, 0))
+        for q in (.26, .8): x = s * q; m.t(poly_tube([(x, -.1, -H / 2 + .1), (x, -.1, H / 2 - .1)], .02, 7), 'steel', (.5, .5, .48), m=D, wear=.4); [m.t(box(.1, .07, .07, .012), 'steel', (.42, .42, .4), m=D @ T(x, -.09, z), wear=.6) for z in (-1.1, -.55, .3, 1.1)]; m.t(box(.4, .025, .045, .008), 'steel', (.5, .5, .48), m=D @ T(x - s * .16, -.13, -.18 - .1 * (q > .5)), wear=.6)
+        for z in (-.95, -.32, .32, .95): m.t(box(.12, .05, .1, .01), 'paintrust', m=D @ T(s * 1.12, -.05, z), **K)
+    INK = (.6, .59, .55)
+    for s in (-1, 1): m.t(letters(name, .62, 1.08, cut=0), 'plain', INK, m=M @ T(s * (W / 2 + .012), -.2, .5) @ Rot(z=s * pi / 2), wear=.6)
+    m.t(letters(code, .15, cut=0), 'plain', INK, m=D @ T(-.52, -.045, .88), wear=0); m.p(panel(.3, .22, 'bolts'), (.55, .55, .5), m=D @ T(.5, -.05, -.62))
+def adrift():
+    """A lost container, one corner down in the water. Colour from the copy's seed."""
+    m = Machine('adrift'); container(m, Rot(x=.16) @ Rot(y=-.22) @ T(0, 0, .1), dents=1)
+    for v in m.bm.verts:  # weed and slime along the flooded edge
+        a = ss(.35, -.25, v.co.z + .12 * n3(v.co, 1.7, 3)); c = v[m.col]
+        if a > 0: v[m.col] = (c.x * (1 - a * .72), c.y * (1 - a * .6), c.z * (1 - a * .75), 1)
+    fit(m, (-1.49, -3.25, -1.89), (1.49, 3.25, 2.09)); return m
+def navbuoy():
+    m = Machine('navbuoy')
+    m.t(lathe(smooth_profile([(0, -.5), (1.2, -.48), (1.48, -.3), (1.52, 0), (1.5, .4), (1.4, .6), (1.15, .68), (0, .7)], 3), 32), 'plain', own=True, rough=.8); m.t(torus(1.52, .1, 36, 8), 'plain', (.02, .02, .02), at=(0, 0, .1), rough=1.2); m.t(torus(1.52, .06, 36, 6), 'plain', (.02, .02, .02), at=(0, 0, .34)); m.p(plate([(math.cos(a) * 1.16, math.sin(a) * 1.16) for a in [2 * pi * i / 20 for i in range(21)]], .71), (.4, .38, .34))
+    for i in range(12): a = i * pi / 6; m.t(bolt(.05, .035), 'steel', (.3, .3, .3), at=(math.cos(a) * 1.28, math.sin(a) * 1.28, .655))
+    for a in (0, pi): m.t(torus(.17, .04, 14, 6), 'steel', (.4, .38, .35), m=T(math.cos(a) * 1.05, math.sin(a) * 1.05, .8) @ Rot(x=pi / 2)); m.t(box(.34, .14, .12, .02), 'paintrust', own=True, at=(math.cos(a) * 1.05, math.sin(a) * 1.05, .72))
+    c = lambda a, z: Vector((math.cos(a), math.sin(a), 0)) * (1.12 - (z - .6) * .215) + Vector((0, 0, z)); A = [pi / 4 + i * pi / 2 for i in range(4)]
+    for i, a in enumerate(A):
+        b = A[(i + 1) % 4]; m.t(poly_tube([c(a, .66), c(a, 4.35)], .06, 8), 'plain', own=True); m.t(box(.3, .3, .04, .01), 'paintrust', own=True, m=T(*c(a, .7)) @ Rot(z=a)); [m.t(poly_tube([c(a, z), c(b, z)], .035, 6), 'plain', own=True) for z in (1.6, 2.6, 3.6)]
+        for z0, z1 in ((.7, 1.6), (1.6, 2.6)): m.t(poly_tube([c(a, z0), c(b, z1)] if (i + (z0 > 1)) % 2 else [c(b, z0), c(a, z1)], .025, 5), 'paintrust', own=True, wear=0)
+        n = (c(a, 3.1) + c(b, 3.1)) / 2; q = a + pi / 4; m.t(box(.86, .03, .95, .008), 'plain', own=True, m=T(n.x, n.y, 3.1) @ Rot(z=q + pi / 2) @ Rot(x=.18))
+        if i % 2 == 0: m.t(letters('7', .7, cut=0), 'plain', (.72, .71, .66), m=T(n.x * 1.06, n.y * 1.06, 3.1) @ Rot(z=q + pi / 2) @ Rot(x=.18) @ T(0, -.02, 0), wear=0)
+        m.t(box(.52, .035, .42, .008), 'plain', (.01, .02, .06), m=T(math.cos(q) * .62, math.sin(q) * .62, 4.22) @ Rot(z=q + pi / 2) @ Rot(x=-.6), rough=.25, wear=.3)
+    [m.t(poly_tube([(q, -1.02, .74), (q, -.36, 4.3)], .022, 5), 'plain', (.5, .5, .46), wear=0) for q in (-.18, .18)]; [m.t(poly_tube([(-.18, -1.02 + .66 * k / 12, .74 + 3.56 * k / 12), (.18, -1.02 + .66 * k / 12, .74 + 3.56 * k / 12)], .016, 4), 'plain', (.5, .5, .46), wear=0) for k in range(1, 12)]; m.t(cyl(.56, .09, 22, .015), 'paintrust', own=True, at=(0, 0, 4.36)); rail(m, [(math.cos(a) * .52, math.sin(a) * .52, 4.44) for a in [2 * pi * i / 10 for i in range(11)]], .34, 9, (.6, .6, .57), (1,), .02, post=.02)
+    m.t(cyl(.17, .12, 16, .02), 'steel', (.2, .2, .2), at=(0, 0, 4.44)); m.t(lathe([(.15, 0), (.165, .05), (.15, .1), (.165, .15), (.15, .2), (.165, .25), (.1, .33), (0, .34)], 16), 'plain', (1, .1, .035), at=(0, 0, 4.55), glow=.94, rough=.2, wear=0); m.t(poly_tube([(0, 0, 4.9), (0, 0, 4.97)], .02, 5, True), 'steel', (.3, .3, .3)); m.t(cyl(.24, .5, 14, .03), 'plain', (.5, .5, .46), at=(0, 0, .72)); m.t(box(.44, .44, .36, .04, 2), 'plain', (.32, .33, .32), at=(0, 0, 1.38))
+    [m.t(prism([(-.24, 0), (0, .24), (.24, 0), (0, -.24)], .02, 0, 1), 'steel', (.5, .5, .5), m=T(0, 0, 2.15) @ Rot(z=a)) for a in (0, pi / 2)]; m.t(cyl(.24, .02, 10, 0), 'steel', (.5, .5, .5), at=(0, 0, 2.14)); m.t(poly_tube([(0, 0, 1.5), (0, 0, 4.4)], .03, 5), 'steel', (.4, .4, .4))
+    for v in m.bm.verts:
+        a = ss(.2, -.12, v.co.z + .1 * n3(v.co, 3, 1)); k = v[m.col]
+        if a > 0 and v.co.xy.length > .5: v[m.col] = (k.x * (1 - a * .8), k.y * (1 - a * .62), k.z * (1 - a * .82), 1)
+    fit(m, (-1.55, -1.55, -.45), (1.55, 1.55, 4.97)); return m
+def sail():
+    """A 9.5 m cruising yacht riding out the weather with her sails down. Bow forward."""
+    m = Machine('sail'); GEL, TEAK, BLUE, AL = (.68, .67, .63), (.42, .27, .14), (.05, .12, .26), (.6, .61, .62)
+    sheer = lambda y: .72 + .32 * ss(0, 4.75, y) + .06 * ss(0, -4.75, y); bow = lambda z: 3.75 + 1.0 * min(max((z + .45) / 1.5, 0), 1) ** .8; aft = lambda z: -4.55 - .2 * min(max(z / .8, -1), 1)
+    def half(y, z): k = min(max((z + .5) / 1.3, 0), 1); a = min(max(bow(z) - y, 0) / (5.6 - 1.2 * k), 1); f = (1 - (1 - a) ** 2) ** (.95 - .2 * k); g = .74 + .26 * ss(-4.6, -.5, y); return 1.5 * f * g * (1 - (1 - k) ** 2.4) ** .55
+    ts = [(1 - math.cos(pi * i / 36)) / 2 for i in range(37)]
+    def shell(sx, z0, z1, n, tint, **k):
+        rows = []
+        for j in range(n + 1):
+            r_ = []
+            for q in ts: yy = -4.6 + q * 9.35; zt = z1(yy) if callable(z1) else z1; z = z0 + (zt - z0) * j / n; y = aft(z) + q * (bow(z) - aft(z)); r_.append((sx * half(y, z), y, z))
+            rows.append(r_)
+        m.t(facing(_strip(rows, False, lambda i, j: (i * .26, j * .2)), lambda c: (sx, .4 if c.y > 2 else 0, -.3 if c.z < 0 else 0)), 'plain', tint, wear=0, **k)
+    for s in (-1, 1): shell(s, -.499, 0, 6, (.2, .035, .03), rough=1.1); shell(s, 0, .09, 1, BLUE, rough=.5); shell(s, .09, sheer, 6, GEL, rough=.42); E = [(s * (half(y, sheer(y)) - .01), y, sheer(y) + .02) for q in ts for y in [aft(.9) + q * (bow(1) - aft(.9))]]; m.t(poly_tube(E, .035, 6), 'wood', TEAK, wear=.6); m.t(poly_tube([(s * (half(y, sheer(y) - .16) + .006), y, sheer(y) - .16) for q in ts[2:-1] for y in [-4.5 + q * 9]], .016, 4), 'plain', BLUE, wear=0)
+    T0 = [(half(aft(z) + .01, z), aft(z), z) for z in (-.3, 0, .3, .55, sheer(-4.6))]; m.t(facing(_strip([[(x * k, y, z) for k in (-1, -.5, 0, .5, 1)] for x, y, z in T0], False, lambda i, j: (i * .5, j * .3)), lambda c: (0, -1, 0)), 'plain', GEL, rough=.42, wear=0); stencil(m, letters('PATIENCE', .2, 1.1, cut=0), lambda x, z: (x, aft(.52 + z) - .015, .52 + z), BLUE, lambda c: (0, -1, 0))
+    D = [[(s * (half(y, sheer(y)) - .03), y, sheer(y) + .05 * (1 - s * s)) for s in (-1, -.8, -.5, 0, .5, .8, 1)] for y in [-4.72] + [-4.45 + i * .36 for i in range(26)]]; bm = facing(_strip(D, False, lambda i, j: (D[j][i][0], D[j][i][1])), UP); bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.calc_center_median().x) < .72 and -3.95 < f.calc_center_median().y < -1.9], context='FACES'); m.t(bm, 'wood', (.52, .38, .24), wear=0)
+    # cabin with portlights, hatch, sprayhood
+    cb = lambda k: [(0, -1.95), (.92 - k * .12, -1.9), (1.0 - k * .12, -.95), (.92 - k * .12, .55), (.55 - k * .1, 1.65 - k * .3), (0, 1.9 - k * .4)]; ring_ = lambda k: cb(k) + [(-x, y) for x, y in cb(k)[-2:0:-1]] + cb(k)[:1]
+    m.t(facing(_strip([[(x, y, z) for x, y in ring_(k)] for z, k in ((.7, 0), (.95, .1), (1.18, .25), (1.27, .7), (1.3, 1.4))], False, lambda i, j: (i * .5, j * .25)), lambda c: (c.x, c.y, .4)), 'plain', GEL, rough=.5, wear=0); m.t(plate(ring_(1.4), 1.3, step=.8), 'plain', (.6, .59, .54), wear=0)
+    for s in (-1, 1):
+        for y, w, lit in ((-1.45, .55, 1), (-.65, .62, 1), (.15, .42, 0)): x = .98 - abs(y + .95) * (.05 if y > -.95 else .08); rot = s * (.055 if y > -.95 else -.08); m.t(box(.05, w, .2, .015, 2), 'steel', AL, m=T(s * x, y, 1.0) @ Rot(z=rot)); m.t(box(.056, w - .06, .14, .01), 'plain', (.95, .7, .38) if lit else (.02, .03, .035), m=T(s * x, y, 1.0) @ Rot(z=rot), rough=.15, glow=.6 if lit else 0, wear=0)
+        m.t(poly_tube([(s * .62, -1.5, 1.38), (s * .6, 0, 1.39), (s * .4, 1.0, 1.38)], .02, 6), 'wood', TEAK)
+    m.t(box(.6, .6, .07, .02, 2), 'plain', (.03, .04, .05), at=(0, .35, 1.35), rough=.2); m.t(box(.66, .75, .06, .02), 'plain', GEL, at=(0, -1.45, 1.36)); m.t(box(.56, .03, .55, .01), 'wood', TEAK, at=(0, -1.97, 1.02))
+    m.t(surf(lambda u, v: (math.cos(pi * (1 - u)) * (.92 - .1 * v), -2.35 + v * 1.0, 1.2 + math.sin(pi * u) ** .6 * .62 * (1 - v * v * .9)), 14, 6, thick=.012), 'plain', BLUE, rough=1.6, wear=0)
+    # cockpit
+    o = [(-.72, -3.95), (.72, -3.95), (.72, -1.9), (-.72, -1.9), (-.72, -3.95)]; m.t(facing(_strip([[(x, y, z) for x, y in o] for z in (.22, .82)], False, lambda i, j: (i, j * .6)), lambda c: (-c.x, -(c.y + 2.92), 0)), 'plain', (.6, .59, .55), wear=0); m.t(plate(o, .23, step=.5), 'wood', (.45, .32, .2), wear=0)
+    for s in (-1, 1): m.t(box(.4, 1.95, .05, .02), 'wood', TEAK, at=(s * .5, -2.92, .6)); m.t(box(.12, 2.15, .24, .05, 2), 'plain', GEL, at=(s * .8, -2.92, .9)); m.t(cyl(.085, .14, 14, .015), 'steel', AL, at=(s * .82, -2.6, 1.02)); m.t(cyl(.07, .12, 14, .015), 'steel', AL, at=(s * .5, -1.75, 1.36))
+    W_ = T(0, -3.47, 1.0) @ Rot(x=pi / 2 - .15); m.t(cyl(.11, .75, 14, .02), 'plain', GEL, at=(0, -3.3, .23)); m.t(torus(.4, .02, 28, 6), 'steel', AL, m=W_); [m.t(poly_tube([(0, 0, 0), (math.cos(a) * .4, math.sin(a) * .4, 0)], .012, 5), 'steel', AL, m=W_, wear=0) for a in [i * pi / 3 for i in range(6)]]; m.t(cyl(.1, .1, 14, .03), 'plain', (.03, .03, .03), at=(0, -3.3, 1.0))
+    # rig: mast, spreaders, boom with the mainsail tied down, rolled foresail, wires
+    X0 = 1.2; m.t(poly_tube([(0, X0, 1.28), (0, X0, 6), (0, X0, 12.1)], .085, 10, True), 'steel', AL, wear=0); m.t(box(.34, .34, .05, .01), 'steel', AL, at=(0, X0, 1.33)); WR = (.35, .35, .36)
+    for z, w in ((5.2, .95), (8.7, .7)): [m.t(poly_tube([(0, X0, z), (s * w, X0 - .1, z + .06)], .03, 6), 'steel', AL) for s in (-1, 1)]
+    for s in (-1, 1):
+        for q in ([(s * 1.38, X0 - .15, sheer(1)), (s * .95, X0 - .1, 5.26), (s * .7, X0 - .1, 8.76), (0, X0, 11.9)], [(s * 1.36, X0 - .5, sheer(1)), (0, X0, 5.15)], [(s * .35, -4.45, sheer(-4.5)), (0, -3.2, 3.6)]): m.t(poly_tube(q, .012, 4), 'steel', WR, wear=0)
+    m.t(poly_tube([(0, -3.2, 3.6), (0, X0, 11.95)], .01, 4), 'steel', WR, wear=0); m.t(poly_tube([(0, 4.6, 1.12), (0, 2.9, 6.4), (0, X0 + .08, 11.6)], .06, 9), 'plain', (.7, .69, .64), wear=0); m.t(poly_tube([(0, 4.45, 1.55), (0, 2.6, 7.3)], .075, 9), 'plain', BLUE, wear=0); m.t(cyl(.11, .12, 14, .02), 'plain', (.03, .03, .03), at=(0, 4.6, 1.14))
+    m.t(poly_tube([(0, X0 - .1, 2.02), (0, -3.25, 2.1)], .06, 9, True), 'steel', AL); m.t(tube([(0, X0 - .15, 2.42), (0, X0 - .5, 2.32), (0, -.8, 2.26), (0, -2.2, 2.22), (0, -3.1, 2.16)], lambda t: .19 - .09 * t, 10, True, .22, 2.2, 5), 'plain', BLUE, rough=1.6, wear=0); [m.t(torus(.19 - .016 * i, .014, 12, 4), 'plain', (.6, .59, .55), m=T(0, .6 - i * .75, 2.26 - i * .015) @ Rot(x=pi / 2), wear=0) for i in range(5)]; [m.t(poly_tube([(x, -2.6, 2.05), (x * .6, -2.45, 1.1)], .012, 4), 'plain', (.55, .54, .5), wear=0) for x in (-.06, 0, .06)]
+    # rails, anchor, liferaft, ring, lights, flag
+    G = lambda y, s, h=0: (s * (half(y, sheer(y)) - .07), y, sheer(y) + h)
+    for s in (-1, 1):
+        rail(m, [G(y, s) for y in (-4.1, -2.9, -1.4, .2, 1.8, 3.2)], .62, 9, AL, (.5, 1), .009, 'steel', .016)
+        for q in ([G(3.2, s, .62), (s * .28, 4.4, sheer(4.4) + .66), (0, 4.72, sheer(4.6) + .66)], [(s * .28, 4.4, sheer(4.4) + .66), (s * .22, 4.3, sheer(4.3))], [G(-4.1, s, .62), (s * .95, -4.5, sheer(-4.5) + .62), (s * .45, -4.52, sheer(-4.5) + .62)], [(s * .95, -4.5, sheer(-4.5) + .62), (s * .95, -4.48, sheer(-4.5))]): m.t(poly_tube(q, .017, 6), 'steel', AL, wear=0)
+        lamp(m, (s * .13, 4.62, sheer(4.5) + .7), .04, (1, .05, .04) if s < 0 else (.05, .9, .25))
+    m.t(poly_tube([(0, 4.2, sheer(4.2) + .06), (0, 4.8, sheer(4.7) + .05)], .03, 6), 'steel', AL); m.t(prism([(-.14, -.2), (.16, -.12), (.16, -.06), (-.05, .02)], .3, .01, 1), 'steel', (.42, .42, .42), at=(0, 4.6, sheer(4.7) - .08)); m.t(box(.5, .7, .24, .06, 2), 'plain', (.66, .65, .6), at=(0, 1.75, 1.2)); m.t(torus(.26, .06, 18, 8), 'plain', (.85, .2, .02), m=T(.75, -4.55, sheer(-4.5) + .38) @ Rot(x=pi / 2))
+    lamp(m, (0, X0, 12.2), .09, glow=.94); m.t(poly_tube([(0, X0, 12.1), (0, X0 - .02, 12.44)], .008, 4), 'steel', (.3, .3, .3), wear=0); m.t(surf(lambda u, v: (.05 * math.sin(v * 7), -4.7 - v * .75, 1.55 + u * .45 - v * .12), 3, 9, thick=.008), 'plain', own=True, wear=0, rough=1.6); m.t(poly_tube([(0, -4.5, .8), (0, -4.75, 2.08)], .014, 5), 'wood', TEAK)
+    fit(m, (-1.51, -4.75, -.48), (1.51, 4.75, 12.44)); return m
+def lighthouse():
+    m = Machine('lighthouse'); r = random.Random(31); WHT, RED, IRON_ = (.62, .61, .57), (.46, .045, .03), (.05, .055, .06); R.seed(31)
+    for i in range(27):  # the reef: broken blocks, biggest in the middle
+        a = r.random() * 6.28; d = r.random() ** .7 * 10.4; q = 3.5 + r.random() * 3.2 - d * .13; bm = rock(i + 5, q, q * (.7 + r.random() * .4), q * .85, 4, 26, .5, .2, 2.3); z = 1.6 - d * .34; m.t(bm, 'rock', (.17 + r.random() * .05, .165, .17), m=T(math.cos(a) * d, math.sin(a) * d, z) @ Rot(z=r.random() * 6), rough=1.1, scale=2.2, jit=.12)
+    for v in m.bm.verts:
+        z = v.co.z + .8 * n3(v.co, .5, 2); a = ss(3.0, 1.2, z); g = ss(1.2, -.6, z); c = v[m.col]; v[m.col] = (c.x * (1 - .55 * a) * (1 - .5 * g), c.y * (1 - .42 * a) * (1 - .3 * g), c.z * (1 - .62 * a) * (1 - .6 * g), 1)
+    # tower: stone foot, six painted bands with weather stains, deep windows
+    rad = lambda z: 3.16 - .0612 * (z - 4) + .5 * max(0, 1 - (z - 3.4) / 2.2) ** 2.2; circ = lambda k, n=28: [(math.cos(2 * pi * i / n) * k, math.sin(2 * pi * i / n) * k) for i in range(n + 1)]; m.t(lathe([(4.6, 1.2), (4.55, 3.2), (4.35, 3.45), (3.6, 3.5)], 28), 'stone', (.32, .31, .29), scale=1.6)
+    for i in range(6):
+        z0, z1 = 3.4 if i == 0 else 4 + i * 4, 8 + i * 4; n = 3; rows = [[(x, y, z0 + (z1 - z0) * j / n) for x, y in circ(rad(z0 + (z1 - z0) * j / n))] for j in range(n + 1)]; m.p(sheet(rows, lambda a, b: suv('wall', a / 28 * .6 + i * .13, .02 + .96 * b / n), lambda q: (q.x, q.y, 0)), RED if i % 2 else WHT, 1.35)
+    for z, a in ((9.5, 0), (14, 1.9), (18.6, 3.7), (23.2, 5.4), (17, 5.9), (11, 3.5)):
+        M = T(math.cos(a) * rad(z), math.sin(a) * rad(z), z) @ Rot(z=a + pi / 2); m.t(box(1.1, .5, 1.75, .06, 2), 'stone', (.5, .49, .46), m=M); m.t(box(.7, .54, 1.3, .02), 'plain', (1, .72, .4), m=M, glow=.5, rough=.3, wear=0); m.t(box(.06, .58, 1.3, 0), 'plain', WHT, m=M, wear=0); m.t(box(.7, .58, .06, 0), 'plain', WHT, m=M, wear=0); m.t(box(1.3, .7, .14, .03), 'stone', (.42, .41, .38), m=M @ T(0, 0, -.92))
+    M = T(-rad(4.6) * .72, rad(4.6) * .72, 4.75) @ Rot(z=pi * 1.25); m.t(box(1.7, .8, 2.7, .08, 2), 'stone', (.42, .41, .38), m=M); m.p(panel(1.15, 2.2, 'door'), (.05, .16, .12), m=M @ T(0, -.42, -.12)); lamp(m, M @ Vector((0, -.6, 1.6)), .14)
+    # gallery on brackets, lantern room, lens, dome
+    m.t(lathe([(1.75, 26.9), (1.95, 27.2), (2.0, 27.5), (2.5, 27.95), (2.55, 28.05), (2.55, 28.28), (2.45, 28.34), (1.3, 28.36)], 32), 'plain', IRON_); [m.t(prism([(0, 0), (.75, .72), (.75, .85), (0, .85)], .14, .02, 1), 'paintrust', IRON_, m=Rot(z=i * pi / 8) @ T(0, 1.75, 27.2)) for i in range(16)]
+    ring_ = lambda k, z, n=20: [(math.cos(2 * pi * i / n) * k, math.sin(2 * pi * i / n) * k, z) for i in range(n + 1)]; rail(m, ring_(2.4, 28.32), 1.1, .7, (.09, .09, .09), (.33, .66, 1), .028, post=.035, seg=4); m.t(lathe([(1.42, 28.3), (1.42, 28.8), (1.5, 28.85), (1.38, 28.92)], 20), 'paintrust', RED)
+    for i in range(12): a, b = 2 * pi * i / 12, 2 * pi * (i + 1) / 12; p = lambda q, z: (math.cos(q) * 1.36, math.sin(q) * 1.36, z); m.t(poly_tube([p(a, 28.85), p(a, 30.45)], .045, 5), 'plain', IRON_, wear=0); m.t(poly_tube([p(a, 28.9), p(b, 29.65), p(a, 30.4)] if i % 2 else [p(b, 28.9), p(a, 29.65), p(b, 30.4)], .025, 4), 'plain', IRON_, wear=0)
+    m.t(poly_tube(ring_(1.36, 29.65, 12), .03, 4), 'plain', IRON_, wear=0); m.t(cyl(.5, .5, 16, .05), 'steel', (.4, .32, .14), at=(0, 0, 28.4)); m.t(lathe([(.3, 28.9), (.62, 29.05), (.55, 29.12), (.82, 29.3), (.74, 29.36), (.95, 29.62), (.95, 29.7), (.74, 29.96), (.82, 30.02), (.55, 30.2), (.62, 30.27), (.3, 30.42)], 20), 'plain', (1, .84, .54), glow=.94, rough=.2, wear=0, jit=0)
+    m.t(lathe(smooth_profile([(1.72, 30.4), (1.66, 30.55), (1.35, 30.95), (.75, 31.35), (.3, 31.5)], 4), 24), 'paintrust', RED); m.t(torus(1.7, .06, 24, 6), 'plain', IRON_, at=(0, 0, 30.42)); [m.t(poly_tube([(math.cos(a) * 1.7, math.sin(a) * 1.7, 30.5), (math.cos(a) * 1.36, math.sin(a) * 1.36, 30.99), (math.cos(a) * .3, math.sin(a) * .3, 31.55)], .03, 4), 'plain', RED, wear=0) for a in [i * pi / 6 for i in range(12)]]; m.t(ball(.32, 14, 10), 'steel', (.45, .36, .16), at=(0, 0, 31.68)); m.t(poly_tube([(0, 0, 31.8), (0, 0, 31.98)], .025, 5, True), 'steel', (.3, .3, .3))
+    # keeper's house on a stone platform: tiled roof, chimney, porch, tank, steps
+    H = T(-1.5, -7.2, 0) @ Rot(z=.15); m.t(box(9.2, 10.4, 3.6, .25, 2), 'stone', (.3, .29, .27), m=T(-1, -7, 1.9) @ Rot(z=.2), scale=1.6); hw, hl, h0, h1 = 5, 6, 3.6, 6.6; m.p(walls(rrect(hw, hl, .06, 1), h0, h1, .2, top=.9), WHT, 1.35, m=H)
+    for s in (-1, 1):
+        bm = bmesh.new(); bm.faces.new([bm.verts.new(q) for q in ((-hw / 2, s * hl / 2, h1), (hw / 2, s * hl / 2, h1), (0, s * hl / 2, h1 + 2.0))]); m.t(facing(bm, lambda c, s=s: (0, s, 0)), 'plain', WHT, m=H, wear=0); n = 9; a, b = Vector((s * (hw / 2 + .45), 0, h1 - .34)), Vector((0, 0, h1 + 2.08))
+        for i in range(n): p, q = a.lerp(b, i / n), a.lerp(b, (i + 1.18) / n); d = q - p; c = (p + q) / 2; m.t(box(d.length, hl + .7, .07, .015), 'stone', (.2 + .03 * (i % 2), .075, .055), m=H @ T(c.x, 0, c.z + .04) @ Rot(y=-math.atan2(d.z, d.x)), jit=.12, scale=1.4)
+        m.t(poly_tube([(s * (hw / 2 + .52), -hl / 2 - .3, h1 - .42), (s * (hw / 2 + .52), hl / 2 + .3, h1 - .42)], .08, 6), 'plain', (.3, .3, .3), m=H)
+    m.t(poly_tube([(0, -hl / 2 - .36, h1 + 2.15), (0, hl / 2 + .36, h1 + 2.15)], .12, 7, True), 'stone', (.22, .08, .06), m=H); m.t(box(.8, .8, 2, .05, 2), 'stone', (.36, .2, .15), m=H @ T(.9, 1.7, h1 + 1.9)); m.t(box(.95, .95, .14, .03), 'stone', (.4, .39, .36), m=H @ T(.9, 1.7, h1 + 2.95)); [m.t(lathe([(.15, 0), (.17, .45), (.12, .46)], 10), 'stone', (.4, .16, .1), m=H @ T(.9 + q, 1.7, h1 + 3)) for q in (-.2, .2)]
+    for s, d in ((-1, '-x'), (1, 'x')):
+        for y in (-1.7, 1.7): M = H @ face(s * hw / 2, y, 5.15, d); window(m, M @ T(0, -.02, 0), .9, 1.1, True, d=.09); m.t(box(.05, .06, 1.1, 0), 'plain', WHT, m=M @ T(0, -.03, 0), wear=0); m.t(box(.95, .06, .05, 0), 'plain', WHT, m=M @ T(0, -.03, 0), wear=0); m.t(box(1.3, .3, .1, .02), 'stone', (.4, .39, .36), m=M @ T(0, -.08, -.72)); [m.t(box(.48, .06, 1.2, .015), 'wood', (.06, .2, .16), m=M @ T(q * .85, -.06, 0)) for q in (-1, 1)]
+    m.p(panel(1, 2.1, 'door'), (.06, .2, .16), m=H @ face(-hw / 2 - .03, 0, 4.68, '-x')); m.t(box(1.2, 1.6, .1, .03), 'stone', (.2, .075, .055), m=H @ T(-hw / 2 - .5, 0, 5.95) @ Rot(y=-.25)); [m.t(poly_tube([(-hw / 2 - .95, y, 3.6), (-hw / 2 - .95, y, 5.8)], .06, 6), 'wood', (.45, .4, .32), m=H) for y in (-.7, .7)]; lamp(m, H @ Vector((-hw / 2 - .2, .75, 5.6)), .13)
+    m.t(lathe(smooth_profile([(0, -1.3), (.55, -1.2), (.75, -.9), (.75, .9), (.55, 1.2), (0, 1.3)], 2), 14), 'paintrust', (.45, .44, .4), m=T(2.6, -9.6, 4.5) @ Rot(x=pi / 2)); [m.t(box(1.2, .2, .8, .03), 'stone', (.36, .35, .33), at=(2.6, y, 3.9)) for y in (-10.4, -8.8)]
+    for i in range(12): m.t(box(1.7, .5, .3, .04), 'stone', (.34, .33, .31), m=T(-5.9 - i * .36, -4.4, 3.5 - i * .29) @ Rot(z=pi / 2 + .05))
+    rail(m, [(-5.8, -3.45, 3.7), (-9.8, -3.3, .3)], 1, 1.2, (.09, .09, .09), (.5, 1)); rail(m, [(-4.6, -12.6, 3.7), (4.2, -11, 3.7), (3, -5.2, 3.7)], 1.05, 1.6, (.09, .09, .09), (.5, 1))
+    m.t(poly_tube([(3, -3.9, 3.4), (3, -3.9, 9.4)], .06, 6), 'wood', (.6, .59, .55)); m.t(surf(lambda u, v: (3 + .1 * math.sin(v * 6), -3.95 - v * 1.7, 8.2 + u * 1.05 - v * .15), 3, 10, thick=.01), 'plain', RED, rough=1.6, wear=0)
+    fit(m, (-10.8, -14.5, -6.9), (14.1, 12.9, 31.95)); return m
+MAKE = {'freighter': (tanker, 3.5), 'ship2': (wreck, 3), 'rig': (rig, 4), 'adrift': (adrift, .8), 'navbuoy': (navbuoy, 1), 'sail': (sail, 1), 'lighthouse': (lighthouse, 2)}
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1].split(',') if '--' in sys.argv else list(MAKE); pk = Pack('try_ships.bin' if '--' in sys.argv else 'ships.bin')
     for n in want: f, ao = MAKE[n]; pk.add(f(), lods=(1, .2), ao=ao, sharp=.6)
