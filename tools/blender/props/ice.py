@@ -50,3 +50,43 @@ def look(m, seed, snow=.5, frm=.35, blue=.6):
     m.bm.normal_update(); fr = {}
     for v in m.bm.verts: c = v.co; h = f1(c, .75, seed); face = noise.cell(Vector((v.normal.x * 1.7 + 9, v.normal.y * 1.7 + seed, v.normal.z * 1.1))); fr[v] = min(1, max(0, blue * (.45 + .8 * face) + .35 * (.6 - h) + .5 * fbm(c, .8, 3, seed) + .45 * (1 - sm(0, .55, c.z)))) 
     paint_ice(m, lambda v: (fr[v], 0), snow, frm, (1.0, .42))
+
+def block(seed, sx, sy, sz, lean=(0, 0), cuts=5, tip=.35):
+    """A closed block with random slices taken off, narrower at the top, leaning."""
+    r = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2)
+    for v in bm.verts: k = 1 - tip * (v.co.z > 0); v.co = Vector((v.co.x * sx * k, v.co.y * sy * k, v.co.z * sz))
+    for i in range(cuts):
+        a = r.uniform(0, 2 * pi); n = Vector((math.cos(a), math.sin(a), r.uniform(-.15, .75))).normalized(); d = r.uniform(.68, .92) * (abs(n.x) * sx + abs(n.y) * sy + abs(n.z) * sz) * .8
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=n * d, plane_no=n, clear_outer=True); ed = [e for e in bm.edges if e.is_boundary]
+        if ed: bmesh.ops.holes_fill(bm, edges=ed, sides=0)
+    for v in bm.verts: v.co.x += lean[0] * v.co.z; v.co.y += lean[1] * v.co.z
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def fuse(add, cut=(), voxel=.05):
+    """Blocks melted into one skin, others carved out of it. add, cut: lists of (bmesh, matrix)."""
+    def solid(parts):
+        me = bpy.data.meshes.new('f'); bm = bmesh.new()
+        for b, M in parts: t = bpy.data.meshes.new('t'); b.transform(M); b.to_mesh(t); bm.from_mesh(t); bpy.data.meshes.remove(t); b.free()
+        bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('f', me); bpy.context.collection.objects.link(o); r = o.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = voxel; r.adaptivity = 0; return o
+    o = solid(add); c = None
+    if cut: c = solid(cut); b = o.modifiers.new('b', 'BOOLEAN'); b.operation = 'DIFFERENCE'; b.object = c; b.solver = 'EXACT'
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); bm = bmesh.new(); bm.from_mesh(me); ev.to_mesh_clear(); [bpy.data.objects.remove(x) for x in (o, c) if x]; bm.normal_update(); return bm
+def facing(n, seed): return abs(noise.cell(Vector((n.x * 1.3 + 7.7, n.y * 1.3 + seed, n.z * .9 + 2.3))))
+def carve(bm, seed, flute=.09, scoop=.12, notch=.2, melt=.5):
+    """Water and weather at work: flutes running down melted sides, shell-shaped scoops, chipped fracture faces, a notch with a ledge at the waterline."""
+    new = []
+    for v in bm.verts:
+        c, n = v.co, v.normal; soft = 1 - sm(melt - .1, melt + .1, facing(n, seed)); side = 1 - sm(.5, .85, abs(n.z)); h = Vector((n.x, n.y, 0)); t = c.x * -n.y + c.y * n.x
+        w = t * 3.1 + .5 * n3((c.x * .8, c.y * .8, c.z * .35), 1, seed); fl = (1 - abs(math.sin(w * pi / 2))) ** 1.6; a, b = f1(c, .95, seed), f1((c.x, c.y, c.z * 1.4), 3.0, seed + 3); d = soft * side * flute * (fl - .35)
+        d += -scoop * max(0, .55 - a * a) * (.5 + .8 * soft) + (1 - soft) * (.07 * (b * b - .3) + .055 * fbm(c, 3.2, 5, seed)) + .02 * fbm(c, 7, 3, seed)
+        u = math.exp(-((c.z - .16 - .05 * n3((c.x, c.y, 0), 1.2, seed)) / .15) ** 2); d -= notch * u; d += .07 * math.exp(-((c.z + .1) / .09) ** 2); new.append(c + (n * (1 - u) + (h.normalized() if h.length > .2 else n) * u) * d)
+    for v, p in zip(bm.verts, new): v.co = p
+    bm.normal_update()
+def berg(m, seed, add, cut=(), voxel=.05, tris=13000, **k):
+    bm = fuse(add, cut, voxel); carve(bm, seed, **k); me = bpy.data.meshes.new('b'); bm.to_mesh(me); n = sum(len(f.verts) - 2 for f in bm.faces); bm.free(); o = bpy.data.objects.new('b', me); bpy.context.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, tris / n)
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = ev.to_mesh(); bm = bmesh.new(); bm.from_mesh(q); ev.to_mesh_clear(); bpy.data.objects.remove(o); m.add(bm, 'snow', PALE, jit=0)
+def berg_look(m, seed, snow=.5, frm=.4):
+    """Bubbly white where it melted, hard blue where it broke, clear blue veins right through, snow on every ledge."""
+    m.bm.normal_update()
+    for v in m.bm.verts:
+        c, n = v.co, v.normal; b = noise.voronoi(Vector((c.x * .55 + seed, c.y * .55, c.z * .3)))[0]; vein = 1 - sm(.0, .07, b[1] - b[0]); hol = sm(.5, .1, f1(c, .95, seed)); hard = sm(.5, .68, facing(n, seed)); fresh = min(1, .02 + .62 * hard + .6 * vein + .3 * hol + .22 * fbm(c, .9, 3, seed) + .6 * sm(.42, 0, c.z)); fresh = max(0, fresh)
+        t = ice_colour(c, fresh, .6 * vein, seed); k = sm(0, .16, n.z + .32 * fbm(c, 1.6, 4, seed) - snow) * (c.z > frm); v[m.col] = (*mix(t, SNOWC, k), 1); v[m.mat] = (LAYERS.index('rock' if (hard > .5 or vein > .5) and k < .5 else 'snow'), 0, .6, (.95 - .5 * fresh) * (1 - k) + 1.15 * k)
