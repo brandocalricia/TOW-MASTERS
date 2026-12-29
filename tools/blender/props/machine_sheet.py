@@ -21,7 +21,7 @@ def runs(src, length, seed=0, wob=.35):
     for y in range(h):
         c = np.maximum(c * k, src[y]); s = (np.roll(c, 1) + np.roll(c, -1)) * .5; c = c * (1 - wob * .12) + s * wob * .12; out[y] = c
     return out
-RUST = np.array([[.25, .078, .03], [.13, .043, .02], [.33, .13, .05]], np.float32)
+RUST = np.array([[.27, .096, .034], [.14, .05, .022], [.36, .155, .055]], np.float32)
 def put(y0, x0, mpp, hgt, rust=None, dark=None, tone=None, rough=.55, seed=0, vm=None):
     """Finishes one field: mpp metres per pixel (x), vm (y)."""
     h, w = hgt.shape; vm = vm or mpp; gx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) / (2 * mpp); gy = np.gradient(hgt, axis=0) / vm

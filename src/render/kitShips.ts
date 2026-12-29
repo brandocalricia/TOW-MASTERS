@@ -6,12 +6,12 @@ import { layerBank, loadPack } from './propbank.ts';
 import { placed, turnN } from './landStructures.ts';
 type N = any; const at = attribute as N, vary = varying as N;
 /** Which file holds which pieces. A piece called x may have a light version x_far for the distance. */
-const PACKS: Record<string, string> = { freighter: 'ships.bin', ship2: 'ships.bin', rig: 'ships.bin', crane: 'ships_neon.bin' };
+const PACKS: Record<string, string> = { freighter: 'ships.bin', ship2: 'ships.bin', rig: 'ships.bin', crane: 'ships_neon.bin', crate: 'ships_neon.bin', car: 'ships_neon.bin', van: 'ships_neon.bin', scaffold: 'ships_neon.bin', vending: 'ships_neon.bin', adrift: 'ships.bin', navbuoy: 'ships.bin', sail: 'ships.bin', lighthouse: 'ships.bin', bus: 'ships_sunken.bin', snowcat: 'ships_glacier.bin', station: 'ships_glacier.bin' };
 /** Names the maps use for the same piece. */
 const SAME: Record<string, string> = { platform: 'rig', ship: 'ship2', shipwreck: 'ship2' };
 export const MACHINES = [...Object.keys(PACKS), ...Object.keys(SAME)];
 /** Beyond this many metres the light version is drawn. Always below 340, where the view distance setting leaves reaches alone (src/data/viewdist.ts). */
-export const NEAR: Record<string, number> = { freighter: 330, ship2: 330, ship: 330, rig: 330, platform: 330, crane: 330, lighthouse: 330, adrift: 120, navbuoy: 120, sail: 160, car: 60, van: 70, vending: 60, scaffold: 90, bus: 130, snowcat: 90, station: 160 };
+export const NEAR: Record<string, number> = { freighter: 330, ship2: 330, ship: 330, rig: 330, platform: 330, crane: 330, crate: 130, lighthouse: 330, adrift: 120, navbuoy: 120, sail: 160, car: 60, van: 70, vending: 60, scaffold: 90, bus: 130, snowcat: 90, station: 160 };
 /** The finished pieces by name: [near, far]. Load before the map's Structures and Dressing are built. */
 export async function machineGeometry(name: string): Promise<[THREE.BufferGeometry, THREE.BufferGeometry]> {
   const id = SAME[name] ?? name, m = (await loadPack(new URLSearchParams(location.search).get('try') === '1' ? 'try_ships.bin' : PACKS[id])).get(id); if (!m) throw new Error('no machine ' + name); return [m.lods[0], m.lods[m.lods.length - 1]];
@@ -42,7 +42,7 @@ export function machineMaterial(tex: [THREE.Texture, THREE.Texture], o: { roll?:
   const base: N = mix(tint.rgb.mul(tint.rgb), hue.mul(tint.g.mul(tint.g)), own), sat: N = max(c.r, max(c.g, c.b)).sub(c.r.min(c.g).min(c.b)), chip: N = smoothstep(0.05, 0.16, sat).mul(max(on, bk.chips.element(li)));
   const P: N = positionWorld, wet: N = smoothstep(1.3, 0.2, P.y.add(c.g.mul(0.8))).max((G.wet as N).mul(0.55));
   const macro: N = (texture(bk.col, vary(positionGeometry as N).zy.mul(0.045).add(seed)) as N).depth(int(0)).g; // big soft stains, so far parts never look freshly cut
-  let a: N = mix(c.mul(2).mul(base), c.mul(mix(vec3(0.62, 0.36, 0.24), vec3(0.72, 0.58, 0.5), on)), chip); a = mix(a, a.mul(1.5).add(0.02), e.y.mul(c.g.mul(1.6)).clamp(0, 1)); a = a.mul(macro.mul(0.6).add(0.7)).mul(tint.a.mul(0.45).add(0.55)).mul(mix(float(1), float(0.55), wet));
+  let a: N = mix(c.mul(2).mul(base), c.mul(mix(vec3(0.62, 0.36, 0.24), vec3(0.86, 0.72, 0.6), on)), chip); a = mix(a, a.mul(1.5).add(0.02), e.y.mul(c.g.mul(1.6)).clamp(0, 1)); a = a.mul(macro.mul(0.6).add(0.7)).mul(tint.a.mul(0.45).add(0.55)).mul(mix(float(1), float(0.55), wet));
   m.colorNode = a.mul(lampOn.greaterThan(0.02).select(float(0.35), float(1)));
   // surface detail without stored tangents: slopes along both picture axes
   const pv: N = positionView, a0: N = dFdx(pv), a1: N = dFdy(pv), wn: N = normalize(vary(turnN((normalGeometry as N).div(iB.xyz), iA.w))), nv: N = transformNormalToView(wn), k1: N = cross(a1, nv), k2: N = cross(nv, a0), T: N = k1.mul(dFdx(q.x)).add(k2.mul(dFdy(q.x))), B: N = k1.mul(dFdx(q.y)).add(k2.mul(dFdy(q.y)));
