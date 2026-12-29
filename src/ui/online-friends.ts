@@ -34,14 +34,16 @@ export function join(a: App, code: string) {
 }
 /** Asks a friend into the party, and makes one first if there is none. */
 export async function invite(a: App, id: string) { const p = a.net.on.party, code = p ? p.code : await a.net.on.newParty(); if (code && !a.net.on.tell({ t: 'invite', to: id, code })) a.notices.say('Not connected right now. Try again in a moment.', true); }
+/** A dare is ridden alone, so not out of a shared ride. Says so. */
+const shared = (a: App) => { const on = !!a.game.net || ['loading', 'ready', 'riding'].includes(a.net.stage); if (on) a.notices.say('Leave the shared ride first. The dare waits under Friends.', true); return on; };
 /** Rides alone on the same water a friend had. */
-export function rideDare(a: App, n: Notice) { const r = n.run!; if (!mapOpen(a.save, r.map)) { a.notices.say(`Open ${MAPS[r.map].name} first. Goals shows how.`, true); return; } a.net.on.tell({ t: 'dismiss', n: n.n }); while (a.top?.el.classList.contains('dialog') && a.depth > 1) a.dropBox(); const run = { dare: { ...r, from: n.from } }; if (a.state === 'paused') a.quitTo(run); else a.play(run); }
+export function rideDare(a: App, n: Notice) { const r = n.run!; if (shared(a)) return; if (!mapOpen(a.save, r.map)) { a.notices.say(`Open ${MAPS[r.map].name} first. Goals shows how.`, true); return; } a.net.on.tell({ t: 'dismiss', n: n.n }); while (a.top?.el.classList.contains('dialog') && a.depth > 1) a.dropBox(); const run = { dare: { ...r, from: n.from } }; if (a.state === 'paused' || a.state === 'run') a.quitTo(run); else a.play(run); }
 export const noticeText = (n: Notice): Kid[] => [h('b', null, n.from.name), n.kind === 'request' ? ' wants to be friends.' : n.kind === 'invite' ? ' invites you to ride along.' : ` dares you to beat ${num(n.run!.score)} on ${MAPS[n.run!.map]?.name ?? 'the water'}.`];
 export function noticeButtons(a: App, n: Notice, done: () => void = () => {}): HTMLElement[] {
   const no = (t: string, m: () => void) => btn(t, () => { done(); m(); }, 'small', { 'data-go': `no${n.n}` }), yes = (t: string, m: () => void) => btn(t, () => { done(); m(); }, 'small yes', { 'data-go': `yes${n.n}` }), tell = (m: Parameters<typeof a.net.on.tell>[0]) => { a.net.on.tell(m); };
   if (n.kind === 'request') return [yes('Accept', () => tell({ t: 'answer', n: n.n, yes: true })), no('Not now', () => tell({ t: 'answer', n: n.n, yes: false }))];
   if (n.kind === 'invite') return [yes('Join', () => { tell({ t: 'dismiss', n: n.n }); join(a, n.code ?? ''); }), no('Not now', () => tell({ t: 'dismiss', n: n.n }))];
-  return [yes('Ride it', () => { if (a.state === 'run' || a.state === 'paused') a.over(ask('End this run?', 'Your points so far are banked and paid.', 'End it and ride', () => { a.dropBox(); rideDare(a, n); })); else rideDare(a, n); }), no('Not now', () => tell({ t: 'dismiss', n: n.n }))];
+  return [yes('Ride it', () => { if (shared(a)) return; if (a.state === 'run' || a.state === 'paused') a.over(ask('End this run?', 'Your points so far are banked and paid.', 'End it and ride', () => { a.dropBox(); rideDare(a, n); })); else rideDare(a, n); }), no('Not now', () => tell({ t: 'dismiss', n: n.n }))];
 }
 
 const time = (at: number) => { const d = new Date(at), t = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return Date.now() - at < 72e6 && d.getDate() === new Date().getDate() ? t : `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getDate()}, ${t}`; };

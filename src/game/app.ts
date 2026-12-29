@@ -231,7 +231,10 @@ export class App {
   /** What each part is built from. The driver sits in the boat, so a new boat needs a new driver as well. */
   private gear(): Record<string, string> { const l = loadout, k = (...x: unknown[]) => JSON.stringify(x); return { boat: k(l.boat, l.levels, l.skin), rider: k(l.ride, l.look, l.graphic, l.rope), driver: k(l.driver, l.boat, l.levels, l.skin) }; }
   /** Starts the run `o` and rebuilds the boat, the rider and the driver where they changed; the map stays. */
-  private async swapGear(o: Parameters<Game['restart']>[0]) {
+  private swapGear(o: Parameters<Game['restart']>[0]) { return this.inLine(() => this.swapNow(o)); }
+  /** One change of gear after the other: two at once would leave a boat or a rider behind in the world. */
+  private swaps: Promise<unknown> = Promise.resolve(); private inLine(f: () => Promise<void>): Promise<void> { const p = this.swaps.then(f); this.swaps = p.catch(() => {}); return p; }
+  private async swapNow(o: Parameters<Game['restart']>[0]) {
     const g = this.game, now = this.gear(), old = this.gearKey; this.gearKey = now; g.restart(o); let any = false;
     for (const s of g.set) { // the set lists the boat before the driver
       if (!(s.name in now) || now[s.name] === old[s.name]) continue; const i = g.modules.findIndex((m) => m.name === s.name); if (i < 0) continue;
@@ -273,21 +276,24 @@ export class App {
   private netOptions(c: NetCourse, k: Kit): RunOptions { const g = gearOf(k)!; return { ...rideOptions(c, g), map: c.map, rideBonus: g.bonus, hour: c.hour }; }
   /** Puts on what is ridden online. mine false: somebody else's things, when looking over their shoulder. */
   private netGear(k: Kit, mine: boolean) { this.equip(); const l = loadout; l.ride = k.ride as RideId; l.boat = k.boat as BoatId; l.levels = { engine: 0, ballast: 0, tower: 0, hull: 0, ...k.levels } as Levels; if (!mine) { l.look = decent(cleanLook((k.look ?? NEUTRAL) as RiderLook)); l.skin = ''; l.graphic = 0; } }
-  private unjoin() { const g = this.game; if (g.net) g.join(null); this.live.hide(); this.netCover?.el.remove(); this.netCover = null; this.run.net = false; }
+  private unjoin() { const g = this.game; if (g.net) g.join(null); if (this.run.net) void (g.modules.find((m) => m.name === 'ghosts')?.m as unknown as { prepare(l: Ghost[]): Promise<void> } | undefined)?.prepare([]); this.live.hide(); this.netCover?.el.remove(); this.netCover = null; this.run.net = false; }
   /** Time to vote for the map: whatever was going on ends properly first. */
-  netVote() { if (this.top?.name === 'vote' || this.state === 'boot') return; if (this.busy || this.state === 'loading' || this.testing) { setTimeout(() => { if (this.net.room?.phase === 'vote') this.netVote(); }, 200); return; } this.endAlone(); this.show(O.vote); }
+  netVote() { if (this.top?.name === 'vote' || this.state === 'boot') return; const later = () => { if (this.net.room?.phase === 'vote') this.netVote(); }; if (this.demo.on) { void this.demo.close().then(later); return; } if (this.busy || this.state === 'loading' || this.testing) { setTimeout(later, 200); return; } this.endAlone(); this.show(O.vote); }
   /** A ride alone is paid out before a shared one begins. */
-  private endAlone() { if (this.game.net) return; if (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout') { this.settle(); this.game.paused = true; this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); audio.setPaused(false); this.keys.enabled = false; this.state = 'results'; } }
+  private endAlone() { if (this.game.net) return; if (this.state === 'replay') { this.game.replay = null; this.state = 'results'; return; } if (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout') { this.settle(); this.game.paused = true; this.hud.root.style.display = 'none'; this.hud.teach(); this.tut = null; audio.stopRun(); audio.setPaused(false); this.keys.enabled = false; this.state = 'results'; } }
   /** Builds the map and the gear of a shared ride and stands ready at the first step. False: something else came in between. */
-  async netLoad(c: NetCourse, k: Kit, watch: boolean, ghosts: Ghost[]): Promise<boolean> {
-    while (this.busy || this.testing || this.state === 'loading' || this.state === 'boot') await new Promise((ok) => setTimeout(ok, 60)); const n = ++this.turnNo; await this.moving; if (n !== this.turnNo) return false; const g = this.game;
-    this.endAlone(); if (g.replay) g.replay = null; this.unjoin(); this.clear(); this.run = { free: true, net: true }; this.state = 'loading'; this.keys.enabled = false; this.wipeEl.className = 'wipe'; const l = (this.netCover = S.loading(this, c.map)); this.ui.append(l.el); await this.demo.close(); await this.settleQuality(); this.netGear(k, !watch);
-    const o = this.netOptions(c, k); g.bot = null; g.freeCam = false; g.paused = false; if (this.mapKey !== c.map) { await this.loadMap(o, l.set); g.restart(o); } else { l.set(0.5, 'Getting the shore ready'); await this.swapGear(o); this.frame.setHour?.(c.hour, true); } if (n !== this.turnNo) return false;
+  async netLoad(c: NetCourse, k: Kit, watch: boolean, ghosts: Ghost[], alive: () => boolean): Promise<boolean> {
+    while (this.busy || this.testing || this.state === 'loading' || this.state === 'boot') { await new Promise((ok) => setTimeout(ok, 60)); if (!alive()) return false; } const n = ++this.turnNo; await this.moving; if (n !== this.turnNo || !alive()) return false;
+    const work = this.netBuild(n, c, k, watch, ghosts); this.moving = work.then(() => {}, () => {}); return work; // whoever changes the world next waits for this
+  }
+  private async netBuild(n: number, c: NetCourse, k: Kit, watch: boolean, ghosts: Ghost[]): Promise<boolean> {
+    const g = this.game; await this.demo.close(); this.endAlone(); if (g.replay) g.replay = null; this.unjoin(); this.clear(); this.run = { free: true, net: true }; this.state = 'loading'; this.keys.enabled = false; this.wipeEl.className = 'wipe'; const l = (this.netCover = S.loading(this, c.map)); this.ui.append(l.el); await this.settleQuality(); if (n !== this.turnNo) return false; this.netGear(k, !watch);
+    const o = this.netOptions(c, k); g.bot = null; g.freeCam = false; g.paused = false; if (this.mapKey !== c.map) { await this.loadMap(o, l.set); if (n !== this.turnNo) return false; g.restart(o); } else { l.set(0.5, 'Getting the shore ready'); await this.swapGear(o); this.frame.setHour?.(c.hour, true); } if (n !== this.turnNo) return false;
     l.set(0.93, 'Calling the other riders'); (g.ctx as any).others = this.v.others; await (g.modules.find((m) => m.name === 'ghosts')?.m as unknown as { prepare(l: Ghost[]): Promise<void> } | undefined)?.prepare(ghosts); if (n !== this.turnNo) return false; await this.whole(l.set); if (n !== this.turnNo) return false; l.set(1, 'Waiting for the others'); return true;
   }
   netStart(n: NetRide, ghosts: Ghost[]) { this.game.join(n, ghosts); this.startRun(); this.netCover?.el.remove(); this.netCover = null; this.live.show(); }
   /** Another rider's boat, board and clothes, for whoever watches. */
-  async netFollow(k: Kit) { const g = this.game, was = g.hour; this.netGear(k, false); await this.swapGear({ ...this.netOptions(this.net.room!.course!, k), hour: was }); this.hud.reset(); }
+  netFollow(k: Kit, still: () => boolean): Promise<void> { return this.inLine(async () => { const c = this.net.room?.course; if (!still() || !c) return; const was = this.game.hour; this.netGear(k, false); await this.swapNow({ ...this.netOptions(c, k), hour: was }); this.hud.reset(); }); }
   /** The shared ride is over: the server's points are paid out and the table is shown. */
   netEnd(mine: Place | null, n: number, mode: Mode): Payout | null {
     const g = this.game; let pay: Payout | null = null; if (mine && this.state === 'run' && !this.ending) { this.ending = true; g.score.finish(); this.tracker.pull(); pay = payOnline(this.save, this.tracker.f, mine, n, mode); this.persist(true); }
@@ -295,7 +301,11 @@ export class App {
   }
   /** The server counts the wins; here they only open clothes. */
   onlineWins(n: number) { if (n <= this.save.wins) return; this.save.wins = n; for (const u of claimFeats(this.save)) this.notices.say(`New outfit: ${u.name}. Put it on in the garage.`, false); this.persist(); }
-  netStop() { if (this.state === 'boot') return; if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } const p = this.net.on.party; this.toMenu(p ? O.online : S.menu); }
+  /** What is being built is not wanted any more. */
+  netCancel() { if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } }
+  /** The vote ended without a ride, for example because the server was restarted. */
+  netVoteOver() { if (this.top?.name !== 'vote') return; if (this.busy) setTimeout(() => { if (this.net.room?.phase !== 'vote') this.netVoteOver(); }, 150); else this.netStop(); }
+  netStop() { if (this.state === 'boot') return; if (this.busy) { setTimeout(() => { if (this.net.stage === 'off') this.netStop(); }, 60); return; } this.netCancel(); const p = this.net.on.party; this.toMenu(p ? O.online : S.menu); }
   netFailed() { this.unjoin(); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.show(S.failed(() => this.toMenu(), () => this.toMenu())); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
   private afterFall() { if (this.state !== 'wipeout') return; this.settle(); this.hud.root.style.display = 'none'; if (this.v.replay && this.game.startReplay()) { this.state = 'replay'; audio.cue('replayin'); const b = this.game.recorder.best!; this.show(S.replay(b.name, b.pts)); this.nav.close(); } else this.showResults(); }
@@ -386,7 +396,7 @@ export class App {
     this.paint(); this.hud.countFrame(raw); if (this.draws) this.frame.render(g.ctx, v);
   }
   /** The demo ride behind the menu came to its end and starts on a new course. Whoever presses Play meanwhile wins: that change waits for this one and then sets the state alone. */
-  private newCourse() { const n = ++this.turnNo; this.state = 'loading'; this.game.restart({ ...this.attractOptions(), hour: this.game.hour }); this.moving = this.whole(IDLE).then(() => { if (n === this.turnNo && this.state === 'loading') { this.state = 'menu'; this.game.autopilot(true, 'strong'); } }, (e) => { console.warn(e); if (n === this.turnNo) this.state = 'menu'; }); }
+  private newCourse() { const n = ++this.turnNo; this.state = 'loading'; { const o = this.attractOptions(); this.game.restart({ ...(o.map === this.mapKey ? o : { ...this.game.opts, seed: 1 + Math.floor(Math.random() * 1e6), freeRide: true, respawnAfter: undefined, together: undefined }), hour: this.game.hour }); } this.moving = this.whole(IDLE).then(() => { if (n === this.turnNo && this.state === 'loading') { this.state = 'menu'; this.game.autopilot(true, 'strong'); } }, (e) => { console.warn(e); if (n === this.turnNo) this.state = 'menu'; }); }
   setTime(hour: number) { this.game.hour = this.save.clock = hour; this.frame.setHour?.(hour); }
 
   // ---------- settings and save
