@@ -118,7 +118,8 @@ export class FoamMap {
     for (let i = 0; i < fs.length && n < RINGS; i++) {
       const f = fs[i]; if (f.done || f.d < r.d - 40 || f.d > r.d + 64 || f.skin === 'waterfall' || (f.kind !== 'solid' && f.kind !== 'ramp' && f.kind !== 'rail')) continue;
       const fu = World.offsetAt(f, sim.bd);
-      if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.r, 1);
+      if (rocks && m < ROCKS && f.kind !== 'rail') rocks[m++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'ramp' ? f.w * 0.5 : f.skin === 'ferry' ? 1.8 : f.r, 1);
+      if (f.skin === 'ferry') { /* long and narrow: foam at bow, side and propeller, which stays behind as its wake */ for (let e = -1; e <= 1 && n < RINGS; e++) this.rings.array[n++].set(sim.path.centre(f.d) + fu + e * 2.9 - this.cx, -f.d - this.cz, 1.5, e * f.rate < 0 ? 1 : 0.75); continue; }
       if (f.kind === 'solid') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.r * 0.92, 0.75);
       else if (f.kind === 'ramp' || f.skin === 'monster') this.rings.array[n++].set(sim.path.centre(f.d) + fu - this.cx, -f.d - this.cz, f.kind === 'rail' ? 1.35 : f.w * 0.5, -f.len * 0.5);
       else for (let e = -1; e <= 1 && n < RINGS; e += 2) { const d = f.d + e * f.len * 0.4; this.rings.array[n++].set(sim.path.centre(d) + fu - this.cx, -d - this.cz, 0.3, 0.6); }

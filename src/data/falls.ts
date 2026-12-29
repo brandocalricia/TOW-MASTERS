@@ -1,7 +1,7 @@
 // Why a ride ended, in one plain line for the results page.
 const THINGS: Record<string, string> = {
   buoy: 'a buoy', log: 'a floating log', rock: 'a rock', dock: 'a dock', canoe: 'a canoe', sandbar: 'a sandbar', catamaran: 'a catamaran', reefpole: 'a reef pole', pillar: 'a rock pillar', boulder: 'a boulder', container: 'a shipping container', channelmark: 'a channel marker',
-  jetski: 'a jet ski', iceberg: 'an iceberg', icefloe: 'an ice floe', column: 'a stone column', statue: 'a statue', tree: 'a tree', wreck: 'a shipwreck', mine: 'an old sea mine', spout: 'a water spout', duck: 'a giant rubber duck',
+  jetski: 'a jet ski', iceberg: 'an iceberg', icefloe: 'an ice floe', column: 'a stone column', statue: 'a statue', tree: 'a tree', wreck: 'a shipwreck', mine: 'an old sea mine', spout: 'a water spout', duck: 'a giant rubber duck', ferry: 'the harbor ferry',
   wood: 'the side of a ramp', slider: 'the side of a ramp', rockramp: 'the side of a ramp', steel: 'the side of a ramp', ice: 'the side of a ramp', stairs: 'the side of some steps', wave: 'the side of a wave ramp',
   lograil: 'the side of a rail', pontoon: 'the side of a pontoon', archrail: 'the side of a rail', barge: 'the side of a barge', icerail: 'the side of a rail', roof: 'the side of a roof', mast: 'the side of a fallen mast',
 };

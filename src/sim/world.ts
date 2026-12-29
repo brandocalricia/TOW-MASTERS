@@ -31,8 +31,12 @@ export const SOLID_SHAPE: Record<SolidSkin, { r: number; h: number }> = {
   buoy: { r: 0.55, h: 1.5 }, log: { r: 1.1, h: 0.5 }, rock: { r: 1.5, h: 1.3 }, dock: { r: 1.6, h: 1.0 }, canoe: { r: 1.3, h: 0.8 },
   sandbar: { r: 2.2, h: 0.35 }, catamaran: { r: 2.1, h: 3 }, reefpole: { r: 0.45, h: 2.4 }, pillar: { r: 1.5, h: 9 }, boulder: { r: 1.7, h: 1.6 },
   container: { r: 2.2, h: 1.7 }, channelmark: { r: 0.7, h: 2.6 }, jetski: { r: 1.1, h: 1.2 }, iceberg: { r: 2.2, h: 3.2 }, icefloe: { r: 1.4, h: 0.4 },
-  column: { r: 0.9, h: 5 }, statue: { r: 1.2, h: 4 }, tree: { r: 0.9, h: 6 }, wreck: { r: 1.9, h: 1.5 }, mine: { r: 0.9, h: 1.1 }, spout: { r: 1.6, h: 30 }, duck: { r: 0.8, h: 0.8 },
+  column: { r: 0.9, h: 5 }, statue: { r: 1.2, h: 4 }, tree: { r: 0.9, h: 6 }, wreck: { r: 1.9, h: 1.5 }, mine: { r: 0.9, h: 1.1 }, spout: { r: 1.6, h: 30 }, duck: { r: 0.8, h: 0.8 }, ferry: { r: 4.7, h: 6 },
 };
+
+/** The ferry leaves its side of the river slowly and is under way when it matters: how far it still has to go, in metres of boat travel, never grows past this. So it stays on the water however early it is seen. */
+export const FERRY_RUN = 42;
+const run = (left: number) => (left > 0 ? FERRY_RUN * (1 - Math.exp(-left / FERRY_RUN)) : left);
 
 export const SPOTS: Record<string, [string, string]> = {
   pine: ['Old Mill Kicker', 'Beaver Log'], coral: ['Parrot Slider', 'Cabana Pontoon'], redrock: ['Coyote Ledge', 'Keyhole Rail'],
@@ -151,13 +155,14 @@ export class World {
       } else if (roll < 0.84) { // drifting hazard that crosses the calm lane, so parking in the middle is not safe
         const n = it > 0.75 && r() < 0.5 ? 2 : 1;
         for (let i = 0; i < n; i++) {
-          const skin = this.map.movers[Math.floor(r() * this.map.movers.length)], sh = SOLID_SHAPE[skin];
+          let skin = this.map.movers[Math.floor(r() * this.map.movers.length)]; if (i && skin === 'ferry') skin = this.map.movers[0]; /* one ferry at a time */ const sh = SOLID_SHAPE[skin];
           const dir = i ? -s : s;
           // position when the rider arrives; while the boat passes it is still well outside the hull
-          const arrive = dir * r() * 1.2;
-          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r() * 0.05), variant: 1000 + i })));
+          const ferry = skin === 'ferry', arrive = ferry ? -dir * (2.9 + r() * 1) : dir * r() * 1.2; // the long ferry has just put its bow over the calm lane; there is room ahead of it and more behind it
+          const r2 = r();
+          out.push(sizeSolid(this.map.id, this.f('solid', skin, d + 14 + i * 24, arrive, { r: sh.r, h: sh.h, rate: dir * (0.17 + sh.r * 0.045 + r2 * 0.05), variant: 1000 + i })));
           // quick enough to have cleared the widest hull before its stern has gone by
-          { const m = out[out.length - 1]; m.rate = dir * Math.max(Math.abs(m.rate), (Math.abs(arrive) + m.r + HULL + 0.2) / (RIDER_LAG - 3.2 - m.r)); }
+          { const m = out[out.length - 1]; m.rate = dir * Math.max(Math.abs(m.rate), (Math.abs(arrive) + m.r + HULL + 0.2) / (RIDER_LAG - 3.2 - m.r)); if (ferry) m.rate = dir * ((m.r + HULL + 0.7 - Math.abs(arrive)) / run(RIDER_LAG - 3.2 - m.len / 2) + r2 * 0.03); }
         }
         this.coins(out, d + 12, -s * 5, -s * 8, 5);
       } else { // scatter
@@ -191,7 +196,7 @@ export class World {
 
   /** Sideways offset right now. Movers slide as the boat advances. */
   static offsetAt(f: Feature, boatD: number): number {
-    return f.rate === 0 ? f.u : f.u - f.rate * (f.d + RIDER_LAG - boatD);
+    if (f.rate === 0) return f.u; const left = f.d + RIDER_LAG - boatD; return f.u - f.rate * (f.skin === 'ferry' ? run(left) : left);
   }
 
   /**

@@ -4,18 +4,20 @@ import type { Feature } from './world.ts';
 
 const TURNED = new Set(['log', 'rock', 'boulder', 'iceberg', 'icefloe', 'wreck', 'canoe', 'mine', 'buoy', 'sandbar', 'tree']);
 /** These ride on the waves, everything else stands on the bed. */
-export const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout']);
+export const FLOATS = new Set(['buoy', 'log', 'canoe', 'duck', 'catamaran', 'container', 'channelmark', 'jetski', 'iceberg', 'icefloe', 'wreck', 'mine', 'spout', 'ferry']);
+/** These cross straight over the river, whatever way it bends just there, and never turn: they are drawn and hit square to the world, not to the river. */
+export const SQUARE = new Set(['ferry']);
 /** How far a solid is turned around its middle, before the river's own direction. The drawing uses the same number. */
-export const solidYaw = (f: Feature) => (TURNED.has(f.skin) ? (f.skin === 'log' || f.skin === 'canoe' ? Math.sin(f.variant * 3.1) * 0.7 : f.variant * 1.7) : f.skin === 'duck' ? (f.rate > 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
+export const solidYaw = (f: Feature) => (TURNED.has(f.skin) ? (f.skin === 'log' || f.skin === 'canoe' ? Math.sin(f.variant * 3.1) * 0.7 : f.variant * 1.7) : f.skin === 'duck' ? (f.rate > 0 ? Math.PI / 2 : -Math.PI / 2) : f.skin === 'ferry' ? (f.rate < 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
 /** Drifting things turn a little as they cross. Tied to the boat's place, so the drawing and a replay always agree. */
-export const driftYaw = (f: Feature, bd: number) => (f.rate && f.skin !== 'duck' ? (bd - f.d) * 0.004 * Math.sign(f.rate) : 0);
+export const driftYaw = (f: Feature, bd: number) => (f.rate && f.skin !== 'duck' && !SQUARE.has(f.skin) ? (bd - f.d) * 0.004 * Math.sign(f.rate) : 0);
 export const solidShape = (map: string, f: Feature): readonly number[] | null => SHAPES[`${map}/${f.skin}/${f.variant % 3}`] ?? null;
 const slices = (s: readonly number[]) => (s.length - 2) / 5;
 
 /** Gives a freshly made solid its real size: half width across the river in r, length along it in len, top in h. */
 export function sizeSolid(map: string, f: Feature): Feature {
   const s = (f.shape = solidShape(map, f)); if (!s) { f.len = f.r * 2; return f; }
-  if (f.rate) { let R = 0; R = Math.hypot(Math.abs(s[2]) + s[4], Math.abs(s[3]) + s[5]) - s[6] * 0.414; f.r = R; f.len = R * 2; }
+  if (f.rate && !SQUARE.has(f.skin)) { let R = 0; R = Math.hypot(Math.abs(s[2]) + s[4], Math.abs(s[3]) + s[5]) - s[6] * 0.414; f.r = R; f.len = R * 2; }
   else { const a = solidYaw(f) + s[0], c = Math.cos(a), q = Math.sin(a), ac = Math.abs(c), as = Math.abs(q), bx = s[4] - s[6], bz = s[5] - s[6], mu = s[2] * c + s[3] * q, md = -(-s[2] * q + s[3] * c); f.r = Math.abs(mu) + bx * ac + bz * as + s[6]; f.len = 2 * (Math.abs(md) + bx * as + bz * ac + s[6]); }
   f.h = s[1]; return f;
 }

@@ -3,8 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, smoothstep, uniform, uv, varying, vec3, mix, fract, max, abs, length } from 'three/tsl';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
-import { RIDER_LAG, type Feature } from '../sim/world.ts';
-import { FLOATS, driftYaw, solidYaw } from '../sim/solid.ts';
+import { World, type Feature } from '../sim/world.ts';
+import { FLOATS, SQUARE, driftYaw, solidYaw } from '../sim/solid.ts';
 import { G } from './shared.ts';
 import { loadPack, makePropMaterial, type PropModel } from './propbank.ts';
 import { spoutModel, waveRampModel, waveMaterial, spoutMaterial } from './seaforms.ts';
@@ -21,7 +21,7 @@ const FILL = { solid: 1.05, ride: 0.95, pick: 2.4 };
 /** Hazards that measured too close to the colours behind them, per map (tools/hazard-contrast.ts). */
 const TINT: Record<string, [number, number, number]> = { sunken_column: [1.4, 1.32, 1.18], sunken_statue: [2.3, 2.25, 2.15], pine_rock: [0.72, 0.7, 0.74], redrock_log: [1.55, 1.45, 1.25], glacier_icefloe: [0.72, 0.86, 1.02], redrock_pillar: [1.9, 1.2, 0.6], coral_sandbar: [1.3, 0.86, 0.46], coral_rock: [0.5, 0.4, 0.36], coral_catamaran: [1.15, 0.6, 0.34], neon_channelmark: [1.35, 1.3, 1.25], neon_buoy: [0.6, 0.42, 0.34], storm_buoy: [3.2, 2.3, 1.8], storm_mine: [1.7, 1.3, 1.1] };
 /** These rise and tip with the water. Everything else stands on the bed. */
-const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon' };
+const PACK: Record<string, string> = { duck: 'pine', log: 'pine', buoy: 'pine', rock: 'pine', canoe: 'pine', jetski: 'neon', container: 'neon', ferry: 'ferry' };
 
 /** One model drawn many times, near version and far version. */
 class Batch {
@@ -73,7 +73,7 @@ export class Props implements RenderModule {
   onFeatures(fs: readonly Feature[], ctx: Ctx) {
     for (const f of fs) {
       if (f.skin === 'monster' || f.hidden) continue;
-      if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; i.yaw += solidYaw(f); } }
+      if (f.kind === 'solid') { const i = this.add(f, `solid_${f.skin}_${f.variant % 3}`, K.solid, f.d, f.u, ctx); if (i) { i.mark = 1; i.tilt = FLOATS.has(f.skin) ? 1 : 0; i.yaw = SQUARE.has(f.skin) ? solidYaw(f) : i.yaw + solidYaw(f); } }
       else if (f.kind === 'ramp') { const i = this.add(f, `ramp_${f.skin}_${f.w > 5 ? 'x' : f.len > 7 ? 'b' : 's'}${f.variant % 2}`, K.ramp, f.d, f.u, ctx); if (i) { i.mark = 2; i.sz = 1 / Math.cos(i.yaw); i.sx = Math.cos(i.yaw); } } // the river runs at an angle, lengths are measured along it
       else if (f.kind === 'rail') {
         const n = Math.max(1, Math.round(f.len / 4)), l = f.len / n;
@@ -91,7 +91,7 @@ export class Props implements RenderModule {
     for (let k = this.n - 1; k >= 0; k--) {
       const i = this.items[k], f = i.f!, dd = -i.z - rd;
       if (dd < -40) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; }
-      let x = i.x, y = i.y, sc = 1; if (f.rate) x += -f.rate * (f.d + RIDER_LAG - bd);
+      let x = i.x, y = i.y, sc = 1; if (f.rate) x += World.offsetAt(f, bd) - f.u;
       if (f.hidden) { i.gone = i.gone < 0 ? 0 : i.gone + v.dt; if (i.gone > 3) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; } y -= i.gone * i.gone * 1.2; }
       const near = dd < NEAR;
       if (i.kind === K.solid) {
