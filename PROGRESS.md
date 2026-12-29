@@ -40,7 +40,7 @@ What falls short of the bar, with numbers and the next step, is in PARKED.md. In
 - The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and held 60 in the ten-minute rides.
 - Safari 26 on macOS 15 has no WebGPU: the game runs there with the older graphics path, without errors, but slowly.
 - Weak players (about 43 hours) still wait longer than 90 minutes at times; the 90-minute rule is checked for average players only.
-- 38 of 247801 pictures in the ten-minute rides came late (2 to 12 on each map); the average is 60 a second everywhere.
+- 59 of 246445 pictures in the ten-minute rides came late (2 to 15 on each map); the average is 60 a second everywhere.
 - Small: the tow handle passes through a very small rider in spins; a grass skirt covers the knees when seated; some tricks brush the ride for a few frames; the shorts have a ragged inner hem on the heaviest bodies; faces with the darkest skins sink into shadow in the studio; soaked clothes were not looked at; foam patches at the Redrock ramp; thin boat lines break up against bright water; the first boat in the garage froze the page once for 4 s on the older graphics path.
 - One start in Brave took 100 s, cause unknown.
 - The backup copy on GitHub Pages: the water's ripples work without shared memory. Tested on this computer with a host that behaves the same (`tools/checks/plainhost.ts`), not on the page itself.

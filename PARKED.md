@@ -8,7 +8,7 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Next:** the water on Storm Front (3.7 ms, budget 3.0) and sun rays with fog in rain (1.7 ms) are the largest single costs.
 
 ## 60 pictures a second without one late picture
-- **Measured:** 38 of 247801 pictures in the ten-minute rides came late, 2 to 12 on each map; the longest stop was 66.7 ms. The average is 60 on every map. The spec asked for no late picture at all.
+- **Measured:** 59 of 246445 pictures in the ten-minute rides came late, 2 to 15 on each map; the longest stop was 35.3 ms. The average is 60 on every map. The spec asked for no late picture at all.
 - **Tried:** the same as above. What is left has no single cause that was found.
 - **Next:** measure on a Mac with a fan, to tell the game's share from the rest.
 
