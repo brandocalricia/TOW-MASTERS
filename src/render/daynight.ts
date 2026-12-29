@@ -129,7 +129,7 @@ export class DayNight {
     this.boltT += dt; const bt = this.boltT; G.flash.value = (G.flashAmt.value as number) * (bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0);
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
     G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.snow.value = w.snow; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.drift.value.addScaledVector(G.wind.value, dt); G.cloudCover.value = w.cover;
-    G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
+    G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.veil.value = 0.35 + 0.65 * Math.min(1, Math.max(w.gloom / 0.7, Math.log(Math.max(1, w.fog)) / 2.5)); G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.42);
     // fog banks: pine and sunken steam in the morning, harbour and storm mist is thickest at night
     const h = this.hour, dawn = smoothstep(3.5, 5.5, h) * smoothstep(11, 8, h), id = s === SKY.pine || s === SKY.sunken ? 0.16 + 1.04 * dawn + 0.35 * night : s === SKY.neon || s === SKY.storm ? 0.6 + 0.4 * night : 0.75;

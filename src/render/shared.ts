@@ -41,6 +41,8 @@ export const G = share({
   cloudCover: uniform(0.4),
   /** Brightness of the haze far away. Below 1 where a dark wall stands behind it (Storm Front), or ships at the horizon turn into white ghosts. */
   farHaze: uniform(1),
+  /** How much the air hides right now, about 0.3 in clear weather, 1 in thick or closed weather. standOut() answers it. Set by daynight.ts. */
+  veil: uniform(0.35),
   /** Air scattering per metre (blue haze on far hills). Scales with quality.aerial. */
   airScatter: uniform(new THREE.Vector3(9e-6, 20e-6, 46e-6)),
   /** Sunlight that reaches the ground through the clouds, a square map around the rider. Use cloudShadow(). */
@@ -114,8 +116,14 @@ export const aerial = Fn(([col, wpos]: N[]) => {
   const dy: N = v.y.div(G.fogHeight), sdy: N = dy.abs().max(1e-3).mul(dy.lessThan(0).select(-1, 1)); // fog thins out with height
   const layer = float(1).sub(exp(sdy.negate().clamp(-20, 20))).div(sdy).mul(exp(cameraPosition.y.max(0).div(G.fogHeight).negate()));
   const f = vec3(1).sub(exp(vec3(G.airScatter).add(G.fogDensity.mul(layer)).mul(dist).negate()));
-  const inscatter = (skyRadiance as N)(normalize(vec3((dir as N).x, (dir as N).y.mul(0.6).max(0.035), (dir as N).z)), float(0.1)).mul(G.fogTint).mul(mix(float(1), G.farHaze, dist.smoothstep(500, 3200)));
-  return mix(col, inscatter, f);
+  return mix(col, airLight(dir, dist), f);
+});
+/** The colour of the air that far away, which is also about the colour of the sea near the horizon. */
+const airLight = (dir: N, dist: N): N => (skyRadiance as N)(normalize(vec3(dir.x, dir.y.mul(0.6).max(0.035), dir.z)), float(0.1)).mul(G.fogTint).mul(mix(float(1), G.farHaze, dist.smoothstep(500, 3200)));
+/** For what a rider can hit: pushes a finished, fogged colour away from the colour of the air behind it, so that it is dark against a bright haze and light against a dark one.
+ * Nothing close by changes; from 15 to 45 m it grows with G.veil. Use as outputNode. Checked by tools/hazard-contrast.ts. */
+export const standOut = Fn(([col, wpos, amount]: N[]) => {
+  const v = (wpos as N).sub(cameraPosition), dist = length(v) as N; return col.add(col.sub(airLight(normalize(v), dist)).mul(dist.smoothstep(15, 45).mul(G.veil).mul(amount))).max(0);
 });
 
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */

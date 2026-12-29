@@ -1,7 +1,7 @@
 // Things made of water: the breaking wave used as a ramp in Storm Front, and the waterspout.
 import * as THREE from 'three/webgpu';
-import { attribute, bumpMap, cameraPosition, dot, float, mix, mx_fractal_noise_float, normalWorld, normalize, positionLocal, positionWorld, positionGeometry, smoothstep, uv, varying, vec3, vec4, sin, abs } from 'three/tsl';
-import { G, nightFill, skyIrradiance } from './shared.ts';
+import { attribute, bumpMap, cameraPosition, dot, float, mix, mx_fractal_noise_float, normalWorld, normalize, positionLocal, positionWorld, positionGeometry, smoothstep, uv, varying, vec3, vec4, sin, abs, output } from 'three/tsl';
+import { G, nightFill, standOut, skyIrradiance } from './shared.ts';
 import type { PropModel } from './propbank.ts';
 type N = any;
 
@@ -58,5 +58,5 @@ export function spoutMaterial(): THREE.MeshBasicNodeMaterial {
   const around = normalize(varying(vec3(positionGeometry.x, 0, positionGeometry.z) as N)) as N, lit = around.dot(G.sunDir as N).mul(0.35).add(0.65); // one side in the light: a round column, not a white strip
   const low = smoothstep(0.115, 0.075, (G.trueSunDir as N).y).mul(float(1).sub(night.mul(0.8))); // dark against a bright sky, bright once the sun is nearly down
   const white = (skyIrradiance(vec3(0, 1, 0)) as N).mul(mix(float(0.95), float(1.5), night)).mul(lit).add((G.sunColor as N).mul(0.045).mul(lit)), core = white.mul(mix(mix(float(0.06), float(0.9), low), mix(mix(float(0.34), float(2.5), low), float(1.4), night), streak)).add(vec3(0.3, 0.95, 1).mul(inner));
-  m.colorNode = mix(white.mul(0.07), core, face.max(ring)) as N; return m;
+  m.colorNode = mix(white.mul(0.07), core, face.max(ring)) as N; m.outputNode = vec4((standOut as N)(output.rgb, positionWorld, float(1.3)), (output as N).a) as N; return m;
 }
