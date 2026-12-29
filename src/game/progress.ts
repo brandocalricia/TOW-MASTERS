@@ -53,7 +53,7 @@ export const FEATS: Feat[] = [
   feat('outfit', 'secret_skeleton', 'Skeleton Suit', 'It only comes out after dark, and it stays out late.', (s) => Math.floor(s.totals.night / 60), 260),
   feat('outfit', 'astronaut', outfit('astronaut')!.name, outfit('astronaut')!.earn!, (s) => Math.floor(s.totals.night / 60), 320),
   ...(Object.entries(MAP_PRIZE) as [MapId, string][]).map(([m, id]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => goalsDone(s, m), 8)),
-  ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : 1; return feat('look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
+  ...LOOK_PRIZES.map((p) => { const i = shopItem(p.id)!, per = p.count === 'night' ? 60 : p.count === 'distance' ? 1000 : p.count === 'time' ? 3600 : 1; return feat(i.slot === 'outfit' ? 'outfit' : 'look', p.id, i.name, i.earn!, (s) => (p.count === 'goals' ? s.goals.length : Math.floor(s.totals[p.count] / per)), p.need / per); }),
   ...WIN_PRIZE.map(([id, n]) => feat('outfit', id, outfit(id)!.name, outfit(id)!.earn!, (s) => s.wins, n)),
   ...[...PLACE_PRIZE].map(([a, i]): Feat => ({ ...feat(i.slot === 'outfit' ? 'outfit' : 'look', i.id, i.name, `Found in ${a}.`, (s) => (s.areas.includes(a) ? 1 : 0), 1), place: a })),
   feat('outfit', 'crown', outfit('crown')!.name, outfit('crown')!.earn!, (s) => s.goals.length, GOALS.length),

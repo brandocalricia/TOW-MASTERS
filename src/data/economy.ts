@@ -31,7 +31,7 @@ export const SPONSORS: readonly Sponsor[] = [
   { stars: 134, name: 'Channel Splash TV', pay: 2 },
   { stars: 154, name: 'Moonwater Watches', pay: 2.25 },
   { stars: 168, name: 'Rubber Duck Airlines', pay: 2.5 },
-  { stars: 180, name: 'The Admiral’s Bank', pay: 2.8 },
+  { stars: 183, name: 'The Admiral’s Bank', pay: 2.8 },
   { stars: 198, name: 'Hollowback Root Beer', pay: 3.2 },
   { stars: 214, name: 'World Tow Tour', pay: 3.8 },
 ];
