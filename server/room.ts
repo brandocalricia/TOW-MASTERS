@@ -71,10 +71,10 @@ export class Room extends DurableObject<Env> {
     if (!this.s) { w.close(4004, 'gone'); return; } let r = this.rates.get(w); if (!r) this.rates.set(w, (r = { all: new Rate(300, 10_000), talk: new Rate(LIMIT.rate, 10_000), full: new Rate(20, 10_000), edit: new Rate(30, 10_000), strikes: 0 })); if (!r.all.ok()) { w.close(4008, 'fast'); return; } const t = this.tagOf(w);
     if (typeof raw !== 'string') {
       if (raw.byteLength > MAX_IN) { w.close(4002, 'bad'); return; } const kind = raw.byteLength ? new Uint8Array(raw)[0] : 0; if (kind === enum_.clock) { const c = readClock(raw); if (c) try { w.send(packClock(c.mine, Date.now())); } catch { /* just closed */ } return; } // also while the sign-in is still being checked
-      if (!t) { w.close(4002, 'bad'); return; }
+      if (!t) { if (!this.joining.has(w)) w.close(4002, 'bad'); return; } // keys that overtook the sign-in are said again later
       const k = readKeys(raw), run = t.watch ? null : this.match?.rider(t.slot); if (!k || t.watch) { w.close(4002, 'bad'); return; } if (run && !run.press(k.upto, k.list, this.step())) { if (++r.strikes > 40) w.close(4002, 'bad'); } return;
     }
-    const m = parse(raw) as RoomUp | null; if (!m) { w.close(4002, 'bad'); return; } if (!t) { if (m.t !== 'join' || this.joining.has(w)) { w.close(4001, 'key'); return; } this.joining.add(w); try { await this.join(w, m); } catch (e) { console.error('join', e); this.refuse(w, 'join', reason(e), undefined, true); } return; }
+    const m = parse(raw) as RoomUp | null; if (!m) { w.close(4002, 'bad'); return; } if (!t) { if (m.t !== 'join' || this.joining.has(w)) { w.close(4001, 'key'); return; } this.joining.add(w); if (this.env.LOCAL) await new Promise((ok) => setTimeout(ok, 250)); /* the tests feel the distance a real sign-in has to go */ try { await this.join(w, m); } catch (e) { console.error('join', e); this.refuse(w, 'join', reason(e), undefined, true); } return; }
     try { await this.act(w, t, m, r); } catch (e) { console.error('room', m.t, e); this.refuse(w, m.t, reason(e)); }
   }
   override async webSocketClose(w: WebSocket) {
