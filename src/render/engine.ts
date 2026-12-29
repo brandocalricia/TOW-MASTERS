@@ -132,6 +132,8 @@ export class Frame {
     this.whole = this.mirror.hurry = true; this.stepping = step; const wait = () => busy() || (ctx.quality.ssr && !this.mirror.whole && ctx.camera.position.y >= 0.2);
     try { await this.ready(ctx, view, () => true, { clean: 8, whole: () => this.post.fresh(), busy: wait, land: busy, other: () => this.mirror.aside, limit: 25000 }); } finally { this.whole = this.mirror.hurry = false; this.stepping = null; }
     for (const t of ((ctx.renderer as unknown as { _frameBufferTargets?: Map<unknown, THREE.RenderTarget> })._frameBufferTargets ?? new Map()).values()) t.dispose(); // the shop's picture at full size, 64 MB: three makes it again when the shop opens
+    // the chip still works on the pictures nobody saw; shown on top of them, the first moment of the ride would stumble
+    const queue = (ctx.renderer.backend as unknown as { device?: GPUDevice }).device?.queue; this.render(ctx, view); if (queue) await Promise.race([queue.onSubmittedWorkDone(), new Promise((ok) => setTimeout(ok, 400))]);
     return performance.now() - from;
   }
   private whole = false; private stepping: (() => void) | null = null;
