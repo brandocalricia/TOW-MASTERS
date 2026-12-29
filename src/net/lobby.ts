@@ -8,7 +8,9 @@ import type { SavedScore, SavedSim } from './state.ts';
 export interface Kit { ride: string; boat: string; levels: Record<string, number>; /** clothes and body, looks only */ look: unknown }
 export interface Person { id: string; name: string; tag: string }
 export type Presence = 'off' | 'on' | 'riding';
-export interface Friend extends Person { state: Presence; /** code of the party they can be joined in, if they allow it */ party?: string; unread: number; last?: Note }
+export interface Friend extends Person { state: Presence; /** code of the party they can be joined in, if they allow it */ party?: string; /** code of the ride they are in and may be watched in */ ride?: string; unread: number; last?: Note }
+/** What a player's card shows: looks and results, nothing private. */
+export interface Card { look: unknown; /** the ride used most online */ ride: string | null; wins: number; played: number; best: { map: MapId; score: number }[] }
 export interface Note { n: number; mine: boolean; text: string; at: number; seen: boolean }
 export interface Notice { n: number; kind: 'request' | 'invite' | 'challenge'; from: Person; at: number; /** invite: party code */ code?: string; /** challenge */ run?: Challenge }
 export interface Challenge { map: MapId; seed: number; score: number; weather: string }
@@ -16,7 +18,7 @@ export interface Me extends Person { friends: Friend[]; notices: Notice[]; block
 
 export type HomeUp =
   | { t: 'hello'; v: number; id: string; key: string }
-  | { t: 'state'; state: Presence; party?: string }
+  | { t: 'state'; state: Presence; party?: string; ride?: string } | { t: 'card'; id: string }
   | { t: 'add'; who: string } | { t: 'answer'; n: number; yes: boolean } | { t: 'remove'; id: string }
   | { t: 'say'; to: string; text: string } | { t: 'read'; with: string } | { t: 'history'; with: string; before?: number } | { t: 'forget'; with: string }
   | { t: 'invite'; to: string; code: string } | { t: 'dare'; to: string; run: Challenge } | { t: 'dismiss'; n: number }
@@ -24,6 +26,7 @@ export type HomeUp =
   | { t: 'set'; hide?: boolean; requests?: 'all' | 'none'; private?: boolean; open?: boolean; name?: string }
   | /** deletes the account, friends, messages and scores; open reports about the player stay up to 180 days */ { t: 'erase' };
 export type HomeDown =
+  | /** null: this player keeps the card to themselves, or is gone */ { t: 'card'; id: string; card: Card | null }
   | { t: 'me'; me: Me } | { t: 'friend'; f: Friend } | { t: 'gone'; id: string } | { t: 'note'; with: string; note: Note } | { t: 'seen'; with: string } | { t: 'history'; with: string; notes: Note[]; more: boolean }
   | { t: 'notice'; n: Notice } | { t: 'done'; what: string; text: string } | { t: 'no'; what: string; why: Refusal; text: string };
 /** Why something was refused. The page has a plain sentence for each. */

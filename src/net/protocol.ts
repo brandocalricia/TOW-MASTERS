@@ -5,7 +5,7 @@ import type { Scorer } from '../sim/score.ts';
 import { GRABS, SIGNATURES, SURFACE, type GrabId, type SurfaceId } from '../data/tricks.ts';
 
 /** Goes up whenever old pages could misunderstand the server. An older page is asked to reload. */
-export const VERSION = 1;
+export const VERSION = 2;
 export const HZ = 120, /** ms between two pictures of the match */ SNAP_MS = 50, /** steps the server waits for the keys of a slow connection: half a second */ LATE = 60, /** steps a player's clock may be early */ EARLY = 36, MAX_RIDERS = 4, /** bytes; nothing a player sends in a match is larger */ MAX_IN = 512;
 
 const KEYS = Object.keys(noInput()) as (keyof Input)[];
