@@ -5,6 +5,7 @@ import { smoothstep } from '../core/rng.ts';
 import { G } from './shared.ts';
 import { sunThrough } from './atmos.ts';
 import { SUN_PATH } from '../data/daylight.ts';
+import { BREEZE, GUSTY, gust, weatherRise, weatherWave } from '../data/weather.ts';
 
 /** lat, decl: degrees. noon: clock time of the highest sun. face: where the sun stands at the map's signature hour, degrees right of straight ahead. */
 export interface SkyDef {
@@ -44,7 +45,19 @@ export const WEATHER: Record<string, Weather> = {
   squall: W({ rays: 0.8, cover: 0.95, base: 0.5, thick: 3, dense: 1.6, cirrus: 0, gloom: 0.95, sun: 0.06, fog: 6, haze: 1.3, rain: 1, wet: 1, wind: 4, tint: [0.94, 0.99, 1.02], sat: 0.82, bolts: 0.6 }),
   eye: W({ rays: 1.5, cover: 0.42, base: 0.9, thick: 3.8, dense: 1.4, cirrus: 0.7, gloom: 0.1, sun: 0.95, fog: 2, wet: 0.4, wind: 1.2, bolts: 0.15 }),
 };
-const KEYS = (Object.keys(WEATHER.clear) as (keyof Weather)[]).filter((k) => k !== 'tint');
+const KEYS = (Object.keys(WEATHER.clear) as (keyof Weather)[]).filter((k) => k !== 'tint'), mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/**
+ * The weather `f` as it is at one moment of a ride. wave, rise, blow: 0..1 from data/weather.ts. At wave = rise = 1 it is the weather of the table above, and nothing that
+ * hides hazards ever goes beyond it; only wind and lightning do. At 0 it can still be told what is coming: light rain, thin fog, a cloud cover that is not closed yet.
+ */
+export function grow(f: Weather, o: Weather, wave: number, rise: number, blow: number, gusty: { wind: number; fog: number }) {
+  const both = rise * 0.7 + wave * 0.3, thick = rise * 0.3 + wave * 0.7, cover = 0.3 + (f.cover - 0.3) * 0.6;
+  o.cover = mix(cover, f.cover, rise); o.base = f.base; o.thick = mix(1.5 + (f.thick - 1.5) * 0.4, f.thick, rise); o.dense = mix(1 + (f.dense - 1) * 0.4, f.dense, both); o.cirrus = f.cirrus;
+  o.gloom = f.gloom * mix(0.45, 1, both); o.sun = 1 + (f.sun - 1) * mix(0.55, 1, both); o.haze = f.haze ** mix(0.55, 1, rise);
+  o.fog = f.fog ** mix(0.5, 1, thick) * (1 - gusty.fog * (1 - blow) * mix(0.4, 1, thick));
+  o.rain = f.rain * mix(0.28, 1, thick); o.snow = f.snow * mix(0.28, 1, thick); o.wet = f.wet * mix(0.5, 1, rise); o.wind = f.wind * mix(0.55, 1.1, wave * 0.6 + rise * 0.4) * (1 + gusty.wind * (blow - 0.45));
+  for (let i = 0; i < 3; i++) o.tint[i] = mix(1, f.tint[i], mix(0.5, 1, rise)); o.sat = mix(1, f.sat, mix(0.5, 1, both)); o.bolts = f.bolts * mix(0.25, 1.25, wave); o.bow = f.bow * mix(0.65, 1, wave); o.rays = mix(1, f.rays, mix(0.5, 1, rise));
+}
 
 const R = Math.PI / 180, SUN = 5.6, Y = new THREE.Vector3(0, 1, 0);
 /** Height and compass direction of the sun, then turned so the map's signature hour has the light where the picture wants it. */
@@ -57,7 +70,7 @@ function solar(out: THREE.Vector3, lat: number, decl: number, hourAngle: number,
 /** Everything the sky, clouds and post passes read. All values move continuously with the clock. */
 export class DayNight {
   /** clock shown on screen; follows the game clock, or glides to it in 1.5 s after a jump */
-  hour = 12; sun = new THREE.Vector3(); moon = new THREE.Vector3(); stars = new THREE.Quaternion(); w: Weather = W({}); private to: Weather = WEATHER.clear; private from = W({}); private mix = 1;
+  hour = 12; sun = new THREE.Vector3(); moon = new THREE.Vector3(); stars = new THREE.Quaternion(); /** the weather of this moment */ w: Weather = W({ tint: [1, 1, 1] }); /** the same at its full strength */ private full = W({ tint: [1, 1, 1] }); private to: Weather = WEATHER.clear; private from = W({ tint: [1, 1, 1] }); private gusty = BREEZE; private wave = 1; private rise = 1; private blow = 0.45; private mix = 1;
   sunTop = new THREE.Color(); moonTop = new THREE.Color(); cloudDir = new THREE.Vector3(0, 1, 0); cloudLight = new THREE.Color(); cirrusLight = new THREE.Color(); cirrusDir = new THREE.Vector3(0, 1, 0); private lit = [this.cloudLight, this.cirrusLight];
   night = 0; starsOn = 0; key = 0.18; evMin = 0.3; evMax = 6; haze = 1; def: SkyDef = SKY.pine; fading = 0;
   /** fog banks right now: density per metre, height */ bank = 0; bankH = 10;
@@ -69,11 +82,14 @@ export class DayNight {
   }
   setWeather(id: string, instant = false) {
     const t = WEATHER[id] ?? WEATHER.clear; if (t === this.to && !instant) return;
-    const w = this.w as any, f = this.from as any; for (const k of KEYS) f[k] = w[k]; for (let i = 0; i < 3; i++) this.from.tint[i] = this.w.tint[i];
-    this.to = t; this.mix = instant ? 1 : 0; this.blend();
+    const w = this.full as any, f = this.from as any; for (const k of KEYS) f[k] = w[k]; for (let i = 0; i < 3; i++) this.from.tint[i] = this.full.tint[i];
+    this.to = t; this.gusty = GUSTY[id] ?? BREEZE; this.mix = instant ? 1 : 0; this.blend();
   }
+  /** Tests and pictures: holds wave, rise and gust at this strength. */ pin: number | null = null;
+  /** Where the boat is on its course decides how strong the weather is. Call before update(). */
+  ride(d: number, seed: number) { const p = this.pin; this.wave = p ?? weatherWave(d); this.rise = p ?? weatherRise(d); this.blow = p ?? gust(d, seed); }
   private blend() {
-    const k = this.mix * this.mix * (3 - 2 * this.mix), o = this.w as any, f = this.from as any, t = this.to as any;
+    const k = this.mix * this.mix * (3 - 2 * this.mix), o = this.full as any, f = this.from as any, t = this.to as any;
     for (const n of KEYS) o[n] = f[n] + (t[n] - f[n]) * k; for (let i = 0; i < 3; i++) o.tint[i] = f.tint[i] + (t.tint[i] - f.tint[i]) * k;
   }
   setHour(h: number, instant = false) { if (instant) { this.hour = this.a = h; this.fading = 0; } else { this.a = this.hour; this.fading = 1; } }
@@ -88,6 +104,7 @@ export class DayNight {
     if (this.fading <= 0 && Math.abs(gap) > 0.12) this.setHour(clock);
     if (this.fading > 0) { this.fading = Math.max(0, this.fading - dt / 1.5); let d = clock - this.a; d -= Math.round(d / 24) * 24; const k = 1 - this.fading; this.hour = (this.a + d * k * k * (3 - 2 * k) + 24) % 24; } else this.hour = clock;
     if (this.mix < 1) { this.mix = Math.min(1, this.mix + dt / 5); this.blend(); }
+    grow(this.full, this.w, this.wave, this.rise, this.blow, this.gusty);
     const w = this.w, s = this.def, H = (this.hour - s.noon) * 15, sun = solar(this.sun, s.lat, s.decl, H, this.turn), moon = solar(this.moon, s.lat, Math.max(6, -s.decl + 8), H + 180 - s.moonLag * 15, this.turn), y = sun.y, c = this.c;
     this.pole.set(-Math.sin(this.turn) * Math.cos(s.lat * R), Math.sin(s.lat * R), Math.cos(this.turn) * Math.cos(s.lat * R));
     this.stars.setFromAxisAngle(this.pole, -H * R).multiply(this.q.setFromUnitVectors(Y, this.pole));
@@ -110,7 +127,7 @@ export class DayNight {
     this.boltIn -= dt * w.bolts; if (this.boltIn < 0) { this.boltIn = 5 + Math.random() * 9; this.strike(); }
     this.boltT += dt; const bt = this.boltT; G.flash.value = (G.flashAmt.value as number) * (bt < 0.9 ? Math.max(Math.exp(-bt * 16), bt > 0.13 ? 0.75 * Math.exp(-(bt - 0.13) * 9) : 0) : 0);
     c.setRGB(0.75, 0.85, 1).multiplyScalar(G.flash.value * (1.15 - 0.75 * night)); this.cloudLight.add(c);
-    G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.snow.value = w.snow; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.cloudCover.value = w.cover;
+    G.trueSunDir.value.copy(sun); G.moonDir.value.copy(moon); G.night.value = night; G.wet.value = w.wet; G.rain.value = w.rain; G.snow.value = w.snow; G.wind.value.set(0.8, 0.4).multiplyScalar(w.wind); G.drift.value.addScaledVector(G.wind.value, dt); G.cloudCover.value = w.cover;
     G.fogDensity.value = s.fog * w.fog; G.fogHeight.value = s.fogH; G.fogTint.value.setRGB(w.tint[0], w.tint[1], w.tint[2]);
     G.rays.value = s.rays * w.rays * (y > -0.07 ? 0.4 + 0.75 * smoothstep(0.75, 0.2, y) : 0.42);
     // fog banks: pine and sunken steam in the morning, harbour and storm mist is thickest at night

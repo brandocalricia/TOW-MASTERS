@@ -9,6 +9,7 @@ import { Loops, FOILS } from './loops.ts';
 import { Music } from './music.ts';
 import { Director, RULES, type Lang } from './director.ts';
 import { ENGINES, PIANO_ROOTS } from './synth.ts';
+import { weatherWave } from '../data/weather.ts';
 import { ALL, channelOf, EVENTS, FALLS, GAME, GRADES, NEAR, POWERS, RAILS, RAMPS, RIDES, RIDE_EXTRA, SHOWS, SOLIDS, UI, WEATHER, mapRail, type Layer, type Moment } from './soundmap.ts';
 import { ride as rideDef, type RideId } from '../data/gear.ts';
 import type { MapId } from '../data/maps.ts';
@@ -144,7 +145,7 @@ export const audio = {
       if (!splashed && f >= fallFly) { splashed = true; play(GAME.splash, 1); if (crowd && t - crowd.at < 2) play(GAME.ooh, 0.5, crowd.pan, 1, 1 - crowd.m / 90, 0.6); }
       const d = f - fallFly; under = d > 0.06 && d < 1.25 ? Math.min(1, under + dt * 9) : Math.max(0, under - dt * 2.6);
     } else { fallAt = -1; under = Math.max(0, under - dt * 4); }
-    k.muffle(Math.max(under, slowmo ? 0.4 : 0), t < talkEnd && !!speech && speech.at <= t); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
+    k.muffle(Math.max(under, slowmo ? 0.4 : 0), t < talkEnd && !!speech && speech.at <= t); music.mix(under, slowmo, r.flow, t < talkEnd && !!speech, false); loops!.seed = sim?.world.seed ?? 0; loops!.update(v, sim?.tun.vTop ?? 20, Math.min(pick2 ? 0.62 : 1, Math.max(0.35, ts / pace)));
     // turning in the air: one swish per half turn
     const turn = Math.floor(Math.abs(r.yaw) / Math.PI + 0.25) + Math.floor((Math.abs(r.flip) / Math.PI) * 0.5 + 0.35);
     if (r.mode === 'air') { if (turn > lastSpin) { play(GAME.turn, Math.min(1, turn / 6), rnd() * 0.6 - 0.3, 1 + Math.min(0.5, turn * 0.07)); if (run.ride === 'piano') key(SCALE[note++ % SCALE.length], 0.5); }
@@ -163,7 +164,7 @@ export const audio = {
     if (r.power !== lastPower) { if (lastPower && !r.power && r.mode !== 'fall') play(POWERS[lastPower].off); lastPower = r.power as PowerId | null; }
     // far away: birds of prey, ice, ships, thunder
     if ((farT -= dt) <= 0) { farT = 14 + rnd() * 24; const f = FAR[run.map]; if (f?.length) { const [n, h, w] = pick(f), away = Math.abs(((v.hour - h + 36) % 24) - 12); if (away <= w) play(NEAR[n], 0.5, rnd() * 1.6 - 0.8, 1, 0.7); } }
-    if (/storm|squall|drylightning|downpour/.test(v.weather) && t - thunderOutside > 60 && (thunderT -= dt) <= 0) { thunderT = 9 + rnd() * 18; this.thunder(0.3 + rnd() * 0.7, false); }
+    if (/storm|squall|drylightning|downpour/.test(v.weather) && t - thunderOutside > 60 && (thunderT -= dt * (0.25 + weatherWave(v.boat.d))) <= 0) { thunderT = 9 + rnd() * 18; this.thunder(0.3 + rnd() * 0.7, false); }
     // showpieces that roar while they are near, the monster roaring on
     if (sim && loops) for (const f of sim.world.features) { if (f.d > sim.d + 150) break; if (f.kind === 'show' && f.skin === 'waterfall') this.near('waterfall', Math.abs(f.d - sim.d), 0); }
     if (chasing && (roarT -= dt) <= 0) { roarT = 5 + rnd() * 5; this.cue('monster:roar', 0.6, rnd() - 0.5); }

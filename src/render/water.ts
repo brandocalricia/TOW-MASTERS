@@ -107,7 +107,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
     const slope = vec2(jz.mul(ds.x).sub(jd.mul(ds.y)), jx.mul(ds.y).sub(jd.mul(ds.x))).div(det.max(0.25)).toVar();
     const wkS = wakeSlope(u, r, bend).toVar(); slope.addAssign(wkS);
     // ripples: wind patches decide where the surface is glass and where it is brushed
-    const pw = X.add(U.offP).toVar(), pat = nP.sample(pw.div(97).add((G.wind as N).mul(G.time).mul(0.004))).toVar(), pat2 = nP.sample(pw.div(23.7).add(pat.g.mul(0.1))).toVar();
+    const pw = X.add(U.offP).toVar(), pat = nP.sample(pw.div(97).add((G.drift as N).mul(0.004))).toVar(), pat2 = nP.sample(pw.div(23.7).add(pat.g.mul(0.1))).toVar();
     const patch = smoothstep(0.18, 0.85, pat.r.mul(0.65).add(pat2.g.mul(0.35))), gust = mix(float(1), patch.mul(1.35).add(0.12), U.gusts).toVar();
     const wall = wakeWallN(r), e = abs(u).sub(wall).toVar(), behind = smoothstep(0, 4, r).toVar();
     const calm = float(1).sub(lane.mul(1.12).min(0.96)).toVar(), amp = gust.mul((G.chopAmt as N)).mul(calm).toVar();

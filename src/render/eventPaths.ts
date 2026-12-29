@@ -66,6 +66,22 @@ export function planBreach(w: River, boat: number, speed: number, r: () => numbe
   return null;
 }
 
+/** The whale that rolls at the surface beside the river on Coral and Glacier. It swims slowly ahead for `way` metres and then rests in place, so the water it needs is known before it shows itself. */
+export interface Roll { d: number; u: number; /** least depth of water on its way */ depth: number }
+export const ROLL = { /** with its fins spread */ half: 4.7, fore: 7.5, speed: 3, way: 100, /** water it needs under it */ deep: 2.4 };
+/** A place for one sighting from distance `d` on: its wish if the river has room for it, closer to the boat's line in narrow or shallow water, else the other side, else a little further on; null = no whale here. The riders' lane always stays free. */
+export function planRoll(w: River, d: number, side: number, wish: number): Roll | null {
+  const L = w.land; for (let off = 0; off <= 120; off += 40) for (const s of [side, -side]) {
+    const a = d + off - ROLL.fore, b = d + off + ROLL.way + ROLL.fore, far = Math.min(wish, w.least(a, b, s) - ROLL.half - 0.5), near = LANE + ROLL.half + 0.6;
+    for (let u = far; u >= near; u -= 5) { let depth = 99; for (let x = a; depth >= ROLL.deep && x <= b; x += 6) depth = Math.min(depth, -L.height(x, s, u - L.shore(x, s))); if (depth >= ROLL.deep) return { d: d + off, u: s * u, depth }; }
+  }
+  return null;
+}
+/** Seals and ducks drift slowly outward; this is how far they may go. body: half their size. */
+export const floatLane = (w: River, d: number, u: number, body: number) => { const s = u < 0 ? -1 : 1; return s * Math.max(LANE + body, Math.min(Math.abs(u), w.room(d, s) + SPARE - 1 - body)); };
+/** Dolphins beside the rider, 0..8: how far out each one keeps, the last ones 2 m short of the narrowest shore on Coral. */
+export const DOLPHIN = { half: 0.7, sway: 0.7, out: (i: number) => 15.4 + (i >> 1) * 1.2 };
+
 /** The ghost ship keeps ahead of the boat, close to one shore, and only slides past where the river is wide. */
 export const SHIP = { half: 7, fore: 21, aft: 14 };
 export const shipRel = (k: number, seconds: number, passes: boolean) => (passes ? 170 - 260 * ss(0, seconds, k) : 150 - 92 * ss(0, 13, k) + 190 * ss(seconds - 13, seconds, k) ** 2);

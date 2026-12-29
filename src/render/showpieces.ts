@@ -1,5 +1,6 @@
 // One big set piece per map, placed on the 'show' zones the world generator lays out. Visual only: the rider's corridor stays clear.
 import * as THREE from 'three/webgpu';
+import { DOLPHIN } from './eventPaths.ts';
 import type { Ctx, RenderModule, View } from './types.ts';
 import type { Feature } from '../sim/world.ts';
 import { smoothstep } from '../core/rng.ts';
@@ -54,14 +55,14 @@ class Waterfall implements Piece {
 class Dolphins implements Piece {
   m: { mesh: THREE.Mesh; ph: number; u: number; off: number; T: number; h: number; last: number }[] = []; spray = new Puffs(120, { density: 0.9 }); mat = swimMaterial(2.6); private on = 0; private f = new V();
   constructor(g: THREE.Group, w: Map<string, any>) {
-    for (let i = 0; i < 9; i++) { const mesh = new THREE.Mesh(w.get('dolphin').lods[0], this.mat); mesh.castShadow = true; mesh.scale.setScalar(1.3); mesh.frustumCulled = false; mesh.userData.flex = [0, 0]; g.add(mesh); const s = i % 2 ? 1 : -1; this.m.push({ mesh, ph: hash(i + 3) * 2, u: s * (15.4 + (i >> 1) * 1.5), off: 4 + (i % 5) * 4.2 + hash(i) * 2, T: 2.1 + hash(i + 9) * 0.5, h: 2.1 + hash(i + 5) * 1.4, last: 0 }); }
+    for (let i = 0; i < 9; i++) { const mesh = new THREE.Mesh(w.get('dolphin').lods[0], this.mat); mesh.castShadow = true; mesh.scale.setScalar(1.3); mesh.frustumCulled = false; mesh.userData.flex = [0, 0]; g.add(mesh); const s = i % 2 ? 1 : -1; this.m.push({ mesh, ph: hash(i + 3) * 2, u: s * DOLPHIN.out(i), off: 4 + (i % 5) * 4.2 + hash(i) * 2, T: 2.1 + hash(i + 9) * 0.5, h: 2.1 + hash(i + 5) * 1.4, last: 0 }); }
     g.add(this.spray.mesh);
   }
   place() { this.on = 0; }
   update(p: number, v: View, ctx: Ctx) {
     const act = smoothstep(-85, -45, p) * (1 - smoothstep(120, 165, p)); this.on = act;
     for (const o of this.m) {
-      const t = (v.time + o.ph) % (o.T + 0.8), air = t / o.T, d = v.rider.d + o.off + v.speed * 0.12 * Math.sin(v.time * 0.5 + o.ph * 5), uu = o.u + Math.sin(v.time * 0.6 + o.ph) * 0.8, x = ctx.sim.path.centre(d) + uu, w = ctx.waterY(x, -d);
+      const t = (v.time + o.ph) % (o.T + 0.8), air = t / o.T, d = v.rider.d + o.off + v.speed * 0.12 * Math.sin(v.time * 0.5 + o.ph * 5), uu = o.u + Math.sin(v.time * 0.6 + o.ph) * DOLPHIN.sway, x = ctx.sim.path.centre(d) + uu, w = ctx.waterY(x, -d);
       const h = act * o.h, up = air < 1 ? 4 * air * (1 - air) : 0, y = w - 0.55 - (1 - act) * 3 + (air < 1 ? up * (h + 0.6) : -1.2 * Math.sin((t - o.T) / 0.8 * Math.PI)); o.mesh.visible = act > 0.02 && y > w - 1.4;
       const pitch = air < 1 ? Math.atan2((4 * (1 - 2 * air) * h) / o.T, v.speed) * 1.25 : Math.cos((t - o.T) / 0.8 * Math.PI) * -0.7; o.mesh.position.set(x, y, -d); o.mesh.rotation.set(pitch, -ctx.sim.heading(d), Math.sin(o.ph * 9) * 0.25 * up, 'YXZ'); (o.mesh.userData.flex as number[])[0] = v.time * 7 + o.ph * 9; (o.mesh.userData.flex as number[])[1] = air < 1 ? 0.55 : 1;
       const inW = y > w ? 1 : 0; if (inW !== o.last && act > 0.3) for (let k = 0; k < 7; k++) { const a = hash(v.time + k * 3.3), b = hash(v.time * 2 + k); this.spray.spawn(x + (a - 0.5) * 0.8, w + 0.1, -d + (b - 0.5), (a - 0.5) * 3, 2 + b * 2.6, -v.speed * 0.45, 0.7 + a * 0.9, 0.6 + b * 0.4, 0.75); } o.last = inW;

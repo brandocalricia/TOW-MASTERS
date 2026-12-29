@@ -36,6 +36,7 @@ export const G = share({
   trueSunDir: uniform(new THREE.Vector3(0.3, 0.5, -0.6).normalize()), moonDir: uniform(new THREE.Vector3(-0.3, 0.5, 0.6).normalize()),
   /** 0 = day, 1 = full night. Lamps, neon, plankton and fireflies follow this. */
   night: uniform(0), wet: uniform(0), rain: uniform(0), snow: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.4)),
+  /** How far the wind has carried things since the start: the sum of wind over time. Patterns that travel use this, never wind times time, which would jump whenever the wind changes. */ drift: uniform(new THREE.Vector2()),
   fogDensity: uniform(0.00022), fogHeight: uniform(180), fogTint: uniform(new THREE.Color(1, 1, 1)),
   cloudCover: uniform(0.4),
   /** Brightness of the haze far away. Below 1 where a dark wall stands behind it (Storm Front), or ships at the horizon turn into white ghosts. */
