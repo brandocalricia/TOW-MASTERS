@@ -39,6 +39,7 @@ export interface Ghost {
 export interface Ctx {
   /** Riding with others: everyone's world must stay the same, so nothing may change the simulation from outside. */ together?: boolean;
   /** The others. Empty when riding alone. */ ghosts?: readonly Ghost[];
+  /** How the others look, a setting. Missing: ghost. */ others?: 'ghost' | 'outline' | 'solid' | 'hidden';
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   map: MapDef; seed: number; quality: Quality; sim: Sim;
   /** Water height and slope at a world point, same as physics. */
