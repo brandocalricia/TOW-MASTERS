@@ -26,3 +26,18 @@ Camera let the rider slide to the edge of the picture on wide cuts: it now follo
 
 ## Camera drama
 `node tools/camprobe.ts`, 45 s per run: boat speed changes by under 1 m/s while the view goes from 62 to 78 degrees, the horizon tilts up to 6.7 degrees and the camera drops to 1 m above the water. Rider out of the picture: 0 frames. Water below a jump hidden: 0 frames.
+
+## The first trick of a first-time player
+`node tests/browser/clumsy.ts 5317 1,2,3,4,5,6,7,8` (29 Dec 2026, part of `npm run verify:release`). A slow, clumsy robot reads every card, reacts late, holds keys too long, presses wrong ones, and steers left or right by the throw of a die. Real keys in the real tutorial, counted from the first moment of the ride. 22 rides in three rounds:
+
+| | Middle | Slowest | Over 60 s |
+|---|---|---|---|
+| First clean landing the game names and pays as a trick (a plain jump with 0.75 s of air is a "Straight Air") | 32 s | 64 s | 1 of 22 |
+| First grab, spin or flip landed clean | 44 s | 69 s | 5 of 22 |
+
+(In the first two rounds, 14 rides, every clean landing counted for the first line, however short.)
+
+So the goal of 60 seconds is met by most, not by everyone. What costs the slowest ones their time is the first card, "Steer": it wants one swing to each side, and a robot that chooses the side blindly needed up to 40 s for that. Somebody who reads "to the left, then to the right" is faster. The check stays strict: it fails when any of its eight players needs more than 60 s for the first clean landing, or the middle one more than 60 s for the first grab, spin or flip. The same seed gives other times on every run, because keys arrive in real time, so now and then it needs its second try. One of them rides the whole tutorial: about two and a half minutes, with one step skipped.
+
+## How long runs last
+`node tools/bots/run-bots.ts 40 all start` and `... end`: an average player's middle run lasts 164 to 233 s with starter gear and 126 to 195 s with the best gear, depending on the map. The spec wants 2 to 4 minutes, and the check fails outside that.

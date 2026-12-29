@@ -16,7 +16,7 @@ Cost is graphics-chip time per picture at 2880x1864 on High, M4 MacBook, measure
 | Fresnel rim light | `rimLight` in `shared.ts` | Edge of light on rider, boat and hazards, strongest against the light and at night | Not measured on its own | Light edges |
 | Volumetric fog | `rays.ts`, per map in `daynight.ts` | Morning mist in Pine, dust in Redrock, harbour fog in Neon, haze in Sunken, spray in Storm | 0.1 on top of the rays; both together 0.9 to 2.1 | Drifting fog, God rays |
 | Emissive bloom | `post.ts`, strong at night and light by day | Neon, lamps, sun glitter | 0.6 | Glow |
-| ACES filmic tone mapping | `filmic` in `post.ts`, see DECISIONS.md 7 | The whole picture | Not measured on its own | None, it is the look |
+| ACES filmic tone mapping | `filmic` in `post.ts`, see DECISIONS.md 7 | The whole ride. The garage, the rider maker and the results picture are lit studios of their own and keep AgX (DECISIONS.md 46) | Not measured on its own | None, it is the look |
 
 The rim light is in the materials of the rider, the boat, the hazards and the props.
 

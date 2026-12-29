@@ -28,6 +28,11 @@ Everything below was written before building. It is kept for its reasons and is 
 | Queue by region | The queue has a place for a region, but every search sends it empty |
 | Watching 2 s late, with a free camera and replays | Watchers get the same pictures at the same time as the riders; they can switch between riders |
 | Setting "Outline only" | It is called "Outline" |
+| Full, solid riders at the party screen and the results | Party page and Friends panel show a small drawn portrait in the rider's colours, the results are a table with coloured dots. Whole riders are shown at the start line until Go, and while watching |
+| Snapshots 2 s late in ranked matches | There are no ranked matches, so nothing is held back |
+| 30 wake-ups of the server per second | 20, together with the pictures it sends (`SNAP_MS`) |
+| Best-trick replays and a free camera for watchers | Not made. A watcher follows a rider with that rider's camera |
+| Load test with 50 rooms on a test copy | Not done, it would use up the free day. One room with four riders and hostile messages is tested on this computer |
 
 Methods they asked for: **WebSocket, authoritative server, client-side prediction, interpolation, clock synchronization, lag compensation, matchmaking, spectator mode.** All eight must be in the result.
 
