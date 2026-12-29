@@ -5,7 +5,7 @@
 ## Commands
 - `npm run dev` local server, `npm run build` type-check and build to `dist/`
 - `npm test` unit tests, `npm run bots` autopilot runs, `npm run economy` price simulation
-- `npm run verify:release` every automated check, the online server included (about an hour). `node tools/verify-release.ts pages,looks` runs only some groups: code, numbers, pages, online, looks, live, speed. A new script in `tests/browser/` must be added to it. Measurements without pass or fail, by hand: `tools/checks/effects.ts`, `tools/hazard-contrast.ts`, `tools/perf.ts`
+- `npm run verify:release` every automated check, the online server included (roughly an hour, the ten-minute rides not counted). `node tools/verify-release.ts pages,looks` runs only some groups: code, numbers, pages, online, looks, live, speed. A new script in `tests/browser/` must be added to it. Measurements without pass or fail, by hand: `tools/checks/effects.ts`, `tools/hazard-contrast.ts`, `tools/perf.ts`
 - Server: `npx wrangler dev --port 8790 --local --var LOCAL:1 --persist-to .scratch/wr` (needs `dist/`, so build once first); `npm run dev` passes `/api` on to it
 - Server tests, with it running: `node tests/online/server.ts http://localhost:8790`; pages: `node tests/browser/online.ts 5173`
 - `npx tsc -p server` type-checks the server; `npm run build` does not

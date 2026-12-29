@@ -24,3 +24,10 @@ The rim light is in the materials of the rider, the boat, the hazards and the pr
 - A buffer flagged `DynamicDrawUsage` is sent to the graphics chip on every draw, changed or not. `engine.ts` takes the flag off; use `needsUpdate` for real changes.
 - Several pictures inside one screen tick do not redraw the scene unless `nodeFrame.update()` is called in between. A benchmark that forgets this measures far too little.
 - On WebGL shadows keep a fixed softness, because raw shadow depth cannot be read there.
+
+## Pictures the release check makes
+`node tools/checks/pictures.ts <port>` and `... <port of the development server> shapes` write to `docs/shots/check/` (not in git): `times.jpg` (every map at dawn, noon, dusk and night), `presets.jpg`, `bodies.jpg`, `faces.jpg`. A program can only tell black, burnt out or equal pictures, broken bodies and page errors; the rest is for eyes. Looked at on 29 December 2026:
+- **Times of day:** 28 different pictures, each map known at a glance. Noon is bright and not burnt out, nights keep moon, lamps and glowing wakes readable. Weakest: dusk on Redrock and Pine, almost as dark as night, where the rider in dark clothes barely stands out from the water. Coins, rails and the boat stay clear everywhere.
+- **Presets:** Low keeps the scene but has hard trees, no haze and flat shore; from Medium on the light shafts carry the picture. High and Ultra differ only in grass, plants and fine edges.
+- **Bodies** from 1.36 to 2.09 m, thinnest, heaviest, strongest, oldest, every slider at either end: all hold together, the vest and shorts follow. Weakest: the inner hem of the shorts is ragged on the heaviest body.
+- **Faces** with every slider at either end: strange but human, eyes, brows and hair stay in place. Weakest: on the two darkest skins the features sink into shadow under the studio lamps.
