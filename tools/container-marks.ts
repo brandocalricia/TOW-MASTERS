@@ -1,5 +1,5 @@
 // node tools/container-marks.ts   Draws the shipping firms on the containers (all invented) into public/models/props/tex/marks.webp.
-// 2 x 8 fields; red = main paint (light or dark, whichever shows on the box), green = second colour. Fields left out stay blank: a box without a name.
+// 2 x 8 fields; red = main paint (light or dark, whichever shows on the box), green = second colour. Containers draw one of 16 numbers and stay without a name from 12 on; vans use fields 12 to 15.
 // Fonts are the game's own (public/fonts, OFL). A copy of the crate or the adrift container picks its field from its seed, see kitShips.ts.
 import { chromium } from 'playwright'; import { readFileSync } from 'node:fs'; import sharp from 'sharp';
 const f = (n: string) => `url(data:font/woff2;base64,${readFileSync(`public/fonts/${n}.woff2`).toString('base64')})`, R = '#f00', A = '#0f0';
@@ -16,6 +16,11 @@ const fields: string[] = [
   t(256, 72, 70, 'KW', 'Big Goose', mid) + t(256, 112, 34, 'B8', 'LOGISTICS', mid + ' letter-spacing="14"'),
   `<path d="M0 30 H512 V44 H0 Z M0 92 H512 V106 H0 Z" fill="${A}"/><rect x="110" y="20" width="292" height="96" fill="#000"/>` + t(256, 100, 92, 'B8', 'P.K.W.', mid),
   t(256, 82, 50, 'B6', 'PELLWICK HARBOUR', mid + ' letter-spacing="2"'), `<circle cx="52" cy="64" r="36" fill="none" stroke="${R}" stroke-width="14"/><circle cx="92" cy="64" r="36" fill="none" stroke="${A}" stroke-width="14"/>` + t(150, 88, 66, 'B6', 'driftwell', 'textLength="340" lengthAdjust="spacingAndGlyphs"'),
+  // the last four belong to the vans
+  t(256, 78, 92, 'B8', 'PRONTO', mid + ' font-style="oblique"') + t(256, 114, 27, 'B6', 'anything, any night', mid),
+  `<path d="M12 96 q34 -74 78 -22 q14 -34 44 -20 q-10 22 -34 24 q-10 40 -88 18 Z" fill="${R}"/>` + t(150, 66, 56, 'BB', 'TWO OTTERS') + t(152, 106, 33, 'B6', 'REMOVALS AND STORAGE'),
+  `<ellipse cx="66" cy="64" rx="54" ry="38" fill="${A}"/><path d="M112 48 l18 8 l-14 14 Z" fill="${A}"/>` + t(150, 90, 84, 'KW', 'Night Lemon', 'textLength="352" lengthAdjust="spacingAndGlyphs"'),
+  t(256, 62, 60, 'B8', 'HOLLIS &amp; DAUGHTER', mid) + `<path d="M20 80 H492" stroke="${A}" stroke-width="6"/>` + t(256, 114, 32, 'B5', 'PIPES  BOILERS  LEAKS', mid),
 ];
 const b = await chromium.launch({ channel: 'chrome', headless: true }), p = await b.newPage({ viewport: { width: 1024, height: 1024 } });
 await p.setContent(`<style>@font-face{font-family:B8;src:${f('barlow-800')}}@font-face{font-family:B6;src:${f('barlow-600')}}@font-face{font-family:B5;src:${f('barlow-500')}}@font-face{font-family:BB;src:${f('bowlby')}}@font-face{font-family:KW;src:${f('knewave')}}body{margin:0;background:#000}svg{display:block}</style><svg width="1024" height="1024">${fields.map((s, i) => `<g transform="translate(${(i % 2) * 512 + 26} ${Math.floor(i / 2) * 128 + 6}) scale(.9)">${s}</g>`).join('')}</svg>`);

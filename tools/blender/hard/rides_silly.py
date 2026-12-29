@@ -13,16 +13,52 @@ def runner(x, y0, y1, z, w, t, rise, bend, col, stripe, edge='#aeb4b8'):
     sk = grid_rows([[c[j] for c in C_] for j in range(len(S_))], loop=True, mat='gel', col=col, to='out', c=(x, (y0 + y1) / 2, z + t / 2), ang=42, paints=[('steel', edge), None, None, None, ('gel', stripe), None, None, None, ('steel', edge), None, None, None, None, None, ('steel', edge)])
     bmesh.ops.remove_doubles(sk.bm, verts=sk.bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(sk.bm, edges=sk.bm.edges, dist=1e-6); bmesh.ops.recalc_face_normals(sk.bm, faces=sk.bm.faces); return sk
 
+def pillow(sx, sy, sz, r, puff, col, pipe, seed, crease=.007):
+    """Seat or back cushion with real creases: pulled in at the corners, folds fanning out from them, piping on both edges."""
+    p = cushion(sx, sy, sz, r=r, puff=puff, mat='fabric', col=col, n=4).smooth_sub(1); h = (sx / 2, sy / 2, sz / 2)
+    def w(q):
+        big = max(range(3), key=lambda k: abs(q[k]) / h[k]); a, b = [k for k in range(3) if k != big]; cx = abs(q[a]) / h[a]; cy = abs(q[b]) / h[b]; an = math.atan2(h[b] - abs(q[b]), h[a] - abs(q[a]) + 1e-4)
+        d = crease * (sin(an * 11 + seed * 1.7 + q[a] * 4) * smooth(.35, .8, max(cx, cy)) * smooth(1.0, .82, max(cx, cy)) * smooth(.3, .75, min(cx, cy)) + .7 * sin(q[a] * 13 + q[b] * 9 + seed) * smooth(.9, .3, max(cx, cy)) * sin(q[b] * 7 + seed * 2)); o = V(q); o[big] += math.copysign(d, q[big]); return o
+    p.warp(w); p.add([tube([V((x, y, sg * (sz / 2 - r * .3))) for x, y in rrect(sx - .004, sy - .004, r * .9, 5)], .0075, 6, True, 'vinyl', pipe) for sg in (-1, 1)]); return p
+def panel_(w, h, bulge, seams, seed, col, nx=30, nz=12, sag=0):
+    """Stretched upholstery in the xz plane, looking to -y: swells between the seams, small pulls along every edge."""
+    ed = [-w / 2] + list(seams) + [w / 2]
+    def y(x, z):
+        a, b = next((a, b) for a, b in zip(ed, ed[1:]) if x <= b + 1e-6); u = (x - a) / (b - a); v = z / h + .5; e = min(u, 1 - u); f = min(v, 1 - v)
+        pull = .0035 * sin(z * 74 + seed + a * 9) * smooth(.16, .02, e) + .0045 * sin(x * 58 + seed * 3) * smooth(.2, .02, f); return -(bulge * (max(0, 4 * u * (1 - u)) * max(0, 4 * v * (1 - v))) ** .55 + pull + .004 * sin(x * 9 + z * 14 + seed) * smooth(0, .2, min(e, f)))
+    xs = sorted(set([-w / 2 + w * i / nx for i in range(nx + 1)] + [q + d for q in seams for d in (-.012, 0, .012)])); return grid_rows([[(x, y(x, z), z) for x in xs] for z in [-h / 2 + h * j / nz for j in range(nz + 1)]], mat='fabric', col=col, to=(0, -1, 0), ang=70)
+def nails(pts, d, gap=.037, r=.0078):
+    """A row of brass tacks along a line; d = the way they look."""
+    P_ = [V(q) for q in pts]; out = []
+    for a, b in zip(P_, P_[1:]):
+        k = max(1, round((b - a).length / gap)); out += [rev([(r, 0), (r * .8, r * .42), (0, r * .62)], 7, 'z', 'steel', '#c9a05a').aim(d).move(*a.lerp(b, (i + .5) / k)) for i in range(k)]
+    return out
+def weather(parts, wet=.17, dry=.4):
+    """Cloth that spends its life in spray: soaked dark hem, sun-bleached tops, rubbed edges."""
+    for p in flat(parts):
+        fi = SURF.index('fabric')
+        for f in p.bm.faces:
+            if f.material_index != fi: continue
+            for l in f.loops:
+                q = l.vert.co; n = l.vert.normal; h = q.z + .035 * sin(q.x * 11 + q.y * 7) + .02 * sin(q.x * 29 - q.y * 17); k = lerp(.42, 1, smooth(wet, dry, h)) * (1 + .22 * max(0, n.z) * smooth(.45, .75, q.z)) * (1 + .05 * sin(q.x * 5 + 1) * sin(q.z * 6 + q.y * 5)); c = l[p.cl]; l[p.cl] = (min(1, c[0] * k), min(1, c[1] * k), min(1, c[2] * k), c[3])
+
 def couch():
     m = Model(); W = 1.86; F = '#ffffff'  # tinted fabric comes through the vinyl/fabric colour below
     c1, c2, pp = '#a34a33', '#94402b', '#5c2417'
     fb = lambda *a, **k: cushion(*a, mat='fabric', **{'col': c1, 'pipe_col': pp, **k})
     m.add('base', box(W - .16, .78, .12, .02, 2, 'fabric', c2, (0, -.02, .19)), box(W - .1, .8, .05, .012, 2, 'wood', '#4a2c18', (0, -.02, .115), along=0))
-    for x in (-.41, .41): m.add('base', fb(.79, .74, .17, r=.055, puff=.03, at=(x, .03, .325)))
-    for x in (-.41, .41): m.add('base', fb(.8, .2, .5, r=.07, puff=.035, tuft=None).rot(x=-13).move(x, -.33, .62))
-    m.add('base', fb(W - .1, .17, .72, r=.06, puff=.01, pipe_col=None, col=c2).rot(x=-10).move(0, -.45, .5))
+    for x in (-.41, .41): m.add('base', pillow(.79, .74, .17, .055, .03, c1, pp, x * 9).move(x, .03, .325))
+    for x in (-.41, .41): m.add('base', pillow(.8, .5, .2, .07, .035, c1, pp, 3 + x * 7).rot(x=90).rot(x=-13).move(x, -.33, .62))
+    # back: a padded frame, its outside stretched over three fields with piped seams and a line of brass tacks
+    m.add('base', fb(W - .1, .16, .72, r=.06, puff=.01, pipe_col=None, col=c2).rot(x=-10).move(0, -.45, .5))
+    bk = [panel_(W - .2, .62, .026, (-.29, .29), 2, c1), [tube([(x, -.004 - .003 * sin(z * 20), z) for z in [-.31 + .062 * i for i in range(11)]], .0075, 6, mat='vinyl', col=pp) for x in (-.29, .29)], tube([(x, -.004, z) for x, z in rrect(W - .19, .63, .03, 4)], .0085, 6, True, 'vinyl', pp), nails([(-W / 2 + .115, -.006, -.29), (-W / 2 + .115, -.006, .29)], (0, -1, 0)), nails([(W / 2 - .115, -.006, -.29), (W / 2 - .115, -.006, .29)], (0, -1, 0)), nails([(-W / 2 + .13, -.006, -.295), (W / 2 - .13, -.006, -.295)], (0, -1, 0))]
+    m.add('base', [q.move(0, -.083, 0).rot(x=-10).move(0, -.45, .5) for q in flat(bk)])
     for sx in (-1, 1): # rolled arms with pleated fronts
-        m.add('base', fb(.2, .86, .34, r=.03, puff=.0, pipe_col=None, col=c2, at=(sx * .87, -.01, .3)), cyl(.115, .87, 'y', .035, 26, mat='fabric', col=c1, at=(sx * .885, -.01, .52)))
+        m.add('base', fb(.19, .85, .34, r=.03, puff=.0, pipe_col=None, col=c2, at=(sx * .87, -.01, .3)))
+        ro = lambda y, a: .115 * (1 - .32 * smooth(.385, .435, abs(y)) ** 2) + .0028 * sin(y * 34 + 2.2 * sin(a * 2 + sx)) * smooth(-.6, .3, sin(a)) - .004 * smooth(.9, 1, sin(a)) * cos(y * 5) + .002 * sin(a * 5 + y * 9)
+        m.add('base', grid_rows([[(sx * .885 + ro(y, a) * cos(a), y - .01, .52 + ro(y, a) * sin(a)) for a in [tau * i / 24 for i in range(24)]] for y in [-.435, -.43, -.415, -.4] + [lerp(-.38, .38, i / 18) for i in range(19)] + [.4, .415, .43, .435]], True, mat='fabric', col=c1, to='out', c=(sx * .885, 0, .52), ang=70, capa=True, capb=True))
+        am = [panel_(.78, .27, .016, (), 5 + sx, c1, 16, 7), tube([(x, -.003, z) for x, z in rrect(.79, .28, .02, 3)], .007, 6, True, 'vinyl', pp), nails([(-.375, -.005, -.12), (.375, -.005, -.12)], (0, -1, 0)), nails([(-.375, -.005, -.1), (-.375, -.005, .12)], (0, -1, 0)), nails([(.375, -.005, -.1), (.375, -.005, .12)], (0, -1, 0))]
+        m.add('base', [q.rot(z=sx * 90).move(sx * .967, -.01, .285) for q in flat(am)])
         m.add('base', torus(.1, .008, 26, 6, 'y', mat='vinyl', col=pp).move(sx * .885, .422, .52), ball(.016, 10, 6, 'metal' if False else 'steel', '#b9954a', (sx * .885, .43, .52)))
         for k in range(8): a = tau * k / 8; m.add('base', tube([(sx * .885 + .018 * cos(a), .43, .52 + .018 * sin(a)), (sx * .885 + .09 * cos(a), .427, .52 + .09 * sin(a))], .004, 5, mat='fabric', col=pp))
         for y in (-.36, .34): m.add('base', rev([(0, 0), (.028, 0), (.032, .012), (.022, .03), (.042, .07), (.034, .1), (.05, .11), (0, .11)], 16, 'z', 'wood', '#5a3319').move(sx * .82, y, -.005))
@@ -35,6 +71,7 @@ def couch():
     b = rev([(0, .005), (.052, 0), (.07, .16), (.074, .16), (.07, .152), (.055, .12), (0, .12)], 20, 'z', 'gel', '#f2efe6'); 
     b.paint(None, '#c22a26', lambda f: int((math.atan2(f.calc_center_median().y, f.calc_center_median().x) + pi) / tau * 20) % 2 == 0 and f.calc_center_median().z < .159); b.add([ball(.014, 6, 4, 'fabric', '#f3e3ad', (R.uniform(-.045, .045), R.uniform(-.045, .045), .15 + R.uniform(0, .022)), (1, 1.2, .9)) for _ in range(26)]); m.add('base', b.move(-.885, .14, .632))
     m.add('base', cyl(.052, .012, 'z', .003, 20, mat='wood', col='#5a3319', at=(.885, .16, .641)), cyl(.032, .115, 'z', .008, 20, mat='steel', col='#d23a30', at=(.885, .16, .704)), cyl(.026, .004, 'z', .001, 18, mat='steel', col='#d8dadd', at=(.885, .16, .763)), torus(.005, .002, 10, 5, mat='steel').move(.885, .17, .767))
+    m.add('base', nails([(-.76, .372, .21), (.76, .372, .21)], (0, 1, 0))); weather(m.nodes['base'])
     # skis bolted underneath: how it glides
     for sx in (-1, 1):
         m.add('base', runner(sx * .62, -.64, .67, -.045, .17, .024, .1, .3, '#e9e4d6', '#2f6f73'))
@@ -114,8 +151,12 @@ def piano():
     side = [(.74, -.62), (.74, -.1), (.73, .12), (.62, .38), (.42, .58), (.26, .8), (.05, 1.02), (-.3, 1.1), (-.58, 1.02), (-.72, .8), (-.74, .5), (-.74, -.62)]
     pl = [(p.x, p.y) for p in spline([(x, y, 0) for x, y in side[1:-1]], 44)]; out = [(.74, -.62)] + pl + [(-.74, -.62)]
     def ringz(o, z, s=0): c = (0, .15); return [(x - (x - c[0]) * s / max(.2, math.hypot(x - c[0], y - c[1])), y - (y - c[1]) * s / max(.2, math.hypot(x - c[0], y - c[1])), z) for x, y in o]
-    wall = grid_rows([ringz(out, .62), ringz(out, .625, -.006), ringz(out, .955, -.006), ringz(out, .962), ringz(out, .962, .03), ringz(out, .955, .036), ringz(out, .84, .036)], True, mat='gel', col=K, to='out', ang=40, paints=None); m.add('base', wall)
+    wall = grid_rows([ringz(out, .62), ringz(out, .625, -.006)] + [ringz(out, z, -.006) for z in (.664, .684, .72, .77, .82, .87, .894, .912)] + [ringz(out, .955, -.006), ringz(out, .962), ringz(out, .962, .03), ringz(out, .955, .036), ringz(out, .84, .036)], True, mat='gel', col=K, to='out', ang=40, paints=None); m.add('base', wall)
     m.add('base', ext(out, .03, .006, 2, mat='gel', col=K, at=(0, 0, .625)), ext([(x * .95, .15 + (y - .15) * .955) for x, y in out], .012, .002, 1, mat='wood', col='#c98f4a', at=(0, 0, .82), along=1))
+    # mouldings round the case, inlaid line between them
+    def mould(z, pr): m.add('base', grid_rows([ringz(out, z + h, -.006 - d) for h, d in pr], True, mat='gel', col=K, to='out', ang=38))
+    mould(.622, [(0, -.002), (0, .016), (.006, .021), (.014, .021), (.02, .014), (.024, .013), (.03, .008), (.034, .0), (.036, -.002)]); mould(.918, [(0, -.002), (.002, .002), (.008, .009), (.014, .011), (.02, .009), (.024, .012), (.032, .017), (.04, .017), (.043, .012), (.044, -.004)])
+    for z in (.678, .898): m.add('base', grid_rows([ringz(out, z + h, -.006 - d) for h, d in ((0, 0), (.0008, .0014), (.0032, .0014), (.004, 0))], True, mat='steel', col=G_, to='out', ang=50))
     # gold plate with holes, ribs, strings, dampers, tuning pins
     pl2 = ext([(x * .92, .15 + (y - .15) * .92) for x, y in out], .016, .006, 2, mat='steel', col=G_)
     for x, y, r in ((-.42, .5, .1), (-.12, .62, .1), (.18, .42, .1), (.45, .2, .07), (-.45, .82, .05), (.0, .87, .045)): pl2.cut(cyl(r, .1, 'z', 0, 24, mat='steel', col='#8a6a2c', at=(x, y, 0)))
@@ -124,6 +165,9 @@ def piano():
     m.add('base', box(1.3, .035, .03, .006, 2, 'wood', '#7a4a22', (0, -.08, .925), along=0), [cyl(.006, .035, 'z', .001, 6, mat='steel', col='#c9ced2', at=(lerp(-.62, .62, i / 27), -.45 + .035 * (i % 3), .89)) for i in range(28)])
     # keyboard: cheeks, slip, name board, 24 keys (14 white + 10 black, C to B twice)
     m.add('base', box(1.48, .4, .05, .008, 2, 'gel', K, (0, -.82, .645)), [box(.17, .4, .19, .02, 3, 'gel', K, (sx * .655, -.82, .75)) for sx in (-1, 1)], [rev([(0, .5), (.06, .5), (.075, .46), (.075, 0), (0, 0)], 4) for _ in ()], box(1.14, .025, .06, .006, 2, 'gel', K, (0, -1.012, .69)), box(1.14, .02, .14, .004, 1, 'gel', K, (0, -.632, .8)), box(1.14, .012, .012, .003, 1, 'fabric', '#a3202a', (0, -.645, .752)))
+    for sx in (-1, 1): # cheeks with sunk fields, a lock in the slip
+        for q, w_, h_ in ((lambda u, v: (sx * .742, -.82 + u, .752 + v), .31, .11), (lambda u, v: (sx * .655 + u, -1.022, .752 + v), .1, .11)): m.add('base', tube([q(u, v) for u, v in rrect(w_, h_, .012, 3)], .0045, 6, True, 'gel', K), tube([q(u, v) for u, v in rrect(w_ - .022, h_ - .022, .008, 2)], .0016, 5, True, 'steel', G_))
+    m.add('base', cyl(.011, .004, 'y', .001, 14, mat='steel', col=G_, at=(0, -1.026, .69)), box(.003, .003, .01, 0, 1, 'rubber', '#050505', (0, -1.029, .688)), tube([(-.735, -1.0, .674), (-.735, -1.018, .674), (.735, -1.018, .674), (.735, -1.0, .674)], .006, 6, mat='gel', col=K))
     m.add('base', text('von Plonk', .062, .003, shear=.12).rot(x=90).move(0, -.644, .81).paint('chrome', G_))
     ww = 1.13 / 14; wi = 0; idx = 0
     for o in range(2):
@@ -137,9 +181,11 @@ def piano():
     fr = [(x, y) for x, y in out if y < .12]; yk = .115
     front = ext([(.755, -.64), (.755, yk), (-.755, yk), (-.755, -.64)], .022, .008, 3, mat='gel', col=K, at=(0, 0, .972)); m.add('base', front, box(1.2, .55, .006, .002, 1, 'rubber', '#1b1c1f', (0, -.24, .985)), [tube(rr_, .0035, 5, True, 'steel', G_) for rr_ in ([V((x, y - .24, .988)) for x, y in rrect(1.21, .56, .02, 3)],)])
     back = [(.75, yk + .008)] + [(x * 1.02, .15 + (y - .15) * 1.015) for x, y in pl if y > yk + .01] + [(-.755, yk + .008)]; lid = ext(back, .022, .008, 3, mat='gel', col=K).add(ext([(x * .94, .15 + (y - .12) * .94) for x, y in back], .003, .001, 1, mat='wood', col='#5a2c18', at=(0, 0, -.0125)))
-    ho = V((-.755, 0, .972)); lid.move(.755, 0, 0).rot(y=-36).move(*ho); m.add('base', lid, [cyl(.011, .09, 'y', .002, 10, mat='steel', col=G_, at=(-.757, y, .967)) for y in (.2, .5, .8)], tube([(.52, .3, .955), (.32, .3, 1.69)], .011, 8, mat='gel', col=K))
+    cx, cy = -.08, .5; nb = [V((x, y, 0)) for x, y in back]; nb = [a.lerp(b, i / max(1, round((b - a).length / .09))) for a, b in zip(nb, nb[1:] + nb[:1]) for i in range(max(1, round((b - a).length / .09)))]
+    lid.add(grid_rows([[(cx + (q.x - cx) * k, cy + (q.y - cy) * k, .0117) for q in nb] for k in (.985, .95, .88, .75, .55, .3, .02)], True, mat='gel', col=K, to='up', ang=30))  # inner points, so shade at the hinges stays there
+    ho = V((-.755, 0, .972)); lid.move(.755, 0, 0).rot(y=-36).move(*ho); m.add('base', lid, [[cyl(.0085, .034, 'y', .001, 10, mat='steel', col=G_, at=(-.759, y + d, .968)) for d in (-.036, 0, .036)] + [box(.003, .112, .034, .001, 1, 'steel', G_, (-.7535, y, .945)), box(.036, .112, .003, .001, 1, 'steel', G_, (-.737, y, .9855)).move(.759, 0, -.968).rot(y=-36).move(-.759, 0, .968)] + [ball(.004, 8, 5, 'steel', '#a37c34', (-.7555, y + d, z), (.5, 1, 1)) for d in (-.04, 0, .04) for z in (.94, .95)] for y in (.2, .5, .8)], [box(.03, .04, .004, .001, 1, 'steel', G_, (sx * .45, .112, .984)) for sx in (-1, 1)], tube([(.52, .3, .955), (.32, .3, 1.69)], .011, 8, mat='gel', col=K))
     # turned legs with brass casters, pedal lyre
-    for x, y in ((-.6, -.72), (.6, -.72), (-.28, .8)): m.add('base', rev([(0, .62), (.085, .62), (.085, .56), (.06, .545), (.072, .5), (.066, .46), (.04, .2), (.046, .16), (.036, .13), (.04, .1), (0, .1)], 20, 'z', 'gel', K).move(x, y, 0), cyl(.034, .022, 'x', .005, 18, mat='steel', col=G_, at=(x, y - .012, .036)), box(.05, .03, .07, .008, 2, 'steel', G_, (x, y, .08)))
+    for x, y in ((-.6, -.72), (.6, -.72), (-.28, .8)): m.add('base', rev([(0, .62), (.085, .62), (.085, .56), (.06, .545), (.072, .5), (.066, .46), (.04, .2), (.046, .16), (.036, .13), (.04, .1), (0, .1)], 20, 'z', 'gel', K).move(x, y, 0), box(.2, .2, .03, .008, 2, 'gel', K, (x, y, .612)), torus(.071, .004, 20, 6, mat='steel', col=G_).move(x, y, .5), torus(.044, .0035, 16, 6, mat='steel', col=G_).move(x, y, .16), cyl(.034, .022, 'x', .005, 18, mat='steel', col=G_, at=(x, y - .012, .036)), box(.05, .03, .07, .008, 2, 'steel', G_, (x, y, .08)))
     m.add('base', [tube([(sx * .1, -.42, .62), (sx * .12, -.44, .4), (sx * .06, -.46, .16)], [.018, .02, .014], 10, mat='gel', col=K) for sx in (-1, 1)], box(.28, .1, .06, .012, 2, 'gel', K, (0, -.46, .14)), [ext([(-.014, 0), (.014, 0), (.02, -.13), (0, -.15), (-.02, -.13)], .008, .003, 2, 'xy', 'steel', G_, at=(x, -.5, .13)) for x in (-.07, 0, .07)])
     for sx in (-1, 1): m.add('base', runner(sx * .5, -.97, 1.13, -.035, .16, .026, .115, .38, '#7a1424', '#e0b45c'))
     m.add('base', box(1.1, .07, .03, .006, 1, 'gel', '#7a1424', (0, .8, .0)), box(1.1, .07, .03, .006, 1, 'gel', '#7a1424', (0, -.72, .0))); return m

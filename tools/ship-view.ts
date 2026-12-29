@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { G } from '../src/render/shared.ts';
 import { attribute, varying, vec3 } from 'three/tsl';
 import { machineGeometry, machineMaterial, machineSheet } from '../src/render/kitShips.ts';
+import { RUINS, masonryPicture, ruinGeometry, ruinMaterial } from '../src/render/ruins.ts';
 import { KIT } from '../src/render/dressingKit.ts';
 import * as LK from '../src/render/landKit.ts';
 const P = new URLSearchParams(location.search), night = P.get('night') === '1', name = P.get('model') ?? 'freighter', old = P.get('old') === '1', wet = P.get('water') === '1';
@@ -14,7 +15,8 @@ const scene = new THREE.Scene(), sun = new THREE.Vector3(0.6, 0.55, -0.5).normal
 G.night.value = night ? 1 : 0; (G.sunDir as any).value?.copy?.(sun);
 let geo: THREE.BufferGeometry, mat: THREE.Material;
 if (old) { const f = (KIT as any)[name] ?? (LK as any)[name]; geo = f(); const m = new THREE.MeshStandardNodeMaterial(), pr: any = varying((attribute as any)('prop', 'vec3')), c: any = varying((attribute as any)('paint', 'vec3')); m.colorNode = pr.y.lessThan(-0.5).select(vec3(0.5, 0.09, 0.04), c); m.roughnessNode = pr.x; m.metalnessNode = pr.y.max(0); m.emissiveNode = c.mul(pr.z.max(0)).mul(night ? 0.8 : 0.1); mat = m; }
-else { const g = await machineGeometry(name); geo = g[P.get('far') === '1' ? 1 : 0]; mat = machineMaterial(await machineSheet(), {}); }
+else if (RUINS.includes(name) || name.startsWith('arch')) { const g = await ruinGeometry(name); geo = g[P.get('far') === '1' ? 1 : 0]; mat = ruinMaterial(await masonryPicture(), null); }
+else { const g = await machineGeometry(name); geo = g[Number(P.get('far') ?? 0)]; mat = machineMaterial(await machineSheet(), {}); }
 const SZ = name === 'crate' ? [2.5, 2.6, 12.2] : [1, 1, 1]; // the quay's containers are a unit box
 geo.computeBoundingBox(); const bb = geo.boundingBox!; bb.min.multiply(new THREE.Vector3(...SZ)); bb.max.multiply(new THREE.Vector3(...SZ)); const ctr = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3());
 const ig = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) ig.setAttribute(k, geo.attributes[k]); ig.setIndex(geo.index); ig.instanceCount = 1; ig.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 0]), 4)); ig.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array([...SZ, Number(P.get('seed') ?? 0.1)]), 4));

@@ -3,7 +3,7 @@
 import { placeTaken } from '../data/places.ts'; import { NO_LIMIT, sceneReach } from '../data/viewdist.ts'; import { VIEW, leaving, share, solid } from './viewDist.ts';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, dot, float, floor, fract, mix, normalize as normalize_, normalGeometry, positionGeometry, positionPrevious, positionWorld, screenCoordinate, texture, transformNormalToView, uv, varying as varying_, vec2 as vec2_, vec3, vec4, uniform, mod } from 'three/tsl';
-import type { Ctx, RenderModule, View } from './types.ts'; import { G } from './shared.ts'; import type { LandHost } from './terrain.ts'; import { soft } from './landMaterial.ts'; import { loadTexture, LeafMaterial, ringOf, still } from './foliage.ts'; import * as K from './landKit.ts'; import * as C from './cityKit.ts'; import { CALM, NEAR, machineGeometry, machineMaterial, machineSheet } from './kitShips.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { noise, rnd2 } from './landNoise.ts'; import means from '../data/land-means.json'; import { kitLook, kitTextures, type KitTextures } from './kitSurface.ts';
+import type { Ctx, RenderModule, View } from './types.ts'; import { G } from './shared.ts'; import type { LandHost } from './terrain.ts'; import { soft } from './landMaterial.ts'; import { loadTexture, LeafMaterial, ringOf, still } from './foliage.ts'; import * as K from './landKit.ts'; import * as C from './cityKit.ts'; import { CALM, STEPS, machineGeometry, machineMaterial, machineSheet } from './kitShips.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { noise, rnd2 } from './landNoise.ts'; import means from '../data/land-means.json'; import { kitLook, kitTextures, type KitTextures } from './kitSurface.ts';
 type N = any; const S = texture as N, at = attribute as N, sst = soft, varying = varying_ as N, vec2 = vec2_ as N, normalize = normalize_ as N, cross = cross_ as N;
 export interface Model { name: string; g: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; cap: number; reach: number; /** follows the view distance */ fades: boolean; /** draws the copies that are dissolving at the end of the distance */ edge: THREE.Mesh | null; mesh: THREE.Mesh; ivy: number[] | null; n: number; /** copies close enough for the middle and the wide shadow square */ s1: number; s2: number; /** closer than this along the river a copy is drawn by this model, further off and behind the camera by its mate, or not at all */ close: number; mate: Model | null }
 export interface Cell { key: number; items: Map<string, number[]> }
@@ -53,10 +53,11 @@ export class Structures implements RenderModule {
   protected pair(name: string, make: () => THREE.BufferGeometry, mat: THREE.Material, cap: number, reach: number, shadow = false, small = 0.4, close = 95): THREE.BufferGeometry {
     const near = make(); if (reach > close * 2 && near.index!.count > 1800) this.couple(name, near, K.light(make, small), mat, cap, reach, shadow, close); else this.model(name, near, mat, cap, reach, shadow); return near;
   }
-  /** A ship or machine from kitShips.ts: the full model up close and its light version, name~, beyond that. */
+  /** A ship or machine from kitShips.ts: the full model up close, lighter builds, name~ and name~~, further off. Only the first two throw shadows. */
   protected async machine(name: string, mat: THREE.Material, cap: number, reach: number, shadow = false): Promise<THREE.Box3> {
-    const [near, far] = await machineGeometry(name); if (reach > NEAR[name]) this.couple(name, near, far, mat, cap, reach, shadow, NEAR[name] + 24); else this.model(name, near, mat, cap, reach, shadow);
-    for (const n of [name, name + '~']) { const q = this.models.get(n); if (q) q.mesh.userData.calm = CALM[name] ?? 1; } near.computeBoundingBox(); return near.boundingBox!;
+    const lods = await machineGeometry(name), at = STEPS[name].filter((d) => d < reach); let up: Model | null = null;
+    for (let i = 0; i <= at.length; i++) { const id = name + '~'.repeat(i); this.model(id, lods[i], mat, cap, reach, shadow && i < 2); const m = this.models.get(id)!; m.close = (at[i] ?? 0) + (at[i] ? 24 : 0); m.mesh.userData.calm = CALM[name] ?? 1; if (up) up.mate = m; else if (at.length) this.pairs.push(m); up = m; }
+    lods[0].computeBoundingBox(); return lods[0].boundingBox!;
   }
   // ---- placement
   protected put(c: Cell, name: string, x: number, y: number, z: number, rot: number, sx = 1, sy = 1, sz = 1, seed = 0) { if (name !== 'quay' && !name.startsWith('tower') && name !== 'spire' && placeTaken(this.host.land.map, -z, x - this.host.land.path.centre(-z), name.startsWith('keep') ? 6 : 1)) return; let l = c.items.get(name); if (!l) c.items.set(name, (l = [])); l.push(x, y, z, rot, sx, sy, sz, seed); const m = this.models.get(name); if (m?.ivy) { const p = m.ivy, co = Math.cos(rot), si = Math.sin(rot); for (let i = 0; i < p.length; i += 6) { const px = p[i] * sx, pz = p[i + 2] * sz, nx = p[i + 3], nz = p[i + 5]; const h = rnd2(i, Math.round(x * 7), 3), down = Math.abs(p[i + 4]) < 0.6, w = 1.6 + h * 2.4; this.put(c, 'ivy', x + px * co + pz * si + (nx * co + nz * si) * 0.16, y + p[i + 1] * sy, z + pz * co - px * si + (nz * co - nx * si) * 0.16, Math.atan2(nx * co + nz * si, nz * co - nx * si), w, down ? w * 1.25 : w * 0.8, down ? 1 : 0, h); } } }
@@ -130,16 +131,16 @@ export class Structures implements RenderModule {
     this.fill(m); return true;
   }
   private fill(m: Model) {
-    const f = m.mate, A = m.a.array as Float32Array, B = m.b.array as Float32Array, A2 = f?.a.array as Float32Array, B2 = f?.b.array as Float32Array, end = m.fades ? sceneReach(m.reach, VIEW.need, m.ivy ? 560 : 180).list : m.reach, here = m.close ? this.seen : this.from; let n = 0, n2 = 0; m.s1 = m.s2 = 0; if (f) f.s1 = f.s2 = 0;
+    const end = m.fades ? sceneReach(m.reach, VIEW.need, m.ivy ? 560 : 180).list : m.reach, here = m.close ? this.seen : this.from; for (let q: Model | null = m; q; q = q.mate) q.n = q.s1 = q.s2 = 0;
     for (let c = this.k0; c <= this.k1; c++) {
       const off = c * 128 - this.from; if (off > end) break; const l = this.cells.get(c)?.items.get(m.name);
       if (l) for (let i = 0; i < l.length; i += 8) {
-        let P = A, Q = B, o = n * 4; if (m.close) { const ahead = -l[i + 2] - here; if (ahead > m.close || ahead < -30) { if (!f || n2 >= f.cap) continue; P = A2; Q = B2; o = n2++ * 4; } else if (n >= m.cap) continue; else n++; } else if (n >= m.cap) break; else n++;
-        P[o] = l[i]; P[o + 1] = l[i + 1]; P[o + 2] = l[i + 2]; P[o + 3] = l[i + 3]; Q[o] = l[i + 4]; Q[o + 1] = l[i + 5]; Q[o + 2] = l[i + 6]; Q[o + 3] = l[i + 7];
+        let t = m; if (m.close) { const ahead = -l[i + 2] - here; if (ahead < -30) { if (!t.mate) continue; while (t.mate) t = t.mate; } else { while (t.close && ahead > t.close && t.mate) t = t.mate; if (t.close && ahead > t.close) continue; } } if (t.n >= t.cap) { if (m.close) continue; break; }
+        const P = t.a.array as Float32Array, Q = t.b.array as Float32Array, o = t.n++ * 4; P[o] = l[i]; P[o + 1] = l[i + 1]; P[o + 2] = l[i + 2]; P[o + 3] = l[i + 3]; Q[o] = l[i + 4]; Q[o + 1] = l[i + 5]; Q[o + 2] = l[i + 6]; Q[o + 3] = l[i + 7];
       }
-      if (off <= 200) { m.s1 = n; if (f) f.s1 = n2; } if (off <= 480) { m.s2 = n; if (f) f.s2 = n2; }
+      for (let q: Model | null = m; q; q = q.mate) { if (off <= 200) q.s1 = q.n; if (off <= 480) q.s2 = q.n; }
     }
-    this.show(m, n); if (f) this.show(f, n2);
+    for (let q: Model | null = m; q; q = q.mate) this.show(q, q.n);
   }
   private show(m: Model, n: number) { m.n = n; m.g.instanceCount = n; m.mesh.visible = n > 0; if (m.edge) m.edge.visible = this.edged && n > 0; if (n) { m.a.clearUpdateRanges(); m.a.addUpdateRange(0, n * 4); m.a.needsUpdate = true; m.b.clearUpdateRanges(); m.b.addUpdateRange(0, n * 4); m.b.needsUpdate = true; } }
   /** Where the camera was when the pairs were last sorted into near and far. */ private seen = 0;
