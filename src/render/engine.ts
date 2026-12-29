@@ -36,7 +36,7 @@ export function createPacer(target = 60) {
 
 /** The line of pictures in front of the graphics chip, see Backlog. An answer that takes longer than a quarter second (a shader being built, a sleeping computer) is not waited for. */
 export class Line {
-  private open = 0; private since = 0; private readonly log = new Backlog(); private readonly queue: { onSubmittedWorkDone(): Promise<unknown> } | null; private readonly at = new Float64Array(16); private put = 0; private got = 0; private readonly done = () => { const now = performance.now(); if (this.open > 0) this.open--; this.since = now; HEAT.wait = now - this.at[this.got++ & 15]; };
+  private open = 0; private since = 0; private readonly log = new Backlog(); private readonly queue: { onSubmittedWorkDone(): Promise<unknown> } | null; private readonly at = new Float64Array(16); private put = 0; private got = 0; private last = 0; private readonly done = () => { const now = performance.now(); if (this.open > 0) this.open--; const given = this.at[this.got++ & 15]; HEAT.wait = now - given; HEAT.busy = now - Math.max(given, this.last); this.last = now; this.since = now; };
   constructor(renderer: THREE.WebGPURenderer) { this.queue = (renderer.backend as unknown as { device?: GPUDevice }).device?.queue ?? null; }
   /** Room for one more picture. WebGL has no answer to wait for, there it always has. */
   room() { if (this.open < this.log.most) return true; if (performance.now() - this.since > 250) { this.open = 0; return true; } /* the answers still come, in order, so the times stay right */ return false; }

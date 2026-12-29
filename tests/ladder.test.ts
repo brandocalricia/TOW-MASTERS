@@ -75,6 +75,7 @@ test('a line in front of the chip is noticed before a single picture is late, an
   assert.equal(go(17, 3000).length, 0, 'room to spare: nothing changes'); let n = 0; while (b.frame(16.7, 48) === null) n++; assert.ok(n < 30, `${n} pictures until it acted`); assert.equal(b.at, REST);
   go(48, 100); assert.ok(b.at >= 3); const at = b.at; go(20, 60 * 20); assert.equal(b.at, at, 'does not grow back at once'); go(20, 60 * 20); assert.ok(b.at < at, 'but does after half a minute of room');
 });
+test('with clear room the sharpness is back within seconds', () => { const b = new Breather(); for (let i = 0; i < 90; i++) b.frame(16.7, 48, 17); const at = b.at; assert.ok(at > 1); let n = 0; while (b.frame(16.7, 13, 12) === null) n++; assert.equal(b.at, at - 1); assert.ok(n * 16.7 < 8000, `${n}`); });
 test('a waiting time now and then is no reason, and a computer that cannot tell it is judged by late pictures as before', () => {
   const b = new Breather(); for (let i = 0; i < 6000; i++) b.frame(16.7, i % 4 === 0 ? 45 : 18); assert.equal(b.at, 0); const c = new Breather(); for (let i = 0; i < 6000; i++) c.frame(16.7, 0); assert.equal(c.at, 0);
 });

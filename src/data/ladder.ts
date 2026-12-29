@@ -91,22 +91,22 @@ export class Governor {
  * the next warm moment drops some. With room to spare a picture is done within 15 to 28 ms. So when half the pictures of the last half second took longer than TIGHT, it acts.
  */
 export const SIZES = [1, 1, 0.95, 0.9, 0.85, 0.8, 0.75] as const, REST = 1, SOFT = 4, TIGHT = 31;
-const REACT = 24;
+const REACT = 24, /** Milliseconds of work per picture that leave clear room for a larger one. */ ROOM = 13.6;
 export class Breather {
-  at = 0; private tight = 0; private seen = 0; private strained = false; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0; private some = 0;
+  at = 0; private tight = 0; private seen = 0; private strained = false; private work = 0; private late = 0; private n = 0; private calm = 0; private patience = 30; private since = 0; private soft = 0; private some = 0;
   /** The soft picture was needed for a good while: the next ride should start on a lighter level instead. */
   get worn() { return this.soft > 20; }
   /** A lighter level is in: the soft steps are given back. Returns the share. */
   lighter(): number { this.at = Math.min(this.at, SOFT - 2); this.tight = this.seen = this.late = this.n = this.calm = this.since = this.soft = 0; this.grew = false; return SIZES[this.at]; }
   /** One step lighter. Growing just before that was too early, so the next try waits longer. */
   private shrink(): number { if (this.since < 12 && this.grew) this.patience = Math.min(240, this.patience * 2); this.grew = false; this.since = this.calm = this.some = this.n = this.late = 0; this.tight = 0; this.seen = -REACT; /* the line needs a moment to get shorter */ return SIZES[++this.at]; }
-  /** dt: time since the last picture in ms. wait: how long the chip took to finish a picture after it was handed over, 0 if unknown. Returns the new share when it changes. */
-  frame(dt: number, wait = 0): number | null {
+  /** dt: time since the last picture in ms. wait: how long the chip took to finish a picture after it was handed over, 0 if unknown. busy: how long it worked on that one. Returns the new share when it changes. */
+  frame(dt: number, wait = 0, busy = 0): number | null {
     if (dt > 250) return null; if (wait > 0 && wait < 250) { this.seen++; if (this.seen > 0 && wait > TIGHT) this.tight++; if (this.seen >= REACT) { const full = this.tight > REACT / 2; this.strained ||= this.tight > REACT / 5; this.seen = this.tight = 0; if (full && this.at < SIZES.length - 1) { this.since += dt / 1000; return this.shrink(); } } }
-    this.n++; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
-    const share = this.late / this.n; this.n = this.late = 0; this.some = share > 0.02 ? this.some + 1 : 0;
+    this.n++; this.work += busy; this.since += dt / 1000; if (this.at >= SOFT) this.soft += dt / 1000; if (dt > 20) this.late++; if (this.n < 120) return null;
+    const share = this.late / this.n, mean = this.work / this.n; this.n = this.late = this.work = 0; this.some = share > 0.02 ? this.some + 1 : 0;
     if (share > 0.08 || this.some >= 3) { /* many late ones, or a few all the time: six in a hundred already cost the 60 */ this.calm = this.some = 0; if (this.at >= SIZES.length - 1) return null; return this.shrink(); }
-    this.calm = share < 0.02 && !this.strained ? this.calm + 2 : 0; this.strained = false; if (this.at === 0 || this.calm < this.patience) return null;
+    this.calm = share < 0.02 && !this.strained ? this.calm + (mean > 0 && mean < ROOM ? 12 : 2) : 0; /* one heavy corner should not cost half a minute of sharpness */ this.strained = false; if (this.at === 0 || this.calm < this.patience) return null;
     this.calm = this.since = 0; this.grew = true; return SIZES[--this.at];
   }
   private grew = false;

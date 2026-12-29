@@ -9,9 +9,27 @@ import { WAKE } from '../sim/wake.ts';
 import { STERN } from '../sim/rider.ts';
 
 type N = any;
-const { uniform, uniformArray, float, vec2, vec3, vec4, exp, abs, smoothstep, Fn, viewportTexture, viewportDepthTexture } = TSL as N; // three's shader types change between releases; this side stays loose
+const { uniform, uniformArray, float, vec2, vec3, vec4, exp, abs, smoothstep, Fn, nodeObject } = TSL as N; // three's shader types change between releases; this side stays loose
 /** The picture and its depth as they were before the water went on. One node each: every extra one costs a copy. Not three's viewportSharedTexture: that one copies again for every place it is read. */
-export const behindColor = viewportTexture(), behindDepth = viewportDepthTexture();
+class BehindColor extends (THREE.ViewportTextureNode as N) {
+  static get type() { return 'BehindColor'; }
+  updateBefore(frame: N) { if (!frame.renderer.backend.isWebGPUBackend) super.updateBefore(frame); } // copied by the depth node below
+  copyNow(frame: N) { super.updateBefore(frame); }
+}
+/**
+ * Copies depth and colour in one go. three stops the picture for every copy, writes all of it to memory, copies, and reads it back in; for these two one after the other
+ * that was twice, with 2.5 million pixels in three layers each time. Both copies fit into one stop.
+ */
+class BehindDepth extends (THREE.ViewportDepthTextureNode as N) {
+  static get type() { return 'BehindDepth'; }
+  updateBefore(frame: N) {
+    const b = frame.renderer.backend; if (!b.isWebGPUBackend || frame.renderer._precompilationState !== null) return super.updateBefore(frame); let colour: N = null, from: N = null;
+    b.copyFramebufferToTexture = (t: N, c: N) => { colour = t; from = c.renderTarget ? b.get(c.textures[0]).texture : b.context.getCurrentTexture(); }; try { behindColor.copyNow(frame); } finally { delete b.copyFramebufferToTexture; }
+    b._copyFramebufferToTexture = function (this: N, encoder: N, ...rest: N[]) { Object.getPrototypeOf(b)._copyFramebufferToTexture.call(b, encoder, ...rest); const to = colour && b.get(colour).texture; if (to && to.format === from.format) encoder.copyTextureToTexture({ texture: from }, { texture: to }, [Math.min(to.width, from.width), Math.min(to.height, from.height)]); };
+    try { return super.updateBefore(frame); } finally { delete b._copyFramebufferToTexture; }
+  }
+}
+export const behindColor: N = nodeObject(new (BehindColor as N)()), behindDepth: N = nodeObject(new (BehindDepth as N)());
 const SWELLS = 4; // makeWaves lists the long swells first, then the chop
 export const SEA = {
   origin: uniform(new THREE.Vector2()), originD: 0,

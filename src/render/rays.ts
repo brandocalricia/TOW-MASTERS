@@ -6,7 +6,7 @@ import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import type { Sky } from './sky.ts';
 type N = any;
-/** size of the shafts' own picture against the inner picture */ const SMALL = 0.3;
+/** size of the shafts' own picture against the inner picture */ const SMALL = 0.25;
 
 /** 0 to 3 in the order that spreads best over a square of 2x2 */ const four = (c: N): N => c.x.mul(2).add(c.y.mul(3)).mod(4);
 const blank = new THREE.DepthTexture(4, 4); blank.compareFunction = THREE.LessEqualCompare; blank.minFilter = blank.magFilter = THREE.LinearFilter;
@@ -68,11 +68,13 @@ export class GodRays {
   /** Puts the shafts over a picture colour. The small picture is blended by distance, so shafts keep the outlines in front of them. */
   over(col: N, p: N, dist: N): N {
     const px = vec2(1).div(vec2(this.node.size())).toVar(), sum = vec3(0).toVar(), w = float(0).toVar();
-    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { // four soft reads half a pixel out: every small pixel around counts evenly wherever this one lies between them
+    // Where the four small pixels around lie equally far away, one soft read gives the same as four. Only outlines need the careful way.
+    const g: N = this.node.gather(1).sample(p).toVar(), lowest = g.x.min(g.y).min(g.z.min(g.w)), highest = g.x.max(g.y).max(g.z.max(g.w)), flat = highest.sub(lowest).lessThan(dist.max(1).mul(0.05)).and(g.x.sub(dist).abs().lessThan(dist.max(1).mul(0.08))).toVar();
+    If(flat, () => { const s = this.node.sample(p).level(0).toVar(); sum.assign(vec3(s.r, s.b, s.a)); w.assign(1); }).Else(() => { for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { // four soft reads half a pixel out: every small pixel around counts evenly wherever this one lies between them
       const s = this.node.sample(p.add(px.mul(vec2(x, y).mul(0.5)))).level(0).toVar(), k: N = float(1).div(s.g.sub(dist).abs().div(dist.max(1)).mul(14).add(0.06)).toVar();
       sum.addAssign(vec3(s.r, s.b, s.a).mul(k)); w.addAssign(k);
-    }
-    sum.divAssign(w); const broad = this.node.sample(p).level(4.2).b.mul(0.6).add(this.node.sample(p).level(5.4).b.mul(0.4)), dev = sum.y.sub(broad).toVar(), fan = dev.div(dev.abs().mul(6).add(1)).mul(2).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
+    } });
+    sum.divAssign(w); const broad = this.node.sample(p).level(4.4).b, dev = sum.y.sub(broad).toVar(), fan = dev.div(dev.abs().mul(6).add(1)).mul(2).mul(dist.greaterThan(8000).select(float(1), float(1).sub(exp(dist.mul(G.fogDensity.mul(3).add(0.0011)).negate())))); // only air can glow: nothing on the rider, a little on the trees, all of it on the sky
     // the wide glow is already in the sky: keep the shafts, drop the wash
     const add = vec3(this.light).mul(G.fogTint).mul(sum.x.add(fan)).mul(G.rays).toVar(), up = add.max(0).toVar(), top = luminance(up).mul(G.exposure);
     const less = luminance(add.min(0).negate()).div(luminance(col).add(0.02).mul(1.3)).toVar(); // shaded air only gets darker, it keeps its colour
