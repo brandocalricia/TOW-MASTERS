@@ -130,7 +130,7 @@ export function repair(raw: any): Save {
   n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.wins = Math.floor(num(s.wins, 0, 99999)); n.owed = strs(s.owed, (x) => n.areas.includes(x)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
   if (Array.isArray(s.mixes)) n.mixes = s.mixes.filter((m: any) => isObj(m) && isObj(m.outfit)).slice(0, MIX_MAX).map((m: any, i: number) => ({ name: (typeof m.name === 'string' && m.name.trim().slice(0, 24)) || `Mix ${i + 1}`, outfit: cleanLook({ ...NEUTRAL, outfit: m.outfit }).outfit }));
   if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
-  if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) n.bench = { rung: s.bench.rung, name: LADDER[s.bench.rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use };
+  if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) { /* by name: levels may have been added above it since the test */ const at = LADDER.findIndex((r) => r.name === s.bench.name), rung = at < 0 ? s.bench.rung : at; n.bench = { rung, name: LADDER[rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use }; }
   return n;
 }
 

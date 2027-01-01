@@ -2,7 +2,7 @@
 
 **Play here:** https://tow-masters.brandocalricia.workers.dev
 Backup link: https://brandocalricia.github.io/TOW-MASTERS/
-Backup without internet: double-click `Play Tow Masters.command` in this folder.
+Backup without internet: double-click `Play Tow Masters.command` (Windows: `Play Tow Masters.cmd`) in this folder.
 
 The first part is for one player. Riding online has its own 10 minutes further down.
 

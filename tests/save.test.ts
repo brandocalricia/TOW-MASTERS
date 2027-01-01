@@ -2,6 +2,7 @@ import { BOATS, RIDES } from '../src/data/gear.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NEUTRAL } from '../src/data/look.ts';
+import { LADDER } from '../src/data/ladder.ts';
 import { TEST_LOOKS } from '../tools/rider/testLooks.ts';
 import { BACKUP_KEY, BROKEN_KEY, SAVE_KEY, SAVE_VERSION, exportCode, importCode, loadSave, migrate, newSave, repair, storeSave, wipeSave, TAB_KEY, type Store } from '../src/game/save.ts';
 import { Keeper } from '../src/game/keeper.ts';
@@ -12,6 +13,10 @@ const rich = () => { const s = newSave(); s.bucks = 1234; s.rides.push('kneeboar
 test('a save survives writing, reading and a round trip through the code', () => {
   const st = mem(), s = rich(); assert.ok(storeSave(st, s)); assert.deepEqual(loadSave(st), { save: s, note: 'ok' });
   assert.deepEqual(importCode(exportCode(s)), s); assert.deepEqual(importCode('  ' + exportCode(s).replace(/(.{40})/g, '$1\n')), s);
+});
+test('a tested level is found again by its name, also after levels were added above it', () => {
+  const s = JSON.parse(JSON.stringify(newSave())), bench = (rung: number, name: string) => repair({ ...s, bench: { rung, name, ms: 9, ok: true, when: 1, pixels: [2560, 1600], backend: 'WebGPU', use: true } }).bench!;
+  const high = bench(3, 'High'); assert.equal(high.name, 'High'); assert.equal(LADDER[high.rung].name, 'High'); assert.equal(bench(2, 'gone').rung, 2, 'an unknown name keeps its number');
 });
 test('a damaged or cut-off code is refused with a clear message', () => {
   const c = exportCode(rich()); assert.throws(() => importCode(c.slice(0, -8)), /missing|damaged/); assert.throws(() => importCode('hello'), /TOW/); assert.throws(() => importCode(c.replace(/-([0-9a-z]+)-/, '-zz-')), /missing or changed/);

@@ -2,7 +2,7 @@
 // node tools/verify-release.ts [group,group]   Groups: code, numbers, pages, online, looks, live, speed; without one, all of them. Any group but code needs an up to date dist/ (npm run build).
 // The full text of every check lands in .scratch/verify/<id>.txt. A check in the browser that fails gets one second try, and the line says so.
 // Ports, if the usual ones are taken: VERIFY_BUILT, VERIFY_DEV, VERIFY_PLAIN, VERIFY_ONLINE.
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
@@ -50,7 +50,7 @@ add('flow', 'Water flow mapping is in, with settings per map', /flow/i.test(read
 { // a check nobody runs is no check: every script in tests/browser is named here or in tools/checks/browser.ts, or is a tool for the hand
   const self = ['tools/verify-release.ts', 'tools/checks/browser.ts'].map((f) => readFileSync(f, 'utf8')).join('\n'), HAND = ['over', 'firstload', 'ui-shots'] /* over is part of overlap and online; the other two only print or take pictures */; const lost = readdirSync('tests/browser').map((f) => f.replace(/\.ts$/, '')).filter((n) => !HAND.includes(n) && !new RegExp(`(['/])${n}(\\.ts)?'`).test(self)); add('complete', 'Every browser test is part of this release check', lost.length === 0, lost.length ? `never run: ${lost.join(', ')}` : ''); }
 add('soundmap', 'Sound map covers the game', existsSync('src/audio/soundmap.ts') && existsSync('docs/SOUND_MAP.md'));
-add('launcher', 'Play Tow Masters.command can be double-clicked', existsSync('Play Tow Masters.command') && (statSync('Play Tow Masters.command').mode & 0o111) !== 0);
+add('launcher', 'Play Tow Masters.command can be double-clicked', existsSync('Play Tow Masters.command') && (process.platform === 'win32' ? execSync('git ls-files -s "Play Tow Masters.command"').toString().startsWith('100755') : (statSync('Play Tow Masters.command').mode & 0o111) !== 0)); add('launcher-windows', 'Play Tow Masters.cmd is there, with Windows line ends', existsSync('Play Tow Masters.cmd') && !/[^\r]\n/.test(readFileSync('Play Tow Masters.cmd', 'latin1')));
 for (const extra of ['tools/checks/data.ts', 'tools/audio/check.ts']) { if (existsSync(extra)) { const r = await run('node', [extra]); add(extra.includes('audio') ? 'audio' : 'data', extra, r.code === 0, r.text.trim().split('\n').slice(-1)[0]?.slice(0, 160)); } else add(extra.includes('audio') ? 'audio' : 'data', extra, false, 'missing'); }
 }
 
@@ -78,7 +78,7 @@ if (pages || looks) { // Real Chrome against the built game, or the development 
     await flow('ghosts', 'other riders are drawn, hidden and taken away', PORT.dev);
     await check('shore', 'Nothing solid in the lane or inside a hidden place, 5 km of every map', ['tools/shore-check.ts', PORT.built]);
   }
-  if (ready && looks) { await check('pictures', 'Pictures of every map at dawn, noon, dusk and night, and of the four presets (docs/shots/check)', ['tools/checks/pictures.ts', PORT.built]); await check('shapes', 'Bodies and faces at the ends of the sliders (docs/shots/check)', ['tools/checks/pictures.ts', PORT.dev, 'shapes']); }
+  if (ready && looks) { await check('pictures', 'Pictures of every map at dawn, noon, dusk and night, and of every preset (docs/shots/check)', ['tools/checks/pictures.ts', PORT.built]); await check('shapes', 'Bodies and faces at the ends of the sliders (docs/shots/check)', ['tools/checks/pictures.ts', PORT.dev, 'shapes']); }
   stop();
 }
 if (on('online')) { // Riding online: the real server on this computer, which also hands out the built game as in real life. First bots through the code the pages use, then real pages.

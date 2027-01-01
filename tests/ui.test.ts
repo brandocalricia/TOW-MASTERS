@@ -15,7 +15,7 @@ test('settings: bad stored values fall back, good ones stay, ranges are kept in 
   const v = readSettings({ fov: 900, shake: 'lots', units: 'mph', preset: 'cinema', lang: 'filthy', junk: 1 }); assert.equal(v.fov, 85); assert.equal(v.shake, DEFAULTS.shake); assert.equal(v.units, 'mph'); assert.equal(v.preset, 'auto'); assert.equal(v.lang, 'medium'); assert.ok(!('junk' in v));
 });
 test('graphics presets survive the trip through the single settings', () => {
-  for (const n of ['low', 'medium', 'high', 'ultra'] as const) { assert.equal(qualityFrom({ ...DEFAULTS, preset: n }, 'low'), QUALITY[n]); assert.deepEqual({ ...qualityFrom({ ...DEFAULTS, ...presetValues(n), preset: 'custom' }, 'low'), name: n }, QUALITY[n]); }
+  for (const n of ['low', 'medium', 'high', 'ultra', 'extreme'] as const) { assert.equal(qualityFrom({ ...DEFAULTS, preset: n }, 'low'), QUALITY[n]); assert.deepEqual({ ...qualityFrom({ ...DEFAULTS, ...presetValues(n), preset: 'custom' }, 'low'), name: n }, QUALITY[n]); }
   assert.equal(qualityFrom({ ...DEFAULTS, preset: 'auto' }, 'medium'), QUALITY.medium);
 });
 test('every default is one of its own options', () => { for (const s of SETTINGS) { if (s.type === 'pick') assert.ok(s.options.some((o) => o[0] === s.def), s.id); if (s.type === 'range') assert.ok(s.def >= s.min && s.def <= s.max, s.id); } });

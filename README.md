@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-On a Mac you can also double-click `Play Tow Masters.command`. Both are enough for riding alone.
+On a Mac you can also double-click `Play Tow Masters.command`, on Windows `Play Tow Masters.cmd` (it also picks the fast graphics chip on laptops with two). Both are enough for riding alone.
 
 For riding online, start the server too. Build once first, because the server needs the `dist/` folder:
 

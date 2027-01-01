@@ -21,7 +21,7 @@ import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, luckOf, claimFeats, payOnline, discover, findPlace, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
-import { LADDER, REST, SIZES, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
+import { LADDER, REST, RUNG_HIGH, SIZES, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
 import { HEAT } from '../render/shared.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
@@ -147,7 +147,7 @@ export class App {
   /** Rides the test track on several quality levels. Always ends where the player was, also when stopped (then null). */
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
     if (this.testing || this.state !== 'menu') return null; this.testing = true; const g = this.game, look = { ...loadout }; let r: BenchResult | null = null;
-    try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[3].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
+    try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[RUNG_HIGH].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
     Object.assign(loadout, look); this.quality = ''; g.bot = null; try { await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; } catch (e) { this.testing = false; await this.safely(() => Promise.reject(e), () => this.toMenu()); } return r;
   }
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
@@ -482,5 +482,5 @@ const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
 function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (!gl && (navigator as any).brave) return 'high'; // Brave makes both numbers up to protect its users. Too heavy? Automatic steps down before the next run.
-  if (cores <= 4 || mem <= 4) return 'low'; return gl ? 'medium' : 'high'; }
+  if (cores <= 4 || mem <= 4) return 'low'; if (gl) return 'medium'; const chip = (r.backend as any).device?.adapterInfo; return chip?.vendor === 'nvidia' && /^(lovelace|blackwell)/.test(chip.architecture) ? 'extreme' : 'high'; } // RTX 40 and 50: an RTX 5060 Laptop holds Extreme at 2560 x 1600 with half its time to spare, see PERFORMANCE.md
 void QUALITY;

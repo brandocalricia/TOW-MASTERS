@@ -1,5 +1,5 @@
 // The 60 fps test. Plays the real game in a visible Chrome window at the screen's real resolution, with display, sound and music, and logs every late frame.
-//   node tools/perf.ts <map,map|all> <seconds> [port] [preset, auto = what a new player gets]      (run it on a built version: npm run build, npx vite preview --port 4173)
+//   node tools/perf.ts <map,map|all> <seconds> [port] [preset, auto = what a new player gets] [frame rate limit, 0 = none]    (run it on a built version: npm run build, npx vite preview --port 4173)
 // The clock is sped up so each map gets a full day and night, and every weather of the map comes in turn. Results are merged into docs/perf.json.
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,13 +11,13 @@ import { NEUTRAL } from '../src/data/look.ts';
 import { RIDES } from '../src/data/gear.ts';
 import { LADDER } from '../src/data/ladder.ts';
 import { sourceHash } from './checks/source-hash.ts';
-const [which = 'pine', secs = '60', port = '4173', preset = 'auto'] = process.argv.slice(2);
+const [which = 'pine', secs = '60', port = '4173', preset = 'auto', fpsLimit = '60'] = process.argv.slice(2);
 const S = Number(secs), file = 'docs/perf.json', src = sourceHash();
 const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 const power = execSync('pmset -g batt').toString().includes('AC Power') ? 'plugged in' : 'battery';
 const b = await chromium.launch({ channel: 'chrome', headless: false, args: ['--enable-unsafe-webgpu', '--start-maximized', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
 for (const map of which === 'all' ? MAP_ORDER : which.split(',') as (typeof MAP_ORDER)[number][]) {
-  const s = newSave(); s.flags = { intro: true, tutorial: true, adult: true }; s.look = { ...NEUTRAL }; s.settings = { preset, autoPause: false, replay: false } as never; s.rides = RIDES.map((r) => r.id); const lv = newLevels(); for (const k in lv) (lv as unknown as Record<string, number>)[k] = 5;
+  const s = newSave(); s.flags = { intro: true, tutorial: true, adult: true }; s.look = { ...NEUTRAL }; s.settings = { preset, fpsLimit, autoPause: false, replay: false } as never; s.rides = RIDES.map((r) => r.id); const lv = newLevels(); for (const k in lv) (lv as unknown as Record<string, number>)[k] = 5;
   s.boats = { ...s.boats, hydroplane: lv } as never; s.pick = { ...s.pick, map, ride: 'proboard', boat: 'hydroplane', hour: 5 } as never; s.clock = 5; for (let g = 1; g <= 8; g++) for (const m of MAP_ORDER) s.goals.push(`${m}${g}`);
   const c = await b.newContext({ viewport: null }), p = await c.newPage(), errs: string[] = []; await p.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [SAVE_KEY, JSON.stringify(s)]); { const w = await c.newCDPSession(p), { windowId } = await w.send('Browser.getWindowForTarget'); for (let i = 0; i < 6; i++) { await w.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } }); await p.waitForTimeout(1500); if (await p.evaluate(() => innerWidth > screen.width * 0.95)) break; await w.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } }); await p.waitForTimeout(800); } } // a window manager may give the window half the screen
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); }); p.on('pageerror', (e) => errs.push(e.message));
@@ -32,7 +32,10 @@ for (const map of which === 'all' ? MAP_ORDER : which.split(',') as (typeof MAP_
     try { new PerformanceObserver((l) => longs.push(...l.getEntries())).observe({ entryTypes: ['longtask'] }); } catch { /* not supported */ }
     const t0 = performance.now(), turn = Math.max(45, (S as number) / ((weathers as string[]).length * 2)) * 1000; let prev = 0, falls = 0, since = t0, quietUntil = 0, going = false, fellAt = 0;
     const again = () => { if (going) return; going = true; const hour = g.hour; fellAt = 0; a.restart(true); (async () => { await wait(150); while (a.state !== 'run') await wait(20); g.hour = hour; g.autopilot(true, 'strong'); quietUntil = performance.now() + 600; since = performance.now(); going = false; })(); };
+    // A fast screen calls many more times than the game draws: only calls with a new picture count.
+    let drew = false; const tick = a.tick.bind(a); a.tick = (dt: number) => { drew = true; tick(dt); };
     await new Promise<void>((res) => { const f = (t: number) => {
+      if (!drew) { if (t - t0 < (S as number) * 1000 + 20000) requestAnimationFrame(f); else res(); return; } drew = false;
       if (prev) { const ms = t - prev; if (a.state === 'run' && !going && t > quietUntil && !fellAt) { dts.push(ms); let c = 0; for (const k in g.cost) c += g.cost[k]; cpu.push(c); if (ms > 25) { const i = Math.floor((t - t0) / 60000); while (minutes.length <= i) minutes.push(0); minutes[i]++; } if (ms > 25) late.push({ at: +((t - t0) / 1000).toFixed(2), ms: +ms.toFixed(1), hour: +g.hour.toFixed(2), d: Math.round(g.sim.bd), weather: used[used.length - 1], long: longs.filter((e) => e.startTime + e.duration > prev - 40 && e.startTime < t).map((e) => e.duration.toFixed(0) + 'ms').join(',') }); } else change.push(ms); }
       prev = t; const at = (a.breath?.at ?? 0) + (a.eased ?? 0) * 10; if (at !== step) steps.push([+((t - t0) / 1000).toFixed(1), step = at]); if (g.sim.mode === 'fall' && !fellAt) { fellAt = t; falls++; } if ((fellAt && t - fellAt > 1500) || t - since > turn) again();
       if (t - t0 < (S as number) * 1000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });

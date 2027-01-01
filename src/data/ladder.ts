@@ -3,11 +3,12 @@
 import { QUALITY, type Quality } from '../render/types.ts';
 
 export interface Rung { name: string; /** what this rung gives up against the one above, in plain words */ less: string; q: Quality }
-const { ultra, high, medium, low } = QUALITY;
+const { extreme, ultra, high, medium, low } = QUALITY;
 const make = (list: [string, string, Quality, Partial<Quality>][]): Rung[] => list.map(([name, less, base, more]) => ({ name, less, q: { ...base, ...more } }));
 
 export const LADDER: readonly Rung[] = make([
-  ['Ultra', 'Nothing. Everything at its best.', ultra, {}],
+  ['Extreme', 'Nothing. Everything at its best.', extreme, {}],
+  ['Ultra', 'A little sharpness, and some plants far away.', ultra, {}],
   ['Ultra, slightly softer', 'A little sharpness.', ultra, { scale: 0.75 }],
   ['High plus', 'Some plants, drops and far detail.', high, { scale: 0.7 }],
   ['High', 'A little sharpness.', high, {}],
