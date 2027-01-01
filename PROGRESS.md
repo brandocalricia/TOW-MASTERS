@@ -38,7 +38,7 @@ Done:
 ## Windows, 31 Dec
 - [x] Extreme preset, a starter for Windows on the fast chip, all checks runnable on Windows (DECISIONS.md W1 to W6).
 - [x] Any frame rate limit, play modes, a graphics test that ends with a real ride (W7 to W11).
-- [ ] Ten-minute rides on the Windows laptop were not measured.
+- [ ] Ten-minute rides on the Windows laptop: Pine measured (PERFORMANCE.md), the other six maps not.
 
 ## Known issues
 What falls short of the bar, with numbers and the next step, is in PARKED.md. In short:
