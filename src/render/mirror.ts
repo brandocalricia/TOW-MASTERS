@@ -2,12 +2,12 @@
 // above it and draws boat, rider, props and shore small, with simple light and no shadows, every second frame. The water shader
 // bends it with its waves. Rays that meet nothing here fall back to the sky picture.
 import * as THREE from 'three/webgpu';
-import { Fn, cameraPosition, float, fract, interleavedGradientNoise, materialColor, normalWorld, output, positionWorld, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, materialColor, normalWorld, output, positionWorld, select, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import { Aside } from './warm.ts';
 type N = any;
-/** size of the mirror picture against the screen */ const SHARE = 0.33;
+/** size of the mirror picture against the screen, and on presets that draw (nearly) every pixel */ const SHARE = 0.33, FINE = 0.5;
 
 const LAYER = 7, SKIP = /^(water|deep|spray|Sky|Stars|tufts|steam)/, blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
 const U = { tex: texture(blank) as N, vp: uniform(new THREE.Matrix4()) as N, on: uniform(0) as N };
@@ -15,11 +15,12 @@ const U = { tex: texture(blank) as N, vp: uniform(new THREE.Matrix4()) as N, on:
 /** What a ray from the water at `from` (metres from the camera) in direction `dir` meets: colour, and 0..1 how surely. */
 export const mirrored = Fn(([from, dir]: N[]) => {
   const at = (q: N): N => { const c = U.vp.mul(vec4(q, 1)).toVar(); return vec3(c.xy.div(c.w).mul(vec2(0.5, -0.5)).add(0.5), c.w); };
-  const grain = fract(interleavedGradientNoise(screenCoordinate).add(G.time.mul(41.3))).toVar(); // a new offset every frame, so small-picture pixels melt together
   const start = cameraPosition.add(from).toVar(), near = from.length().toVar(), read = (t: N): N => { const p = at(start.add(dir.mul(t))); return U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0); };
-  const guess = read(near.mul(0.6).add(4)).a.toVar(), t = select(guess.greaterThan(0), guess.sub(near), near.add(30)).clamp(0.6, 900), p = at(start.add(dir.mul(t))).toVar(); p.xy.addAssign(vec2(grain, fract(grain.mul(7.31))).sub(0.5).mul(1.6).div(vec2(U.tex.size()))); const hit = U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0).toVar();
+  const guess = read(near.mul(0.6).add(4)).a.toVar(), t = select(guess.greaterThan(0), guess.sub(near), near.add(30)).clamp(0.6, 900), p = at(start.add(dir.mul(t))).toVar(); const px = vec2(1).div(vec2(U.tex.size())).toVar();
+  // Four soft reads round the point melt the small picture's pixels together. A random offset per pixel did that only over many pictures, and moving water never keeps one that long: it showed as dots.
+  const sum = vec4(0).toVar(); for (const [x, y] of [[0.35, 0.8], [-0.8, 0.35], [-0.35, -0.8], [0.8, -0.35]]) { const q = U.tex.sample(p.xy.add(px.mul(vec2(x, y))).clamp(0.002, 0.998)).level(0).toVar(); sum.addAssign(vec4(q.rgb, 1).mul(step(0.01, q.a))); }
   const edge = p.x.min(p.x.oneMinus()).min(p.y.min(p.y.oneMinus()));
-  return vec4(hit.rgb, select(hit.a.greaterThan(0), float(1), float(0)).mul(smoothstep(0, 0.04, edge)).mul(U.on));
+  return vec4((sum as N).rgb.div((sum as N).a.max(1)), (sum as N).a.mul(0.25).mul(smoothstep(0, 0.04, edge)).mul(U.on));
 });
 
 export class Mirror {
@@ -40,7 +41,7 @@ export class Mirror {
   render(ctx: Ctx, on: boolean, dt = 0) {
     this.fade = on && this.whole ? Math.min(1, this.fade + dt * 1.5) : on ? this.fade : 0; U.on.value = this.fade; if (!on || this.n++ % this.every) return; const r = ctx.renderer, c = ctx.camera, v = this.cam, p = c.position; if (p.y < 0.2) { U.on.value = 0; return; }
     if (this.n % 30 === 1) { this.list.length = 0; ctx.scene.traverse(this.pick); }
-    r.getDrawingBufferSize(this.size); const w = Math.round(this.size.x * SHARE), h = Math.round(this.size.y * SHARE); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+    r.getDrawingBufferSize(this.size); const share = ctx.quality.scale > 0.8 ? FINE : SHARE, w = Math.round(this.size.x * share), h = Math.round(this.size.y * share); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     // same place and look, mirrored at the water; the picture is a little wider so bent rays still find something
     c.getWorldDirection(this.fwd); this.up.setFromMatrixColumn(c.matrixWorld, 1); v.position.set(p.x, -p.y, p.z); v.up.set(-this.up.x, this.up.y, -this.up.z); this.fwd.y = -this.fwd.y; v.lookAt(this.fwd.add(v.position)); v.fov = Math.min(100, c.fov * 1.12); v.aspect = c.aspect; v.near = 0.3; v.far = c.far; v.updateProjectionMatrix(); v.updateMatrixWorld();
     U.vp.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse);

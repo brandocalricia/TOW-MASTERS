@@ -11,6 +11,6 @@ export function fallText(f: Fall | null): string {
   if (f.why === 'solid') return `You hit ${THINGS[f.skin] ?? 'something hard'}.`;
   if (f.why === 'signature') return 'You touched down before the signature trick was finished.';
   if (f.why === 'landing') { const off = (a: number, step: number) => Math.abs(a - Math.round(a / step) * step), flip = off(f.flip, Math.PI * 2); return flip * 0.85 >= off(f.yaw, Math.PI) ? (flip > 2.4 ? 'You landed on your head.' : 'You landed on your back.') : 'You landed sideways and caught an edge.'; }
-  return f.why === 'wobble' ? 'You lost your balance.' : 'You fell off a rail.';
+  return f.why === 'wobble' ? (THINGS[f.skin] ? `You clipped ${THINGS[f.skin]} and lost your balance.` : 'You landed badly and lost your balance.') : 'You fell off a rail.';
 }
 export const FALL_THINGS = THINGS;

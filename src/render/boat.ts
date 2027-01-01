@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { float, positionViewDirection, normalView, uniform, uv, vec3 } from 'three/tsl';
 import { boat as boatDef, type BoatId } from '../data/gear.ts';
 import type { BoatStat } from '../data/stats.ts';
-import { G } from './shared.ts';
+import { G, adds } from './shared.ts';
 import { assemble, loadKit, materialSet, type Assembly } from './hard.ts';
 import { BOAT_SKINS, boatSkinTexture } from './boatskins.ts';
 import type { Ctx, RenderModule, View } from './types.ts';
@@ -54,9 +54,9 @@ export async function makeBoat(o: BoatOptions): Promise<BoatModel> {
   for (const c of g.children) if (/^prop/.test(c.name)) props.push(c); g.name = `boat-${o.id}`;
   const { lamp, spot } = o.lamps ?? boatLamps(), from = a.node('spot')?.position ?? new THREE.Vector3(0, 2.1, 0.5); // underwater wake lights, and one lamp on the tower
   lamp.color.set(o.id === 'duckboat' ? 0xffb765 /* blue light on a yellow tail turned it lime green */ : 0x35d8ff); lamp.position.copy(stern).add(new THREE.Vector3(0, 0.3, 1.9)); spot.position.copy(from); spot.castShadow = false; spot.target.position.set(from.x, 0, 14); g.add(lamp, spot, spot.target);
-  const on = uniform(0), cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.9, 1, 72, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  const on = uniform(0), cone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.9, 1, 72, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })));
   { const m = cone.material as THREE.MeshBasicNodeMaterial, edge = (normalView as any).dot(positionViewDirection).abs(); m.colorNode = vec3(1, 0.93, 0.8); m.opacityNode = (edge.pow(2.2) as any).mul((uv() as any).y.pow(2.4)).mul(on).mul(float(0.06)); cone.position.copy(from); cone.scale.z = 13; cone.userData.fx = true; cone.renderOrder = 6; g.add(cone); }
-  const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), gm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowMat); // light spilling up through the churn behind the transom
+  const glowMat = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), gm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowMat); // light spilling up through the churn behind the transom
   { const q = (uv() as any).sub(0.5).mul(2).length().oneMinus().clamp(0, 1); glowMat.colorNode = vec3(0.12, 0.75, 1); glowMat.opacityNode = q.pow(2).mul(on).mul(0.2); gm.scale.set(3.6, 1, 3.4); gm.position.copy(stern).add(new THREE.Vector3(0, 0.1, 1.2)); gm.userData.fx = true; gm.renderOrder = 4; g.add(gm); }
   let w = 0; const q0 = wheel?.quaternion.clone(), qt = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), inv = new THREE.Vector3();
   return {

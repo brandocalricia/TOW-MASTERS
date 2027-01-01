@@ -13,7 +13,7 @@ import { visibleOutfit } from '../data/outfits.ts';
 import { css } from '../game/netplay.ts';
 import { join, watchRide } from './online-friends.ts';
 
-export const MODES: [Mode, string, string][] = [['trick', 'Trick battle', 'Most points when the time is up wins. A fall costs your combo and three seconds.'], ['last', 'Last one riding', 'One fall and you are out. The last one on the water wins.'], ['free', 'Free ride together', 'No points and no clock. Just ride side by side.']];
+export const MODES: [Mode, string, string][] = [['trick', 'Trick battle', 'Most points when the time is up wins. A fall costs your combo and three seconds.'], ['last', 'Last one riding', 'One fall and you are out. The last one on the water wins.'], ['free', 'Free ride together', 'No clock and no winner. Just ride side by side.']];
 export const modeName = (m: Mode) => MODES.find((x) => x[0] === m)![1];
 export const nth = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const minutes = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -44,6 +44,7 @@ export function painter(el: HTMLElement, about: () => unknown, draw: () => void)
   return (force = false) => {
     const now = JSON.stringify(about()) ?? ''; if (!force && now === was) return; was = now; const f = document.activeElement as HTMLElement | null, had = f && el.contains(f) ? f.dataset.go ?? '' : null, at = [...el.querySelectorAll<HTMLElement>('[data-keep]')].map((x) => [x.dataset.keep!, x.scrollTop] as const);
     draw(); for (const [k, y] of at) { const x = el.querySelector<HTMLElement>(`[data-keep="${k}"]`); if (x) x.scrollTop = y; }
+    if (f instanceof HTMLInputElement && f.isConnected && el.contains(f)) { if (document.activeElement !== f) f.focus({ preventScroll: true }); return; } // whoever is typing goes on typing: the next Space must never press a button
     if (had !== null && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>(`[data-go="${CSS.escape(had)}"]:not([disabled])`) ?? el.querySelector<HTMLElement>('button:not([disabled])'))?.focus({ preventScroll: true });
   };
 }
@@ -97,7 +98,7 @@ export const person = (p: Person, seat?: { slot: number; lead: boolean }) => (a:
     if (seat?.lead) { act('lead', 'Make leader', () => on.act({ t: 'host', slot: seat.slot }, 'party')); act('kick', 'Remove from the party', () => on.act({ t: 'kick', slot: seat.slot }, 'party')); }
     if (blocked) act('unblock', 'Unblock', () => home({ t: 'block', id: p.id, on: false })); else {
       if (!f) act('add', 'Add as a friend', () => home({ t: 'add', who: p.id }), 'main'); else { act('forget', 'Delete our messages', () => { home({ t: 'forget', with: p.id }); a.net.notes.set(p.id, []); a.net.older.set(p.id, false); a.notices.say('Deleted for you. Your friend keeps their copy.', false); a.net.nudge(); }); act('remove', 'Remove friend', () => home({ t: 'remove', id: p.id })); }
-      b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); }, '', { 'data-go': 'p-report' })); act('block', 'Block', () => home({ t: 'block', id: p.id, on: true }), 'danger');
+      b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); }, '', { 'data-go': 'p-report' })); act('block', 'Block', () => { home({ t: 'block', id: p.id, on: true }); a.notices.say(`${p.name} is blocked. You can undo it under Your account.`, false); }, 'danger');
     }
     fill(list, b, btn('Close', () => a.back(), '', { 'data-go': 'p-close' }));
   }); draw(true);

@@ -166,7 +166,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
     const Rr = reflect(V.negate(), Nf).toVar(), R = normalize(vec3(Rr.x, abs(Rr.y).add(alpha.mul(0.35)).max(0.004), Rr.z)).toVar();
     const refl = (skyRadiance as N)(R, alpha.mul(0.75).min(0.8)).toVar();
     // what stands on the water and the shore, bent by the waves; steep or rough water keeps only the sky
-    if (ssr) If(F.greaterThan(0.024).and(alpha.lessThan(0.5)), () => { const h = (mirrored as N)(vRel, R).toVar(); refl.assign(mix(refl, h.rgb, h.a.mul(float(1).sub(smoothstep(0.2, 0.5, alpha))).mul(smoothstep(0.75, 0.35, slope.length())))); });
+    if (ssr) If(F.greaterThan(0.024).and(alpha.lessThan(0.5)), () => { const h = (mirrored as N)(vRel, R).toVar(); refl.assign(mix(refl, h.rgb, h.a.mul(float(1).sub(smoothstep(0.2, 0.5, alpha))).mul(smoothstep(0.75, 0.35, slope.length())).mul(smoothstep(0.3, 0.06, abs(vH.y))))); });
     // sun or moon glitter
     const H = normalize(L.add(V)), nh = max(dot(Nf, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
     const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(28));

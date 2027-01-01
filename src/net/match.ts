@@ -4,7 +4,7 @@
 // Pure logic: no network, no clock of its own. It runs in the server and in the tests.
 import { Sim, noInput, type Input, type RideClass } from '../sim/rider.ts';
 import { Scorer, trickName } from '../sim/score.ts';
-import { Bot, SKILLS } from '../sim/bot.ts';
+import { Bot, COMPANY } from '../sim/bot.ts';
 import { MAPS, type MapId } from '../data/maps.ts';
 import type { BoatStats, RideStats } from '../data/stats.ts';
 import { EARLY, HZ, LATE, keysOf, packShots, type Change } from './protocol.ts';
@@ -13,7 +13,7 @@ import { saveScore, saveSim, type SavedScore, type SavedSim } from './state.ts';
 export type Mode = 'trick' | 'last' | 'free';
 export interface Course { map: MapId; seed: number; weather: string; hour: number; mode: Mode; /** length of a trick battle */ seconds: number; teams: boolean }
 export interface Gear { ride: RideStats; boat: BoatStats; cls: RideClass; bonus: number }
-export interface Entry { slot: number; name: string; gear: Gear; team: 0 | 1; bot?: 'weak' | 'average' | 'strong' }
+export interface Entry { slot: number; name: string; gear: Gear; team: 0 | 1; bot?: keyof typeof COMPANY }
 /** Seconds a fall costs, in modes that go on after it. */
 export const FALL_COST = 3;
 /** "Last one riding" cannot go on for ever. */
@@ -30,7 +30,7 @@ export const rideOptions = (c: Course, g: Gear) => ({ map: MAPS[c.map], seed: c.
 export class Runner {
   readonly e: Entry; readonly sim: Sim; readonly score: Scorer; private readonly bot: Bot | null; private readonly inp: Input = noInput(); private mask = 0; private changes: Change[] = [];
   /** steps ridden so far, and up to where the keys are known */ n = 0; known = 0; here = true; out = false; outAt = 0; /** the last message that came too late, for the tests */ tooLate = 0; private last = 0;
-  constructor(c: Course, e: Entry) { this.e = e; this.sim = new Sim(rideOptions(c, e.gear)); this.score = new Scorer(e.gear.bonus); this.bot = e.bot ? new Bot(SKILLS[e.bot], c.seed + e.slot * 131) : null; }
+  constructor(c: Course, e: Entry) { this.e = e; this.sim = new Sim(rideOptions(c, e.gear)); this.score = new Scorer(e.gear.bonus); this.bot = e.bot ? new Bot(COMPANY[e.bot], c.seed + e.slot * 131) : null; }
   get slot() { return this.e.slot; }
   /** Keys from the player. False: a message no proper page sends. */
   press(upto: number, list: readonly Change[], now: number): boolean {

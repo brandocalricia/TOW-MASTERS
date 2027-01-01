@@ -50,9 +50,10 @@ export class SteadyUpscaler extends (TAAUNode as N) {
       const at = uv(), size = vec2(colour.size()).toVar(), last = ivec2(colour.size()).sub(1), outSize = vec2(hist.size()).toVar(), scale: N = outSize.div(size).toVar();
       const p = at.mul(size).toVar(), nearF: N = p.sub(vec2(0.5).add(this._jitterOffset)).round().toVar(), near: N = ivec2(nearF).toVar(), side: N = p.sub(nearF.add(0.5).add(this._jitterOffset)).toVar(), turn = vec2(side.x.lessThan(0).select(-1, 1), side.y.lessThan(0).select(-1, 1)).toVar();
       // the four rendered pixels around this one; weights reach zero before a pixel leaves the set, so nothing jumps
-      const soft = vec3(0).toVar(), softW = float(0).toVar(), tight = vec3(0).toVar(), tightW = float(0).toVar(), cover = float(0).toVar();
+      // At full resolution a wide reach only blurs: there each pixel has its own sample, so the reach shrinks to about one pixel.
+      const reach = mix(float(-1.7), float(-0.8), smoothstep(1.02, 1.5, scale.x)).toVar(), soft = vec3(0).toVar(), softW = float(0).toVar(), tight = vec3(0).toVar(), tightW = float(0).toVar(), cover = float(0).toVar();
       for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-        const step: N = turn.mul(vec2(x, y)), tap: N = near.add(ivec2(step)).clamp(ivec2(0), last), c = colour.load(tap).rgb.toVar(), d: N = side.sub(step).toVar(), e: N = vec2(1).sub(d.mul(d)).max(0).toVar(), wide = e.x.mul(e.y).toVar(), o = d.mul(scale), small = exp(o.dot(o).mul(-0.8)).mul(wide).toVar(); wide.mulAssign(wide);
+        const step: N = turn.mul(vec2(x, y)), tap: N = near.add(ivec2(step)).clamp(ivec2(0), last), c = colour.load(tap).rgb.toVar(), d: N = side.sub(step).toVar(), e: N = vec2(1).sub(d.mul(d)).max(0).toVar(), wide = e.x.mul(e.y).toVar(), o = d.mul(scale), small = exp(o.dot(o).mul(reach)).mul(wide).toVar(); wide.mulAssign(wide);
         soft.addAssign(c.mul(wide)); softW.addAssign(wide); tight.addAssign(c.mul(small)); tightW.addAssign(small); cover.assign(max(cover, small));
       }
       soft.divAssign(softW.max(1e-4)); tight.assign(mix(soft, tight.div(tightW.max(1e-4)), smoothstep(0.05, 0.4, tightW)));
@@ -69,7 +70,7 @@ export class SteadyUpscaler extends (TAAUNode as N) {
       // where the past was wrong, lean on the smooth estimate instead of single pixels
       const wrong = smoothstep(1.2, 4, over).toVar(), rate = cover.mul(0.12).add(0.012).toVar(); rate.assign(mix(rate, float(0.3), wrong.mul(0.6)));
       const slip = smoothstep(0.7, 4, velN.load(near.clamp(ivec2(0), last)).xy.mul(vec2(0.5, -0.5)).sub(mv).mul(outSize).length()).toVar(); // just outside the outline of something that moves differently: its past belongs to the other surface
-      rate.assign(max(rate, slip.mul(0.32))); const fresh = mix(tight, soft, max(wrong, slip));
+      rate.assign(max(rate, slip.mul(0.32))); const fresh = mix(tight, mix(soft, mid, 0.6), max(wrong, slip)); // the middle of the neighbourhood smooths edges that have no usable past, such as mirror images on moving water
       const res = (select as N)(inside, mix(kept, fresh, rate), soft);
       return vec4(res, 1);
     })();

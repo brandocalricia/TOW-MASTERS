@@ -25,6 +25,8 @@ export function bookIds(t: TrickDone): string[] {
   if (a.fromRail && deg >= 180) out.push('railspin');
   return out;
 }
+/** A lesson asks for keys, not for a stance: after a half turn the same keys give the same trick under its other name. */
+export const taught = (t: TrickDone, id: string): boolean => { const ids = bookIds(t); return ids.includes(id) || (!!t.air?.switched && ids.includes(id.startsWith('fs') ? 'bs' + id.slice(2) : id.startsWith('bs') ? 'fs' + id.slice(2) : '')); };
 export function tagsOf(t: TrickDone): string[] {
   const out = bookIds(t), a = t.air;
   if (!a) return out;

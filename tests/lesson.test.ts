@@ -9,6 +9,7 @@ import { Scorer } from '../src/sim/score.ts';
 import { RIDES, RIDE_WORD, type RideId } from '../src/data/gear.ts';
 import { TRICK_BOOK, type BookTrick } from '../src/data/tricks.ts';
 import { MAPS, MAP_ORDER } from '../src/data/maps.ts';
+import { taught } from '../src/game/facts.ts';
 import { mulberry32 } from '../src/core/rng.ts';
 
 type K = keyof Input;
@@ -101,4 +102,11 @@ test('a clumsy player gets onto the lesson rail: nine of ten within two rails', 
 test('in the tutorial a shaky landing never tips a beginner over, even with the wrong key held', () => {
   for (const steer of [0, 1, -1]) { const s = new Sim({ ...gear('woodskis', 3), map: MAPS.pine }), i = noInput(); s.invuln = 99; for (let n = 0; n < 120; n++) s.step(i); s.wobble = 0.42; s.wobbleDir = 1; s.wobbleT = 0; if (steer > 0) i.right = true; if (steer < 0) i.left = true;
     for (let n = 0; n < 360; n++) { catchFall(s, DT); s.step(i); assert.notEqual(s.mode, 'fall'); } assert.equal(s.wobble, 0); }
+});
+test('after a brush with something, steering away from it saves the rider', () => {
+  for (const side of [1, -1]) { const s = new Sim({ ...gear('proboard', 3), map: MAPS.pine }), i = noInput(); for (let n = 0; n < 120; n++) s.step(i); (s as unknown as { knock(k: string, v: number, side: number): void }).knock('lograil', 3, side); assert.ok(s.wobble > 0); i.right = side > 0; i.left = side < 0; for (let n = 0; n < 120; n++) s.step(i); assert.equal(s.mode, 'water'); assert.equal(s.wobble, 0); }
+});
+test('the same keys count in a lesson whichever way round he stands', () => {
+  const t = (name: string, switched: boolean) => ({ name, air: { spin: 540, flip: 0, grabs: [], passes: 0, sig: null, switched } }) as never;
+  assert.ok(taught(t('Frontside 540', false), 'fs540')); assert.ok(taught(t('Switch Backside 540', true), 'fs540')); assert.ok(!taught(t('Backside 540', false), 'fs540'));
 });

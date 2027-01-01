@@ -1,7 +1,7 @@
 // Shared pieces for showpieces, wildlife, events and hidden areas: mist, falling water, light shafts, animals that bend.
 import * as THREE from 'three/webgpu';
 import { Fn, abs, attribute, cameraPosition, cos, dot, float, mix, mx_fractal_noise_float, mx_noise_float, normalLocal, normalize, positionGeometry, positionLocal, positionPrevious, positionWorld, sin, smoothstep, transformNormalToView, uniform, uv, varying, vec3, length } from 'three/tsl';
-import { G, skyIrradiance } from './shared.ts';
+import { G, adds, skyIrradiance } from './shared.ts';
 import { loadPack, makePropMaterial, type PropModel, type PropMaterialOptions } from './propbank.ts';
 type N = any;
 
@@ -81,7 +81,7 @@ export function fallGeometry(lip: (s: number, o: THREE.Vector3) => void, foot: (
 }
 /** Dusty beams of light. Each shaft is two crossed quads; uv.y runs down the beam. */
 export function shaftMaterial(color: THREE.ColorRepresentation, k = 1): THREE.MeshBasicNodeMaterial {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), u = uv() as N, c = new THREE.Color(color), across = float(1).sub(abs(u.x.sub(0.5)).mul(2)).max(0);
+  const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })), u = uv() as N, c = new THREE.Color(color), across = float(1).sub(abs(u.x.sub(0.5)).mul(2)).max(0);
   const dust = mx_fractal_noise_float((positionWorld as N).mul(vec3(0.5, 0.35, 0.5)).add(vec3(0, (G.time as N).mul(-0.12), (G.time as N).mul(0.08))) as N, 3) as N, near = smoothstep(1, 9, length((cameraPosition as N).sub(positionWorld)));
   m.colorNode = (G.sunColor as N).mul(0.09).add(skyIrradiance(up).mul(0.06)).mul(vec3(c.r, c.g, c.b)).mul(across.pow(1.5)).mul(smoothstep(0, 0.08, u.y)).mul(float(1).sub(u.y).pow(1.2)).mul(dust.mul(0.7).add(0.75)).mul(near).mul(k) as N; m.fog = false; return m;
 }

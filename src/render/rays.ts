@@ -49,7 +49,7 @@ export class GodRays {
         sum2.addAssign(gap.mul(block.oneMinus()).mul(wt)); wsum.addAssign(wt);
       });
       const seen = sum2.div(wsum).toVar(), mean = (varying as N)(this.usual()), wide = exp(c.clamp(-1, 1).acos().mul(-1.7));
-      const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
+      const rel = seen.sub(mean).div(mean.add(0.22)).toVar(), fan: N = rel.mul(1.15).div(rel.abs().mul(0.8).add(1)).mul(wide).mul(0.4).mul(float(1).sub((G.night as N).mul(0.8))).toVar(); // soft limit: one gap in a closed sky must not become a searchlight
       return vec4(out, dist.min(20000), fan, exp(tau.negate()));
     })(), null, null, { resolutionScale: scale * SMALL, type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter });
     // Every 4x4 pixels hold all 16 starts of the march once: their plain average is one march in 16 times finer steps, without any pattern. Kept apart at outlines.

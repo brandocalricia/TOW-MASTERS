@@ -7,7 +7,7 @@ import { DemoBot, demoOptions, findDemo, matches } from '../src/game/demo.ts';
 import { Sim } from '../src/sim/rider.ts';
 import { MAPS } from '../src/data/maps.ts';
 import { clock, speed } from '../src/ui/dom.ts';
-import { hudFit } from '../src/ui/hud.ts';
+import { hudFit, tipping } from '../src/ui/hud.ts';
 import { FALL_THINGS, fallText } from '../src/data/falls.ts';
 import { SOLID_SHAPE } from '../src/sim/world.ts';
 
@@ -26,7 +26,11 @@ test('clock and speed read well', () => { assert.equal(clock(0), '00:00'); asser
 test('every way a ride can end is said in one plain line', () => {
   const at = (why: string, skin = '', yaw = 0, flip = 0) => fallText({ why, skin, yaw, flip }), things = [...Object.keys(SOLID_SHAPE), ...Object.values(MAPS).flatMap((m) => [m.ramp, m.rail, ...m.movers])];
   for (const t of things) { assert.ok(FALL_THINGS[t], t); assert.match(at('solid', t), /^You hit (a|an|the) .+\.$/); }
-  assert.equal(at('landing', '', 0, 1.8), 'You landed on your back.'); assert.equal(at('landing', '', 0, Math.PI), 'You landed on your head.'); assert.equal(at('landing', '', 1.5, 6.3), 'You landed sideways and caught an edge.'); assert.equal(at('landing', '', Math.PI, Math.PI * 2 + 1.4), 'You landed on your back.'); assert.equal(at('wobble'), 'You lost your balance.'); assert.equal(fallText(null), 'You ended the run.');
+  assert.equal(at('landing', '', 0, 1.8), 'You landed on your back.'); assert.equal(at('landing', '', 0, Math.PI), 'You landed on your head.'); assert.equal(at('landing', '', 1.5, 6.3), 'You landed sideways and caught an edge.'); assert.equal(at('landing', '', Math.PI, Math.PI * 2 + 1.4), 'You landed on your back.'); assert.equal(at('wobble'), 'You landed badly and lost your balance.'); assert.equal(at('wobble', 'lograil'), 'You clipped the side of a rail and lost your balance.'); assert.equal(fallText(null), 'You ended the run.');
+});
+test('the balance meter points away from the side the rider tips to', () => {
+  const s = { mode: 'water', wobble: 0.4, wobbleDir: 1, railB: 0 } as Parameters<typeof tipping>[0]; assert.deepEqual(tipping(s), { at: 0.4, to: -1, rail: false }); assert.deepEqual(tipping({ ...s, wobbleDir: -1 }), { at: -0.4, to: 1, rail: false }); assert.equal(tipping({ ...s, wobble: 0 }), null); assert.equal(tipping({ ...s, mode: 'air' }), null);
+  assert.equal(tipping({ ...s, mode: 'rail', railB: 0.1 })!.to, 0); assert.equal(tipping({ ...s, mode: 'rail', railB: -0.5 })!.to, 1);
 });
 test('the riding display never grows until its parts touch', () => { assert.equal(hudFit(1, 90, 56.2), 1); assert.equal(hudFit(1, 69.2, 43.3), 1); for (const [w, h] of [[90, 56.2], [69.2, 43.3], [60, 45]]) { const s = hudFit(1.5, w, h); assert.ok((18 + 13) * s + 3 <= w / 2 + 0.01 && s * 40 <= h + 0.01, `${w} x ${h}: ${s}`); } });
 

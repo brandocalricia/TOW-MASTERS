@@ -61,7 +61,7 @@ export class RingShadowNode extends (THREE as any).ShadowBaseNode {
       const texel = (2 * g.r) / sh.mapSize.x; c.copy(g.ahead > 0 ? camera.position : G.rider.value).addScaledVector(fwd, g.ahead); if (g.ahead > 0) c.y = Math.min(c.y, 3);
       rel.subVectors(c, g.anchor); const a = rel.dot(right), b = rel.dot(up); c.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
       if (rel.lengthSq() > 160000) g.anchor.copy(c); // stays on the same grid, so moving the anchor is invisible
-      g.centre.value.copy(c); g.light.target.position.copy(c); g.light.position.copy(c).addScaledVector(L, g.back); g.light.updateMatrixWorld(); g.light.target.updateMatrixWorld();
+      g.centre.value.copy(c); g.light.target.position.copy(c); g.light.position.copy(c).addScaledVector(L, g.back); g.light.updateMatrixWorld(); g.light.target.updateMatrixWorld(); (sh as N).updateMatrices(g.light); // at once: the sun shafts copy this matrix before the map is drawn, and with the old one they trembled
     }
   }
   setup(builder: N) {

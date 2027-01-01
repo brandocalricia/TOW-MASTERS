@@ -93,24 +93,34 @@ export class Clouds {
       const v = exp(od.mul(-0.42)).mul(0.86).add(0.14); return vec4(v, v, v, 1);
     })();
   }
-  /** The finished dome picture in a direction: sunlit, soft light, distance km, cover. */
-  dome = Fn(([dir]: N[]) => {
-    const y = dir.y.max(0.0), seen = (tex: N, move: N): N => { const v: N = (normalize as N)(dir.mul(this.base.add(0.3).div(y.max(0.05))).add(move)), el = v.y.clamp(0, 1).asin(); return tex.sample(vec2((atan as N)(v.z, v.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2)))).level(0); };
-    return (mix as N)(seen(this.texA, this.moveA), seen(this.texB, this.moveB), this.k);
-  });
+  /** The finished dome picture in a direction: sunlit, soft light, distance km, cover. One read, for the sun rays and the mirror light. */
+  dome = Fn(([dir]: N[]) => this.seen(dir, false));
+  private seen(dir: N, fine: boolean): N {
+    const y = dir.y.max(0.0), look = (tex: N, move: N): N => {
+      const v: N = (normalize as N)(dir.mul(this.base.add(0.3).div(y.max(0.05))).add(move)), el = v.y.clamp(0, 1).asin(), at = vec2((atan as N)(v.z, v.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2))).toVar(); if (!fine) return tex.sample(at).level(0);
+      // what the eye sees takes four soft reads: one point of this picture covers several screen points, and its grain showed as a grid
+      const px = vec2(1).div(vec2(tex.size())).toVar(), one = (x: number, z: number): N => tex.sample(at.add(px.mul(vec2(x, z)))).level(0); return one(0.35, 0.8).add(one(-0.8, 0.35)).add(one(-0.35, -0.8)).add(one(0.8, -0.35)).mul(0.25);
+    };
+    return (mix as N)(look(this.texA, this.moveA), look(this.texB, this.moveB), this.k);
+  }
+  /** The wide bend of the ice clouds. Nine kilometres of shift hang on it, and the graphics chip blends between noise points in 256 steps only, which showed as a grid: so the blending is worked out here. */
+  private bend(q: N): N {
+    const n = (this.noise.image as { width: number }).width, g = q.mul(n).sub(0.5).toVar(), c = g.floor().toVar(), f = g.sub(c).toVar(), k = f.mul(f).mul(f.mul(-2).add(3)).toVar(), at = (x: number, y: number): N => { const p = c.add(vec2(x, y)).add(0.5).div(n); return this.n3(vec3(p.x, (Math.floor(0.13 * n) + 0.5) / n, p.y)); };
+    return mix(mix(at(0, 0), at(1, 0), k.x), mix(at(0, 1), at(1, 1), k.x), k.y);
+  }
   /** Puts clouds over a sky colour. haze: sky colour far away, amb: soft light from the sky. */
   over = Fn(([sky, dir, haze, amb, crisp]: N[]) => {
     const col = vec3(sky).toVar(), y = dir.y.max(0.0);
     // high ice clouds: thin, combed by the wind
     const tc = this.reach(y, float(9)), cp: N = vec2(this.live.x, this.live.z).add(vec2(dir.x, dir.z).mul(tc)).toVar();
     If(this.cirrus.greaterThan(0.01), () => {
-      const wv: N = this.n3(vec3(cp.x.div(90), 0.13, cp.y.div(90))).toVar(), a = cp.x.mul(0.86).add(cp.y.mul(0.5)), b = cp.y.mul(0.86).sub(cp.x.mul(0.5)).add(wv.r.mul(9));
+      const wv: N = this.bend(vec2(cp.x.div(90), cp.y.div(90))).toVar(), a = cp.x.mul(0.86).add(cp.y.mul(0.5)), b = cp.y.mul(0.86).sub(cp.x.mul(0.5)).add(wv.r.mul(4));
       const f1 = this.n3(vec3(a.div(75), 0.55, b.div(17))).r, f2 = this.n3(vec3(a.div(21), 0.25, b.div(3.6))).g, f3 = this.n3(vec3(a.div(7), 0.85, b.div(1.3))).g;
       const den = smoothstep(0.42, 1.05, wv.r.mul(0.5).add(f1.mul(0.5)).add(this.cirrus.sub(0.5).mul(0.5))).mul(f2.mul(0.75).add(f3.mul(0.35)).add(0.12)).mul(smoothstep(0.02, 0.2, y)).mul(this.cirrus.mul(1.1)).clamp(0, 0.75);
       const c = dir.dot(this.cirrusDir), ph = float(0.07).add(float(0.11).div(float(1.6).sub(c.mul(1.5)).max(0.06)).mul(0.22));
       col.assign(mix(col, vec3(this.cirrusLight as N).mul(ph).add(vec3(amb).mul(0.55)), den));
     });
-    const d: N = (this.dome as N)(dir).toVar(), al = d.a.toVar();
+    const d: N = this.seen(dir, true).toVar(), al = d.a.toVar();
     // finer edges than the dome picture holds
     If(crisp.greaterThan(0.5).and(al.greaterThan(0.01)).and(al.lessThan(0.99)), () => { const q = vec3(this.live).add(dir.mul(d.b)).toVar(), e = this.n3(q.mul(vec3(3.1, 3.6, 3.1))).g.mul(0.6).add(this.n3(q.mul(vec3(8.3, 9.1, 8.3))).g.mul(0.4)); al.assign(al.sub(e.oneMinus().sub(0.35).mul(al.mul(al.oneMinus())).mul(1.9)).clamp(0, 1)); });
     const c = vec3(this.light as N).mul(d.r).add(vec3(amb).mul(d.g.mul(0.8).add(0.08))), fade = exp(d.b.mul(-0.045));

@@ -14,7 +14,7 @@ import type { Store } from './save.ts';
 import type { App } from './app.ts';
 
 const calmOf = (k: Kit) => { const g = gearOf(k); return g ? tune(g.ride, g.boat).laneSwell : 0; };
-const KEY = 'tm.online', RECENT = 'tm.online.recent', LIVE = 'https://tow-masters.brandocalricia.workers.dev';
+const KEY = 'tm.online', RECENT = 'tm.online.recent', ROOM = 'tm.online.room', LIVE = 'https://tow-masters.brandocalricia.workers.dev';
 /** One colour per place in the room. They differ in brightness too, so they can be told apart without seeing colours. */
 export const COLOURS = [0x3d7dff, 0xffe14a, 0xff6a3d, 0x9dffe0] as const;
 /** A name as it stands during and after a ride: a bot is always marked. */
@@ -41,7 +41,7 @@ export class NetPlay {
     const pal = /^(.{3,16})-(\d{4,6})$/u.exec(new URLSearchParams(link.search).get('friend')?.trim() ?? ''); if (pal) this.wantedFriend = `${pal[1]}#${pal[2]}`;
     this.on = new Online(serverOf(link), acc && acc.id && acc.key ? acc : null, () => this.kit());
     const hooks: Hooks & { card(id: string, c: Card | null): void } = {
-      change: () => { this.partyFirst(); this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => { if (this.erasing) return; this.tell((e) => e.say?.(t, bad)); if (t === NO_ACCOUNT) setTimeout(() => { if (this.on.account) this.signOut(); }, 0); /* deleted elsewhere: a new one can be made at once */ }, notice: (n) => this.tell((e) => e.notice?.(n)), go: (join) => { const away = this.stage === 'riding'; this.going = true; join(); this.going = false; if (away) this.tell((e) => e.say?.('Riders were found. Your match is starting.', false)); }, emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
+      change: () => { this.homecoming(); this.partyFirst(); this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => { if (this.erasing) return; this.tell((e) => e.say?.(t, bad)); if (t === NO_ACCOUNT) setTimeout(() => { if (this.on.account) this.signOut(); }, 0); /* deleted elsewhere: a new one can be made at once */ }, notice: (n) => this.tell((e) => e.notice?.(n)), go: (join) => { const away = this.stage === 'riding'; this.going = true; join(); this.going = false; if (away) this.tell((e) => e.say?.('Riders were found. Your match is starting.', false)); }, emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
       note: (from, n) => { this.thread(from).push(n); this.tell((e) => e.note?.(from, n)); },
       history: (who, l, more) => { if (l.length) { const t = this.thread(who), have = new Set(t.map((x) => x.n)); t.push(...l.filter((x) => !have.has(x.n))); t.sort((a, b) => a.n - b.n); this.older.set(who, more); } else for (const x of this.thread(who)) if (x.mine) x.seen = true; this.tell((e) => e.history?.(who, more)); },
       chat: (m) => { const l: Line = { from: m.from.name, id: m.from.id, text: m.text, at: m.at, mine: m.from.id === this.on.account?.id }; this.chat.push(l); if (this.chat.length > 100) this.chat.shift(); if (!l.mine) this.unreadChat++; this.tell((e) => e.chat?.(l)); },
@@ -106,6 +106,15 @@ export class NetPlay {
   watchRide(code: string, id: string) { if (this.ownSearch) { this.stopSearch(); this.tell((e) => e.say?.('The search for riders is stopped while you watch.', false)); } this.wish = id; this.going = true; this.on.join(code, true, 'match'); this.going = false; } /** who to look at first */ private wish = '';
   /** The own party starts while this player watches somebody else's ride: the party comes first. */
   private partyFirst() { const o = this.on, p = o.party; if (!o.match || o.matchSlot >= 0 || o.partySlot < 0 || !p || (p.phase !== 'vote' && p.phase !== 'load' && p.phase !== 'ride')) return; this.going = true; o.leave('match'); this.going = false; this.tell((e) => e.say?.('Your party is starting.', false)); }
+  /** After a reload in the middle of a ride: the room is remembered for a few minutes and offered again. A way back through a friend's "Watch" leads to the own seat, so it counts as the own party. */
+  private homecoming() {
+    const o = this.on, m = o.match, p = o.party; if (m && !m.open && o.matchSlot >= 0 && !p) { o.lines.match.close(); o.join(m.code); return; }
+    const k = m && o.matchSlot >= 0 ? 'match' : p && o.partySlot >= 0 ? 'party' : ''; try {
+      if (k) { const r = (m ?? p)!; if (r.code !== this.kept.code || Date.now() - this.kept.at > 20_000) { this.kept = { code: r.code, at: Date.now() }; this.store.setItem(ROOM, JSON.stringify({ ...this.kept, k })); } this.asked = true; }
+      else if (!o.code.party && !o.code.match && this.kept.code) { this.kept = { code: '', at: 0 }; this.store.removeItem(ROOM); }
+      if (!this.asked && o.me && !this.wanted) { this.asked = true; const was = JSON.parse(this.store.getItem(ROOM) ?? 'null') as { code: string; at: number; k: 'party' | 'match' } | null; if (was && Date.now() - was.at < 6 * 60_000) void o.look(was.code).then((r) => { if (r.ok && r.ok.people > 0 && !o.party && !o.match) this.app.netBack(() => o.join(was.code, false, was.k)); }); }
+    } catch { /* only a convenience */ }
+  } private asked = false; private kept = { code: '', at: 0 };
   private keyOf(r: RoomState) { return r.course ? `${r.code} ${r.course.seed}` : ''; }
   private sync() {
     const r = this.on.room, a = this.app, busy = this.stage === 'loading' || this.stage === 'ready' || this.stage === 'riding'; if (!r) { if (busy) this.stop(); else a.netVoteOver(); this.key = ''; this.stage = 'off'; return; }

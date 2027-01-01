@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, length, normalize, positionGeometry, sin, smoothstep, uv, varying, vec3 } from 'three/tsl';
 import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import { clamp, smoothstep as ss } from '../core/rng.ts';
-import { G } from './shared.ts';
+import { G, adds } from './shared.ts';
 import { Flock, Puffs, hash, pack, still, swimMaterial } from './fx.ts';
 import { makePropMaterial, type PropModel } from './propbank.ts';
 import type { MapId } from '../data/maps.ts'; import { ROLL, River, floatLane, planRoll } from './eventPaths.ts'; import { Land } from './landHeight.ts';
@@ -26,7 +26,7 @@ class Fireflies {
   constructor(n: number, tint: number) {
     this.n = n; const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n;
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('ia', this.a); for (let i = 0; i < n; i++) this.a.setXYZW(i, 0, -50, 1e6, i);
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), ia = attribute('ia', 'vec4') as N, t = G.time as N, c = new THREE.Color(tint), s = ia.w;
+    const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), ia = attribute('ia', 'vec4') as N, t = G.time as N, c = new THREE.Color(tint), s = ia.w;
     m.positionNode = still(() => { const w = (k: number, f: number) => (sin as N)(t.mul(f).add(s.mul(k))), o = ia.xyz.add(vec3(w(1.7, 0.7).mul(1.4).add(w(3.1, 1.9).mul(0.4)), w(2.3, 0.9).mul(0.7), w(4.1, 0.6).mul(1.4))) as N, f = normalize(cameraPosition.sub(o)) as N, r = normalize(vec3(f.z, 0, f.x.negate())) as N, p = positionGeometry as N, k = length((cameraPosition as N).sub(o)).mul(0.004).add(0.09); return o.add(r.mul(p.x.mul(k))).add(f.cross(r).mul(p.y.mul(k))); });
     const blink = varying((sin as N)(t.mul(1.7).add(s.mul(5.3))).mul(0.5).add(0.5).pow(3)) as N, d = float(1).sub(length((uv() as N).sub(0.5)).mul(2)).max(0);
     m.colorNode = vec3(c.r, c.g, c.b).mul(d.pow(2.2)).mul(blink.mul(0.95).add(0.05)).mul((G.night as N).mul(5)) as N; m.fog = false; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13;

@@ -283,9 +283,9 @@ export class Sim {
     if (this.wobble > 0) {
       this.wobbleT += dt;
       const fix = steer === -this.wobbleDir;
-      this.wobble += (fix ? -1.9 : steer === this.wobbleDir ? 1.1 : 0.42) * dt;
+      this.wobble += (fix ? -1.9 : steer === this.wobbleDir ? (this.t - this.knockT < 0.3 ? 0 /* the key that steered him into it is still down */ : 1.1) : 0.42) * dt;
       if (this.wobble <= 0) { this.wobble = 0; this.emit({ t: 'saved' }); }
-      else if (this.wobble >= 1) { this.fall('wobble', ''); return; }
+      else if (this.wobble >= 1) { this.fall('wobble', this.wobbleBy); return; }
     }
 
     // Pop. Release fires it; a release a little early waits for the top of the wake, a little late still counts.
@@ -363,10 +363,10 @@ export class Sim {
   /** A glancing touch: balance suffers with the strength of it. */
   private knock(skin: string, v: number, side: number) {
     if (this.t - this.knockT < 0.4) { this.knockT = this.t; return; } this.knockT = this.t;
-    if (this.mode === 'water') { if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, Math.min(0.62, 0.2 + 0.06 * Math.max(0, v))); this.wobbleDir = side; }
+    if (this.mode === 'water') { this.wobbleBy = skin; if (this.wobble <= 0) this.wobbleT = 0; this.wobble = Math.max(this.wobble, Math.min(0.62, 0.2 + 0.06 * Math.max(0, v))); this.wobbleDir = -side; /* he tips onto what he touched, so steering away from it saves him */ }
     this.emit({ t: 'bump', skin, v, side: -side });
   }
-  private knockT = -9;
+  private knockT = -9; /** what started the wobble; '' = a rough landing */ private wobbleBy = '';
 
   /** Presses made a moment early wait here, so a trick key hit just before take-off is not lost. Seconds left. */
   private sigBuf = 0; private passBuf = 0;
@@ -519,7 +519,8 @@ export class Sim {
     this.yaw = slip; this.yawV = 0; this.flip = this.flip - nf * PI * 2; this.grab = null; this.sig = null; this.load = 0; this.loading = false; this.popBuf = 0;
     this.edge *= 0.5;
     if (this.airT > 0.3) {
-      if (grade === 'sketchy') { this.wobble = 0.42; /* a crooked board tips to its own side; a straight one never to the side of a key that is already down */ this.wobbleDir = Math.abs(slip) > 0.1 ? Math.sign(slip) : -this.steerWas || (this.vu >= 0 ? 1 : -1); this.wobbleT = 0; this.vu *= 0.6; }
+      if (grade === 'sketchy') { this.wobbleBy = ''; this.wobble = 0.42; /* a crooked board tips to its own side; a straight one never to the side of a key that is already down */ this.wobbleDir = Math.abs(slip) > 0.1 ? Math.sign(slip) : -this.steerWas || (this.vu >= 0 ? 1 : -1); this.wobbleT = 0; this.vu *= 0.6; }
+      else this.wobble = 0; // a good landing steadies him
       const big = Math.min(1, this.airT / 2);
       if (grade !== 'sketchy') this.addFlow((grade === 'perfect' ? 0.13 : 0.075) * (0.7 + big));
       this.emit({ t: 'land', trick });
@@ -634,7 +635,7 @@ export class Sim {
   }
   respawn() {
     this.bounce = 0;
-    this.mode = 'water'; this.stretch = 0; this.over = this.railSkip = null; this.u = 0; this.vu = 0; this.edge = 0; this.yaw = 0; this.flip = 0; this.yawV = 0; this.flipV = 0; this.tension = 0; this.load = 0; this.popBuf = 0; this.wobble = 0;
+    this.mode = 'water'; this.switched = false; /* he comes back facing the boat */ this.stretch = 0; this.over = this.railSkip = null; this.u = 0; this.vu = 0; this.edge = 0; this.yaw = 0; this.flip = 0; this.yawV = 0; this.flipV = 0; this.tension = 0; this.load = 0; this.popBuf = 0; this.wobble = 0;
     this.invuln = 3; this.place(); this.y = this.prevSurf = this.surfaceAt(0, this.r, this.d); this.surfV = 0; this.vy = 0; this.speed = Math.max(this.speed, this.tun.vStart * 0.8);
     this.emit({ t: 'respawn' });
   }

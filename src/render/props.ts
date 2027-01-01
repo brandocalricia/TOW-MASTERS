@@ -6,7 +6,7 @@ import type { Ctx, Quality, RenderModule, View } from './types.ts';
 import { World, type Feature } from '../sim/world.ts';
 import { FLOATS, SQUARE, driftYaw, solidYaw } from '../sim/solid.ts';
 import type { MapId } from '../data/maps.ts';
-import { G } from './shared.ts';
+import { G, adds } from './shared.ts';
 import { layerBank, loadPack, makePropMaterial, type PropModel } from './propbank.ts';
 import { pickupLods } from './pickuplooks.ts';
 import { Signs } from './signs.ts';
@@ -163,7 +163,7 @@ class Glow {
   mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private n = 0;
   constructor() {
     const g = new THREE.PlaneGeometry(1, 1); this.a = new THREE.InstancedBufferAttribute(new Float32Array(GLOWS * 3), 3); g.setAttribute('glow', this.a);
-    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), r = length((uv() as N).sub(0.5)).mul(2), k = float(1).sub(r).max(0);
+    const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), r = length((uv() as N).sub(0.5)).mul(2), k = float(1).sub(r).max(0);
     const c = varying(attribute('glow', 'vec3') as N) as N; m.colorNode = c.mul(k.pow(3).mul(0.55).add(smoothstep(0.1, 0, abs(r.sub(0.72))).mul(0.05).mul(c.z.mul(7).min(1).sub(0.35).max(0).mul(1.54)))).mul((G.night as N).mul(0.5).add(0.5)) as N; m.fog = false;
     this.mesh = new THREE.InstancedMesh(g, m, GLOWS); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19;
   }

@@ -6,7 +6,7 @@
 //                                           chunks that are recycled, anything whose positionNode works in world space)
 //   nothing                                 rigid objects, skinned meshes, instances and positionNode wind are all handled
 import * as THREE from 'three/webgpu';
-import { uniform, uniformArray, texture, vec2, vec3, float, Fn, asin, atan, mix, clamp, exp, length, normalize, cameraPosition, renderGroup } from 'three/tsl';
+import { uniform, uniformArray, texture, vec2, vec3, float, Fn, asin, atan, mix, clamp, exp, length, normalize, cameraPosition, renderGroup, mrt, vec4 } from 'three/tsl';
 import { MAX_WAVES } from '../sim/waves.ts';
 
 type N = any; // TSL node types change between three.js releases; keep the shader side loose, the game side strict.
@@ -130,4 +130,6 @@ export const standOut = Fn(([col, wpos, amount]: N[]) => {
 /** rest: the computer is hot, what nobody sees is drawn less often. Set by Frame.rest(). */
 /** Screens finer than anyone can see get fewer finished pixels, see density() in engine.ts. keep: how much larger the inner picture's share has to be so that it stays as sharp as before. */
 export const DENSE = { keep: 1 };
+/** For light that is only added to the picture. Its own motion would be added too, and whatever stands behind it would crumble. */
+export const adds = <M extends THREE.NodeMaterial>(m: M): M => { (m as any).mrtNode = mrt({ velocity: vec4(0) }); return m; };
 export const HEAT = { rest: false, /** Automatic has lighter steps left. */ easing: false, /** Milliseconds from handing over the latest finished picture to its end, 0 = unknown. */ wait: 0, /** Milliseconds the chip worked on it. */ busy: 0 };

@@ -3,7 +3,7 @@
 import { HEARD, ShoreSounds } from '../data/heard.ts';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross as cross_, float, floor, fract, mix, mx_noise_float, normalGeometry, normalize as normalize_, positionGeometry, positionPrevious, positionWorld, transformNormalToView, uniform, uv, varying as varying_, vec2 as vec2_, vec3 } from 'three/tsl';
-import type { Ctx, View } from './types.ts'; import type { SimEvent } from '../sim/rider.ts'; import { G, skyIrradiance } from './shared.ts'; import { Structures, placed, turnN, type Cell } from './landStructures.ts'; import { soft } from './landMaterial.ts'; import { loadTexture } from './foliage.ts'; import { kitLook, kitTextures } from './kitSurface.ts'; import { KIT } from './dressingKit.ts'; import { CROWD_NEAR, crowd, crowdSeed } from './crowdKit.ts'; import { MACHINES, machineMaterial, machineSheet } from './kitShips.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { rnd2 } from './landNoise.ts';
+import type { Ctx, View } from './types.ts'; import type { SimEvent } from '../sim/rider.ts'; import { G, adds, skyIrradiance } from './shared.ts'; import { Structures, placed, turnN, type Cell } from './landStructures.ts'; import { soft } from './landMaterial.ts'; import { loadTexture } from './foliage.ts'; import { kitLook, kitTextures } from './kitSurface.ts'; import { KIT } from './dressingKit.ts'; import { CROWD_NEAR, crowd, crowdSeed } from './crowdKit.ts'; import { MACHINES, machineMaterial, machineSheet } from './kitShips.ts'; import { mulberry32, hash2, type Rng } from '../core/rng.ts'; import { rnd2 } from './landNoise.ts';
 type N = any; const at = attribute as N, sst = soft, varying = varying_ as N, vec2 = vec2_ as N, normalize = normalize_ as N, cross = cross_ as N;
 /** Half width of the riding lane kept free of anything solid, metres from the boat's line. */
 const LANE = 15.4;
@@ -160,7 +160,7 @@ export class Dressing extends Structures {
       case 5: { for (let i = 0; i < 3; i++) light(-9 + i * 9, o('raft', -9 + i * 9, 2 + (i % 2) * 7), 1.6, 5, 2, 1); break; }
       case 6: { const u = o('ship2', 0, 14, 0.9, -2.5, 1.2 + r()); light(0, u, 14, 18, 2, 1); cargo(2, 40); break; }
       case 7: cargo(3, 6); buoy(20, 0); o('mastdown', 34, 12); break;
-      case 8: { const u = o('platform', 0, 34, 1, 0, r() * 6.28); light(0, u, 40, 60, 0); light(0, u, 84, 40, 2, 1); break; }
+      case 8: { const u = o('platform', 0, 34, 1, -4, r() * 6.28); light(0, u, 36, 60, 0); light(0, u, 80, 40, 2, 1); break; }
       default: o('sail', 0, 6, 1.5, 0, 0.5); light(0, s * (CLEAR + 16), 18.6, 9, 1); buoy(28, 2); o('nets', -22, 6);
     }
   }
@@ -186,7 +186,7 @@ export class Dressing extends Structures {
   }
   /** Lighthouse beam, turning. */
   private beam() {
-    const m = this.keep(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), a: N = iA.w.add((G.time as N).mul(0.55)), dir: N = vec3(a.cos(), -0.03, a.sin()), to: N = normalize(cameraPosition.sub(iA.xyz)), wide: N = normalize(cross(dir, to));
+    const m = this.keep(adds(new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }))), iA: N = at('iA', 'vec4'), iB: N = at('iB', 'vec4'), a: N = iA.w.add((G.time as N).mul(0.55)), dir: N = vec3(a.cos(), -0.03, a.sin()), to: N = normalize(cameraPosition.sub(iA.xyz)), wide: N = normalize(cross(dir, to));
     m.positionNode = Fn(() => { const q: N = positionGeometry, p: N = iA.xyz.add(dir.mul(q.x.mul(iB.x))).add(wide.mul(q.y.mul(q.x.mul(iB.y).add(1.6)))).toVar(); (positionPrevious as N).assign(p); return p; })(); const u: N = (uv as N)(), e: N = u.y.mul(u.y.oneMinus()).mul(4); const x: N = u.x, dust: N = (mx_noise_float as N)(positionWorld.mul(0.035).add(vec3((G.time as N).mul(0.12), 0, 0))).mul(0.35).add(0.8); // light in damp air: strongest at the lamp, gone before its end, no edge anywhere
     m.colorNode = vec3(1, 0.86, 0.6).mul(e.pow(3.2)).mul(x.oneMinus().pow(2.6)).mul(x.mul(9).add(1).reciprocal().mul(0.8).add(0.2)).mul(dust).mul(0.05).mul((G.night as N).mul(0.8).add(0.2)); return m;
   }

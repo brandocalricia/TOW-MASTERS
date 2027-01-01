@@ -10,6 +10,8 @@ export const SKILLS: Record<'weak' | 'average' | 'strong', Skill> = {
   average: { name: 'average', react: 0.28, timing: 0.095, ambition: 0.52, miss: 0.045, greed: 0.085, dodge: 1.5 },
   strong: { name: 'strong', react: 0.18, timing: 0.045, ambition: 0.88, miss: 0.01, greed: 0.02, dodge: 2.1 },
 };
+/** Online there is one more: company for somebody on their first rides. */
+export const COMPANY = { ...SKILLS, first: { name: 'first', react: 0.5, timing: 0.22, ambition: 0.03, miss: 0.2, greed: 0.22, dodge: 0.9 } as Skill };
 
 export class Bot {
   private r: Rng; private inp: Input = noInput(); private side = 1; private phase: 'out' | 'in' | 'rest' = 'out'; private outU = 9;

@@ -39,6 +39,7 @@ export class Nav {
       this.move(dir); return;
     }
     if ((code === 'KeyQ' || code === 'KeyE') && !typing && !e.repeat && this.tab(code === 'KeyE' ? 1 : -1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (code === 'Space' && s.name === 'results' && performance.now() - this.since < 1500) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* still jumping when the run ended: the payslip must not be skipped by that */
     if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
     if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
     if (!typing) { if (!e.repeat) this.extra(e.code); e.stopImmediatePropagation(); }

@@ -6,7 +6,9 @@ export const buck = (n: number, poor = false) => h('span', { class: 'price' + (p
 export const purse = (n: number) => h('div', { class: 'purse' }, h('div', { class: 'tm-panel yellow' }, h('span', { class: 'bucks' }, h('span', { html: ICON.buck }), num(n))));
 export const btn = (text: Kid, on: () => void, cls = '', extra: Record<string, unknown> = {}) => h('button', { class: 'tm-btn ' + cls, onclick: on, ...extra }, text);
 export const icon = (k: keyof typeof ICON) => h('span', { html: ICON[k] });
-export const foot = (...k: [string, string][]) => h('div', { class: 'foot' }, k.map(([a, b]) => h('span', null, a.split(' ').map((x) => h('span', { class: 'key' }, x)), ' ', b)));
+/** Keys in the footer that do one thing: a click on their words does the same. */
+const CLICKS: Record<string, string> = { Esc: 'Escape', F: 'KeyF', T: 'KeyT', X: 'KeyX' };
+export const foot = (...k: [string, string][]) => h('div', { class: 'foot' }, k.map(([a, b]) => h('span', CLICKS[a] ? { class: 'hit', onclick: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: CLICKS[a], key: a, cancelable: true })) } : null, a.split(' ').map((x) => h('span', { class: 'key' }, x)), ' ', b)));
 export const FOOT: [string, string][] = [['↑ ↓ ← →', 'Move'], ['Enter', 'Choose'], ['Esc', 'Back']];
 
 /** A line with a label and something you change with left and right. Clicking the arrows works too. */

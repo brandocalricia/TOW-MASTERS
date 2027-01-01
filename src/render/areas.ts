@@ -11,7 +11,7 @@ import { makePropMaterial } from './propbank.ts';
 import { areaLight } from './areaLight.ts';
 import { Flock, Puffs, hash, pack, shaftGeometry } from './fx.ts';
 import { Land } from './landHeight.ts';
-import { G } from './shared.ts';
+import { G, adds } from './shared.ts';
 type N = any;
 
 const TINT: Record<string, [number, number]> = { pine: [0xffb050, 0xffa030], coral: [0x40c8ff, 0x60e0d0], redrock: [0xff9040, 0xffb040], neon: [0xff50b0, 0x40d0ff], glacier: [0x60d0ff, 0x60ffb0], sunken: [0x90ffb0, 0xffd080], storm: [0xffd080, 0x70ffb0] };
@@ -24,7 +24,7 @@ export const areaCue = { id: '', x: 0, y: 2, z: 0, level: 0, awake: false };
 
 /** Light in dusty air: no edge anywhere, fades in from the sky and out above the ground, and each sheet vanishes as it turns edge-on. */
 function beamMaterial(c: THREE.Color, k: N): THREE.MeshBasicNodeMaterial {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), u = uv() as N, t = G.time as N, x = u.x.sub(0.5).mul(2), away = (cameraPosition as N).sub(positionWorld) as N;
+  const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })), u = uv() as N, t = G.time as N, x = u.x.sub(0.5).mul(2), away = (cameraPosition as N).sub(positionWorld) as N;
   const across = (x.mul(x).mul(-5).exp() as N).sub(0.0067).max(0), along = smoothstep(0, 0.6, u.y).mul(float(1).sub(smoothstep(0.72, 1, u.y))), dust = mx_noise_float((positionWorld as N).mul(vec3(0.22, 0.07, 0.22)).add(vec3(0, t.mul(-0.05), t.mul(0.04))) as N) as N, fine = mx_noise_float((positionWorld as N).mul(vec3(1.1, 0.25, 1.1)).add(vec3(t.mul(0.1), t.mul(-0.12), 0)) as N) as N;
   const face = (dot(normalWorld as N, normalize(away)) as N).abs(); m.colorNode = vec3(c.r, c.g, c.b).mul(across).mul(along).mul(dust.mul(0.8).add(fine.mul(0.35)).add(0.6).max(0)).mul(face.mul(face)).mul(smoothstep(2, 14, length(away))).mul(k) as N; m.fog = false; return m;
 }
@@ -34,7 +34,7 @@ export class Areas implements RenderModule {
   /** ring: seconds since the place woke */ private ring = uniform(99); private beamK = uniform(0); private poolK = uniform(0); private poolC = uniform(new THREE.Color());
   async init(ctx: Ctx) {
     const id = ctx.map.id, [w, wild] = await Promise.all([pack(`areas_${id}.bin`), pack('wild.bin')]), uvm = makePropMaterial({ glow: true }), tri = makePropMaterial({ tri: true, ice: id === 'glacier', glow: true }), gm = w.get('guide')!; this.land = new Land(id, ctx.seed);
-    const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); pm.fog = false;
+    const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); pm.fog = false;
     { const p = (uv() as N).sub(0.5).mul(2), r = length(p) as N, rip = (mx_noise_float((positionWorld as N).mul(vec3(0.9, 0, 0.35)).add(vec3(0, (G.time as N).mul(0.35), 0)) as N) as N).mul(0.9).add((mx_noise_float((positionWorld as N).mul(vec3(2.6, 0, 1.1)).sub(vec3(0, (G.time as N).mul(0.5), 0)) as N) as N).mul(0.5)).add(0.6).max(0.05), R = this.ring.mul(0.55) as N;
       pm.colorNode = (this.poolC as N).mul(float(1).sub(r).max(0).pow(2.2).mul(rip).mul(this.poolK).add(smoothstep(0.1, 0, r.sub(R).abs()).mul(float(1).sub(R).max(0)).mul(rip).mul(0.8))) as N; }
     this.mats.push(uvm, tri, pm);

@@ -12,7 +12,7 @@ import type { WaterLook } from '../data/waterlooks.ts';
 
 type N = any;
 const { uniform, uniformArray, texture, uv, float, vec2, vec4, mix, exp, abs, smoothstep, min, max, step, fract, floor, dot, length, property, mrt, Fn } = TSL as N; // three's shader types change between releases; this side stays loose
-export const FLOW_RES = 256, CYCLE = 1.8, ROCKS = 12, PUSHES = 6;
+export const FLOW_RES = 256, CYCLE = 1.3, ROCKS = 12, PUSHES = 6;
 
 export const FLOW = {
   /** along the river, across it (m/s, tide already applied), share kept at the shore, half width */ current: uniform(new THREE.Vector4(0, 0, 0.25, 40)) as N,
@@ -76,7 +76,8 @@ export class FlowMap {
     for (let i = 0; i < PUSHES; i++) { const s = this.pushes.element(i), p = L.sub(s.xy).toVar(), l = length(p).max(0.05).toVar(); v.addAssign(p.div(l).mul(exp(l.sub(s.z.mul(0.7)).div(s.z.mul(0.55).add(0.1)).pow(2).negate())).mul(s.w).mul(3)); }
     // carry both pattern copies; new water at the front edge starts where the plain current would have put it
     const old = q.add(this.shift).toVar(), known = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1)).mul(this.keep).toVar(), was = this.prev.sample(old).toVar(), a = phaseAt(W, FLOW.time).toVar(), b = phaseAt(W, FLOW.time.sub(this.dt)).toVar();
-    const copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = v.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(v.mul(this.dt)), known.mul(float(1).sub(born))); };
+    // The pattern goes only part of the way with jets and eddies: carried all the way it was folded into zigzags and fingerprints.
+    const go = base.add(v.sub(base).mul(0.4)).toVar(), copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = go.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(go.mul(this.dt)), known.mul(float(1).sub(born))); };
     carried.assign(vec4(copy(was.xy, 0), copy(was.zw, 0.5))); return vec4(v, min(turb, 1), calm);
   }
 

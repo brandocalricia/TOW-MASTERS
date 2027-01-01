@@ -24,7 +24,7 @@ import { boatStats, claimGoals, luckOf, claimFeats, payOnline, discover, findPla
 import { LADDER, REST, RUNG_HIGH, SIZES, TIGHT, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
 import { HEAT } from '../render/shared.ts'; import { SCREEN } from '../data/pacer.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
-import { FactTracker } from './facts.ts';
+import { FactTracker, taught } from './facts.ts';
 import { loadout } from './loadout.ts';
 import { DEMO_GEAR, demoGear } from './demo.ts';
 import { RARE_EVENTS } from '../data/events.ts';
@@ -317,6 +317,8 @@ export class App {
   netCancel() { if (this.state === 'loading') { ++this.turnNo; this.state = 'results'; } }
   /** The vote ended without a ride, for example because the server was restarted. */
   netVoteOver() { if (this.top?.name !== 'vote') return; if (this.busy) setTimeout(() => { if (this.net.room?.phase !== 'vote') this.netVoteOver(); }, 150); else this.netStop(); }
+  /** After a reload in the middle of a shared ride: offers the way back, once the menu stands. */
+  netBack(go: () => void, tries = 40) { if (this.net.on.party || this.net.on.match) return; if (this.top?.name !== 'menu' || this.busy) { if (tries > 0) setTimeout(() => this.netBack(go, tries - 1), 500); return; } this.over(S.ask('Back to your ride?', 'You were riding with others when this page closed. Your place is still there.', 'Go back', () => { this.back(); go(); })); }
   netStop() { if (this.state === 'boot') return; if (this.busy) { setTimeout(() => { if (this.net.stage === 'off') this.netStop(); }, 60); return; } this.netCancel(); const p = this.net.on.party; this.toMenu(p ? O.online : S.menu); }
   netFailed() { this.unjoin(); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.show(S.failed(() => this.toMenu(), () => this.toMenu())); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
@@ -357,17 +359,19 @@ export class App {
       const d = findPlace(this.save, e.area), prize = PLACE_PRIZE.get(e.area); this.hud.message(d.first ? 'Hidden place found' : 'Hidden place', e.area, 'pink'); audio.say('secret'); this.found.push(...d.unlocks);
       for (const u of d.unlocks) this.hud.message(u.id === prize?.id ? `Your prize: ${u.name}` : 'Unlocked', u.id === prize?.id ? `${lookWord(prize)[0].toUpperCase()}${lookWord(prize).slice(1)}, waiting in the garage` : u.name, 'pink'); if (d.first) { audio.ui('unlock'); this.persist(); }
     }
+    if (e.t === 'near' && g.sim.wobble <= 0) this.hud.near(40 * g.score.boost);
     if (e.t === 'item') { const m = g.opts.map, n = new Set([...(this.save.items[m] ?? []), ...this.tracker.f.items]).size; this.guide.picked(e.variant); this.hud.message(`Found a ${COLLECT[m].one}`, n < ITEMS_PER_MAP ? `${n} of ${ITEMS_PER_MAP} ${COLLECT[m].many}` : 'That is all of them.'); }
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');
     if (e.t === 'fall' && g.sim.monster?.phase === 'chase') this.hud.message('It got you', this.run.free ? 'It is still out there.' : 'Outlast it next time for a big reward.', 'pink');
     if (e.t === 'fall' && !g.sim.free && g.net) { this.net.fell(); return; }
     if (e.t === 'fall' && !g.sim.free) { this.fell = { why: e.why, skin: e.skin, yaw: g.sim.yaw, flip: g.sim.flip, hunted: g.sim.monster?.phase === 'chase' }; window.setTimeout(() => { if (this.state === 'wipeout') this.stage.prepare([{ kind: 'rider', look: this.look() }]); }, 700); /* mostly there already */ this.state = 'wipeout'; this.fallT = 0; }
   }
-  private again = 0;
+  private again = 0; private judged = 0;
   private facts() {
     if (!this.run.free) this.guide.count(this.save, this.tracker.f);
     const f = this.tracker, ids = f.pull(); if (ids.length) this.hud.landed(ids);
-    if (this.run.trick && ids.includes(this.run.trick)) { const t = this.learning!; this.hud.teach(...cardView(landedCard(t, num(f.f.book[t.id].best)), this.told)); clearTimeout(this.again); this.again = window.setTimeout(() => { if (this.state === 'run' && this.learning === t) this.card(); }, 5000); audio.ui('unlock'); }
+    const all = this.game.score.done; if (this.judged > all.length) this.judged = 0; let hit = 0; for (; this.judged < all.length; this.judged++) if (this.run.trick && taught(all[this.judged], this.run.trick)) hit = Math.max(hit, all[this.judged].pts);
+    if (hit) { const t = this.learning!; this.hud.teach(...cardView(landedCard(t, num(hit)), this.told)); clearTimeout(this.again); this.again = window.setTimeout(() => { if (this.state === 'run' && this.learning === t) this.card(); }, 5000); audio.ui('unlock'); }
     for (const g of claimGoals(this.save, f.f)) { this.paid.push(g); this.guide.done(g); this.hud.goal(g); audio.cue('goal'); audio.say('goal'); this.persist(); }
   }
 /** Rare sights pay when seen. The monster only pays when the rider comes out the other side. */
