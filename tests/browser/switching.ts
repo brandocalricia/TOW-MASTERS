@@ -12,7 +12,7 @@ export async function switching(p: Page, url: string, rounds = 3): Promise<strin
   for (let n = 0; n < rounds; n++) for (const page of ['character', 'settings', 'garage']) {
     await press(page); await until(page);
     if (page === 'character') { await p.waitForFunction(() => !!document.querySelector('.tmc canvas'), null, { timeout: 30000 }).catch(() => bad.push('no creator picture')); await p.waitForTimeout(n ? 700 : 2000); } // long enough for its own renderer to draw the rider
-    for (const q of page === 'settings' ? ['low', 'high', 'ultra', 'medium', 'high'] : []) { await p.evaluate((x) => (window as any).__tm.app.set('preset', x), q); const [w, h] = sizes[(n + q.length) % 4]; await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(120); }
+    for (const q of page === 'settings' ? ['low', 'high', 'extreme', 'ultra', 'medium', 'high'] : []) { await p.evaluate((x) => (window as any).__tm.app.set('preset', x), q); const [w, h] = sizes[(n + q.length) % 4]; await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(120); }
     const [w, h] = sizes[(n + page.length) % 4]; await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(80); await home(); await p.waitForTimeout(150);
   }
   return bad;
