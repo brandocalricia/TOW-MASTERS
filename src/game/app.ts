@@ -136,7 +136,7 @@ export class App {
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; this.steady = steadyPace(this.steady, raw * 1000); }
     if (this.v.preset !== 'auto' || this.slowCap || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
     // Above 60 the chip may be as busy as it likes: a waiting line is no reason for a smaller picture then. A limit that does not divide the screen's rate makes pictures a little early or late by itself.
-    const ms = raw * 1000 - (this.cap ? SCREEN.uneven : 0), share = this.breath.frame(ms, this.pace < 15.5 ? Math.min(HEAT.wait, TIGHT) : HEAT.wait, HEAT.busy); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
+    this.quick += (Math.min(raw * 1000, 60) - this.quick) * 0.1; const ms = raw * 1000 - (this.cap ? SCREEN.uneven : 0), share = this.breath.frame(ms, this.quick < 15.5 ? Math.min(HEAT.wait, TIGHT) : HEAT.wait, HEAT.busy); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
     if (this.want !== null) return; // the next run starts lighter, that is decided; this one still goes on step by step above
     const now = base + this.eased, worn = this.breath.worn ? heldRung(now + 2, base, now, this.steady) : now; if (worn > now) { this.want = g.rung = worn; return; } // two: the first rung down saves too little to feel
     if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
@@ -152,7 +152,7 @@ export class App {
     for (let i = 0, calm = 0, t = performance.now(); i < 120 && calm < 4; i++) { this.frame.render(this.game.ctx, this.game.view); await next(); const n = performance.now(); calm = n - t < 80 ? calm + 1 : 0; t = n; l.set(Math.min(0.95, 0.3 + i * 0.05), 'Mixing the light and the colours'); } l.el.remove();
   }
   /** Frame time of the ride in ms, smoothed. */
-  private pace = 16.7;
+  private pace = 16.7; /** the same over the last ten pictures or so */ private quick = 16.7;
   testing = false; /** live rides of the last test, for the checks */ tried: BenchResult['tried'] = [];
   /** Rides the test track on several quality levels. Always ends where the player was, also when stopped (then null). */
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
