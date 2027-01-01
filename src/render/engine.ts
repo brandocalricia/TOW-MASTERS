@@ -25,14 +25,7 @@ export async function createRenderer(forceWebGL = false): Promise<THREE.WebGPURe
   return r;
 }
 
-/** Even pacing: on a 120 Hz screen every second tick draws, on 60 Hz every tick. Returns true when this tick should draw. */
-export function createPacer(target = 60) {
-  let last = -1, hz = 60, n = 0, seen = 0;
-  return (t: number): boolean => {
-    if (last >= 0) { const d = t - last; if (d > 2 && d < 40) { const k = seen < 30 ? 0.2 : 0.02; hz += (1000 / d - hz) * k; seen++; } }
-    last = t; const every = Math.max(1, Math.round(hz / target)); if (++n >= every) { n = 0; return true; } return false;
-  };
-}
+export { createPacer } from '../data/pacer.ts';
 
 /** The line of pictures in front of the graphics chip, see Backlog. An answer that takes longer than a quarter second (a shader being built, a sleeping computer) is not waited for. */
 export class Line {

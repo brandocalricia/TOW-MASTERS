@@ -55,7 +55,7 @@ for (const extra of ['tools/checks/data.ts', 'tools/audio/check.ts']) { if (exis
 }
 
 if (on('numbers')) { // robot players and prices: only the processor, so side by side
-  await Promise.all([check('bots', 'Robot players on every map with starter gear: runs of 2 to 4 minutes, skill pays', ['tools/bots/run-bots.ts', '160', 'all', 'start'], { again: false }), check('bots-end', 'The same with the best gear', ['tools/bots/run-bots.ts', '160', 'all', 'end'], { again: false }), check('economy', 'About 30 hours for an average player, every pacing target', ['tools/bots/economy.ts'], { again: false })]);
+  await Promise.all([check('bots', 'Robot players on every map with starter gear: runs of 2 to 4 minutes, skill pays', ['tools/bots/run-bots.ts', '160', 'all', 'start'], { again: false, minutes: 40 }), check('bots-end', 'The same with the best gear', ['tools/bots/run-bots.ts', '160', 'all', 'end'], { again: false, minutes: 40 }), check('economy', 'About 30 hours for an average player, every pacing target', ['tools/bots/economy.ts'], { again: false })]);
 }
 const pages = on('pages'), looks = on('looks');
 if (pages || looks) { // Real Chrome against the built game, or the development server where a script looks inside the source. One after another: they measure time.
