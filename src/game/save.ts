@@ -42,7 +42,7 @@ export interface Save {
   sponsor: number;
   /** Rides won online, as the server last counted them. Only opens clothes. */
   wins: number;
-  flags: { tutorial: boolean; intro: boolean; /** said once to be 18 or older, for the Unhinged driver */ adult?: boolean };
+  flags: { tutorial: boolean; intro: boolean; /** said once to be 18 or older, for the Unhinged driver */ adult?: boolean; /** a play mode was picked, by the player or by the starter on the desktop */ mode?: boolean };
   /** The last graphics test on this computer. `use`: Automatic follows it. */
   bench: Bench | null;
 }
@@ -129,7 +129,7 @@ export function repair(raw: any): Save {
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
   n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.wins = Math.floor(num(s.wins, 0, 99999)); n.owed = strs(s.owed, (x) => n.areas.includes(x)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
   if (Array.isArray(s.mixes)) n.mixes = s.mixes.filter((m: any) => isObj(m) && isObj(m.outfit)).slice(0, MIX_MAX).map((m: any, i: number) => ({ name: (typeof m.name === 'string' && m.name.trim().slice(0, 24)) || `Mix ${i + 1}`, outfit: cleanLook({ ...NEUTRAL, outfit: m.outfit }).outfit }));
-  if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; }
+  if (isObj(s.flags)) { n.flags.tutorial = !!s.flags.tutorial; n.flags.intro = !!s.flags.intro; if (s.flags.adult === true) n.flags.adult = true; if (s.flags.mode === true) n.flags.mode = true; }
   if (isObj(s.bench) && Number.isInteger(s.bench.rung) && s.bench.rung >= 0 && s.bench.rung < LADDER.length && Array.isArray(s.bench.pixels)) { /* by name: levels may have been added above it since the test */ const at = LADDER.findIndex((r) => r.name === s.bench.name), rung = at < 0 ? s.bench.rung : at; n.bench = { rung, name: LADDER[rung].name, ms: num(s.bench.ms, 0), ok: !!s.bench.ok, when: num(s.bench.when, 0), pixels: [num(s.bench.pixels[0], 0), num(s.bench.pixels[1], 0)], backend: String(s.bench.backend).slice(0, 10), use: !!s.bench.use }; }
   return n;
 }

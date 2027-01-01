@@ -8,6 +8,16 @@ Measured on a MacBook Air M4 (no fan), 2880x1864, visible Chrome, 29 and 30 Dece
 - **Automatic** is the default and answers the heat: first a little less resolution, then mirror, sky and far shadows are drawn less often, then a softer picture with more sharpening. It climbs back when the Mac is calm again.
 - **High** stays as good looking as it is and does not back off. On a warm Mac without a fan it falls below 60.
 
+## A Windows laptop with an RTX 5060 (31 December 2026)
+
+Lenovo with an AMD Ryzen AI 7 450, NVIDIA GeForce RTX 5060 Laptop (8 GB) and a second, weak graphics chip (AMD Radeon 860M), 2560x1600 at 240 Hz, plugged in. Measured in Edge without a window, drawn at the full 2560x1600, a robot riding, 10 to 15 seconds a ride. Short rides: heat over ten minutes was not part of this.
+
+- **Extreme, limit 60, all seven maps:** no picture over 25 ms in 696 to 870 pictures a map. The longest wait was 23.1 ms.
+- **Extreme, limit 60, the heaviest scenes, full gear:** 60.0 a second on Pine in mist (3 of 599 late) and on Storm in a storm (0 of 599).
+- **Extreme without a limit:** about 103 a second on Pine and 120 on Storm, with one stop of 0.4 s on Storm that was not looked into.
+- **The limit** used to give 53 instead of 60 on fast screens, see DECISIONS.md W7.
+- **Two chips:** Windows gives Edge and Chrome the Radeon, whatever the page asks for. `Play Tow Masters.cmd` starts the game on the RTX. The game was not measured on the Radeon.
+
 ## Whole picture, High, Pine Lake
 
 These are older measurements, from an earlier version. A quiet, cool Mac was not available when the budgets below were measured, so the 7.3 has not been confirmed for the present version.

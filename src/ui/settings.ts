@@ -5,7 +5,7 @@ import { Hud, HUD_PARTS } from './hud.ts';
 import { ask, music } from './screens.ts';
 import type { App } from '../game/app.ts';
 import type { Screen } from './nav.ts';
-import { SECTIONS, SETTINGS, PRESET_SAYS, presetValues, setting, type SectionId, type Setting } from '../data/settings.ts';
+import { SECTIONS, SETTINGS, MODE_SAYS, PRESET_SAYS, presetValues, setting, type SectionId, type Setting } from '../data/settings.ts';
 import { LADDER } from '../data/ladder.ts';
 import type { BenchResult } from '../game/benchmark.ts';
 import { audio, type Bus } from '../audio/audio.ts';
@@ -51,7 +51,7 @@ export function settings(a: App): Screen {
   const put = (s: { id: string; name: string }, v: boolean | number | string) => { if (a.v[s.id] === v) return; remember(s.id, s.name); a.set(s.id, v); const now = performance.now(), range = setting(s.id).type === 'range'; if (!range || now - clicked > 45) { clicked = now; a.sound(range ? 'slider' : 'toggle'); } refresh(); };
   const one = (id: string, name: string) => { if (!a.changed(id)) return; remember(id, name); a.reset(id); a.sound('ok'); refresh(); show(id); };
   function takeBack() { const u = undo.pop(); if (!u) { a.sound('deny'); return; } if (u.id.startsWith('key.')) a.bind(u.id.slice(4) as Action, u.was as string); else if (u.id === 'preset' || u.id.startsWith('g.')) { Object.assign(a.v, JSON.parse(u.was as string)); a.applySettings(); a.persist(); } else a.set(u.id, u.was); a.sound('back'); const s = setting(u.id), at = rows.find((r) => r.id === u.id); if (!at && !find) go(s ? s.section : 'controls'); refresh(); const r = rows.find((x) => x.id === u.id); if (r) a.nav.focus(r.el); }
-  const refresh = () => { if (cur === 'preset') show('preset'); for (const r of rows) { r.draw(); r.el.classList.toggle('changed', a.changed(r.id)); } heads(); display(); requestAnimationFrame(place); back1.replaceChildren(undo.length ? `Undo ${undo.at(-1)!.name}` : 'Undo'); (back1 as HTMLButtonElement).disabled = !undo.length; };
+  const refresh = () => { if (cur === 'preset' || cur === 'play') show(cur); for (const r of rows) { r.draw(); r.el.classList.toggle('changed', a.changed(r.id)); } heads(); display(); requestAnimationFrame(place); back1.replaceChildren(undo.length ? `Undo ${undo.at(-1)!.name}` : 'Undo'); (back1 as HTMLButtonElement).disabled = !undo.length; };
   window.addEventListener('tm-lang', () => refresh(), { once: true });
 
   // ---------- one line
@@ -79,7 +79,8 @@ export function settings(a: App): Screen {
   const tell = (name: string, text: string, ...more: Kid[]) => card.replaceChildren(h('h2', null, name), h('p', null, text), ...(more.flat(3).filter(Boolean) as Node[]));
   function show(id: string) {
     const s = setting(id), k = id.startsWith('key.') ? KEYS.flatMap((x) => x[1]).find((x) => 'key.' + x[0] === id) : null; if (!s && !k) return; const c = k && clash(k[0]);
-    tell(s ? s.name : k![1], c ? `${keyLabel(a.binds[k![0]])} is also used for ${keyName(c)}. Only one of them will work. Pick another key.` : s ? s.help : k![2], id === 'brightness' && h('div', { class: 'calib', 'aria-hidden': 'true' }, [70, 26, 7, 2].map((v) => h('div', { style: `width:3rem;height:3.8rem;background:rgb(${v},${v},${v});clip-path:polygon(50% 0,72% 60%,100% 66%,88% 100%,12% 100%,0 66%,28% 60%)` }))), id === 'preset' && h('p', null, h('b', null, `${setting('preset').type === 'pick' ? (setting('preset') as any).options.find((o: string[]) => o[0] === a.v.preset)[1] : ''}: `), PRESET_SAYS[String(a.v.preset)]), h('p', { class: 'norm' }, `Usual value: ${normal(id)}`));
+    const says: Record<string, string> | null = id === 'preset' ? PRESET_SAYS : id === 'play' ? MODE_SAYS : null, now = s?.type === 'pick' ? s.options.find((o) => o[0] === a.v[id])?.[1] : '';
+    tell(s ? s.name : k![1], c ? `${keyLabel(a.binds[k![0]])} is also used for ${keyName(c)}. Only one of them will work. Pick another key.` : s ? s.help : k![2], id === 'brightness' && h('div', { class: 'calib', 'aria-hidden': 'true' }, [70, 26, 7, 2].map((v) => h('div', { style: `width:3rem;height:3.8rem;background:rgb(${v},${v},${v});clip-path:polygon(50% 0,72% 60%,100% 66%,88% 100%,12% 100%,0 66%,28% 60%)` }))), says && h('p', null, h('b', null, `${now}: `), says[String(a.v[id])]), h('p', { class: 'norm' }, `Usual value: ${normal(id)}`));
     cur = id; view(s ? PEEK_AT[id] ?? PEEK[s.section] : 'keys');
   }
   let cur = ''; const normal = (id: string) => { if (id.startsWith('key.')) return keyLabel(DEFAULT_KEYS[id.slice(4) as Action]); const s = setting(id), v = id.startsWith('g.') ? presetValues(a.auto)[id] : s.def; return s.type === 'toggle' ? (v ? 'On' : 'Off') : s.type === 'range' ? s.show(Number(v)) : s.options.find((o) => o[0] === v)![1]; };

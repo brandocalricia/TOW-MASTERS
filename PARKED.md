@@ -27,6 +27,11 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Tried:** prizes for time on the water instead of tricks and distance (DECISIONS.md 41); that holds for average players at every pay from 90 to 100 %.
 - **Next:** a few more prizes for time early in a career.
 
+## Small stops in the menus on the Windows laptop [response]
+- **Measured:** every menu answers within 4 to 50 ms (middle value), but the page stands still for 51 to 83 ms (goal 50) when the next piece or boat shows in the garage, a piece is put on, and the Character page, the Trick Book or its next trick opens. The first boat once took 710 ms.
+- **Tried:** nothing yet; no such stop was noted on the Mac.
+- **Next:** build those models in smaller parts, or before the page opens.
+
 ## Small things in the picture
 Seen by eye, so without a number where none is given.
 - The tow handle passes through a very small rider in spins. A grass skirt covers the knees when seated. Eleven of 792 pairs of trick and ride brush the ride for a few frames. The inner hem of the shorts is ragged on the heaviest bodies. On the two darkest skins the face sinks into shadow under the studio lamps.

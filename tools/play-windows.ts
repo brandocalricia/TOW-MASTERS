@@ -22,7 +22,7 @@ if (!(await answers())) {
   let up = false; for (let n = 0; n < 60 && !(up = await answers()); n++) await new Promise((r) => setTimeout(r, 250));
   if (!up) stop(`The game did not start. Another program may be using port ${PORT}.`);
 }
-console.log('Tow Masters is running. Close the game window to stop.');
-const args = [`--app=${URL}`, `--user-data-dir=${join(env.TM_PROFILE ?? join(env.USERPROFILE ?? '.', 'Tow Masters'))}`, '--force_high_performance_gpu', '--start-maximized', '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-features=msEdgeStartupBoost', '--autoplay-policy=no-user-gesture-required'];
+console.log('Tow Masters is running. Alt+F4 closes the game, F11 puts it in a window.');
+const args = [`--app=${URL}?play=game`, `--user-data-dir=${join(env.TM_PROFILE ?? join(env.USERPROFILE ?? '.', 'Tow Masters'))}`, '--force_high_performance_gpu', '--start-fullscreen', '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-features=msEdgeStartupBoost', '--autoplay-policy=no-user-gesture-required'];
 if (env.TM_HIDDEN) args.push('--headless=new', '--mute-audio', '--window-size=2560,1600'); if (env.TM_DEBUG) args.push(`--remote-debugging-port=${env.TM_DEBUG}`);
 spawn(browser!, args, { stdio: 'ignore' }).on('close', () => process.exit(0));

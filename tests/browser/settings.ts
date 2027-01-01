@@ -10,7 +10,7 @@ const s = newSave(); s.flags = { tutorial: true, intro: true, adult: true }; s.l
 await p.addInitScript(([k, v]) => { localStorage.setItem(k, v); const w = window as any; w.__tmNoFocus = true; w.__fs = 0; Element.prototype.requestFullscreen = async function () { w.__fs = 1; }; }, [SAVE_KEY, JSON.stringify(s)]);
 /** What the game itself holds or draws after the change, not what the menu says. */
 const G = 'a.game.ctx.quality', hud = (id: string) => `getComputedStyle(a.hud.part('${id}')).display`, V: Record<string, string> = {
-  fullscreen: 'window.__fs', fpsLimit: 'T.limit()', brightness: 'T.bright()', fps: 'getComputedStyle(document.querySelector(".fpsbox")).display',
+  fullscreen: 'window.__fs', play: '[a.cap, a.autoRung].join()', fpsLimit: 'T.limit()', brightness: 'T.bright()', fps: 'getComputedStyle(document.querySelector(".fpsbox")).display',
   camDist: 'a.game.cam.s.distance', camHeight: 'a.game.cam.s.height', fov: 'a.game.cam.s.fov', motion: 'a.game.cam.s.motion', shake: 'a.game.cam.s.shake', ramp: 'a.game.cam.s.ramp',
   landHelp: 'a.options().landHelp', hints: hud('hints'), nextBuy: 'T.nextBuy()', replay: 'T.replay()', autoPause: 'T.autoPause()', countIn: 'T.countIn()', day: '[a.game.dayMinutes, a.game.timePaused].join()', units: 'a.hud.units',
   toggleGrabs: 'a.keys.toggleGrabs', invertFlips: 'T.flips()', mouse: '[a.nav.mouse, a.ui.classList.contains("nomouse")].join()', lang: 'T.audio().lang', talk: 'T.audio().frequency', muteBlur: 'T.blur()',

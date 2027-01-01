@@ -9,7 +9,7 @@ import { boat as boatDef, ride as rideDef } from '../data/gear.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { COLLECT, ITEMS_PER_MAP, goalsOf, type Goal } from '../data/goals.ts';
 import { Guide, keyText } from '../ui/goal.ts';
-import { DEFAULTS, SETTINGS, presetValues, qualityFrom, readSettings, type SectionId, type Values } from '../data/settings.ts';
+import { AWAY_LIMIT, DEFAULTS, MODES, NO_LIMIT, SETTINGS, presetValues, qualityFrom, readSettings, type SectionId, type Values } from '../data/settings.ts';
 import { lookWord, PLACE_PRIZE, shopItem } from '../data/cosmetics-shop.ts';
 import { outfit } from '../data/outfits.ts';
 import { NEUTRAL, cleanLook, type RiderLook } from '../data/look.ts';
@@ -21,8 +21,8 @@ import { audio, type Bus, type UiSound } from '../audio/audio.ts';
 import { loadSave, newSave, TAB_KEY, wipeSave, type LoadResult, type Save, type Store } from './save.ts';
 import { Keeper } from './keeper.ts';
 import { boatStats, claimGoals, luckOf, claimFeats, payOnline, discover, findPlace, finishRun, isNight, levelsOf, mapOpen, rideSetup, type Payout, type Unlock } from './progress.ts';
-import { LADDER, REST, RUNG_HIGH, SIZES, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
-import { HEAT } from '../render/shared.ts';
+import { LADDER, REST, RUNG_HIGH, SIZES, TIGHT, Breather, Governor, heldRung, steadyPace } from '../data/ladder.ts';
+import { HEAT } from '../render/shared.ts'; import { SCREEN } from '../data/pacer.ts';
 import { BENCH_RUN, run as runBench, type BenchResult } from './benchmark.ts';
 import { FactTracker } from './facts.ts';
 import { loadout } from './loadout.ts';
@@ -71,15 +71,15 @@ export class App {
   tracker!: FactTracker; private paid: Goal[] = []; private openAt: MapId[] = []; run: RunKind = {}; payout: Payout | null = null; private tut: Tutorial | null = null; private fallT = 0; private gearKey: Record<string, string> = {}; private mapKey = ''; private busy = false; private quality = ''; private ending = false; private attractT = 0; private recordSaid = false;
   constructor(renderer: THREE.WebGPURenderer, set: ModuleSet, ui: HTMLElement, store: Store) {
     this.renderer = renderer; { const told = renderer.onDeviceLost; renderer.onDeviceLost = (i) => { told.call(renderer, i); this.gone(); }; } this.ui = ui; this.store = store; this.keeper = new Keeper(store, { save: () => this.packed(), onRefused: () => this.refused(), onTaken: () => this.sleep() }); this.keeper.claim(); const l = loadSave(store); this.save = l.save; this.loaded = l.note; this.v = readSettings(this.save.settings); this.binds = { ...DEFAULT_KEYS, ...this.save.binds } as Bindings;
-    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.ahead = new Ahead(renderer, () => this.state === 'menu' && !this.busy && !document.hidden && performance.now() - this.asked > 300); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
+    this.guess = detect(renderer); this.game = new Game(renderer, set); this.frame = new Engine.Frame(); this.ahead = new Ahead(renderer, () => this.state === 'menu' && !this.busy && !this.testing && !document.hidden && performance.now() - this.asked > 300); this.stage = new Stage(renderer, set); this.keys = new Keys(this.game.input); this.game.onStepped = () => this.keys.seen(); this.keys.enabled = false; this.keys.bind = this.binds; this.keys.onAction = (a) => this.action(a);
     this.game.onEvent = (e) => this.event(e); this.game.onReplayEnd = () => { if (this.state === 'replay') { audio.cue('replayout'); this.showResults(); } };
     this.nav.onMove = () => this.hint('move'); this.nav.onOk = (tab) => this.hint(tab ? 'tab' : 'ok'); this.nav.onBack = () => this.hint('back');
     audio.onSubtitle = (text, who, sec) => this.hud.say(DRIVER_NAME[who as keyof typeof DRIVER_NAME] ?? who, text, sec); audio.music.use(this.save.music); audio.music.onSave = () => this.persist(); audio.music.onTrack = (t) => this.songNote(t.title, t.artist, cover(t)); audio.music.onNote = (text) => this.songNote('Song skipped', text);
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
     this.net = new NetPlay(this, store); this.live = new LiveBoard(this); this.notices = new Notices(this); this.ui.insertBefore(this.live.root, this.wipeEl); this.ui.append(this.notices.root);
-    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('blur', () => { this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.keeper.check(); this.masterVolume(); });
+    window.addEventListener('keydown', (e) => this.skipKey(e), true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); /* a browser gives the whole screen only for a key or a click, so Full gaming takes it with the first one */ if (this.v.play === 'game' && !this.filled) this.set('fullscreen', true); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('blur', () => { this.behind = true; this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.behind = false; this.keeper.check(); this.masterVolume(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', () => this.persist(true)); window.addEventListener('storage', (e) => { if (e.key === TAB_KEY || e.key === null) this.keeper.check(); });
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
     let px = 0, py = 0, drag = false; ui.addEventListener('pointerdown', (e) => { if (this.stage.active && (e.target as HTMLElement).closest('.gap')) { drag = true; px = e.clientX; py = e.clientY; } }); window.addEventListener('pointermove', (e) => { if (!drag) return; this.stage.drags(true, e.clientX - px, e.clientY - py); px = e.clientX; py = e.clientY; }); window.addEventListener('pointerup', () => { drag = false; this.stage.drags(false); });
@@ -116,21 +116,31 @@ export class App {
   /** Steps the governor went down since the page was opened. */
   eased = 0; private gov: Governor | null = null; private want: number | null = null;
   /** The rung Automatic starts from: the tested one, else a guess from the kind of computer. */
-  get autoRung(): number { const b = this.save.bench; return b?.use ? b.rung : LADDER.findIndex((r) => r.q === QUALITY[this.guess] || r.name.toLowerCase() === this.guess); }
+  get autoRung(): number { const b = this.save.bench, r = b?.use ? b.rung : LADDER.findIndex((r) => r.q === QUALITY[this.guess] || r.name.toLowerCase() === this.guess); return this.v.play === 'share' ? Math.min(LADDER.length - 1, Math.max(RUNG_HIGH, r + 1)) : r; }
+  /** Pictures a second at most right now, 0 = no limit. */
+  get cap(): number { const n = Number(this.v.fpsLimit), m = n >= NO_LIMIT ? 0 : n; return this.v.play === 'share' && this.behind ? Math.min(m || AWAY_LIMIT, AWAY_LIMIT) : m; }
+  /** Another window is in front. */ private behind = false;
+  /** With a limit this low every picture looks late to the watcher, so Automatic leaves the level alone. */
+  private get slowCap() { return this.cap > 0 && this.cap < 58; }
+  /** The starter on the desktop asks for a play mode, once: what the player picks later stays. */
+  startIn(mode: string) { if (!(mode in MODES) || this.save.flags.mode) return; this.v.play = mode; this.v.fpsLimit = MODES[mode].limit; this.save.flags.mode = true; }
+  /** The page already has the whole screen, by its own doing or as a window without borders. */
+  private get filled() { return !!document.fullscreenElement || (innerHeight >= screen.height - 1 && innerWidth >= screen.width - 1); }
   get auto(): Quality { return LADDER[Math.min(LADDER.length - 1, this.autoRung + this.eased)].q; }
   /** Screen or graphics path differ from the last test, so its answer may be wrong now. */
   get benchOld(): boolean { const b = this.save.bench, c = this.renderer.domElement; if (!b) return false; const path = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL', a = (c.width * c.height) / Math.max(1, b.pixels[0] * b.pixels[1]); return b.backend !== path || a > 1.15 || a < 0.87; }
   private readonly breath = new Breather(); private steady = 16.7;
   private govern(raw: number) {
-    HEAT.easing = this.v.preset === 'auto' && Number(this.v.fpsLimit) !== 30 && this.breath.at < SIZES.length - 1;
+    HEAT.easing = this.v.preset === 'auto' && !this.slowCap && this.breath.at < SIZES.length - 1;
     if (this.v.preset !== 'auto' && this.frame.share !== 1) { this.breath.reset(); this.frame.rest(false); this.frame.size(1, this.game.ctx.quality); }
     if (raw < 0.25) { this.pace = this.pace * 0.99 + raw * 10; this.steady = steadyPace(this.steady, raw * 1000); }
-    if (this.v.preset !== 'auto' || Number(this.v.fpsLimit) === 30 || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
-    const share = this.breath.frame(raw * 1000, HEAT.wait, HEAT.busy); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
+    if (this.v.preset !== 'auto' || this.slowCap || document.hidden) return; const base = this.autoRung, g = (this.gov ??= new Governor(base + this.eased, base)), s = this.game.sim, t = this.frame.gpuTimes?.();
+    // Above 60 the chip may be as busy as it likes: a waiting line is no reason for a smaller picture then. A limit that does not divide the screen's rate makes pictures a little early or late by itself.
+    const ms = raw * 1000 - (this.cap ? SCREEN.uneven : 0), share = this.breath.frame(ms, this.pace < 15.5 ? Math.min(HEAT.wait, TIGHT) : HEAT.wait, HEAT.busy); if (share !== null) { this.frame.rest(this.breath.at >= REST); this.frame.size(share, this.game.ctx.quality); }
     if (this.want !== null) return; // the next run starts lighter, that is decided; this one still goes on step by step above
     const now = base + this.eased, worn = this.breath.worn ? heldRung(now + 2, base, now, this.steady) : now; if (worn > now) { this.want = g.rung = worn; return; } // two: the first rung down saves too little to feel
     if (this.breath.at < SIZES.length - 1 && this.pace < 22) return; // first the inner picture gets a little smaller, unseen and at once; only when that is not enough does the next run start lighter
-    const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(raw * 1000, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
+    const still = s.mode === 'water' && s.lastAirSince > 1 && !this.game.view.rider.surface, to = g.frame(ms, this.eased && t ? t.sky + t.picture : 0, still); if (to === null) return;
     // Changing the level rebuilds what the graphics card runs and holds the picture for seconds, so it waits for the next run. A very slow ride goes down further at once.
     const more = to > base + this.eased ? (this.pace > 45 ? 5 : this.pace > 30 ? 3 : this.pace > 18.2 ? 1 : 0) : 0; g.rung = to > now ? heldRung(to + more, base, now, this.steady) : to; if (g.rung !== now) this.want = g.rung;
   }
@@ -143,11 +153,11 @@ export class App {
   }
   /** Frame time of the ride in ms, smoothed. */
   private pace = 16.7;
-  testing = false;
+  testing = false; /** live rides of the last test, for the checks */ tried: BenchResult['tried'] = [];
   /** Rides the test track on several quality levels. Always ends where the player was, also when stopped (then null). */
   async benchmark(o: { progress: (part: number, name: string) => void; signal: AbortSignal; ready: () => void }): Promise<BenchResult | null> {
     if (this.testing || this.state !== 'menu') return null; this.testing = true; const g = this.game, look = { ...loadout }; let r: BenchResult | null = null;
-    try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[RUNG_HIGH].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, o); } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
+    try { this.peek(null); await g.load({ ...BENCH_RUN }, LADDER[RUNG_HIGH].q); await this.frame.setup(g.ctx, g.view); g.freeCam = false; o.ready(); r = await runBench(g, this.frame, { ...o, guess: LADDER.findIndex((x) => x.q === QUALITY[this.guess] || x.name.toLowerCase() === this.guess) }); this.tried = r.tried; } catch (e) { if ((e as Error).message !== 'stopped') console.error(e); }
     Object.assign(loadout, look); this.quality = ''; g.bot = null; try { await this.loadMap({ ...this.attractOptions() }); this.game.autopilot(true, 'strong'); this.testing = false; } catch (e) { this.testing = false; await this.safely(() => Promise.reject(e), () => this.toMenu()); } return r;
   }
   keepBench(r: BenchResult, use: boolean) { this.save.bench = { rung: r.rung, name: r.name, ms: r.ms, ok: r.ok, when: r.when, pixels: r.pixels, backend: r.backend, use }; this.eased = 0; this.want = null; this.gov = null; this.frame.timing = false; if (use) this.set('preset', 'auto'); else { this.applySettings(); this.persist(true); } }
@@ -425,6 +435,7 @@ export class App {
     }
     this.v[id] = value;
     if (id === 'preset' && value !== 'custom') Object.assign(this.v, presetValues(value === 'auto' ? this.auto : (value as QualityName))); else if (id.startsWith('g.') && this.v.preset !== 'custom') { Object.assign(this.v, presetValues(this.v.preset === 'auto' ? this.auto : (this.v.preset as QualityName)), { [id]: value }); this.v.preset = 'custom'; }
+    if (id === 'play') { const m = MODES[String(value)]; this.save.flags.mode = true; this.v.fpsLimit = m.limit; this.eased = 0; this.want = null; this.gov = null; if (m.full ? !this.filled : m.full === false && document.fullscreenElement) { this.set('fullscreen', !!m.full); return; } }
     if (id === 'fullscreen') { if (value) void document.documentElement.requestFullscreen?.().catch(() => { this.v.fullscreen = false; }); else if (document.fullscreenElement) void document.exitFullscreen(); }
     if (id === 'quiet') this.net.nudge(); /* the sign on the Friends button */ if (id.startsWith('v.')) { this.volumes(); this.persist(); return; }
     this.applySettings(); if (/^(cam|fov$|motion$)/.test(id) && this.game.paused) this.game.cam.snap(); this.persist();
@@ -482,5 +493,5 @@ const EVENT_NAMES: Record<string, string> = Object.fromEntries(RARE_EVENTS.map((
 const ZERO = { score: 0, combo: 0, mult: 0 };
 /** Apple and other recent graphics chips get High. Old fallback renderers and small machines start lower. */
 function detect(r: THREE.WebGPURenderer): QualityName { const gl = !(r.backend as any).isWebGPUBackend, cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8; if (!gl && (navigator as any).brave) return 'high'; // Brave makes both numbers up to protect its users. Too heavy? Automatic steps down before the next run.
-  if (cores <= 4 || mem <= 4) return 'low'; if (gl) return 'medium'; const chip = (r.backend as any).device?.adapterInfo; return chip?.vendor === 'nvidia' && /^(lovelace|blackwell)/.test(chip.architecture) ? 'extreme' : 'high'; } // RTX 40 and 50: an RTX 5060 Laptop holds Extreme at 2560 x 1600 with half its time to spare, see PERFORMANCE.md
+  if (cores <= 4 || mem <= 4) return 'low'; if (gl) return 'medium'; const chip = (r.backend as any).device?.adapterInfo; return chip?.vendor === 'nvidia' && /^(lovelace|blackwell)/.test(chip.architecture) ? 'extreme' : 'high'; } // RTX 40 and 50: an RTX 5060 Laptop holds Extreme at 2560 x 1600 on every map, see PERFORMANCE.md
 void QUALITY;

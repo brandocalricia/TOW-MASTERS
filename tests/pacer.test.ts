@@ -12,7 +12,11 @@ const ride = (hz: number, target = 60, skip = 0, shake = 0) => {
 
 test('the limit is kept evenly on slow and fast screens', () => {
   for (const hz of [60, 120, 180, 240, 300, 360]) { const r = ride(hz); assert.ok(Math.abs(r.fps - 60) < 0.5, `${hz} Hz draws ${r.fps.toFixed(1)}`); assert.ok(r.longest < 17.5, `${hz} Hz waits ${r.longest.toFixed(1)} ms`); }
-  assert.ok(Math.abs(ride(240, 120).fps - 120) < 1); assert.ok(Math.abs(ride(120, 30).fps - 30) < 0.5);
+});
+test('any number can be the limit, on any screen', () => {
+  for (const hz of [60, 75, 120, 144, 165, 240, 360]) for (const want of [20, 30, 45, 50, 60, 72, 90, 100, 117, 144, 200, 237, 500]) {
+    const r = ride(hz, want), most = Math.min(hz, want); assert.ok(Math.abs(r.fps - most) < most * 0.015, `${want} on ${hz} Hz draws ${r.fps.toFixed(1)}`); assert.ok(r.longest < 1000 / most + 1000 / hz + 0.1, `${want} on ${hz} Hz waits ${r.longest.toFixed(1)} ms`);
+  }
 });
 test('a 60 Hz screen draws at every call, however uneven they come', () => { assert.ok(Math.abs(ride(60, 60, 0, 6).fps - 60) < 0.2); });
 test('calls that are left out or come unevenly do not make the game slower', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, SETTINGS, presetValues, qualityFrom, readSettings } from '../src/data/settings.ts';
+import { DEFAULTS, NO_LIMIT, SETTINGS, presetValues, qualityFrom, readSettings } from '../src/data/settings.ts';
 import { QUALITY } from '../src/render/types.ts';
 import { TRICK_BOOK } from '../src/data/tricks.ts';
 import { DemoBot, demoOptions, findDemo, matches } from '../src/game/demo.ts';
@@ -29,3 +29,7 @@ test('every way a ride can end is said in one plain line', () => {
   assert.equal(at('landing', '', 0, 1.8), 'You landed on your back.'); assert.equal(at('landing', '', 0, Math.PI), 'You landed on your head.'); assert.equal(at('landing', '', 1.5, 6.3), 'You landed sideways and caught an edge.'); assert.equal(at('landing', '', Math.PI, Math.PI * 2 + 1.4), 'You landed on your back.'); assert.equal(at('wobble'), 'You lost your balance.'); assert.equal(fallText(null), 'You ended the run.');
 });
 test('the riding display never grows until its parts touch', () => { assert.equal(hudFit(1, 90, 56.2), 1); assert.equal(hudFit(1, 69.2, 43.3), 1); for (const [w, h] of [[90, 56.2], [69.2, 43.3], [60, 45]]) { const s = hudFit(1.5, w, h); assert.ok((18 + 13) * s + 3 <= w / 2 + 0.01 && s * 40 <= h + 0.01, `${w} x ${h}: ${s}`); } });
+
+test('the frame rate limit takes any number, and older saves keep theirs', () => {
+  const f = (x: unknown) => readSettings({ fpsLimit: x }).fpsLimit; assert.equal(f('30'), 30); assert.equal(f('120'), 120); assert.equal(f('0'), NO_LIMIT); assert.equal(f(97), 97); assert.equal(f(5), 20); assert.equal(f(9999), NO_LIMIT); assert.equal(f(undefined), 60);
+});

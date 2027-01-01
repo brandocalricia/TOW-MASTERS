@@ -34,7 +34,7 @@ async function menus(renderer: any) {
   let store: Storage; try { store = localStorage; store.getItem('x'); } catch { const m = new Map<string, string>(); store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), memory: true } as unknown as Storage; }
   const a = new App(renderer, set, ui, store), dbg = P.get('debug') === '1' ? debugBox({ game: a.game, frame: a.frame, map: (m) => { a.save.pick.map = m as MapId; location.search = `?map=${m}&debug=1`; }, time: (h) => a.setTime(h) }) : null;
   (window as any).__tm = { limit: () => limit, app: a, game: a.game, frame: a.frame, ready: false, hold: (v: boolean) => { hold = v; }, skip: (sec: number, while_ = '') => { const all = a.game.modules; a.game.modules = all.filter((m) => m.name !== 'water'); a.draws = false; for (let i = 0; i < sec * 60 && (!while_ || a.state === while_); i++) a.tick(1 / 60); a.draws = true; if (a.game.modules.length < all.length) a.game.modules = all; }, draw: () => a.tick(1 / 60) };
-  loop(renderer, (dt) => { pace(Number(a.v.fpsLimit)); a.tick(dt); dbg?.(dt); }); await a.boot(); (window as any).__tm.ready = true;
+  loop(renderer, (dt) => { pace(a.cap); a.tick(dt); dbg?.(dt); }); if (P.has('play')) a.startIn(P.get('play')!); await a.boot(); (window as any).__tm.ready = true;
 }
 /** ?map=...: straight into a run without menus, for tests and screenshots. */
 async function direct(renderer: any) {
@@ -52,5 +52,5 @@ async function direct(renderer: any) {
   window.addEventListener('resize', () => frame.resize(game.ctx)); const setTime = (h: number) => { game.hour = h; frame.setHour?.(h); }, dbg = P.get('debug') === '1' ? debugBox({ game, frame, map: (m) => { P.set('map', m); location.search = P.toString(); }, time: setTime }) : null;
   loop(renderer, (dt) => { game.frame(dt); frame.render(game.ctx, game.view); dbg?.(dt); });
   /** Test hook: advance the game by exact time without waiting for it. */
-  (window as any).__tm = { game, frame, ready: true, bench: async () => (await import('./game/benchmark.ts')).run(game, frame), hold: (v: boolean) => { hold = v; }, skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx, game.view); } };
+  (window as any).__tm = { game, frame, ready: true, bench: async (o = {}) => (await import('./game/benchmark.ts')).run(game, frame, o), hold: (v: boolean) => { hold = v; }, skip: (sec: number) => { for (let i = 0; i < sec * 60; i++) game.frame(1 / 60); }, draw: () => { game.frame(1 / 60); frame.render(game.ctx, game.view); } };
 }

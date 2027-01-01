@@ -39,5 +39,6 @@ The rim light is in the materials of the rider, the boat, the hazards and the pr
   | Sunken | 159 | 129 | 120 | 76 |
   | Storm Front | 110 | 126 | 104 | 56 |
 - **Presets:** Low keeps the scene but has hard trees, no haze and flat shore; from Medium on the light shafts carry the picture. High and Ultra differ only in grass, plants and fine edges. Extreme draws every pixel of the screen and sets plants, spray and view distance to the top of their sliders; Automatic starts there on RTX 40 and 50 chips.
+- **Play mode:** Full gaming (whole screen, no limit), Normal (60), Side by side (60, 30 behind another window, a lighter Automatic). **FPS limit:** any number from 20 to 500, or none.
 - **Bodies** from 1.36 to 2.09 m, thinnest, heaviest, strongest, oldest, every slider at either end: all hold together, the vest and shorts follow. Weakest: the inner hem of the shorts is ragged on the heaviest body.
 - **Faces** with every slider at either end: strange but human, eyes, brows and hair stay in place. Weakest: on the two darkest skins the features sink into shadow under the studio lamps.

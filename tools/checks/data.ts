@@ -33,7 +33,7 @@ for (const m of MAP_ORDER) {
 for (const t of TRICK_BOOK) need(!!findDemo(t.id), `no demo could be performed for ${t.name}`);
 /** Section 10 of the spec, item by item. */
 const SPEC: Record<string, string[]> = {
-  graphics: ['preset', 'g.scale', 'fullscreen', 'brightness', 'fps', 'g.water', 'g.ssr', 'g.caustics', 'g.clouds', 'g.shadows', 'g.ao', 'g.foliage', 'g.particles', 'g.viewDist', 'g.bloom', 'g.motionBlur', 'g.taa', 'g.aerial', 'g.lensDrops'],
+  graphics: ['play', 'fpsLimit', 'preset', 'g.scale', 'fullscreen', 'brightness', 'fps', 'g.water', 'g.ssr', 'g.caustics', 'g.clouds', 'g.shadows', 'g.ao', 'g.foliage', 'g.particles', 'g.viewDist', 'g.bloom', 'g.motionBlur', 'g.taa', 'g.aerial', 'g.lensDrops'],
   camera: ['fov', 'camDist', 'camHeight', 'shake', 'motion', 'ramp'], gameplay: [ 'landHelp', 'units', 'hints', 'replay', 'day', 'nextBuy'], controls: ['toggleGrabs'], audio: ['v.master', 'v.music', 'v.effects', 'v.ambience', 'v.driver', 'v.rider', 'v.menu', 'muteBlur', 'lang', 'talk'],
   hud: ['hudAll', 'hudSize', 'hudOpacity', 'h.score', 'h.combo', 'h.flow', 'h.speed', 'h.trick'], access: ['markers', 'text', 'contrast', 'subtitles', 'calm', 'noFlash', 'speed', 'palette'], data: [],
 };

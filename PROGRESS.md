@@ -35,6 +35,11 @@ Done:
 - [x] Fresh review, 26 points: display after pause and restart, failed loads, saving, two tabs, quick restarts, licences in the credits, dead settings, double voices, a release check that really tests, lost graphics device.
 - [x] Picky new player, 27 points: lessons that can work, truthful trick times, a small lesson card, daylight for practice, readable nights, waterspout, reasons on the results page, advice that fits the purse, text over text at the largest size, rail sides, rain and whiteout, dusk by map, waterfall. Not done: pictures for eyebrows, scars and tattoos.
 
+## Windows, 31 Dec
+- [x] Extreme preset, a starter for Windows on the fast chip, all checks runnable on Windows (DECISIONS.md W1 to W6).
+- [x] Any frame rate limit, play modes, a graphics test that ends with a real ride (W7 to W11).
+- [ ] Ten-minute rides on the Windows laptop, and the game on its weak chip, were not measured.
+
 ## Known issues
 What falls short of the bar, with numbers and the next step, is in PARKED.md. In short:
 - The High preset never backs off, so it may fall below 60 on a hot Mac without a fan (PERFORMANCE.md). Automatic is the default and held 60 in the ten-minute rides.
