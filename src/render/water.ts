@@ -36,7 +36,7 @@ const U = {
   murk: uniform(0.3), ripple: uniform(new THREE.Vector2(0.07, 0.05)), gusts: uniform(0.8), plankton: uniform(0), whitecaps: uniform(0), caustics: uniform(1), chopLost: uniform(0), light: uniform(1),
   board: uniform(new THREE.Vector3()) as N,
   /** sun shadows: ground shift per metre of height, ship centre + heading (cos, sin), ship half width, half length, height; rider and board as lines */
-  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, riderAt: uniform(new THREE.Vector2()) as N, pix: uniform(0.001),
+  throwBy: uniform(new THREE.Vector2()) as N, shipAt: uniform(new THREE.Vector4(0, 0, 1, 0)) as N, shipSize: uniform(new THREE.Vector3(1.05, 2.95, 1)) as N, bodyShade: uniform(new THREE.Vector4()) as N, boardShade: uniform(new THREE.Vector4()) as N, shadeSoft: uniform(0.08) as N, /** half the width of the ride's shadow: a piano throws more than a ski */ rideWide: uniform(0.2) as N, riderAt: uniform(new THREE.Vector2()) as N, pix: uniform(0.001),
   /** dark floor: metres of water that swallow the view, deepest trough */ floor: uniform(new THREE.Vector2(20, 0.3)) as N,
 };
 const mixMat = new THREE.NodeMaterial(); mixMat.depthTest = mixMat.depthWrite = false; { const q = (TSL as N).uv(); mixMat.fragmentNode = mrt({ big: mix(nA[0].sample(q).level(0), nA[1].sample(q).level(0), U.blend), small: mix(nB[0].sample(q).level(0), nB[1].sample(q).level(0), U.blend) }); }
@@ -199,7 +199,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
 const castShadow = (X: N, u: typeof U): N => {
   const S = u.throwBy, b = X.sub(u.shipAt.xy).toVar(), t = dot(b, S).div(dot(S, S).max(1e-4)).clamp(0, u.shipSize.z), q = b.sub(S.mul(t)).toVar(), l = abs(vec2(q.x.mul(u.shipAt.z).sub(q.y.mul(u.shipAt.w)), q.x.mul(u.shipAt.w).add(q.y.mul(u.shipAt.z)))).sub(u.shipSize.xy.sub(0.35)), sd = length(l.max(0)).add(max(l.x, l.y).min(0)).sub(0.35);
   const stick = (s: N, w: N, soft: N) => { const a = X.sub(s.xy).toVar(), d = s.zw.sub(s.xy).toVar(), k = dot(a, d).div(dot(d, d).max(1e-4)).clamp(0, 1); return smoothstep(w.sub(soft), w.add(soft), length(a.sub(d.mul(k)))); };
-  return smoothstep(-0.12, 0.2, sd).mul(stick(u.bodyShade, float(0.25), u.shadeSoft)).mul(stick(u.boardShade, float(0.2), u.shadeSoft)).mul(0.86).add(0.14);
+  return smoothstep(-0.12, 0.2, sd).mul(stick(u.bodyShade, float(0.25), u.shadeSoft)).mul(stick(u.boardShade, u.rideWide, u.shadeSoft)).mul(0.86).add(0.14);
 };
 
 /** Expanding rings from raindrops, as a slope. */
@@ -278,7 +278,7 @@ export class Water implements RenderModule {
     // motion vectors, measured from the camera so they stay exact far down the river
     this.rotV.copy(cam.matrixWorld).setPosition(0, 0, 0).invert(); this.vp.multiplyMatrices(cam.projectionMatrix, this.rotV); MOTION.old.value.copy(this.hasLast ? MOTION.now.value : this.vp); MOTION.now.value.copy(this.vp);
     MOTION.cam.value.copy(c); if (this.hasLast) MOTION.cam.value.sub(this.lastCam); else MOTION.cam.value.set(0, 0, 0); this.lastCam.copy(c); this.hasLast = true;
-    setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz);
+    setFlow(this.look.flow, ctx.map.shore.half < 500 ? ctx.map.shore.half : 400, ctx.map.sea.dir, v.time); this.shadows(v, ox, oz, ctx.sim.cls === 'heavy');
     U.board.value.set(v.rider.pos.x - ox, v.rider.pos.z - oz, v.rider.mode === 'water' && !ctx.sim.foil ? 0.07 : 0); this.ripples(v); this.blend(ctx.renderer); if (this.bare) this.runUp(v, ctx); this.foam.slow = shared.HEAT.rest; this.foam.update(v, ctx); this.spray.update(v, ctx);
   }
   /** Leaves out the part of the grid behind the camera when no corner of the picture looks there, and sets the dark floor. */
@@ -288,11 +288,12 @@ export class Water implements RenderModule {
     g.setDrawRange(0, all ? Infinity : g.userData.front);
     const a = this.look.absorb, b = SEA.b.array; let t = 0.15 + (G.wakeH.value as number) * 0.3; for (let i = 0; i < b.length; i++) t += b[i].x; U.floor.value.set(3.4 / (0.8 * Math.max(0.01, Math.min(a[0], a[1], a[2]))), t); this.floor.visible = cam.position.y > t;
   }
-  private shadows(v: View, ox: number, oz: number) {
+  private shadows(v: View, ox: number, oz: number, big: boolean) {
+    const half = big ? 0.5 : 0.62; U.rideWide.value = big ? 0.62 : 0.2;
     const L = G.sunDir.value as THREE.Vector3, r = v.rider, k = -1 / Math.max(L.y, 0.14), sx = L.x * k, sz = L.z * k, p = this.tip, w = r.waterY; U.throwBy.value.set(sx, sz);
     U.shipAt.value.set(v.boat.pos.x - ox, v.boat.pos.z - oz, Math.cos(v.boat.yaw), Math.sin(v.boat.yaw)); U.riderAt.value.set(r.pos.x - ox, r.pos.z - oz);
     this.cast(r, 0, 0.1, 0, w, sx, sz, ox, oz); const ax = p.x, az = p.z; this.cast(r, 0, 1.72 - 0.45 * r.crouch, 0, w, sx, sz, ox, oz); U.bodyShade.value.set(ax, az, p.x, p.z);
-    this.cast(r, 0, 0, 0.62, w, sx, sz, ox, oz); const bx = p.x, bz = p.z; this.cast(r, 0, 0, -0.62, w, sx, sz, ox, oz); U.boardShade.value.set(bx, bz, p.x, p.z); U.shadeSoft.value = 0.06 + Math.min(0.3, Math.max(0, r.pos.y - w) * 0.05);
+    this.cast(r, 0, 0, half, w, sx, sz, ox, oz); const bx = p.x, bz = p.z; this.cast(r, 0, 0, -half, w, sx, sz, ox, oz); U.boardShade.value.set(bx, bz, p.x, p.z); U.shadeSoft.value = 0.06 + Math.min(0.3, Math.max(0, r.pos.y - w) * 0.05);
   }
   /** Where a point of the rider throws its shadow. */
   private cast(r: View['rider'], x: number, y: number, z: number, w: number, sx: number, sz: number, ox: number, oz: number) { const p = this.tip.set(x, y, z).applyQuaternion(r.quat).add(r.pos), q = Math.max(0, p.y - w); p.x += sx * q - ox; p.z += sz * q - oz; }
