@@ -27,7 +27,7 @@ export function openOnline(a: App) { if (a.state === 'run' || a.state === 'loadi
 /** Joins a party by its code. If they are riding right now, this player watches until they are done. */
 export function join(a: App, code: string) {
   gate(a, () => { void (async () => {
-    const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { a.notices.say('A party code has five letters.', true); return; } if (a.net.on.party?.code === c) { openOnline(a); return; }
+    const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { a.notices.say('A party code has five letters.', true); return; } if (a.net.on.party?.code === c) { openOnline(a); return; } if (a.net.on.match) { a.notices.say('You are in a ride with others. Leave it first, then you can join.', true); return; }
     const r = await a.net.on.look(c); if (!r.ok) { a.notices.say(r.text!, true); return; } const busy = r.ok.phase === 'ride' || r.ok.phase === 'load' || r.ok.phase === 'vote'; if (busy && !r.ok.watch) { a.notices.say('They are riding, and this ride cannot be watched. Try again when it is over.', true); return; }
     a.net.on.join(c, busy); if (busy) a.notices.say('They are riding right now. You watch until it is over.', false); openOnline(a);
   })(); });

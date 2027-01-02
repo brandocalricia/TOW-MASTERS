@@ -28,7 +28,7 @@ export class Nav {
   private key(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && (this.trap || e.code !== 'KeyZ')) return; // reload, new tab and the like belong to the browser
     if (this.trap) { if (this.trap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-    const s = this.screen; if (!s) return; if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    const s = this.screen; if (!s) return; if ((s.name === 'results' || s.name === 'netresults') && e.code === 'Enter' && performance.now() - this.since < 600) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* meant for the fall or the replay: the payslip must be seen first */ if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox', 'color'].includes((e.target as HTMLInputElement).type);
     const own = s.key?.(e); if (own === 'pass') return; if (own) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === 'Escape' && typing && (e.target as HTMLInputElement).type === 'search' && (e.target as HTMLInputElement).value) { const t = e.target as HTMLInputElement; t.value = ''; t.dispatchEvent(new Event('input')); e.preventDefault(); e.stopImmediatePropagation(); return; } // first the search is cleared, the next Esc leaves

@@ -42,11 +42,10 @@ Seen by eye, so without a number where none is given.
 - **Next:** the first group needs work on the model itself, foam and boat lines work in the water and boat materials; soaked clothes need a close look in rain. None of them stops a ride.
 
 ## Small things from the player tests on the Windows laptop
-Found by eight simulated players in two rounds; none of them stops a ride.
-- Picture: spray breaks into combs in hard cuts and sometimes looks ribbed; neon signs mirror weakly; coins over water leave smudges in cuts; the waterspout looks stepped from afar; tree tops fray far away; the moon over Sunken City was not in view in the second round, so the curtain under it is not proven gone.
-- Lessons: the jump and rail lessons can pass with hardly a key pressed.
-- Menus: with the largest text the driver cards on Play are cut and need scrolling; Undo in Settings does not cover the graphics test or moved screen items; Esc in the Trick Book's search closes the book; unsaved Character edits are not shown on the rider in the shop.
-- Online: a friend off screen has no arrow; name labels pile up while everybody waits at the start.
-- Not tried: power-ups by a tester, dragging screen items with a real mouse, audible sound, a visible window, ten-minute rides on maps other than Pine Hollow.
-- **Tried:** the larger findings of both rounds are repaired (DECISIONS.md W12 to W23).
-- **Next:** the spray first, since a player looks there most.
+Left over from five rounds of simulated players; none of them stops a ride.
+- Picture: neon signs mirror weakly; tree tops fray far away; costumes look a little paler on the garage stage than outside; hydrofoil mast and wings stay bright under water; a few hems and hoods have jagged edges; some neck chains sink into thick vests.
+- Names of riders may cover each other for a moment, mostly at the start line.
+- "Longest air" also counts a shaky landing. Trick Book and lesson card may name slightly different hold times.
+- Not tried: audible sound, a visible window, ten-minute rides on maps other than Pine Hollow.
+- **Tried:** everything larger is repaired (DECISIONS.md W12 to W35).
+- **Next:** hems and hoods, which need work on the clothes themselves.

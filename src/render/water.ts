@@ -169,8 +169,10 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
     if (ssr) If(F.greaterThan(0.024).and(alpha.lessThan(0.5)), () => { const h = (mirrored as N)(vRel, R).toVar(); refl.assign(mix(refl, h.rgb, h.a.mul(float(1).sub(smoothstep(0.2, 0.5, alpha))).mul(smoothstep(0.75, 0.35, slope.length())).mul(smoothstep(0.3, 0.06, abs(vH.y))))); });
     // sun or moon glitter
     // The wake is smooth as glass: without fine ripples of their own its slopes threw the sun back as one white blot, like a lamp behind milk
-    const sm = slope.add(fine.mul(lane.mul(1.7))), Ng = normalize(mix(Nf, normalize(vec3(sm.x.negate(), 1, sm.y.negate())), smoothstep(0.05, 0.3, lane))), H = normalize(L.add(V)), nh = max(dot(Ng, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
-    const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(mix(float(28), float(5), lane)));
+    const glit = max(lane, 0.45) /* the gentle water beside the wake does the same */, sm = slope.add(fine.mul(glit.mul(1.7))), Ng = normalize(mix(Nf, normalize(vec3(sm.x.negate(), 1, sm.y.negate())), smoothstep(0.05, 0.3, glit))), H = normalize(L.add(V)), nh = max(dot(Ng, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
+    const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(mix(float(28), float(5), glit))).toVar();
+    // Rough water under a low sun spread the light into one flat white sheet, like snow. Only the ripples that lean towards the sun may shine.
+    spec.mulAssign(mix(float(1), smoothstep(-0.02, 0.1, dot(fine, normalize(L.xz).negate())).mul(0.85).add(0.15), smoothstep(0.004, 0.03, a2)));
     const col = mix(below, refl, F).add(spec).toVar();
     // ---- foam on top. Shallow edges get their own lapping line. The pattern is only read where there is foam to show.
     const lA = float(0.5).toVar(), lB = float(0.5).toVar(), lC = pat2.b, lit0 = float(0.5).toVar(), sunny = L.xz.mul(0.05);
