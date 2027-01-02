@@ -175,7 +175,7 @@ export const audio = {
     if (!saidRecord && run.best > 0 && score.score > run.best) { saidRecord = true; play(GAME.record); talk('record', 0.5); }
     // the driver fills silences and looks ahead
     if (r.mode === 'water' && (scanT -= dt) <= 0) { scanT = 0.12; if (sim) this.lookAhead(sim); }
-    if ((fillerT -= dt) <= 0) { fillerT = 9 + rnd() * 9; if (!fillers.length) fillers = this.remarks(v); const idle = t - lastTrick > 13 && r.mode === 'water'; talk(idle && rnd() < 0.7 ? 'idle' : (fillers.splice(Math.floor(rnd() * fillers.length), 1)[0] ?? 'idle')); }
+    if ((fillerT -= dt) <= 0) { fillerT = 9 + rnd() * 9; if (!fillers.length) fillers = this.remarks(v); const idle = t - lastTrick > 13 && r.mode === 'water' && !r.surface && !(score.mult > 0); talk(idle && rnd() < 0.7 ? 'idle' : (fillers.splice(Math.floor(rnd() * fillers.length), 1)[0] ?? 'idle')); }
     if (lastHour >= 0 && lastHour < 20.6 && v.hour >= 20.6) talk('night'); lastHour = v.hour;
   },
   /** Things worth a remark on this map right now. */

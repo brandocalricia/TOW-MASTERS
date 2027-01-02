@@ -8,7 +8,7 @@ export function swapFlips(i: Input, out: Input): Input { Object.assign(out, i); 
 export const toldKeys = (b: Bindings, swapped: boolean): Bindings => (swapped ? { ...b, fwd: b.back, back: b.fwd } : b);
 const HELD: (keyof Input)[] = ['left', 'right', 'fwd', 'back', 'jump', 'gUp', 'gDown', 'gLeft', 'gRight', 'alt', 'sig'];
 export function keyLabel(code: string): string {
-  const m: Record<string, string> = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', ControlLeft: 'Ctrl', AltLeft: 'Option', Enter: 'Enter', Tab: 'Tab' };
+  const m: Record<string, string> = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', ControlLeft: 'Ctrl', AltLeft: /Mac/.test(globalThis.navigator?.platform ?? '') ? 'Option' : 'Alt', Enter: 'Enter', Tab: 'Tab' };
   return m[code] ?? code.replace(/^Key|^Digit/, '');
 }
 /** Writes straight into the live Input object on the key event, so the very next simulation step sees it. */

@@ -65,19 +65,20 @@ export class Hud {
   message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }
   goal(g: Goal) { this.message(`Goal: ${g.name}`, `+${num(g.pay)} Tow Bucks`); }
   teach(...k: Kid[]) { this.teachEl.style.display = k.length ? '' : 'none'; fill(this.teachEl, ...k); }
+  /** the landing whose loss was already shown */ private told = -1;
   tick(v: { dt: number }, sc: Scorer, sim: Sim, live: boolean) {
     if (sc.s.score > this.rivalPts) { this.rivalPts = Infinity; this.rival.textContent = `You beat ${this.whom}!`; }
     const dt = v.dt; this.target = sc.s.score;
     if (this.on.score) { if (this.shown !== this.target) { const gap = this.target - this.shown; this.shown = Math.abs(gap) < 4 ? this.target : this.shown + gap * Math.min(1, dt * 11); this.bumpT = 1; } this.score.set(num(this.shown)); }
     // tricks
     for (; this.seen < sc.done.length; this.seen++) { const d = sc.done[this.seen]; if (sim.mode === 'fall' || sim.wobble > 0) continue; /* no praise while he is going down */ this.pop(d.name, d.grade, `+${num(d.pts)}`); }
-    if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; this.why = (sc as { lastWhy?: string }).lastWhy || (sc.lost ? `Lost ${num(sc.lost)}` : ''); }
+    if (sc.lastGrade === 'sketchy' && sc.lastT !== this.lostT) { this.lostT = sc.lastT; const why = (sc as { lastWhy?: string }).lastWhy; this.why = why || (sc.lost ? `Lost ${num(sc.lost)}` : ''); if (why && sc.lost >= 500 && live && sim.mode !== 'fall') { this.message('Combo lost', `${num(sc.lost)} points. ${why}.`, 'pink'); this.told = sc.lastT; } }
     const shaky = sim.mode === 'water' && sim.wobble > 0 ? sim.wobbleDir : 0; // the warning stands exactly as long as the wobble, and says which way to steer
     if (shaky && this.on.balance) this.trick.left = Math.min(this.trick.left, 0.1); /* the meter says it already */
     else if (shaky) { if (shaky !== this.shaky) this.pop('Hold on', 'sketchy', shaky > 0 ? 'Steer left' : 'Steer right'); this.trick.left = Math.max(this.trick.left, 0.4); }
     else if (this.shaky) { if (sim.mode !== 'fall' && this.why) this.pop('Saved it', 'sketchy', this.why); else this.trick.left = Math.min(this.trick.left, 0.2); this.why = ''; }
     else if (sim.mode === 'fall') this.trick.left = Math.min(this.trick.left, 0.2);
-    const down = sim.mode === 'fall'; const gone = sc.s.time - sc.heldT < 4 ? Math.max(sc.lost, sc.heldLost) : sc.lost; /* the same number the payslip gives */ if (down && !this.down && live && gone >= 50) this.message('Combo lost', `${num(gone)} points. They only count once the bar under them has run out.`, 'pink'); this.down = down;
+    const down = sim.mode === 'fall'; const gone = sc.s.time - sc.heldT < 4 ? Math.max(sc.lost, sc.heldLost) : sc.lost; /* the same number the payslip gives */ if (down && !this.down && live && gone >= 50 && !(this.told === sc.heldT && gone === sc.heldLost)) this.message('Combo lost', `${num(gone)} points. They only count once the bar under them has run out.`, 'pink'); this.down = down;
     this.shaky = shaky;
     // combo
     const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);
