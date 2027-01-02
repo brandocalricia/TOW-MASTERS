@@ -31,7 +31,7 @@ export function pose(r: View['rider'], s: Pick<Sim, 'mode' | 'vu' | 'speed' | 'w
   r.pos.multiplyScalar(w); r.pos.y += w * PIVOT; v1.set(x, y, -d); r.pos.add(v1);
 }
 const noRider = (): View['rider'] => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), heading: 0, u: 0, vu: 0, vy: 0, d: 0, mode: 'water', edge: 0, tension: 0, crouch: 0, load: 0, yaw: 0, flip: 0, airT: 0, ttl: 0, landImpact: 0, wobble: 0, wobbleDir: 1, cut: 0, cutT: -1, grab: null, grabT: 0, surface: null, sig: null, sigT: 0, sigLen: 0, pass: 0, railB: 0, switched: false, foilH: 0, waterY: 0, fallT: 0, fallWhy: null, flow: 0, power: null, shield: false });
-export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look' | 'calm'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
+export const newGhost = (o: Pick<Ghost, 'slot' | 'name' | 'colour' | 'mate' | 'ride' | 'boatId' | 'look' | 'calm' | 'friend'>): Ghost => ({ ...o, shown: false, stale: false, speed: 0, rider: noRider(), boat: { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), yaw: 0, tow: new THREE.Vector3() } });
 /** Numbers of a simulation that the server's picture of a rider can stand in for, when somebody watches. */
 const SEEN = ['bd', 'u', 'y', 'd', 'r', 'by', 'vu', 'vy', 'yaw', 'flip', 'edge', 'crouch', 'load', 'tension', 'airT', 'landImpact', 'foilH', 'waterY', 'fallT', 'wobble', 'wobbleDir', 'railB', 'grabT', 'surfaceT', 'sigT', 'passAnim', 'speed', 'bpitch', 'broll', 'mode', 'switched', 'shield', 'grab', 'surface', 'sig', 'power'] as const;
 

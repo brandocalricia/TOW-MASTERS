@@ -95,7 +95,9 @@ export class Ghosts implements RenderModule {
         if (D > 0.5) { x0 = Math.min(x0, (X - R * 1.4) / A); x1 = Math.max(x1, (X + R * 1.4) / A); y0 = Math.min(y0, Y - R * 1.4); y1 = Math.max(y1, Y + R * 1.4); } else { x0 = y0 = -1; x1 = y1 = 1; }
         const tw = this.screen(g.boat.tow, this.spot), Q = (0.4 * tw.z) / Math.max(1, tw.w); if (tw.w > 0.5) { x0 = Math.min(x0, (tw.x - Q) / A); x1 = Math.max(x1, (tw.x + Q) / A); y0 = Math.min(y0, tw.y - Q); y1 = Math.max(y1, tw.y + Q); } else { x0 = y0 = -1; x1 = y1 = 1; }
         if (boat) { const q = this.screen(g.boat.pos, this.spot), K = (5.5 * q.z) / Math.max(1, q.w); if (q.w > 6) { x0 = Math.min(x0, (q.x - K) / A); x1 = Math.max(x1, (q.x + K) / A); y0 = Math.min(y0, q.y - K); y1 = Math.max(y1, q.y + K); } else { x0 = y0 = -1; x1 = y1 = 1; } } }
-      if (g.lined) o.low = true; else if (o.shown < 0.05) o.low = false; this.tag(o, X, o.low ? Y - R * 0.98 : Y + R * 1.12, mode === 'hidden' || D < 1 ? 0 : g.lined ? 1 - over1 : nameShare(s, over1), v.dt || 1 / 60);
+      const A1 = cam.aspect, away = mode !== 'hidden' && g.friend && g.shown && !g.stale && !g.lined && (D < 1 || Math.abs(X) > A1 * 1.02); // a friend out of the picture: an arrow at the edge says where
+      if (away) { o.low = false; this.tag(o, Math.sign(X || 1) * A1 * 0.98, -0.12 - i * 0.07, 0.9, v.dt || 1 / 60, X < 0 ? 'l' : 'r'); continue; }
+      if (g.lined) o.low = true; else if (o.shown < 0.05) o.low = false; this.tag(o, X, o.low ? Y - R * 0.98 - (g.lined ? i * 0.062 : 0) /* all stand on one spot there: one line each */ : Y + R * 1.12, mode === 'hidden' || D < 1 ? 0 : g.lined ? 1 - over1 : nameShare(s, over1), v.dt || 1 / 60);
     }
     x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); const draw = any && x1 > x0 && y1 > y0, m = over.mesh; m.visible = draw || (this.show > 0 && performance.now() < this.show); if (!m.visible) return;
     m.matrixWorld.copy(cam.matrixWorld); const P = cam.projectionMatrix.elements; over.lens.value.set(P[0], P[5]); if (!draw) { over.rect.value.set(2, 2, 2, 2); return; } over.rect.value.set(x0, y0, x1, y1); this.fit(); this.paint(ctx);
@@ -108,9 +110,9 @@ export class Ghosts implements RenderModule {
     if (D < 0.5) return 0; let most = 0; const F = ctx.sim.world.features, d = v.rider.d, path = ctx.sim.path, p = HIDE; for (let i = 0; i < F.length; i++) { const f = F[i]; if (f.done || f.hidden || f.d < d - 3 - f.len / 2 || f.d > d + 60 || (f.kind !== 'ramp' && f.kind !== 'solid')) continue; p.set(path.centre(f.d) + f.u, f.y + Math.min(3, f.h) * 0.5, -f.d); const s = this.screen(p, HIDE4); if (s.w < 1) continue; const r = (Math.max(0.5, Math.min(4, Math.max(f.w, f.len * 0.4) * 0.5)) * s.z) / s.w; most = Math.max(most, covering(X, Y, R, D, s.x, s.y, r, s.w)); if (most > 0.99) return 1; }
     if (v.rider.mode === 'air' && v.rider.ttl > 0) { const t = v.rider.ttl, e = d + v.speed * t; p.set(path.centre(e) + v.rider.u + v.rider.vu * t, v.rider.waterY, -e); const s = this.screen(p, HIDE4); if (s.w > 1) most = Math.max(most, covering(X, Y, R, D, s.x, s.y, (1.8 * s.z) / s.w, s.w)); } return most;
   }
-  private tag(o: One, X: number, Y: number, k: number, dt: number) {
+  private tag(o: One, X: number, Y: number, k: number, dt: number, side = '') {
     o.shown += (k - o.shown) * (1 - Math.exp(-dt * 8)); const e = o.name, on = Math.round(ease(0.02, 1, o.shown) * 20) / 20; if (on !== o.o) { if (on > 0 && !e.isConnected) document.getElementById('ui')?.prepend(e); e.style.opacity = String(on); e.style.display = on > 0 ? '' : 'none'; o.o = on; } if (on <= 0) return;
-    const h = innerHeight / 2, x = Math.round((innerWidth / 2 + X * h) * 2) / 2, y = Math.round((h - Y * h) * 2) / 2; if (x === o.x && y === o.y) return; o.x = x; o.y = y; e.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    const h = innerHeight / 2, x = Math.round((innerWidth / 2 + X * h) * 2) / 2, y = Math.round((h - Y * h) * 2) / 2; if (x === o.x && y === o.y && side === (e.dataset.side ?? '')) return; e.dataset.side = side; o.x = x; o.y = y; e.style.transform = `translate(${x}px, ${y}px) translate(${side === 'l' ? '0' : side === 'r' ? '-100%' : '-50%'}, -100%)`;
   }
   dispose() { this.dead = true; this.turn++; this.empty(); this.list = null; this.over?.dispose(); this.over = null; for (const m of this.mats ?? []) m.dispose(); this.mats = null; }
 }

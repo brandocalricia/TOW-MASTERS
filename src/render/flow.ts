@@ -72,12 +72,13 @@ export class FlowMap {
     // The boat: a jet straight back from the propeller, water shouldered outward by the wake
     const run = G.boatSpeed.div(12).toVar(), jet = exp(au.div(r.max(0).mul(0.05).add(0.5)).pow(2).negate()).mul(smoothstep(-0.4, 0.3, r)).mul(exp(r.max(0).div(-6))), wall = wakeWallN(r), sh = exp(au.sub(wall).div(1.1).pow(2).negate()).mul(smoothstep(0.5, 3, r)).mul(exp(r.max(0).div(-13)));
     v.addAssign(fw.mul(jet.mul(run).mul(-1.9))); v.addAssign(side.mul(u.sign()).mul(sh).mul(run).mul(G.wakeH).mul(1.3)); turb.assign(max(turb.mul(float(1).sub(jet)), 0));
+    const steady = v.toVar(); // what carries the pattern: without the landings, which wound it into rings
     // landings shove it aside for a moment
     for (let i = 0; i < PUSHES; i++) { const s = this.pushes.element(i), p = L.sub(s.xy).toVar(), l = length(p).max(0.05).toVar(); v.addAssign(p.div(l).mul(exp(l.sub(s.z.mul(0.7)).div(s.z.mul(0.55).add(0.1)).pow(2).negate())).mul(s.w).mul(3)); }
     // carry both pattern copies; new water at the front edge starts where the plain current would have put it
     const old = q.add(this.shift).toVar(), known = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1)).mul(this.keep).toVar(), was = this.prev.sample(old).toVar(), a = phaseAt(W, FLOW.time).toVar(), b = phaseAt(W, FLOW.time.sub(this.dt)).toVar();
     // The pattern goes only part of the way with jets and eddies: carried all the way it was folded into zigzags and fingerprints.
-    const go = base.add(v.sub(base).mul(0.4)).toVar(), copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = go.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(go.mul(this.dt)), known.mul(float(1).sub(born))); };
+    const go = base.add(steady.sub(base).mul(0.4)).toVar(), copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = go.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(go.mul(this.dt)), known.mul(float(1).sub(born))); };
     carried.assign(vec4(copy(was.xy, 0), copy(was.zw, 0.5))); return vec4(v, min(turb, 1), calm);
   }
 

@@ -4,14 +4,14 @@ import { noInput, type Input, type Sim } from './rider.ts';
 import { World } from './world.ts';
 import { wakeWall } from './wake.ts';
 
-export interface Skill { name: string; react: number; timing: number; ambition: number; miss: number; greed: number; dodge: number }
+export interface Skill { name: string; react: number; timing: number; ambition: number; miss: number; greed: number; dodge: number; /** seconds of just riding along after each jump */ lazy?: number }
 export const SKILLS: Record<'weak' | 'average' | 'strong', Skill> = {
   weak: { name: 'weak', react: 0.42, timing: 0.17, ambition: 0.2, miss: 0.13, greed: 0.17, dodge: 1.0 },
   average: { name: 'average', react: 0.28, timing: 0.095, ambition: 0.52, miss: 0.045, greed: 0.085, dodge: 1.5 },
   strong: { name: 'strong', react: 0.18, timing: 0.045, ambition: 0.88, miss: 0.01, greed: 0.02, dodge: 2.1 },
 };
 /** Online there is one more: company for somebody on their first rides. */
-export const COMPANY = { ...SKILLS, first: { name: 'first', react: 0.5, timing: 0.22, ambition: 0.03, miss: 0.2, greed: 0.22, dodge: 0.9 } as Skill };
+export const COMPANY = { ...SKILLS, first: { name: 'first', react: 0.6, timing: 0.3, ambition: 0, miss: 0.4, greed: 0.2, dodge: 0.9, lazy: 9 } as Skill };
 
 export class Bot {
   private r: Rng; private inp: Input = noInput(); private side = 1; private phase: 'out' | 'in' | 'rest' = 'out'; private outU = 9;
@@ -100,7 +100,7 @@ export class Bot {
       if (s.u * this.side > this.outU) { this.phase = 'in'; this.popAt = this.gauss() * this.k.timing + 0.02; }
       return this.side * (this.outU + 1.5);
     }
-    if (s.u * this.side < -this.outU * 0.6 || (s.u * this.side < 0 && !this.inp.jump)) { this.phase = 'rest'; this.rest = (1 - this.k.ambition) * 1.6 * this.r(); }
+    if (s.u * this.side < -this.outU * 0.6 || (s.u * this.side < 0 && !this.inp.jump)) { this.phase = 'rest'; this.rest = (1 - this.k.ambition) * 1.6 * this.r() + (this.k.lazy ?? 0); }
     return -this.side * 9;
   }
 
@@ -109,7 +109,7 @@ export class Bot {
     i.jump = false; i.alt = false; i.sig = false;
     const T = s.tun;
     if (!p.set) {
-      p.set = true; this.phase = 'rest'; this.rest = 0.35 + (1 - k.ambition) * this.r(); this.side = s.vu >= 0 ? 1 : -1; this.target = null; this.surf = this.r() < k.ambition ? 0.6 : 0;
+      p.set = true; this.phase = 'rest'; this.rest = 0.35 + (1 - k.ambition) * this.r() + (k.lazy ?? 0); this.side = s.vu >= 0 ? 1 : -1; this.target = null; this.surf = this.r() < k.ambition ? 0.6 : 0;
       const time = s.timeToLand() - 0.12;
       const over = this.r() < k.greed ? 1.5 : 0.62 + 0.3 * k.ambition; // greed = trying more than fits
       const maxSpin = Math.floor((time * T.spinRate * over) / Math.PI), maxFlip = Math.floor((time * T.flipRate * over) / (Math.PI * 2));

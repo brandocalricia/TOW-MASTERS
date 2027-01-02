@@ -74,7 +74,7 @@ export class Hud {
     else if (shaky) { if (shaky !== this.shaky) this.pop('Hold on', 'sketchy', shaky > 0 ? 'Steer left' : 'Steer right'); this.trick.left = Math.max(this.trick.left, 0.4); }
     else if (this.shaky) { if (sim.mode !== 'fall' && this.why) this.pop('Saved it', 'sketchy', this.why); else this.trick.left = Math.min(this.trick.left, 0.2); this.why = ''; }
     else if (sim.mode === 'fall') this.trick.left = Math.min(this.trick.left, 0.2);
-    const down = sim.mode === 'fall'; if (down && !this.down && live && sim.free && sc.lost >= 100) this.message('Combo lost', `${num(sc.lost)} points. They only count once the bar under them has run out.`, 'pink'); this.down = down;
+    const down = sim.mode === 'fall'; if (down && !this.down && live && sc.lost >= 50) this.message('Combo lost', `${num(sc.lost)} points. They only count once the bar under them has run out.`, 'pink'); this.down = down;
     this.shaky = shaky;
     // combo
     const has = sc.mult > 0; this.comboT = has ? 1 : Math.max(0, this.comboT - dt * 4);

@@ -2,7 +2,7 @@
 // node tools/seat.ts <port of the seat> <address of the game> [new|ready|all] [width] [height] [pixels per CSS pixel]
 //   new: a first start. ready: rider made and tutorial done, nothing bought. all: everything unlocked (.scratch/unlock-everything.txt).
 // Talk to it with: curl -s localhost:<seat> --data-binary 'hold a 800; wait 300; tap Space; shot'
-//   hold <key> <ms> | down <key> | up <key> | tap <key> | wait <ms> | click <x> <y> | point <x> <y> | wheel <y> | type <text> | text <visible text to click> | until <menu|run|wipeout|results...> | film <ms between> <count> | zoom <x> <y> <w> <h> | reload
+//   hold <key> <ms> | down <key> | up <key> | tap <key> | wait <ms> | click <x> <y> | point <x> <y> | wheel <y> | type <text> | text <visible text to click> | until <menu|run|wipeout|results...> | film <ms between> <count> | zoom <x> <y> <w> <h> | reload | goto <address> | drag <x> <y> <to x> <to y>
 // Keys by their Playwright names: a, d, w, s, Space, ArrowLeft, Enter, Escape, Shift, Tab. Every answer ends with what is on the screen in words and the path of a picture.
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -34,7 +34,7 @@ async function run(text: string): Promise<string> {
       const [c, ...r] = line.split(/\s+/), rest = line.slice(c.length).trim();
       if (c === 'hold') { await p.keyboard.down(r[0]); await p.waitForTimeout(+r[1] || 200); await p.keyboard.up(r[0]); } else if (c === 'down') await p.keyboard.down(r[0]); else if (c === 'up') await p.keyboard.up(r[0]); else if (c === 'tap') await p.keyboard.press(r[0], { delay: 50 });
       else if (c === 'wait') await p.waitForTimeout(Math.min(20000, +r[0])); else if (c === 'click') await p.mouse.click(+r[0], +r[1]); else if (c === 'point') await p.mouse.move(+r[0], +r[1]); else if (c === 'wheel') await p.mouse.wheel(0, +r[0]); else if (c === 'type') await p.keyboard.type(rest, { delay: 30 });
-      else if (c === 'text') await p.getByText(rest, { exact: false }).first().click({ timeout: 4000 }); else if (c === 'until') await p.waitForFunction((s) => (window as any).__tm?.ready && (window as any).__tm.app.state === s, r[0], { timeout: 60000 }); else if (c === 'reload') { await p.reload(); await ready(); await p.waitForTimeout(1000); }
+      else if (c === 'text') await p.getByText(rest, { exact: false }).first().click({ timeout: 4000 }); else if (c === 'until') await p.waitForFunction((s) => (window as any).__tm?.ready && (window as any).__tm.app.state === s, r[0], { timeout: 60000 }); else if (c === 'goto') { await p.goto(r[0]); await ready(); await p.waitForTimeout(1000); } else if (c === 'drag') { await p.mouse.move(+r[0], +r[1]); await p.mouse.down(); await p.mouse.move(+r[2], +r[3], { steps: 12 }); await p.mouse.up(); } else if (c === 'reload') { await p.reload(); await ready(); await p.waitForTimeout(1000); }
       else if (c === 'film') { for (let i = 0; i < Math.min(12, +r[1] || 4); i++) { await p.waitForTimeout(+r[0] || 200); await hold(true); out.push('picture: ' + await shot()); await hold(false); } pic = true; } else if (c === 'zoom') { await hold(true); out.push('picture: ' + await shot({ x: +r[0], y: +r[1], width: +r[2], height: +r[3] })); await hold(false); pic = true; } else if (c === 'shot') { /* one always follows */ } else out.push(`unknown word: ${c}`);
     }
   } catch (e) { out.push('DID NOT WORK: ' + (e as Error).message.split('\n')[0]); }

@@ -22,7 +22,7 @@ function sheet(): THREE.CanvasTexture {
   const ga = () => { let s = 0; for (let i = 0; i < 4; i++) s += r(); return s / 2 - 1; };
   cell(MIST, (a, b) => { for (let i = 0; i < 90; i++) { const q = ga() * 52, w = ga() * 52; dot2(a + q, b + w, 20 + r() * 30, 0.045 + r() * 0.05, 0.1); } });
   // torn sheet: strands of droplets strung along the direction of flight (vertical in the sprite)
-  cell(SHEET, (a, b) => { for (let s = 0; s < 26; s++) { let q = a + ga() * 70, w = b - 105 + r() * 60; const lean = (q - a) * 0.004, len = 14 + r() * 26; for (let i = 0; i < len; i++) { q += lean * 6 + (r() - 0.5) * 7; w += 3 + r() * 5; const e = 1 - Math.max(Math.abs(w - b), Math.abs(q - a)) / 118; if (e > 0) dot2(q, w, 2 + r() * 6 * e, 0.35 + r() * 0.5); } } for (let i = 0; i < 34; i++) dot2(a + ga() * 46, b + ga() * 46, 12 + r() * 22, 0.07); });
+  cell(SHEET, (a, b) => { for (let s = 0; s < 26; s++) { let q = a + ga() * 70, w = b - 105 + r() * 60; const lean = (q - a) * 0.004, len = 14 + r() * 26; for (let i = 0; i < len; i++) { q += lean * 6 + (r() - 0.5) * 15; w += 1 + r() * 9; const e = 1 - Math.max(Math.abs(w - b), Math.abs(q - a)) / 118; if (e > 0) dot2(q, w, 2 + r() * 6 * e, 0.35 + r() * 0.5); } } for (let i = 0; i < 34; i++) dot2(a + ga() * 46, b + ga() * 46, 12 + r() * 22, 0.07); });
   cell(DROPS, (a, b) => { for (let i = 0; i < 330; i++) { const q = ga() * 104, w = ga() * 104, d = Math.hypot(q, w) / 118; if (d < 1) dot2(a + q, b + w, (0.9 + r() ** 4 * 8) * (1.1 - d * 0.6), 0.35 + r() * 0.65, 0.4); } for (let i = 0; i < 16; i++) dot2(a + ga() * 45, b + ga() * 45, 26, 0.05); });
   cell(BEADS, (a, b) => { for (let i = 0; i < 60; i++) { const q = ga() * 108, w = ga() * 108; if (Math.hypot(q, w) < 112) dot2(a + q, b + w, 1.2 + r() ** 4 * 8, 0.9, 0.5); } });
   const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; t.colorSpace = THREE.NoColorSpace; return t;
@@ -54,8 +54,8 @@ export class Spray {
     m.vertexNode = cameraProjectionMatrix.mul(vec4(vc.add(vec3(off, 0)), 1));
     const vuv = varying(uv()) as N, vk = varying(C.x) as N, va = varying(B.w) as N, vz = varying(vc.z.negate()) as N, vh = varying(C.z.add(off.y)) as N, vs = varying(A.w) as N, vo = varying(A.xyz) as N, vside = varying(vec3(off.div(A.w.max(1e-3)), 0.6)) as N;
     const col = Fn(() => {
-      const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar();
-      const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(-0.12, 0.12, vh), near = smoothstep(1.2, 4.2, vz);
+      const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar(), rim = vuv.mul(2).sub(1).abs().toVar(); a.mulAssign(smoothstep(1, 0.62, rim.x).mul(smoothstep(1, 0.62, rim.y))); // no drop may end at the sprite's straight edge
+      const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(vs.mul(-0.25).sub(0.1), vs.mul(0.45).add(0.1), vh), near = smoothstep(1.2, 4.2, vz);
       const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(1.9).add(pow(max(dot(L, V.negate()), 0), 40).mul(4)), n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
       const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
       return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));

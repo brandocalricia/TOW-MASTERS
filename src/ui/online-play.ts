@@ -19,7 +19,7 @@ const SIDE = ['Blue side', 'Orange side'], sideCss = ['#7db4ff', '#ff9a3d'];
 
 export function online(a: App): Screen {
   const n = a.net, on = n.on, body = h('div', { class: 'body' }), title = h('h1', null), tools = h('div', { class: 'tools' }), feet = foot(['↑ ↓ ← →', 'Move'], ['Enter', 'Choose'], ['Esc', 'Back']), talk = new Talk(a), pal = friendsBtn(a, 'friendsbtn');
-  const code = field('Party code', 'ABCDE', 5, () => join(a, code.value), { class: 'code', 'data-go': 'code' }); code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+  const code = field('Party code', 'ABCDE', 200, () => join(a, code.value), { class: 'code', 'data-go': 'code' }); code.addEventListener('input', () => { const link = /[?&]party=([a-z]{5})/i.exec(code.value); code.value = (link ? link[1] : code.value).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); /* a pasted link works too */ });
   const make = () => gate(a, () => { void on.newParty(); }), play = () => gate(a, () => { void n.playNow(last.mode, last.teams); });
   const pickMode = (cur: Mode, set: (m: Mode) => void) => h('div', { class: 'modes', role: 'group', 'aria-label': 'What to ride' }, MODES.map(([id, t, say]) => h('button', { class: 'mode', 'data-go': 'mode-' + id, 'aria-pressed': String(id === cur), onclick: () => { set(id); a.sound('toggle'); } }, h('b', null, t), h('span', null, say))));
 
@@ -32,7 +32,7 @@ export function online(a: App): Screen {
 
   const seat = (r: RoomState, i: number): Kid => {
     const s = r.seats.find((x) => x.slot === i && !x.bot), lead = n.host, mine = !!s && s.slot === on.partySlot, bot = !s && empties(r).indexOf(i) < r.rules.bots;
-    if (!s) return bot ? h('div', { class: 'seat bot' }, h('span', { class: 'face none' }, icon('lock')), h('span', { class: 'txt' }, h('b', null, 'A bot'), h('small', null, 'About as good as you are'))) : h('button', { class: 'seat free', 'data-go': 'seat' + i, onclick: () => friends(a) }, h('span', { class: 'face none plus' }, '+'), h('span', { class: 'txt' }, h('b', null, 'Free place'), h('small', null, 'Invite a friend')));
+    if (!s) return bot ? h('div', { class: 'seat bot' }, h('span', { class: 'face none' }, 'B'), h('span', { class: 'txt' }, h('b', null, 'A bot'), h('small', null, 'About as good as you are'))) : h('button', { class: 'seat free', 'data-go': 'seat' + i, onclick: () => friends(a) }, h('span', { class: 'face none plus' }, '+'), h('span', { class: 'txt' }, h('b', null, 'Free place'), h('small', null, 'Invite a friend')));
     const state = !s.here ? 'Lost the connection' : r.host === s.id ? 'Leader' : s.ready ? 'Ready' : 'Not ready yet', inner = [face(s.kit.look, s.slot), h('span', { class: 'txt' }, who(s), h('small', null, gearLine(s.kit)), h('span', { class: 'state' + (s.ready || r.host === s.id ? ' ok' : '') }, state), r.rules.teams && h('span', { class: 'team', style: `background:${sideCss[s.team]}` }, SIDE[s.team]))];
     return h('button', { class: 'seat' + (mine ? ' me' : '') + (s.here ? '' : ' away'), 'data-go': 'seat' + i, onclick: () => (mine ? a.go('seat' + i, garage, true) : a.over(person(s, { slot: s.slot, lead }))), title: mine ? 'Change your gear' : '' }, inner);
   };

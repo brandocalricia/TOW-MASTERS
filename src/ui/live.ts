@@ -25,7 +25,7 @@ export class LiveBoard {
   hide() { this.root.style.display = 'none'; this.off?.(); this.off = null; this.spot.classList.remove('on', 'pick'); this.a.hud.root.classList.remove('online', 'watching'); }
   /** The start: a word first, then 3, 2, 1, Go, each with its sound. */
   private count(c: number, dt: number) {
-    const s = c > 0 ? Math.ceil(c) : 0; if (s !== this.sec) { const was = this.sec; this.sec = s; if (s > 3) { this.big.set('Get ready'); this.under.set(this.a.net.mode === 'trick' ? 'Most points win' : this.a.net.mode === 'last' ? 'Do not fall' : ''); } else if (s > 0) { this.big.set(String(s)); this.under.set(''); audio.cue('countdown'); } else if (was > 0 && was < 3) /* not for somebody who comes to watch a ride under way */ { this.shout('Go', '', 0.9); audio.cue('go'); } }
+    const s = c > 0 ? Math.ceil(c) : 0; if (s !== this.sec) { const was = this.sec; this.sec = s; if (s > 3) { this.big.set('Get ready'); this.under.set(this.a.net.mode === 'trick' ? 'Most points win' : this.a.net.mode === 'last' ? 'Do not fall' : ''); } else if (s > 0) { this.big.set(String(s)); this.under.set(''); audio.cue('countdown'); } else if (was > 0 && was < 3) /* not for somebody who comes to watch a ride under way */ { this.shout('Go', '', 0.9); audio.cue('go'); } else { this.big.set(''); this.under.set(''); } /* the page stood still over the count: its words must not stay */ }
     if (s === 0 && this.note > 0 && (this.note -= dt) <= 0) { this.big.set(''); this.under.set(''); }
   }
   tick(dt: number) {
@@ -37,7 +37,7 @@ export class LiveBoard {
     const me = l.find((x) => x.me), teams = !!n.room?.course?.teams, close = sec > 0 && sec <= 30 && me; let gap = '';
     if (teams) { const s = [0, 0]; for (const x of l) s[x.team] += x.score; const own = me?.team ?? 0; gap = close || !me ? (s[own] === s[1 - own] ? 'Both sides level' : me ? `Your side is ${num(Math.abs(s[own] - s[1 - own]))} ${s[own] > s[1 - own] ? 'ahead' : 'behind'}` : `${num(s[0])} against ${num(s[1])}`) : `${num(s[own])} against ${num(s[1 - own])}`; }
     else if (close && l.length > 1) { const other = l[0] === me ? l[1] : l[0], d = me.score - other.score; gap = d === 0 ? 'Level' : `${num(Math.abs(d))} ${d > 0 ? 'ahead' : 'behind'}`; }
-    this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score))), gap); this.spot.classList.toggle('late', !!close);
+    this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score), teams && !!me && !x.me && x.team === me.team)), gap); this.spot.classList.toggle('late', !!close);
   }
-  private row(x: Row, place: string, score: string) { return { slot: x.slot, place, name: x.me ? 'You' : x.name, mark: x.me ? '' : x.bot ? 'bot' : x.here ? '' : 'gone', colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
+  private row(x: Row, place: string, score: string, mate = false) { return { slot: x.slot, place, name: x.me ? 'You' : x.name, mark: x.me ? '' : mate ? 'with you' : x.bot ? 'bot' : x.here ? '' : 'gone', colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
 }

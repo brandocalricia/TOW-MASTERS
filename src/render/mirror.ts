@@ -2,7 +2,7 @@
 // above it and draws boat, rider, props and shore small, with simple light and no shadows, every second frame. The water shader
 // bends it with its waves. Rays that meet nothing here fall back to the sky picture.
 import * as THREE from 'three/webgpu';
-import { Fn, cameraPosition, materialColor, normalWorld, output, positionWorld, select, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, materialColor, normalWorld, output, positionWorld, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Ctx } from './types.ts';
 import { G, skyIrradiance } from './shared.ts';
 import { Aside } from './warm.ts';
@@ -18,7 +18,7 @@ export const mirrored = Fn(([from, dir]: N[]) => {
   const start = cameraPosition.add(from).toVar(), near = from.length().toVar(), read = (t: N): N => { const p = at(start.add(dir.mul(t))); return U.tex.sample(p.xy.clamp(0.002, 0.998)).level(0); };
   const guess = read(near.mul(0.6).add(4)).a.toVar(), t = select(guess.greaterThan(0), guess.sub(near), near.add(30)).clamp(0.6, 900), p = at(start.add(dir.mul(t))).toVar(); const px = vec2(1).div(vec2(U.tex.size())).toVar();
   // Four soft reads round the point melt the small picture's pixels together. A random offset per pixel did that only over many pictures, and moving water never keeps one that long: it showed as dots.
-  const sum = vec4(0).toVar(); for (const [x, y] of [[0.35, 0.8], [-0.8, 0.35], [-0.35, -0.8], [0.8, -0.35]]) { const q = U.tex.sample(p.xy.add(px.mul(vec2(x, y))).clamp(0.002, 0.998)).level(0).toVar(); sum.addAssign(vec4(q.rgb, 1).mul(step(0.01, q.a))); }
+  const sum = vec4(0).toVar(); for (const [x, y] of [[0.35, 0.8], [-0.8, 0.35], [-0.35, -0.8], [0.8, -0.35]]) { const q = U.tex.sample(p.xy.add(px.mul(vec2(x, y))).clamp(0.002, 0.998)).level(0).toVar(); sum.addAssign(vec4(q.rgb, 1).mul(smoothstep(10, 16, q.a))); } // what stands right before the lens, above all the own rider, is left out: bent by the wake it became a dark blotch with torn edges
   const edge = p.x.min(p.x.oneMinus()).min(p.y.min(p.y.oneMinus()));
   return vec4((sum as N).rgb.div((sum as N).a.max(1)), (sum as N).a.mul(0.25).mul(smoothstep(0, 0.04, edge)).mul(U.on));
 });

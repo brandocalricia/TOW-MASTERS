@@ -8,7 +8,7 @@ import { LIMIT } from '../net/lobby.ts';
 import { MAPS } from '../data/maps.ts';
 import { mapOpen } from '../game/progress.ts';
 import { num } from './dom.ts';
-import { copyBtn, dot, face, field, gate, groups, moon, painter, partyOf, person, rideOf, seen, who } from './online-kit.ts';
+import { copyBtn, dot, face, field, gate, groups, isBlocked, moon, painter, partyOf, person, rideOf, seen, who } from './online-kit.ts';
 import { called, css } from '../game/netplay.ts';
 import { ask, menu } from './screens.ts';
 import { online } from './online-play.ts';
@@ -83,7 +83,7 @@ export function panel(a: App): Screen {
       me && me.notices.length > 0 && h('section', { class: 'news' }, me.notices.map((x) => h('div', { class: 'item' }, h('p', null, noticeText(x)), h('div', { class: 'btns' }, noticeButtons(a, x))))),
       h('section', null, h('h3', null, 'Party'), p && !n.alone ? [h('div', { class: 'pals' }, p.seats.map((s) => h('span', { class: s.here ? '' : 'away', title: called(s) }, face(s.kit.look, s.slot), h('small', null, s.name), s.bot && h('small', { class: 'tag' }, '(bot)')))), h('div', { class: 'btns' }, btn('Open the party', () => openOnline(a), 'small yes', { 'data-go': 'party' }), h('button', { class: 'tm-btn small' + (sel === 'party' ? ' on' : ''), 'data-go': 'chat', onclick: () => pick('party') }, 'Party chat', n.unreadChat > 0 && h('span', { class: 'count' }, String(n.unreadChat))), copyBtn('Copy link', () => n.link(), 'small', { 'data-go': 'link' }))] : [h('p', { class: 'dim' }, 'Up to four of you ride the same water, each behind your own boat.'), btn('Ride together', () => openOnline(a), 'small yes', { 'data-go': 'party' })]),
       h('section', null, h('h3', null, 'Friends'), fr.length ? fr.map(frow) : h('p', { class: 'dim' }, 'Nobody here yet. Send somebody your friend link from the top, or add them by name and number below.')),
-      recent.length > 0 && h('section', null, h('h3', null, 'Rode with you'), recent.map((r) => h('div', { class: 'frow' }, h('button', { class: 'one', 'data-go': 'r' + r.id, 'data-hover': 'no', onclick: () => a.over(person(r)) }, h('span', { class: 'grow' }, h('b', null, r.name), h('small', null, '#' + r.tag))), btn('Add', () => { on.tell({ t: 'add', who: r.id }); }, 'small', { 'data-go': 'a' + r.id }))))));
+      recent.length > 0 && h('section', null, h('h3', null, 'Rode with you'), recent.map((r) => h('div', { class: 'frow' }, h('button', { class: 'one', 'data-go': 'r' + r.id, 'data-hover': 'no', onclick: () => a.over(person(r)) }, h('span', { class: 'grow' }, h('b', null, r.name), h('small', null, '#' + r.tag))), !isBlocked(a, r.id) && btn('Add', () => { on.tell({ t: 'add', who: r.id }); }, 'small', { 'data-go': 'a' + r.id }))))));
   });
   const heads = painter(head, () => [sel, pal()?.name, pal()?.state, pal()?.party, on.party?.code], () => { const f = pal(); if (sel === 'party' && on.party) fill(head, h('b', { class: 'grow' }, 'Party chat')); else if (f) fill(head, h('b', { class: 'grow' }, who(f)), h('small', null, seen(f)), btn('More', () => a.over(person(f)), 'small', { 'data-go': 'more' })); else fill(head, h('b', { class: 'grow' }, 'Messages')); });
   const draw = (force = false) => {

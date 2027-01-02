@@ -318,7 +318,7 @@ export class App {
   /** The vote ended without a ride, for example because the server was restarted. */
   netVoteOver() { if (this.top?.name !== 'vote') return; if (this.busy) setTimeout(() => { if (this.net.room?.phase !== 'vote') this.netVoteOver(); }, 150); else this.netStop(); }
   /** After a reload in the middle of a shared ride: offers the way back, once the menu stands. */
-  netBack(go: () => void, tries = 40) { if (this.net.on.party || this.net.on.match) return; if (this.top?.name !== 'menu' || this.busy) { if (tries > 0) setTimeout(() => this.netBack(go, tries - 1), 500); return; } this.over(S.ask('Back to your ride?', 'You were riding with others when this page closed. Your place is still there.', 'Go back', () => { this.back(); go(); })); }
+  netBack(go: () => void, tries = 40) { if (this.net.on.party || this.net.on.match) return; if (this.top?.name !== 'menu' || this.busy) { if (tries > 0) setTimeout(() => this.netBack(go, tries - 1), 500); return; } this.over(S.ask('Back to your ride?', 'You were riding with others when this page closed. Your place is still there.', 'Go back', () => { this.back(); go(); })); ([...(this.top?.el.querySelectorAll('button') ?? [])].at(-1) as HTMLElement | undefined)?.focus(); }
   netStop() { if (this.state === 'boot') return; if (this.busy) { setTimeout(() => { if (this.net.stage === 'off') this.netStop(); }, 60); return; } this.netCancel(); const p = this.net.on.party; this.toMenu(p ? O.online : S.menu); }
   netFailed() { this.unjoin(); this.state = 'loading'; this.mapKey = ''; this.gearKey = {}; this.show(S.failed(() => this.toMenu(), () => this.toMenu())); }
   private showResults() { this.state = 'results'; this.keys.enabled = false; this.hud.root.style.display = 'none'; this.hud.teach(); audio.stopRun(); this.show(S.results, true); }
@@ -364,7 +364,7 @@ export class App {
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');
     if (e.t === 'fall' && g.sim.monster?.phase === 'chase') this.hud.message('It got you', this.run.free ? 'It is still out there.' : 'Outlast it next time for a big reward.', 'pink');
     if (e.t === 'fall' && !g.sim.free && g.net) { this.net.fell(); return; }
-    if (e.t === 'fall' && !g.sim.free) { this.fell = { why: e.why, skin: e.skin, yaw: g.sim.yaw, flip: g.sim.flip, hunted: g.sim.monster?.phase === 'chase' }; window.setTimeout(() => { if (this.state === 'wipeout') this.stage.prepare([{ kind: 'rider', look: this.look() }]); }, 700); /* mostly there already */ this.state = 'wipeout'; this.fallT = 0; }
+    if (e.t === 'fall' && !g.sim.free) { this.fell = { why: e.why, skin: e.skin, yaw: g.sim.yaw, flip: g.sim.flip, hunted: g.sim.monster?.phase === 'chase', lost: g.score.lost, held: g.score.lastGrade === 'sketchy' && !!g.score.lastWhy && g.score.s.time - g.score.lastT < 4 }; window.setTimeout(() => { if (this.state === 'wipeout') this.stage.prepare([{ kind: 'rider', look: this.look() }]); }, 700); /* mostly there already */ this.state = 'wipeout'; this.fallT = 0; }
   }
   private again = 0; private judged = 0;
   private facts() {

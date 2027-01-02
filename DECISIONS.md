@@ -76,3 +76,8 @@ Numbered on their own, because other work adds to the list above at the same tim
 - **W16. Online bots fit beginners.** Every new account met the middle bot, which scores about 30 times what a beginner does. There is now an easier one for online only (the price simulation keeps its three), and the levels follow the points people make in three minutes.
 - **W17. After a reload in the middle of a shared ride the game offers the way back.** The room is kept in this browser for six minutes.
 - **W18. Other riders' names show from seven metres on, also over the own rider.** The outline nearly goes there instead: pieces of it along the own board looked like a fault.
+- **W19. The easiest bots rest nine seconds between jumps.** Online, beginners stood at about 1,000 points against bots with 3,000 to 9,000. Now these bots end a minute at about 900 on basic gear.
+- **W20. In two against two a bot fills the last place,** also when fewer were asked for: nobody rides alone against two.
+- **W21. What stands right before the lens is left out of the water's mirror.** The own rider, bent by the wake, became a dark blotch with torn edges.
+- **W22. Removing a friend and blocking ask first.** One wrong press lost a friend in the test.
+- **W23. Leaving a running ride and pressing Watch leads back to the own place,** since it is kept until the ride ends.

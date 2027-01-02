@@ -150,7 +150,7 @@ export class Room extends DurableObject<Env> {
   }
   /** Bots as good as the people, clearly marked, on fitting gear. */
   private addBots() {
-    const s = this.s!, all = this.humans(), n = Math.min(s.rules.bots, MAX_RIDERS - all.length); if (n < 1) return; const skill = all.reduce((a, m) => a + m.skill, 0) / all.length, gear = all.reduce((a, m) => a + strength(gearOf(m.kit)!), 0) / all.length, names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+    const s = this.s!, all = this.humans(); let n = Math.min(s.rules.bots, MAX_RIDERS - all.length); if (n < 1) return; if (s.rules.teams && (all.length + n) % 2) n++; /* nobody rides alone against two while a bot could help */ const skill = all.reduce((a, m) => a + m.skill, 0) / all.length, gear = all.reduce((a, m) => a + strength(gearOf(m.kit)!), 0) / all.length, names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     const kits = RIDES.flatMap((r) => BOATS.flatMap((b) => [0, 2, 4].map((l): [number, Kit] => { const kit: Kit = { ride: r.id, boat: b.id, levels: { engine: l, ballast: l, tower: l, hull: l }, look: null }; return [Math.abs(strength(gearOf(kit)!) - gear), kit]; }))).sort((a, b) => a[0] - b[0]).slice(0, 24);
     for (let i = 0; i < n; i++) { const slot = [0, 1, 2, 3].find((x) => !s.members.some((m) => m.slot === x))!, c = [0, 1].map((t) => s.members.filter((m) => m.team === t).length); s.members.push({ id: 'bot' + slot, name: names[i], tag: 'BOT', slot, team: c[1] < c[0] ? 1 : 0, ready: true, here: true, bot: true, kit: kits[Math.floor(Math.random() * kits.length)][1], loading: false, skill, lost: 0, again: true, shy: false, blocked: [] }); } s.members.sort((a, b) => a.slot - b.slot);
   }

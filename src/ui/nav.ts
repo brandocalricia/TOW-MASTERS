@@ -28,6 +28,7 @@ export class Nav {
     const s = this.screen; if (!s) return; if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ' && s.key?.(e) === true) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !['range', 'checkbox', 'color'].includes((e.target as HTMLInputElement).type);
     const own = s.key?.(e); if (own === 'pass') return; if (own) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.code === 'Escape' && typing && (e.target as HTMLInputElement).type === 'search' && (e.target as HTMLInputElement).value) { const t = e.target as HTMLInputElement; t.value = ''; t.dispatchEvent(new Event('input')); e.preventDefault(); e.stopImmediatePropagation(); return; } // first the search is cleared, the next Esc leaves
     if (e.code === 'Escape' || (e.code === 'Backspace' && !typing)) { e.preventDefault(); e.stopImmediatePropagation(); if (s.back && !e.repeat) { this.onBack(); s.back(); } return; }
     const wasd: Record<string, string> = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
     const code = typing ? e.code : wasd[e.code] ?? e.code;
@@ -39,7 +40,7 @@ export class Nav {
       this.move(dir); return;
     }
     if ((code === 'KeyQ' || code === 'KeyE') && !typing && !e.repeat && this.tab(code === 'KeyE' ? 1 : -1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (code === 'Space' && s.name === 'results' && performance.now() - this.since < 1500) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* still jumping when the run ended: the payslip must not be skipped by that */
+    if (code === 'Space' && (s.name === 'results' || s.name === 'netresults') && performance.now() - this.since < 1500) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* still jumping when the run ended: the payslip must not be skipped by that */
     if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
     if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
     if (!typing) { if (!e.repeat) this.extra(e.code); e.stopImmediatePropagation(); }

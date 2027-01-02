@@ -12,6 +12,7 @@ import { cleanLook, NEUTRAL } from '../data/look.ts';
 import { visibleOutfit } from '../data/outfits.ts';
 import { css } from '../game/netplay.ts';
 import { join, watchRide } from './online-friends.ts';
+import { ask } from './screens.ts';
 
 export const MODES: [Mode, string, string][] = [['trick', 'Trick battle', 'Most points when the time is up wins. A fall costs your combo and three seconds.'], ['last', 'Last one riding', 'One fall and you are out. The last one on the water wins.'], ['free', 'Free ride together', 'No clock and no winner. Just ride side by side.']];
 export const modeName = (m: Mode) => MODES.find((x) => x[0] === m)![1];
@@ -77,7 +78,7 @@ export const signUp = (then: () => void) => (a: App): Screen => {
 export const groups = (c: string) => c.replace(/[^A-Za-z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-');
 
 // ---------- behind a name
-const isBlocked = (a: App, id: string) => !!a.net.on.me?.blocked.some((f) => f.id === id);
+export const isBlocked = (a: App, id: string) => !!a.net.on.me?.blocked.some((f) => f.id === id);
 /** Portrait, favourite ride, wins and best scores. Every line has its place from the start, so nothing jumps when the answer comes. */
 function playerCard(a: App, p: Person, slot: number): { el: HTMLElement; draw: () => void; off: () => void } {
   const el = h('div', { class: 'pcard' }), n = a.net; n.askCard(p.id);
@@ -97,8 +98,8 @@ export const person = (p: Person, seat?: { slot: number; lead: boolean }) => (a:
     if (code && !blocked) act('watch', 'Watch', () => watchRide(a, p, code), 'main'); if (party && !blocked) act('join', code ? 'Join their party' : 'Join', () => join(a, party));
     if (seat?.lead) { act('lead', 'Make leader', () => on.act({ t: 'host', slot: seat.slot }, 'party')); act('kick', 'Remove from the party', () => on.act({ t: 'kick', slot: seat.slot }, 'party')); }
     if (blocked) act('unblock', 'Unblock', () => home({ t: 'block', id: p.id, on: false })); else {
-      if (!f) act('add', 'Add as a friend', () => home({ t: 'add', who: p.id }), 'main'); else { act('forget', 'Delete our messages', () => { home({ t: 'forget', with: p.id }); a.net.notes.set(p.id, []); a.net.older.set(p.id, false); a.notices.say('Deleted for you. Your friend keeps their copy.', false); a.net.nudge(); }); act('remove', 'Remove friend', () => home({ t: 'remove', id: p.id })); }
-      b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); }, '', { 'data-go': 'p-report' })); act('block', 'Block', () => { home({ t: 'block', id: p.id, on: true }); a.notices.say(`${p.name} is blocked. You can undo it under Your account.`, false); }, 'danger');
+      if (!f) act('add', 'Add as a friend', () => home({ t: 'add', who: p.id }), 'main'); else { act('forget', 'Delete our messages', () => { home({ t: 'forget', with: p.id }); a.net.notes.set(p.id, []); a.net.older.set(p.id, false); a.notices.say('Deleted for you. Your friend keeps their copy.', false); a.net.nudge(); }); act('remove', 'Remove friend', () => a.over(ask(`Remove ${p.name}?`, 'You are no longer friends then. You can send a new request at any time.', 'Remove', () => { a.back(); home({ t: 'remove', id: p.id }); }))); }
+      b.push(btn('Report', () => { a.dropBox(); a.over(report(p)); }, '', { 'data-go': 'p-report' })); act('block', 'Block', () => a.over(ask(`Block ${p.name}?`, 'They cannot write to you, invite you or see when you are online. You are no longer friends.', 'Block', () => { a.back(); home({ t: 'block', id: p.id, on: true }); a.notices.say(`${p.name} is blocked. You can undo it under Your account.`, false); })), 'danger');
     }
     fill(list, b, btn('Close', () => a.back(), '', { 'data-go': 'p-close' }));
   }); draw(true);
