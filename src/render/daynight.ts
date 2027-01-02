@@ -136,6 +136,7 @@ export class DayNight {
     this.bank = s.bank[0] * id * Math.min(2.2, 0.6 + 0.4 * Math.sqrt(w.fog)); this.bankH = s.bank[1] * (1 + 0.15 * Math.min(6, w.fog - 1));
     // camera and grade
     const dusk = smoothstep(0.3, 0.02, y) * smoothstep(-0.2, -0.02, y); this.key = 0.235 - 0.15 * smoothstep(-0.07, -0.22, y) - 0.035 * w.gloom * (1 - night); this.evMin = 0.28 + 1.2 * night; this.evMax = (1 + 0.9 * w.gloom) * (1.9 + 3.6 * night + 1.6 * dusk + 7 * smoothstep(-0.05, -0.13, y) * smoothstep(-0.24, -0.15, y)); // under a closed sky the eye opens further and sees harder edges, so nothing drowns in grey; the eye opens furthest between the last of the sun and the moon
-    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night, s.gain[1], s.gain[2] - 0.02 * dusk + 0.05 * night); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con * (1 + 0.23 * w.gloom);
+    const red = s === SKY.redrock ? smoothstep(0.1, 0.03, y) * smoothstep(-0.26, -0.16, y) : 0; this.key += 0.035 * red; this.evMax *= 1 + 0.9 * red; /* red light on red rock leaves no other colour: less of it, and the eye opens a little */
+    this.gain.set(s.gain[0] + 0.03 * dusk - 0.03 * night - 0.03 * red, s.gain[1] + 0.02 * red, s.gain[2] - 0.02 * dusk + 0.05 * night + 0.025 * red); this.lift.set(s.lift[0], s.lift[1], s.lift[2] + 0.004 * night); this.sat = 1.1 * s.sat * w.sat * (1 + 0.06 * dusk - 0.1 * night - 0.24 * red); this.con = (1.17 - 0.1 * Math.max(dusk, night)) * s.con * (1 + 0.23 * w.gloom);
   }
 }

@@ -94,5 +94,8 @@ Numbered on their own, because other work adds to the list above at the same tim
 - **W34. Figures in the garage no longer fold their hands in front:** the arms went through the hips.
 - **W35. Left as it is:** names of riders may cover each other for a moment; a pink note may pass over a rider far to the side; a weather ride grows from calm to full within its first minutes.
 - **W36** Power-ups come every 300 m from 250 m on, at most 5.5 m from the middle; the magnet reaches 6.5 m. A player met none in 20 paid rides: the first came at 750 m and up to 9 m out. The price simulation still passes.
-- **W37** Bots get no points for hidden areas. They only ride through them by chance, and 2,500 points decided a beginner battle.
+- **W37. Bots get no points for hidden areas.** They only ride through them by chance, and 2,500 points decided a beginner battle.
 - **W38** The payslip ignores Enter for its first 0.6 s, and Esc in the map vote asks first. One press too many skipped the results, or left the others without a word.
+- **W39. The Shield also saves from a knock that would have thrown the rider,** such as the side of a ramp; a rough landing of his own does not use it up. Slipping off a rail pays no half turn.
+- **W40. A friend who joins somebody's search makes it a party like any other:** both are told, and it stays after the public ride.
+- **W41. Redrock at dusk is less red and a little brighter,** so rider and boat can be seen; the golden hour before it stays as it was. Garage and Character pages smooth their edges (4 samples).

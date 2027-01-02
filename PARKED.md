@@ -42,10 +42,14 @@ Seen by eye, so without a number where none is given.
 - **Next:** the first group needs work on the model itself, foam and boat lines work in the water and boat materials; soaked clothes need a close look in rain. None of them stops a ride.
 
 ## Small things from the player tests on the Windows laptop
-Left over from five rounds of simulated players; none of them stops a ride.
+Left over from six rounds of simulated players; none of them stops a ride.
 - Picture: neon signs mirror weakly; tree tops fray far away; costumes look a little paler on the garage stage than outside; hydrofoil mast and wings stay bright under water; a few hems and hoods have jagged edges; some neck chains sink into thick vests.
+- Hair close up: the High Top is streaky below, Skin Fade shows no fade, Cornrows are a few thick bars, Bald on Top has stiff sides.
+- Water: near foam looks stamped, bright leaf scraps lie on the water of Sunken City at noon, spray beside the board is two round puffs, and low afternoon sun still makes one third of Neon's water almost white on some courses. From high up the far sea in the storm is a second, lighter strip.
+- Garage: the first skis stand edge-on, couch and duck first show their backs, the trolley hangs tipped.
+- A hidden place found in Free Ride pays its goal only at the start of the next paid ride, and no page says so. Arrow Down leaves the Settings search and clears it. Under a tie at the start the board in the ride and the results may count places differently.
 - Names of riders may cover each other for a moment, mostly at the start line.
 - "Longest air" also counts a shaky landing. Trick Book and lesson card may name slightly different hold times.
 - Not tried: audible sound, a visible window, ten-minute rides on maps other than Pine Hollow.
-- **Tried:** everything larger is repaired (DECISIONS.md W12 to W35).
+- **Tried:** everything larger is repaired (DECISIONS.md W12 to W41).
 - **Next:** hems and hoods, which need work on the clothes themselves.

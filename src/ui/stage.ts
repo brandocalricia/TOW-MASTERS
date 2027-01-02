@@ -74,8 +74,10 @@ export class Stage {
     this.room.add(w, f); key.shadow.camera.near = 1; s.add(this.room, key, key.target, rim, rim.target, pink, this.holder, new THREE.HemisphereLight(0xdff2ff, 0x5a4636, 0.35)); this.lamps = [key, rim, pink];
   }
   /** Room and lamps are made while the loading picture still stands. */
-  async warm() { this.init(); const was = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; try { await this.r.compileAsync(this.scene, this.cam); } catch { /* then it is built when it shows */ } this.r.toneMapping = was; }
-  open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; }
+  /** The shop is drawn straight to the page, without the ride's smoothing over time, so its edges are smoothed here. Call with the shop's tone mapping set. */
+  private smooth() { const t = (this.r as unknown as { _getFrameBufferTarget(): THREE.RenderTarget | null })._getFrameBufferTarget(); if (t && t.samples !== 4) { t.dispose(); t.samples = 4; } }
+  async warm() { this.init(); const was = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; this.smooth(); try { await this.r.compileAsync(this.scene, this.cam); } catch { /* then it is built when it shows */ } this.r.toneMapping = was; }
+  open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; this.smooth(); }
   close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
   /** Things on the back are looked at from behind. */
   turn(back: boolean) { if (back === this.behind) return; this.behind = back; this.face = back ? 0.45 : Math.PI + 0.32; }
