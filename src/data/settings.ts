@@ -66,6 +66,7 @@ export const SETTINGS: Setting[] = [
   P('gameplay', 'others', 'Other riders', 'ghost', [['ghost', 'Ghost'], ['outline', 'Outline'], ['solid', 'Solid'], ['hidden', 'Hidden']], 'How the others look when you ride online. Ghosts fade when they come close, so they never hide the water.', 'Online'),
   T('gameplay', 'quiet', 'Do not disturb', false, 'Messages, invites and party chat no longer pop up or make a sound. The number on the Friends button still counts them.', 'Online'),
   T('controls', 'toggleGrabs', 'Press once to grab', false, 'On: tap an arrow key to grab and tap again to let go. Off: hold it.', 'Style'),
+  T('controls', 'rumble', 'Controller vibration', true, 'Shakes the controller when you land, slide a rail or fall.', 'Style'),
   T('controls', 'invertFlips', 'Swap front and back flips', false, 'In the air, Forward flips backwards and Back flips forwards. On the water nothing changes.', 'Style'),
   T('controls', 'mouse', 'Mouse in menus', true, 'Off hides the mouse pointer and ignores it.', 'Style'),
   R('audio', 'v.master', 'All sound', 0.9, 0, 1, 0.01, 'Turns the whole game up or down. Every line below follows it.', vol, 'Volume'),

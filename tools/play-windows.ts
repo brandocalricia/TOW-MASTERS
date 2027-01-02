@@ -5,7 +5,10 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ServerResponse } from 'node:http';
 
+/** Riding online goes to the real server. It only talks to its own pages, so the game's messages are passed on from here, without the local address. */
+const ONLINE = process.env.TM_ONLINE ?? 'https://tow-masters.brandocalricia.workers.dev';
 const PORT = process.env.TM_PORT ?? '4173', URL = `http://localhost:${PORT}/`, env = process.env, vite = ['node_modules/vite/bin/vite.js'];
 const stop = (why: string): never => { console.log('\n' + why); process.exit(1); };
 const newest = (p: string): number => (!existsSync(p) ? 0 : statSync(p).isDirectory() ? Math.max(0, ...readdirSync(p).map((f) => newest(join(p, f)))) : statSync(p).mtimeMs);
@@ -16,13 +19,15 @@ if (!browser) stop('This needs Microsoft Edge or Google Chrome. Install one of t
 if (!existsSync('node_modules/vite')) { console.log('First start: getting the pieces ready...'); const npm = join(process.execPath, '../node_modules/npm/bin/npm-cli.js'); if (spawnSync(process.execPath, [npm, 'ci', '--ignore-scripts'], { stdio: 'inherit' }).status) stop('The pieces could not be fetched. Is this computer online?'); }
 if (newest('dist/index.html') < Math.max(...['src', 'public', 'index.html', 'package-lock.json'].map(newest))) { console.log('Building the game, a few seconds...'); if (spawnSync(process.execPath, [...vite, 'build', '--logLevel', 'error'], { stdio: ['ignore', 'ignore', 'inherit'] }).status) stop('The game could not be built.'); }
 
-let server: ReturnType<typeof spawn> | undefined;
+let game: ReturnType<typeof spawn> | undefined;
 if (!(await answers())) {
-  server = spawn(process.execPath, [...vite, 'preview', '--port', PORT, '--strictPort', '--bypass-lock'], { stdio: 'ignore' }); process.on('exit', () => server?.kill());
-  let up = false; for (let n = 0; n < 60 && !(up = await answers()); n++) await new Promise((r) => setTimeout(r, 250));
+  // the page asks for /quit when it may not close its own window
+  const quit = (q: { method?: string; headers: Record<string, unknown> }, r: ServerResponse) => { const ok = q.method === 'POST' && q.headers['x-tow'] === 'quit'; r.statusCode = ok ? 204 : 403; r.end(); if (ok) setTimeout(() => game?.kill(), 300); };
+  const strip = (p: any) => { for (const e of ['proxyReq', 'proxyReqWs']) p.on(e, (r: any) => r.removeHeader('origin')); p.on('error', () => {}); };
+  const up = await import('vite').then(({ preview }) => preview({ logLevel: 'silent', preview: { port: Number(PORT), strictPort: true, proxy: { '/api': { target: ONLINE, ws: true, changeOrigin: true, configure: strip } } }, plugins: [{ name: 'quit', configurePreviewServer: (s) => { s.middlewares.use('/quit', quit as never); } }] })).then(answers, () => false);
   if (!up) stop(`The game did not start. Another program may be using port ${PORT}.`);
 }
-console.log('Tow Masters is running. Alt+F4 closes the game, F11 puts it in a window.');
-const args = [`--app=${URL}?play=game`, `--user-data-dir=${join(env.TM_PROFILE ?? join(env.USERPROFILE ?? '.', 'Tow Masters'))}`, '--force_high_performance_gpu', '--start-fullscreen', '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-features=msEdgeStartupBoost', '--autoplay-policy=no-user-gesture-required'];
+console.log('Tow Masters is running. Quit Game in the menu closes it, F11 puts it in a window.');
+const args = [`--app=${URL}?play=game&app=1`, `--user-data-dir=${join(env.TM_PROFILE ?? join(env.USERPROFILE ?? '.', 'Tow Masters'))}`, '--force_high_performance_gpu', '--start-fullscreen', '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-features=msEdgeStartupBoost', '--autoplay-policy=no-user-gesture-required'];
 if (env.TM_HIDDEN) args.push('--headless=new', '--mute-audio', '--window-size=2560,1600'); if (env.TM_DEBUG) args.push(`--remote-debugging-port=${env.TM_DEBUG}`);
-spawn(browser!, args, { stdio: 'ignore' }).on('close', () => process.exit(0));
+game = spawn(browser!, args, { stdio: 'ignore' }); game.on('close', () => process.exit(0));

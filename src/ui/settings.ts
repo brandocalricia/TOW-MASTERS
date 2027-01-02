@@ -4,6 +4,7 @@ import { btn, exact, foot } from './controls.ts';
 import { Hud, HUD_PARTS } from './hud.ts';
 import { ask, music } from './screens.ts';
 import type { App } from '../game/app.ts';
+import { padMap } from './pad.ts';
 import type { Screen } from './nav.ts';
 import { SECTIONS, SETTINGS, MODE_SAYS, PRESET_SAYS, presetValues, setting, type SectionId, type Setting } from '../data/settings.ts';
 import { LADDER } from '../data/ladder.ts';
@@ -89,7 +90,7 @@ export function settings(a: App): Screen {
   /** Lays the running picture into the window. */
   const place = () => { if (!win.isConnected) return; const r = win.getBoundingClientRect(); if (kind === 'live') a.peek(r); else if (kind === 'mini') { a.peek(r, true); const q = win.firstElementChild as HTMLElement; q.style.cssText = `width:${innerWidth}px;height:${innerHeight}px;transform:scale(${r.width / innerWidth})`; } else a.peek(null); };
   function display() {
-    if (kind === 'mini' && hud) { const v = { ...a.v }; hud.apply(v, a.binds, a.save.hud, a.save.pins.length ? a.save.pins : ['fs360', 'indy']); hud.sample(String(v.units)); if (!v.subtitles) hud.part('subs').style.display = 'none'; }
+    if (kind === 'mini' && hud) { const v = { ...a.v }; hud.apply(v, a.shown, a.save.hud, a.save.pins.length ? a.save.pins : ['fs360', 'indy']); hud.sample(String(v.units)); if (!v.subtitles) hud.part('subs').style.display = 'none'; }
     if (kind === 'keys') { const at = cur.startsWith('key.') ? a.binds[cur.slice(4) as Action] : '', by = new Map<string, string>(); for (const [k, c] of Object.entries(a.binds)) by.set(c, by.has(c) ? 'Twice' : (SHORT[k] ?? keyName(k as Action))); win.replaceChildren(h('div', { class: 'board' }, BOARD.map((r) => h('div', null, r.map(([c, w]) => h('span', { class: !c ? 'gap' : 'cap' + (by.has(c) ? ' used' : '') + (c === at ? ' at' : '') + (by.get(c) === 'Twice' ? ' bad' : ''), style: `flex:${w}` }, c && h('b', null, keyLabel(c)), c && by.has(c) && h('small', null, by.get(c)!))))))); }
   }
 
@@ -110,6 +111,7 @@ export function settings(a: App): Screen {
       if (sec === 'graphics') out.push(benchBox());
       for (const s of SETTINGS) if (s.section === sec) { if (s.group && s.group !== g) { g = s.group; if (g === 'Other') { add(make(setting('subtitles'))); } out.push(group(g)); } add(make(s)); }
       if (sec === 'audio') out.push(h('div', { class: 'more' }, btn('Open the music player', () => a.go('music', music), '', { 'data-go': 'music', onfocus: () => tell('Music player', 'Pick songs, playlists and what plays next.') })));
+      if (sec === 'controls') out.push(group('Controller'), h('div', { class: 'more' }, btn('See the controller layout', () => a.over(padMap), '', { onfocus: () => tell('Controller', 'Xbox and PlayStation controllers work as soon as you press a button. They are laid out like Skate 3.'), 'data-go': 'padmap' })));
       if (sec === 'controls') for (const [t, l] of KEYS) { out.push(group(t)); l.forEach((k) => add(keyRow(k))); }
       if (sec === 'hud') out.push(mover());
     }
@@ -167,7 +169,7 @@ function benchPage(a: App): Screen {
 const giveUp = (rung: number): string => (rung === 0 ? 'Nothing. Everything is at its best.' : rung === 1 ? LADDER[1].less : [...new Set(LADDER.slice(1, rung + 1).slice(-3).map((r) => r.less.replace(/\.$/, '')))].map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join('; ') + '.');
 /** Every part of the display as a movable frame: arrows nudge it, the mouse drags it. */
 function hudEditor(a: App): Screen {
-  const hud = new Hud(), pos = a.save.hud, before = JSON.stringify(pos), el = h('div', { class: 'hudedit' }, hud.root), pins = a.save.pins.length ? a.save.pins : ['fs360', 'indy']; hud.apply({ ...a.v, hudAll: true }, a.binds, pos, pins); hud.sample(); let held = '';
+  const hud = new Hud(), pos = a.save.hud, before = JSON.stringify(pos), el = h('div', { class: 'hudedit' }, hud.root), pins = a.save.pins.length ? a.save.pins : ['fs360', 'indy']; hud.apply({ ...a.v, hudAll: true }, a.shown, pos, pins); hud.sample(); let held = '';
   const spots = new Map<string, HTMLElement>(), place = () => { for (const [id, b] of spots) { const r = hud.part(id).getBoundingClientRect(); b.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; } }, move = (id: string, x: number, y: number) => { const q = pos[id] ?? [0, 0]; pos[id] = [Math.max(-95, Math.min(95, q[0] + x)), Math.max(-95, Math.min(95, q[1] + y))]; hud.part(id).style.translate = `${pos[id][0]}vw ${pos[id][1]}vh`; const r = hud.part(id).getBoundingClientRect(), dx = r.left < 0 ? -r.left : r.right > innerWidth ? Math.max(-r.left, innerWidth - r.right) : 0, dy = r.top < 0 ? -r.top : r.bottom > innerHeight ? Math.max(-r.top, innerHeight - r.bottom) : 0; if (dx || dy) { pos[id] = [pos[id][0] + (dx / innerWidth) * 100, pos[id][1] + (dy / innerHeight) * 100]; hud.part(id).style.translate = `${pos[id][0]}vw ${pos[id][1]}vh`; } /* nothing leaves the page */ place(); };
   const tip = h('div', { class: 'stamp big', style: 'position:absolute;left:50%;top:46%;transform:translateX(-50%)' }, 'Pick a part');
   for (const [id, name] of HUD_PARTS) { if (hud.part(id).style.display === 'none') continue; const b = h('button', { class: 'spot', 'aria-label': name, onfocus: () => { tip.textContent = held ? `${name}: arrows move it, Enter puts it down` : `${name}: Enter picks it up`; }, onclick: () => { held = held === id ? '' : id; b.focus(); b.onfocus!(null as any); } }); let x = 0, y = 0, far = 0; b.addEventListener('click', (e) => { if (far > 4) { far = 0; e.stopImmediatePropagation(); } }, true); /* a drag is not also a pick up */ b.addEventListener('pointerdown', (e) => { far = 0; x = e.clientX; y = e.clientY; b.setPointerCapture(e.pointerId); }); b.addEventListener('pointermove', (e) => { if (!b.hasPointerCapture(e.pointerId)) return; far += Math.abs(e.clientX - x) + Math.abs(e.clientY - y); move(id, ((e.clientX - x) / innerWidth) * 100, ((e.clientY - y) / innerHeight) * 100); x = e.clientX; y = e.clientY; }); spots.set(id, b); el.append(b); }

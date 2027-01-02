@@ -1,5 +1,6 @@
 import type { Input } from '../sim/rider.ts';
 import type { Action } from '../data/tricks.ts';
+import { padLabel } from './padkeys.ts';
 export type Bindings = Record<Action, string>;
 export const DEFAULT_KEYS: Bindings = { left: 'KeyA', right: 'KeyD', fwd: 'KeyW', back: 'KeyS', jump: 'Space', gUp: 'ArrowUp', gDown: 'ArrowDown', gLeft: 'ArrowLeft', gRight: 'ArrowRight', alt: 'KeyE', sig: 'ShiftLeft', restart: 'KeyR', pause: 'Escape', music: 'KeyM', nextSong: 'KeyN', pauseSong: 'KeyP', mute: 'KeyU', camera: 'KeyC' };
 /** Setting "Swap front and back flips": in the air forward and back trade places. `out` is written over and returned. */
@@ -8,6 +9,7 @@ export function swapFlips(i: Input, out: Input): Input { Object.assign(out, i); 
 export const toldKeys = (b: Bindings, swapped: boolean): Bindings => (swapped ? { ...b, fwd: b.back, back: b.fwd } : b);
 const HELD: (keyof Input)[] = ['left', 'right', 'fwd', 'back', 'jump', 'gUp', 'gDown', 'gLeft', 'gRight', 'alt', 'sig'];
 export function keyLabel(code: string): string {
+  if (code.startsWith('P:')) return padLabel(code.slice(2));
   const m: Record<string, string> = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', ControlLeft: 'Ctrl', AltLeft: /Mac/.test(globalThis.navigator?.platform ?? '') ? 'Option' : 'Alt', Enter: 'Enter', Tab: 'Tab' };
   return m[code] ?? code.replace(/^Key|^Digit/, '');
 }

@@ -1,5 +1,5 @@
 // No text over text: every page and the riding display, first at the hardest setting (largest text, strong contrast, display at 145 %, 1280 x 720), then at normal ones.
-// node tests/browser/overlap.ts <port> <outDir> [big|wide|plain] [page,page]
+// node tests/browser/overlap.ts <port> <outDir> [big|wide|plain|pad] [page,page]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { newLevels, newSave, SAVE_KEY } from '../../src/game/save.ts';
@@ -7,13 +7,14 @@ import { NEUTRAL } from '../../src/data/look.ts';
 import { find } from './over.ts';
 const [port = '5207', dir = '.scratch/overlap', which = '', only = ''] = process.argv.slice(2); mkdirSync(dir, { recursive: true });
 const MODES: Record<string, { w: number; h: number; set: Record<string, unknown> }> = {
-  big: { w: 1280, h: 720, set: { text: '1.3', contrast: true, hudSize: 1.45, subSize: 1.35, fps: true } }, wide: { w: 1280, h: 720, set: { hudSize: 1.5, fps: true } }, plain: { w: 1440, h: 900, set: {} },
+  big: { w: 1280, h: 720, set: { text: '1.3', contrast: true, hudSize: 1.45, subSize: 1.35, fps: true } }, wide: { w: 1280, h: 720, set: { hudSize: 1.5, fps: true } }, plain: { w: 1440, h: 900, set: {} }, pad: { w: 1280, h: 720, set: { text: '1.3', contrast: true, hudSize: 1.45, subSize: 1.35 } },
 };
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] }), bad: string[] = [];
 const s = newSave(); s.flags = { tutorial: true, intro: true }; s.look = { ...NEUTRAL }; s.bucks = 128460; s.pins = ['fs360', 'indy', 'cork360']; s.goals = ['pine1', 'pine2', 'pine4', 'coral1']; s.rides.push('slalom', 'beginnerboard'); s.boats.bowrider = { ...newLevels(), ballast: 2 }; s.pick.ride = 'beginnerboard'; s.pick.boat = 'bowrider'; s.areas = ['Lantern Cove'];
 for (const [mode, m] of Object.entries(MODES)) {
   if (which && which !== mode) continue; const c = await b.newContext({ viewport: { width: m.w, height: m.h } }), p = await c.newPage(); p.on('pageerror', (e) => bad.push(`${mode}: page error ${e.message}`)); await p.addInitScript(find);
   await p.addInitScript(([k, v]) => { if (!sessionStorage.getItem('put')) { localStorage.setItem(k, v); sessionStorage.setItem('put', '1'); } (window as any).__tmNoFocus = true; }, [SAVE_KEY, JSON.stringify({ ...s, settings: m.set })]);
+  if (mode === 'pad') await p.addInitScript(() => { let n = 0; const g = { id: 'Xbox 360 Controller', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => { g.buttons[10] = ++n % 20 < 10 ? { pressed: true, value: 1 } : { pressed: false, value: 0 }; return [g] as never; }; }); // the stick is clicked all the time, so the names of the buttons stay although this script presses keys
   const W = (n: number) => p.waitForTimeout(n), look = async (name: string, hud = false) => { const l = await p.evaluate((h) => { const w = window as any, a = w.__tm.app; return h ? [...w.__over(a.hud.root), ...w.__parts(a.hud.root)] : w.__over(a.top.el); }, hud); for (const x of l) bad.push(`${mode} ${name}: ${x}`); await p.screenshot({ path: `${dir}/${mode}-${name}.jpg`, type: 'jpeg', quality: 86 }); console.log(`${mode} ${name}: ${l.length || 'clean'}`); };
   const wants = (n: string) => !only || only.split(',').includes(n), go = (id: string) => p.evaluate((i) => (document.querySelector(`[data-go=${i}]`) as HTMLElement).click(), id), back = async () => { await p.evaluate(() => (window as any).__tm.app.back()); await W(500); };
   await p.goto(`http://localhost:${port}/`); await p.waitForFunction(() => (window as any).__tm?.ready && !document.getElementById('boot'), null, { timeout: 150000 }); if (wants('title')) await look('title'); await p.keyboard.press('Enter'); await W(900); if (wants('menu')) await look('menu');

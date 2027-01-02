@@ -3,6 +3,7 @@ import { h, fill, num, speed, Txt, type Kid } from './dom.ts';
 import { ICON } from './art.ts';
 import { Table } from './online-table.ts';
 import { keyLabel, toldKeys, type Bindings } from '../game/input.ts';
+import { grabKeys, keysOf, pad, padLabel } from '../game/padkeys.ts';
 import { TRICK_BOOK, SIGNATURES, type Action, type BookTrick } from '../data/tricks.ts';
 import type { Scorer } from '../sim/score.ts';
 import type { Sim } from '../sim/rider.ts';
@@ -20,7 +21,7 @@ const POWER: Record<string, [string, number]> = { magnet: ['Coin magnet', 10], b
 /** How big the display may get before its parts touch: the keys at the left and the flow bar in the middle need the width, everything above each other needs the height. In text units, so larger text counts too. */
 export const hudFit = (size: number, wide: number, high: number) => Math.min(size, Math.max(0.6, Math.min((wide / 2 - 3) / 31, high / 40)));
 export const keyEl = (label: string) => h('span', { class: 'key' }, label);
-export function keysFor(t: BookTrick, b: Bindings): Kid[] { const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
+export function keysFor(t: BookTrick, b: Bindings): Kid[] { b = keysOf(b, t.group); const out: Kid[] = []; t.keys.forEach((g, i) => { if (i) out.push(h('span', { class: 'dim' }, i === 1 ? 'then in the air' : 'then')); g.forEach((a, j) => { if (j) out.push(t.group === 'Rails' && a === 'right' ? '/' : '+'); out.push(keyEl(keyLabel(b[a]))); }); }); return out; }
 
 interface Timed { el: HTMLElement; left: number; len: number }
 export class Hud {
@@ -52,7 +53,7 @@ export class Hud {
   private long = 30;
   /** Goal signs reach down to the trick names: they make room while one shows. */
   private tight = false; private hid = false;
-  private drawPins(got: Set<string>) { this.pinEls = this.pinIds.map((id) => { const t = TRICK_BOOK.find((b) => b.id === id)!; return h('div', { class: got.has(id) ? 'got' : '' }, t.name, ' ', ...t.keys.flat().map((a) => keyEl(keyLabel(this.bind[a])))); }); fill(this.p.pins, this.pinEls); }
+  private drawPins(got: Set<string>) { this.pinEls = this.pinIds.map((id) => { const t = TRICK_BOOK.find((b) => b.id === id)!; return h('div', { class: got.has(id) ? 'got' : '' }, t.name, ' ', ...t.keys.flat().map((a) => keyEl(keyLabel(keysOf(this.bind, t.group)[a])))); }); fill(this.p.pins, this.pinEls); }
   landed(ids: string[]) { ids.forEach((id) => { const i = this.pinIds.indexOf(id); if (i >= 0) this.pinEls[i].className = 'got'; }); }
   reset() { this.shown = this.target = this.seen = 0; this.score.set('0'); this.lastMult = 0; this.hintKey = ''; this.tipOn = 0; this.root.classList.remove('tipping'); this.p.balance.style.opacity = '0'; for (const q of [this.trick, this.toast, this.subs]) { q.left = 0; q.el.style.opacity = '0'; } this.queue.length = 0; this.drawPins(new Set()); this.lastFlow = -1; }
   pop(name: string, grade: string, sub: string) { this.name.set(name); this.name.el.style.setProperty('--fit', Math.max(0.5, Math.min(1, this.long / name.length)).toFixed(2)); this.grade.set(grade === 'perfect' ? 'Perfect' : grade === 'sketchy' ? 'Sketchy' : 'Clean'); this.grade.el.className = 'grade ' + grade; this.sub.set(sub); this.trick.left = this.trick.len; }
@@ -112,11 +113,12 @@ export class Hud {
     q.el.style.opacity = o.toFixed(2); if (punch && !this.calm) q.el.style.transform = `rotate(-2deg) scale(${(1 + Math.max(0, 0.45 - age * 4.5)).toFixed(3)})`; else if (!punch && !this.calm) q.el.style.transform = `translateX(${(Math.max(0, 1 - age * 7) * 40).toFixed(1)}px)`;
   }
   private hints(k: string) {
-    if (k === this.hintKey) return; this.hintKey = k; const b = this.bind, K = (...a: Action[]) => a.map((x) => keyEl(keyLabel(b[x]))), line = (keys: Kid, t: string) => h('span', null, keys, ' ', t);
+    k += pad.on ? pad.brand : ''; if (k === this.hintKey) return; this.hintKey = k; k = k.replace(/(xbox|ps)$/, ''); const b = this.bind, K = (...a: Action[]) => a.map((x) => keyEl(keyLabel(b[x]))), line = (keys: Kid, t: string) => h('span', null, keys, ' ', t);
+    const again = () => (pad.on ? [keyEl(padLabel('Y'))] : K('restart'));
     const s: Record<string, () => Kid[]> = {
-      water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), 'Hold, then let go to jump'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
-      waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Grab')],
-      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fallfree: () => (this.root.classList.contains('online') ? [] : [line(K('restart'), 'Start again')]), fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
+      water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), pad.on ? 'Pull down, flick up to jump' : 'Hold, then let go to jump'), pad.on ? line(keyEl(keyLabel(b.jump).split(' ')[0]), 'Halfway: surface tricks') : line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
+      waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K(...grabKeys(b)), 'Grab')],
+      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fallfree: () => (this.root.classList.contains('online') ? [] : [line(again(), 'Start again')]), fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(again(), 'Ride again')],
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */

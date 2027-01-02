@@ -121,6 +121,7 @@ export const audio = {
   /** Call when the title is on screen: fetches the short sounds. */
   warm(): Promise<void> { return this.prepare().then(() => (shots ??= loadShots(ready()))); },
   /** Call from the first key press or click. Only wakes what prepare() built; when that is not done yet, the sound follows as soon as it is. */
+  /** The browser lets sound out. */ get running(): boolean { return core?.c.state === 'running'; },
   unlock(): Promise<void> {
     if (!asked) { asked = true; const again = () => { if (core?.c.state === 'running') for (const e of ['keydown', 'pointerdown']) removeEventListener(e, again, true); else core?.wake(); }; for (const e of ['keydown', 'pointerdown']) addEventListener(e, again, true); /* Safari only listens to a press itself */ }
     const wake = () => { core!.wake(); setTimeout(() => music.wake(), 0); }; if (core) { wake(); return this.warm(); } return this.prepare().then(() => { wake(); return this.warm(); });

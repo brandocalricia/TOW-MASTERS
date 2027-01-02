@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu';
 import * as Engine from '../render/engine.ts';
 import { Game, type ModuleSet, type RunOptions } from './game.ts';
 import { Keys, DEFAULT_KEYS, keyLabel, toldKeys, type Bindings } from './input.ts';
+import { keysOf, pad, PAD_KEYS } from './padkeys.ts';
+import { Pads } from '../ui/pad.ts';
 import { QUALITY, type Quality, type QualityName } from '../render/types.ts';
 import { MAPS, MAP_ORDER, type MapId } from '../data/maps.ts';
 import { boat as boatDef, ride as rideDef } from '../data/gear.ts';
@@ -43,7 +45,7 @@ import * as S from '../ui/screens.ts';
 import { warmPosters } from '../ui/posters.ts';
 import { dropPopup, songPopup } from '../ui/music.ts';
 import { cover } from '../ui/covers.ts';
-import { NetPlay } from './netplay.ts';
+import { isApp, NetPlay } from './netplay.ts';
 import type { NetRide } from '../net/ride.ts';
 import { rideOptions, type Course as NetCourse, type Mode, type Place } from '../net/match.ts';
 import { gearOf } from '../net/kit.ts';
@@ -78,7 +80,8 @@ export class App {
     this.nav.extra = (code) => { const b = this.binds; if (code === b.music || code === b.nextSong || code === b.pauseSong) this.songKey(code === b.music ? 'music' : code === b.nextSong ? 'nextSong' : 'pauseSong'); else if (code === b.mute) this.mute(); };
     ui.append(this.hud.root, this.wipeEl); this.hud.root.style.display = 'none';
     this.net = new NetPlay(this, store); this.live = new LiveBoard(this); this.notices = new Notices(this); this.ui.insertBefore(this.live.root, this.wipeEl); this.ui.append(this.notices.root);
-    window.addEventListener('keydown', (e) => this.skipKey(e), true); window.addEventListener('pointerdown', (e) => { if (this.state === 'replay' && this.game.replay) { e.preventDefault(); e.stopImmediatePropagation(); this.game.stopReplay(); } }, true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); /* a browser gives the whole screen only for a key or a click, so Full gaming takes it with the first one */ if (this.v.play === 'game' && !this.filled) this.set('fullscreen', true); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
+    this.pads = new Pads(this); this.game.beforeStep = () => this.pads.step();
+    window.addEventListener('keydown', (e) => this.skipKey(e), true); window.addEventListener('pointerdown', (e) => { if (this.state === 'replay' && this.game.replay) { e.preventDefault(); e.stopImmediatePropagation(); this.game.stopReplay(); } }, true); const unlock = () => { if (this.heard) return; this.heard = true; void audio.unlock(); void audio.music.load(); /* a browser gives the whole screen only for a key or a click, so Full gaming takes it with the first one */ if (this.v.play === 'game' && !this.filled && navigator.userActivation?.isActive !== false) this.set('fullscreen', true); }; this.nav.wake = unlock; const asked = () => { this.asked = performance.now(); }; for (const e of ['keydown', 'pointerdown', 'click', 'input'] as const) window.addEventListener(e, asked, true); document.addEventListener('focusin', asked); window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('blur', () => { this.behind = true; this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); if (this.v.muteBlur) audio.setVolume('master', 0); }); window.addEventListener('focus', () => { this.behind = false; this.keeper.check(); this.masterVolume(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stopCount(); if (this.state === 'run' && this.v.autoPause && !this.game.net) this.pause(); this.persist(true); } }); window.addEventListener('pagehide', (e) => { if (!e.persisted && !this.keeper.taken && !this.game.net && (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout')) this.settle(); /* a reload in the middle of a ride pays like leaving it from the menu */ this.persist(true); }); window.addEventListener('storage', (e) => { if (e.key === TAB_KEY || e.key === null) this.keeper.check(); });
     window.addEventListener('resize', () => this.frame.resize(this.game.ctx)); document.addEventListener('fullscreenchange', () => { this.v.fullscreen = !!document.fullscreenElement; });
@@ -219,7 +222,7 @@ export class App {
   private lesson(o: RunOptions): RunOptions { if (!this.run.trick && !this.run.tutorial) return o; const id = this.save.pick.ride, l = lessonRun(o, ''); return { ...l, weather: MAPS[l.map].weather[0], ...(this.run.trick ? trickGear(id) : tutorialGear(id)) }; }
   private get learning() { return this.run.trick ? TRICK_BOOK.find((b) => b.id === this.run.trick)! : null; }
   private course = new Course();
-  private card() { const t = this.learning; if (t) this.hud.teach(...cardView(trickCard(t, this.game.sim.tun, Number(this.v.speed)), this.told)); }
+  private card() { const t = this.learning; if (t) this.hud.teach(...cardView(trickCard(t, this.game.sim.tun, Number(this.v.speed)), keysOf(this.told, t.group))); }
   /** Enter during a lesson: the next step of the tutorial, or the next trick of the book. */
   private onward() { if (this.state !== 'run' || this.busy) return false; if (this.tut) { this.tut.skip(); return true; } const t = this.learning; if (!t) return false; this.settle(); this.play({ trick: nextTrick(t.id).id }); return true; }
   /** Which change of the world is the newest. An older one that finishes late must not touch the state. */
@@ -338,7 +341,7 @@ export class App {
     if (this.state === 'wipeout') { if (e.code === this.binds.restart) { e.preventDefault(); e.stopImmediatePropagation(); this.settle(); this.restart(); } else if ((e.code === 'Enter' || e.code === 'Escape') && this.fallT > 0.25) { e.preventDefault(); e.stopImmediatePropagation(); this.afterFall(); } }
     else if (this.state === 'replay') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === this.binds.restart) { this.state = 'results'; this.game.replay = null; this.restart(true); } else this.game.stopReplay(); }
   }
-  private action(a: string) { if (this.busy) return; if (this.state === 'run') { if (a === 'pause') { const t = this.learning; if (t) this.quit(bookAt(t.id)); else this.pause(); } if (a === 'restart') this.restart(); if (a === 'camera') { const c = this.game.cam.s, near = c.distance > 1.15 * Number(this.v.camDist); c.distance = Number(this.v.camDist) * (near ? 0.85 : c.distance < 0.95 * Number(this.v.camDist) ? 1 : 1.35); } } this.songKey(a); if (a === 'mute') { this.mute(); this.hud.message(this.muted ? 'Sound off' : 'Sound on', this.muted ? `Press ${keyLabel(this.binds.mute)} to hear it again.` : ''); } }
+  action(a: string) { if (this.busy) return; if (this.state === 'run') { if (a === 'pause') { const t = this.learning; if (t) this.quit(bookAt(t.id)); else this.pause(); } if (a === 'restart') this.restart(); if (a === 'camera') { const c = this.game.cam.s, near = c.distance > 1.15 * Number(this.v.camDist); c.distance = Number(this.v.camDist) * (near ? 0.85 : c.distance < 0.95 * Number(this.v.camDist) ? 1 : 1.35); } } this.songKey(a); if (a === 'mute') { this.mute(); this.hud.message(this.muted ? 'Sound off' : 'Sound on', this.muted ? `Press ${keyLabel(this.binds.mute)} to hear it again.` : ''); } }
   /** The mute key silences everything without touching the sliders. */
   muted = false;
   mute(v = !this.muted) { this.muted = v; this.masterVolume(); }
@@ -349,7 +352,7 @@ export class App {
   private songKey(a: string) {
     const M = audio.music, top = this.top?.name;
     if (a === 'music') { if (this.state === 'run') this.pause(S.quickMusic); else if (top === 'menu' || top === 'pause' || top === 'results') this.go('music', S.music); }
-    if (a === 'nextSong') M.next(); if (a === 'pauseSong') { M.toggle(); this.songNote(M.playing ? 'Music on' : 'Music paused', M.playing ? M.current?.title ?? '' : `${keyLabel(this.binds.pauseSong)} starts it again`, M.current ? cover(M.current) : ''); }
+    if (a === 'nextSong') M.next(); if (a === 'pauseSong') { M.toggle(); this.songNote(M.playing ? 'Music on' : 'Music paused', M.playing ? M.current?.title ?? '' : `${keyLabel(this.shown.pauseSong)} starts it again`, M.current ? cover(M.current) : ''); }
   }
   /** A small pop-up: on the riding display during a run, in the corner of the menus otherwise. The music page shows it all itself. */
   private songNote(head: string, text: string, art = '') { if (this.state === 'run' || this.state === 'wipeout') this.hud.nowPlaying(head, text, art); else if (this.top?.name !== 'music' && this.v['h.music']) songPopup(this.ui, head, text, art); }
@@ -369,6 +372,7 @@ export class App {
     if (e.t === 'item') { const m = g.opts.map, n = new Set([...(this.save.items[m] ?? []), ...this.tracker.f.items]).size; this.guide.picked(e.variant); this.hud.message(`Found a ${COLLECT[m].one}`, n < ITEMS_PER_MAP ? `${n} of ${ITEMS_PER_MAP} ${COLLECT[m].many}` : 'That is all of them.'); }
     if (e.t === 'monster' && e.phase === 'end' && e.survived) this.discover('leviathan', EVENT_NAMES.leviathan ?? 'Survived the monster');
     if (e.t === 'fall' && g.sim.monster?.phase === 'chase') this.hud.message('It got you', this.run.free ? 'It is still out there.' : 'Outlast it next time for a big reward.', 'pink');
+    if (e.t === 'fall') this.pads.rumble(380, 0.9, 0.7); else if (e.t === 'land' && !g.freeCam) this.pads.rumble(e.trick.grade === 'sketchy' ? 260 : 130, e.trick.grade === 'sketchy' ? 0.7 : Math.min(0.6, 0.2 + e.trick.height * 0.06), 0.25); else if (e.t === 'railon') this.pads.rumble(160, 0.15, 0.5);
     if (e.t === 'fall') { this.keys.letGo(); if (!g.sim.free) this.guide.hide(); }
     if (e.t === 'fall' && g.sim.free && !g.net && g.sim.monster?.phase !== 'chase') this.hud.message('You fell', fallText({ why: e.why, skin: e.skin, yaw: g.sim.yaw, flip: g.sim.flip, held: this.heldOn }), 'pink');
     if (e.t === 'railoff' && e.fell && !g.freeCam) this.hud.message('You slid off the rail', g.score.lost >= 50 ? `The ${g.score.lost.toLocaleString('en-US')} points of your combo are gone.` : 'Tap against the side you tip to.', 'pink');
@@ -411,7 +415,11 @@ export class App {
     if (this.state === 'paused' && now - this.asked > 700) return now - this.shownAt < 95; // nothing moves: ten pictures a second, so the computer cools down for the ride
     if (now - this.asked < 40) return true; return this.cost > 7 && ++this.turn % (this.cost > 16 ? 4 : 2) !== 0;
   }
+  /** a controller, if there is one */ readonly pads: Pads;
+  /** the browser lets sound out */ get hears() { return audio.running; }
+  /** A lesson or the tutorial is on: one button goes on to the next step. */ get taught() { return !!this.tut || !!this.learning; }
   tick(raw: number) {
+    this.pads.poll();
     this.frame.idle = this.state === 'menu' && performance.now() - this.asked > 300; if (this.state === 'boot' || this.state === 'loading' || this.testing || this.covered) return;
     const now = performance.now(); if (this.waits(now)) { this.late += raw; return; } raw += this.late; this.late = 0; this.shownAt = now; this.world(raw); this.cost += (performance.now() - now - this.cost) * 0.1;
   }
@@ -439,6 +447,11 @@ export class App {
   /** The browser took the graphics chip away (driver restart, sleep, too little memory). Nothing can be drawn until the page loads again: the ride is paid out and written first. */
   private dead = false;
   private gone() { if (this.dead) return; this.dead = true; if (this.keeper.taken) return; try { if (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout') this.settle(); } catch (e) { console.error(e); } this.persist(true); this.keys.clear(); this.keys.enabled = false; this.game.paused = true; this.covered = true; this.wipeEl.className = 'wipe'; audio.setPaused(true); this.hud.root.style.display = 'none'; this.show(S.lost); }
+  /** Closes the game: what was ridden is paid and written first. A browser may not let a page close itself; then it says that it can be closed. */
+  exit() {
+    if (!this.game.net && (this.state === 'run' || this.state === 'paused' || this.state === 'wipeout')) this.settle(); this.net.on.close(); this.persist(true); audio.setPaused(true); this.game.paused = true;
+    window.close(); if (isApp()) void fetch('/quit', { method: 'POST', headers: { 'x-tow': 'quit' } }).catch(() => {}); setTimeout(() => this.show(S.bye), 500);
+  }
   wipeAll() { this.keeper.shut = true; wipeSave(this.store); location.reload(); }
   /** False: the browser could not store it, and the old save is still in place. */
   replaceSave(s: Save): boolean { if (!this.keeper.replace(s)) return false; location.reload(); return true; }
@@ -455,7 +468,9 @@ export class App {
   }
   resetSection(sec: SectionId) { for (const s of SETTINGS) if (s.section === sec) this.v[s.id] = s.def; if (sec === 'controls') { this.binds = { ...DEFAULT_KEYS }; this.save.binds = {}; } if (sec === 'hud') this.save.hud = {}; if (sec === 'graphics') Object.assign(this.v, presetValues(this.auto)); this.applySettings(); this.persist(); }
   /** The keys as texts name them: with "Swap front and back flips" on, the ones that really do it. */
-  get told(): Bindings { return toldKeys(this.binds, !!this.v.invertFlips); }
+  get told(): Bindings { return toldKeys(this.shown, !!this.v.invertFlips); }
+  /** The keys to name on the screen: those of the controller while one is in use. */
+  get shown(): Bindings { return pad.on ? PAD_KEYS : this.binds; }
   bind(a: keyof Bindings, code: string) { this.binds = { ...this.binds, [a]: code }; this.save.binds = Object.fromEntries(Object.entries(this.binds).filter(([k, c]) => DEFAULT_KEYS[k as keyof Bindings] !== c)); this.applySettings(); this.persist(); }
   /** Learning needs steady timing, so the tutorial and Try it never slow down time. */
   private camera() { const v = this.v, learn = this.state !== 'menu' && !!(this.run.tutorial || this.run.trick); this.game.cam.s = { distance: Number(v.camDist), height: Number(v.camHeight), fov: Number(v.fov), shake: v.calm ? 0 : Number(v.shake), motion: v.calm ? 0 : Number(v.motion), ramp: !v.calm && !learn && !!v.ramp }; }
@@ -472,7 +487,7 @@ export class App {
     d.style.setProperty('--text', String(v.text)); d.dataset.palette = String(v.palette); on('data-contrast', v.contrast); on('data-big', Number(v.text) > 1.1); on('data-calm', v.calm); on('data-still', v.still || v.calm); d.style.setProperty('--subs', String(v.subSize)); g.invertFlips = !!v.invertFlips; this.ui.classList.toggle('nomouse', !v.mouse); this.nav.mouse = !!v.mouse; loadout.calm = !!v.calm; loadout.noFlash = !!v.noFlash; G.flashAmt.value = v.noFlash ? 0.12 : 1;
     this.camera(); const day = Number(v.day); g.timePaused = day === 0 || (this.state !== 'menu' && !!(this.run.tutorial || this.run.trick)); if (day) g.dayMinutes = day; if (this.state === 'run') g.timeScale = Number(v.speed);
     if (this.game.ctx) (this.game.ctx as any).others = v.others;
-    this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.binds, this.save.hud, this.save.pins); this.guide.keys(this.told); if (this.learning && !this.tut && (this.state === 'run' || this.state === 'paused')) this.card(); if (this.state === 'paused') this.hud.root.style.opacity = '0';
+    this.keys.bind = this.binds; this.keys.toggleGrabs = !!v.toggleGrabs; this.hud.apply(v, this.shown, this.save.hud, this.save.pins); this.tut?.redraw(); this.guide.keys(this.told); if (this.learning && !this.tut && (this.state === 'run' || this.state === 'paused')) this.card(); if (this.state === 'paused') this.hud.root.style.opacity = '0';
     this.volumes();
     if (this.frame.setBrightness) this.frame.setBrightness(Number(v.brightness)); else this.renderer.domElement.style.filter = v.brightness === 1 ? '' : `brightness(${v.brightness})`;
     if (g.ctx) { const q = qualityFrom(v, this.auto), k = JSON.stringify(q); if (k !== this.quality) { this.quality = k; this.frame.setQuality?.(g.ctx, q); g.ctx.quality = q; for (const { m } of g.modules) m.setQuality?.(q, g.ctx); } this.moduleOptions(); }

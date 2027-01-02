@@ -16,6 +16,7 @@
 - `src/render/` three.js WebGPU/TSL, `src/ui/` menus and HUD, `src/audio/` sound
 - `src/net/` online rules, messages, prediction: shared by page, server and tests, no DOM
 - `server/` Cloudflare Worker and its Durable Objects; `src/game/netplay.ts` is the game's side. See `docs/MULTIPLAYER.md`
+- Controllers: `src/game/padride.ts` (sticks to ride keys, pure), `src/game/padkeys.ts` (names), `src/ui/pad.ts` (reading, menus, typing)
 - `tools/` asset scripts, bots, checks
 
 ## Conventions

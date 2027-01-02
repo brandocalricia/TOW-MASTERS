@@ -58,3 +58,7 @@ Left over from six rounds of simulated players; none of them stops a ride.
 - Not tried: audible sound, a visible window, ten-minute rides on maps other than Pine Hollow.
 - **Tried:** everything larger is repaired (DECISIONS.md W12 to W41).
 - **Next:** hems and hoods, which need work on the clothes themselves.
+
+## Controllers
+- Tested with a simulated controller only. Not tried: a real one over cable or Bluetooth, how the vibration feels, and a PlayStation controller in a browser that does not know its layout (Firefox).
+- A browser lets sound out only after a key or a click, a controller does not count. The game says so once. The Windows starter has no such limit.

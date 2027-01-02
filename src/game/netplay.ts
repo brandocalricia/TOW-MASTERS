@@ -23,6 +23,10 @@ export const css = (slot: number) => '#' + COLOURS[slot & 3].toString(16).padSta
 /** The page's own host when it has the server, else the one that does (GitHub Pages, a local file server). */
 export const serverOf = (l: { origin: string; hostname: string }) => (/(^|\.)workers\.dev$|^localhost$|^127\.0\.0\.1$/.test(l.hostname) ? l.origin : LIVE);
 
+/** Started as a program of its own (tools/play-windows.ts): its address means nothing to anybody else, so links for friends lead to the web page. */
+export const isApp = (l: { search: string } = location) => new URLSearchParams(l.search).has('app');
+const shareAt = () => (isApp() ? `${LIVE}/` : `${location.origin}${location.pathname}`);
+
 /** off: no shared ride. loading: the map is being built. ready: waiting for the others. riding. done: the results are out. */
 export type Stage = 'off' | 'loading' | 'ready' | 'riding' | 'done';
 export interface Row { slot: number; name: string; colour: string; me: boolean; team: 0 | 1; score: number; /** open combo, not counted yet */ plus: number; out: boolean; here: boolean; bot: boolean; place: number }
@@ -80,7 +84,7 @@ export class NetPlay {
   card(id: string): { card: Card | null | undefined; late: boolean } { const c = this.cards.get(id); return { card: c?.card, late: !!c && c.card === undefined && Date.now() - c.at > 6000 }; }
   /** Asks for a card, at most once a minute for the same player. */
   askCard(id: string) { const c = this.cards.get(id); if (c && Date.now() - c.at < (c.card === undefined ? 6000 : 60_000)) return; this.cards.set(id, { card: c?.card, at: this.on.tell({ t: 'card', id }) ? Date.now() : 0 }); }
-  friendLink() { const m = this.on.me ?? this.on.account; return m ? `${location.origin}${location.pathname}?friend=${encodeURIComponent(`${m.name}-${m.tag}`)}` : ''; }
+  friendLink() { const m = this.on.me ?? this.on.account; return m ? `${shareAt()}?friend=${encodeURIComponent(`${m.name}-${m.tag}`)}` : ''; }
   /** Sends a request to Name#1234. Right after the sign-up the line may still be opening, so it waits a little. */
   async addFriend(who: string) { this.open(); for (let i = 0; i < 80 && !this.on.me; i++) await new Promise((ok) => setTimeout(ok, 100)); if (!this.on.me || !this.on.tell({ t: 'add', who })) this.tell((e) => e.say?.('Not connected right now. Try again in a moment.', true)); }
 
@@ -100,7 +104,7 @@ export class NetPlay {
   // ---------- the room
   get room(): RoomState | null { return this.on.room; } get slot() { return this.on.slot; } get host() { const r = this.on.party; return !!r && r.host === this.on.account?.id; } get mine(): Seat | undefined { return this.room?.seats.find((s) => s.slot === this.slot); }
   get watching() { return this.slot < 0 || this.follow >= 0; } get followed() { return this.follow; }
-  link(code = this.on.party?.code ?? '') { return `${location.origin}${location.pathname}?party=${code}`; }
+  link(code = this.on.party?.code ?? '') { return `${shareAt()}?party=${code}`; }
   /** Out of the shared ride: back to the party after a public match, else out of the party. The menu follows by itself. */
   leave() { this.going = true; this.on.leave(); this.going = false; } /** the player asked for it, so nothing needs to be said */ private going = false;
   /** Watches the ride of a friend. The own party stays as it is. */

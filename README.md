@@ -7,7 +7,7 @@ A free wakeboarding game that runs in your browser. Hang on behind a boat, jump 
 **Play:** https://tow-masters.brandocalricia.workers.dev
 Backup: https://brandocalricia.github.io/TOW-MASTERS/
 
-Best in Chrome on a computer with a keyboard. Nothing to install and no ads. Riding alone needs no account. Your progress is saved in your browser, and Settings can turn it into a code to keep or move to another computer.
+Best in Chrome on a computer, with a keyboard or a controller (Xbox or PlayStation, laid out like Skate 3; the layout is under Settings, Controls). Nothing to install and no ads. Riding alone needs no account. Your progress is saved in your browser, and Settings can turn it into a code to keep or move to another computer.
 
 ## What is in it
 - 7 maps, from a mountain lake to a neon city at night, each with its own weather, dangers and one big set piece
@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-On a Mac you can also double-click `Play Tow Masters.command`, on Windows `Play Tow Masters.cmd` (it also picks the fast graphics chip on laptops with two). Both are enough for riding alone.
+On a Mac you can also double-click `Play Tow Masters.command`, on Windows `Play Tow Masters.cmd` (it also picks the fast graphics chip on laptops with two). On Windows that is also enough for riding online, and `powershell -ExecutionPolicy Bypass -File tools\shortcut.ps1` puts the game on the Desktop and in the Start menu. Quit Game in the menu closes it. On a Mac it is enough for riding alone.
 
 For riding online, start the server too. Build once first, because the server needs the `dist/` folder:
 

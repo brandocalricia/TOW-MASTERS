@@ -6,6 +6,7 @@ import { COLLECT, spotFile, type Goal } from '../data/goals.ts';
 import { RIDE_WORD } from '../data/gear.ts';
 import { loadout } from '../game/loadout.ts';
 import { goalProgress } from '../game/progress.ts';
+import { grabKeys } from '../game/padkeys.ts';
 import type { Save } from '../game/save.ts';
 import type { RunFacts } from '../game/facts.ts';
 import type { Action } from '../data/tricks.ts';
@@ -13,10 +14,9 @@ import type { Sim } from '../sim/rider.ts';
 import type { Feature } from '../sim/world.ts';
 import type { MapId } from '../data/maps.ts';
 
-const GRAB: Action[] = ['gUp', 'gDown', 'gLeft', 'gRight'];
 /** Puts the player's own keys where the text says {left}, {jump} or {grab}. Keys that belong together, and the full stop behind them, stay on one line. */
 export function keyText(text: string, b: Bindings): Kid[] {
-  const key = (t: string): Kid => (t === 'grab' ? GRAB.map((a) => keyEl(keyLabel(b[a]))) : keyEl(keyLabel(b[t as Action])));
+  const key = (t: string): Kid => (t === 'grab' ? grabKeys(b).map((a) => keyEl(keyLabel(b[a]))) : keyEl(keyLabel(b[t as Action])));
   return text.replace(/\{ride\}/g, RIDE_WORD[loadout.ride]).split(/(\{\w+\}(?: (?:or|and) \{\w+\})?[.,:]?)/).map((t, i): Kid => (i % 2 === 0 ? t : [t === '{grab}' || t.startsWith('{grab}') ? 'any of ' : '', h('span', { class: 'keyset' }, t.split(/\{(\w+)\}/).map((q, k) => (k % 2 ? key(q) : q)))]));
 }
 export const goalText = (g: Goal, b: Bindings): Kid[] => keyText(g.text, b);

@@ -72,6 +72,7 @@ if (pages || looks) { // Real Chrome against the built game, or the development 
     await flow('bench', 'the graphics test in Settings', PORT.built, [dir('bench')]);
     await flow('firstkey', 'the first key wakes the sound and is answered at once', PORT.built, ['chrome', '2']);
     await flow('balance', 'a wobble is shown, and the shown key saves it', PORT.built, ['.scratch/verify/balance']);
+    await flow('pad', 'everything with a simulated controller, Xbox and PlayStation', PORT.built, [dir('pad')]);
     await flow('modes', 'play modes, and any frame rate limit is kept', PORT.built, ['.scratch/verify/modes']);
     await flow('response', 'every page and control answers in time', PORT.built, ['1']);
     { const r = await flow('clumsy', 'eight clumsy first-time players land something, and one finishes the tutorial', PORT.built, ['1,2,3,4,5,6,7,8'], { fine: [3] }), times = /^first clean landing.*$/m.exec(r.text)?.[0] ?? 'no times'; add('first-trick', 'Every clumsy first-time player lands a trick within 60 s', r.code === 0, r.code ? `${why(r.text)} | ${times}` : times); }

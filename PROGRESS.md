@@ -39,6 +39,7 @@ Done:
 - [x] Extreme preset, a starter for Windows on the fast chip, all checks runnable on Windows (DECISIONS.md W1 to W6).
 - [x] Any frame rate limit, play modes, a graphics test that ends with a real ride (W7 to W11).
 - [x] Sharper picture, balance meter, and six rounds of play by simulated players with everything serious they found repaired (W12 to W41).
+- [x] Controllers (Xbox, PlayStation) in every menu and while riding, Quit Game, riding online from the Windows starter, shortcut (W42 to W46).
 - [ ] Ten-minute rides on the Windows laptop: Pine measured (PERFORMANCE.md), the other six maps not.
 
 ## Known issues

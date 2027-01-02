@@ -6,6 +6,7 @@ import { cover, listCover } from './covers.ts';
 import { audio } from '../audio/audio.ts';
 import { creditsAt } from './credits.ts';
 import { keyLabel } from '../game/input.ts';
+import { pad, padLabel } from '../game/padkeys.ts';
 import type { Track } from '../audio/playlist.ts';
 import type { MusicChange } from '../audio/music.ts';
 import type { ListInfo, ListKind, Repeat } from '../audio/playlist.ts';
@@ -257,7 +258,7 @@ export function music(a: App): Screen {
 
 /** The small one, over a stopped run: what plays, what comes next, and one press to another playlist. */
 export function quickMusic(a: App): Screen {
-  const M = audio.music, p = M.player, bar = deck(a, true), next = h('div', { class: 'mp-qn' }), lists = h('div', { class: 'mp-ql scroll' }), strip = h('div', { class: 'mp-strip' }), ride = btn(['Keep riding', h('span', { class: 'key' }, keyLabel(a.binds.music))], () => a.resume(), 'main', { 'data-hover': 'no' });
+  const M = audio.music, p = M.player, bar = deck(a, true), next = h('div', { class: 'mp-qn' }), lists = h('div', { class: 'mp-ql scroll' }), strip = h('div', { class: 'mp-strip' }), ride = btn(['Keep riding', h('span', { class: 'key' }, pad.on ? padLabel('B') : keyLabel(a.binds.music))], () => a.resume(), 'main', { 'data-hover': 'no' });
   let key0 = ''; const draw = (c: MusicChange) => {
     bar.draw(c); if (c === 'time') return; const s = p.s, k = [s.queue, s.now?.id, s.from, s.order, s.lists.length, M.state].join('|'); if (k === key0) return; key0 = k; const f = (document.activeElement as HTMLElement)?.dataset, was = f?.n ?? f?.l; const t = trouble(); fill(strip, t); strip.classList.toggle('on', !!t);
     const row = (id: string, n: number, on: () => void) => { const x = p.track(id)!; return b('mp-main', '', on, [h('img', { src: cover(x), alt: '' }), h('span', { class: 'mp-names' }, h('b', null, x.title), h('span', null, x.artist))], { 'data-n': n, title: 'Play it now' }); }, q = s.queue.slice(0, 6).map((id, i) => row(id, i, () => M.playQueued(i))), soon = p.coming(6 - q.length).map((x, i) => row(x.id, q.length + i, () => M.jump(x.n)));

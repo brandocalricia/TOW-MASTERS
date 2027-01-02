@@ -106,7 +106,8 @@ export class Game {
   /** Setting: forward and back trade places in the air. */
   invertFlips = false; private swapped = { ...this.input };
   /** the ride has read the keys */ onStepped: () => void = () => {};
-  private flipped() { return this.invertFlips && this.sim.mode === 'air' ? swapFlips(this.input, this.swapped) : this.input; }
+  /** A controller moves the keys between the steps of a ride, see ui/pad.ts. */ beforeStep: () => void = () => {};
+  private flipped() { this.beforeStep(); return this.invertFlips && this.sim.mode === 'air' ? swapFlips(this.input, this.swapped) : this.input; }
   /** One step of the ride with these keys, and everything that hears about it. */
   private once(inp: Input) {
     const v = this.view, t = this.a; this.a = this.b; this.b = t; this.sim.step(inp); this.take(this.b);
