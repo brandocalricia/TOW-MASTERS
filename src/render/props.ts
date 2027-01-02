@@ -45,7 +45,7 @@ function widen(g: THREE.BufferGeometry) {
   for (let i = 0; i < P.count; i++) { const y = P.getY(i), deep = -0.45 - y; if (deep <= 0) continue; const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), lump = 1 + 0.16 * Math.sin(a * 3 + y * 1.1) + 0.1 * Math.sin(a * 5 - y * 2.3 + 1.7), k = 1 + 0.62 * Math.pow(deep, 0.85) * lump; P.setX(i, x * k); P.setZ(i, z * k); const nx = N.getX(i), nz = N.getZ(i), ny = N.getY(i) + 0.75 * Math.min(1, deep * 2) * Math.hypot(nx, nz), q = 1 / Math.hypot(nx, ny, nz); N.setXYZ(i, nx * q, ny * q, nz * q); }
   P.needsUpdate = N.needsUpdate = true; g.computeBoundingSphere();
 }
-interface Item { f: Feature | null; b: Batch | null; x: number; z: number; yaw: number; tilt: number; y: number; sx: number; sz: number; kind: number; gone: number; ph: number; mark: number; h: number; pitch: number; roll: number; seen: boolean; mx: number; my: number }
+interface Item { f: Feature | null; b: Batch | null; x: number; z: number; yaw: number; tilt: number; y: number; sx: number; sz: number; kind: number; gone: number; ph: number; mark: number; h: number; pitch: number; roll: number; seen: boolean; mx: number; my: number; /** drawn in by the magnet */ pull?: number }
 const K = { solid: 0, ramp: 1, rail: 2, coin: 3, pick: 4, secret: 5 };
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s3 = new THREE.Vector3();
@@ -78,7 +78,7 @@ export class Props implements RenderModule {
 
   private add(f: Feature, model: string, kind: number, d: number, u: number, ctx: Ctx): Item | null {
     const b = this.bat.get(model); if (!b || this.n >= MAX) return null; const i = this.items[this.n++];
-    i.f = f; i.b = b; i.kind = kind; i.x = ctx.sim.path.centre(d) + u; i.z = -d; i.yaw = -ctx.sim.heading(d); i.y = f.y; i.sx = i.sz = 1; i.tilt = 0; i.gone = -1; i.ph = 0; i.mark = 0; i.h = f.h; i.pitch = i.roll = 0; i.seen = false; i.my = NaN; return i;
+    i.f = f; i.b = b; i.kind = kind; i.x = ctx.sim.path.centre(d) + u; i.z = -d; i.yaw = -ctx.sim.heading(d); i.y = f.y; i.sx = i.sz = 1; i.tilt = 0; i.gone = -1; i.pull = 0; i.ph = 0; i.mark = 0; i.h = f.h; i.pitch = i.roll = 0; i.seen = false; i.my = NaN; return i;
   }
   /** Only the sign: the sea monster draws its own body (monster.ts), but the waves hide it like anything else. */
   private sign(f: Feature, mark: SignKind, ctx: Ctx) {
@@ -105,7 +105,7 @@ export class Props implements RenderModule {
     for (let k = this.n - 1; k >= 0; k--) {
       const i = this.items[k], f = i.f!, dd = -i.z - rd;
       if (dd < -40) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; }
-      let x = i.x, y = i.y, sc = 1; if (f.rate) x += World.offsetAt(f, bd) - f.u;
+      let x = i.x, y = i.y, z = i.z, sc = 1; if (f.rate) x += World.offsetAt(f, bd) - f.u;
       if (f.hidden) { i.gone = i.gone < 0 ? 0 : i.gone + v.dt; if (i.gone > 3) { const last = --this.n; this.items[k] = this.items[last]; this.items[last] = i; i.f = null; continue; } y -= i.gone * i.gone * 1.2; }
       if (!i.b) { // a piece of the sea monster: its sign comes up with it
         const ahead = f.d - rd; i.ph += ((ctx.sim.monster?.phase === 'done' && ahead > 0 ? 0 : risen(ahead)) - i.ph) * (1 - Math.exp(-RISE * v.dt)); if (!f.done && dd > 6) this.marks.put(x, y + ctx.sim.liftOf(f, -i.z) + Math.min(i.h, 9.5), i.z, i.mark, 0, dd, i, riseSign(i.ph)); continue;
@@ -120,13 +120,13 @@ export class Props implements RenderModule {
         if (f.skin === 'spout') i.ph = i.roll = 0; if (f.skin === 'mine' && this.dark > 0.02 && dd < 110 && dd > -4) this.glow.put(x, y + 1.25, i.z, 2.7, 4, this.dark * Math.min(1, (110 - dd) / 25)); // its lamp: a floating mine sits so low that the swell hides the rest
         if (SQUARE.has(f.skin)) { const b = i.yaw < 0 ? 1 : -1; e.set(i.roll * b * 0.7, i.yaw, i.ph * b * 0.3 + sway * 0.5); } else e.set(i.tilt ? -i.ph * 0.8 + sway : 0, i.yaw + driftYaw(f, bd), i.tilt ? i.roll * 0.8 + sway * 0.7 : 0);
       } else if (i.kind >= K.coin) {
-        if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const g = i.gone / 0.28; if (g >= 1) continue; y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; }
+        if (f.done && !f.hidden) { if (i.gone < 0) i.gone = 0; i.gone += v.dt; const far = i.kind === K.coin && Math.abs(x - v.rider.pos.x) + Math.abs(z - v.rider.pos.z) > 2.6, g = i.gone / (far ? 0.42 : 0.28); if (g >= 1) continue; if (far || i.pull) { i.pull = 1; const k = g * g * (3 - 2 * g); x += (v.rider.pos.x - x) * k; z += (v.rider.pos.z - z) * k; y += (v.rider.pos.y + 1 - i.pitch - y) * k; sc = 1 - 0.75 * k * k; } else { y += g * 1.5; sc = 1 + g * 0.7 - g * g * 1.7; } } /* the magnet draws them in */
         if (dd < 160 || !i.seen) { i.pitch = ctx.waterY(x, i.z) * 0.5; i.seen = true; }
         y += i.pitch + Math.sin(t * 2.2 + i.z * 0.35) * 0.07; e.set(0, i.yaw + t * (i.kind === K.coin ? 2.8 : 1.5) + i.z * 0.22, 0);
-        if (i.kind === K.coin) { if (this.dark > 0.02 && dd < 90 && dd > -4) this.glow.put(x, y, i.z, 1.7, 3, this.dark * Math.min(1, (90 - dd) / 25) * (sc > 1 ? 0 : 1)); }
+        if (i.kind === K.coin) { if (this.dark > 0.02 && dd < 90 && dd > -4) this.glow.put(x, y, z, 1.7, 3, this.dark * Math.min(1, (90 - dd) / 25) * (sc > 1 ? 0 : 1)); }
         else this.glow.put(x, y, i.z, i.kind === K.secret ? 3 : f.kind === 'item' ? 2 : 1.6, i.kind === K.secret ? 2 : f.kind === 'item' ? 1 : f.skin === 'boost' ? 1 : 0);
       } else { y += ctx.sim.liftOf(f, -i.z); const sl = Math.atan(ctx.sim.liftSlope); e.set(Math.abs(i.yaw - -ctx.sim.heading(-i.z)) > 1.6 ? -sl : sl, i.yaw, 0); }
-      i.b.put(m4.compose(p.set(x, y, i.z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
+      i.b.put(m4.compose(p.set(x, y, z), q.setFromEuler(e), s3.set(i.sx * sc, sc, i.sz * sc)), near);
       if (i.mark && !f.done && dd > 6) this.marks.put(x, y + (i.kind === K.rail ? 0 : Math.min(i.h, 9.5)), i.z, i.mark, i.kind === K.ramp ? f.w : f.r * 2, dd, i, i.gone > 0 ? Math.max(0, 1 - i.gone * 2.5) : 1);
     }
     for (const b of this.bat.values()) b.end(warm); this.marks.end(warm, ctx.camera.position); this.glow.end();

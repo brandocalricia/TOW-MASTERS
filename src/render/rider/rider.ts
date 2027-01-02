@@ -68,7 +68,7 @@ export class Rope {
 /** The Shield power-up: a soap bubble round the rider. Always in the scene, only tiny while there is none, so nothing is built in the middle of a ride. */
 function bubbleMesh() {
   const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })) as any, rim = float(1).sub(normalView.z.abs()).clamp(0, 1) as any, w = sin(positionLocal.y.mul(5).add(positionLocal.x.mul(3)).add((G.time as any).mul(1.6))).mul(0.5).add(0.5) as any;
-  m.colorNode = mix(vec3(0.25, 0.75, 1), vec3(0.95, 0.5, 0.95), w).mul(rim.pow(2.2).mul(1.5).add(0.06)); m.opacityNode = float(1);
+  m.colorNode = mix(vec3(0.25, 0.75, 1), vec3(0.95, 0.5, 0.95), w).mul(rim.pow(2.2).mul(1.5).add(0.06)).mul(mix(float(1), float(0.17), (G.night as any).mul(1.8).clamp(0, 1))); /* the eye opens at night */ m.opacityNode = float(1);
   const b = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), m); b.scale.setScalar(0.001); b.castShadow = b.receiveShadow = false; b.frustumCulled = false; b.renderOrder = 20; return b;
 }
 export class Rider implements RenderModule {
