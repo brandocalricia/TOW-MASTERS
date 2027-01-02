@@ -155,3 +155,27 @@ test('the Trick Book lists every grab, signature and spin, with unique ids', () 
   for (const s of SIGNATURES) assert.ok(TRICK_BOOK.some((t) => t.id === s.id)); assert.ok(SIGNATURES.length >= 8);
 });
 for (const t of TRICK_BOOK) test(`can do "${t.name}" with the keys shown`, () => assert.ok(perform(t.id), t.name));
+
+test('a free hit also saves from a knock that would throw him, and only once; a rough landing does not use it up', () => {
+  const ride = (shield: boolean, by: string) => {
+    const s = mk(), a = s as unknown as { wobble: number; wobbleBy: string; wobbleDir: number }, i = noInput(), seen: string[] = [];
+    for (let k = 0; k < 120; k++) s.step(i);
+    s.shield = shield; a.wobble = 0.9; a.wobbleBy = by; a.wobbleDir = 1; i.right = true;
+    for (let k = 0; k < 90 && s.mode !== 'fall'; k++) { s.events.length = 0; s.step(i); for (const e of s.events) seen.push(e.t); }
+    return { fell: s.mode === 'fall', used: seen.filter((t) => t === 'shield').length, left: s.shield };
+  };
+  assert.deepEqual(ride(true, 'pine'), { fell: false, used: 1, left: false });
+  assert.equal(ride(false, 'pine').fell, true);
+  assert.deepEqual(ride(true, ''), { fell: true, used: 0, left: true });
+});
+test('slipping off a rail is no trick: the half turn of the key that tipped him pays nothing', () => {
+  let slips = 0;
+  for (let seed = 1; seed < 40 && slips < 3; seed++) {
+    const s = mk({ seed }), i = noInput(), a = s as unknown as { mountRail(f: unknown): void; rail: unknown }; for (let k = 0; k < 60; k++) s.step(i);
+    for (let k = 0; k < 9000 && s.mode !== 'rail'; k++) { const f = s.world.features.find((x) => x.kind === 'rail' && x.d - x.len / 2 > s.d - 1); s.step(i); s.events.length = 0; s.fresh.length = 0; if (f && Math.abs(f.d - f.len / 2 - s.d) < 1) { s.u = f.u; a.mountRail(f); } }
+    if (s.mode !== 'rail') continue; i.left = true; let off = false, paid = -1;
+    for (let k = 0; k < 600 && paid < 0; k++) { s.step(i); for (const e of s.events) { if (e.t === 'railoff') off = e.fell; if (e.t === 'land' && off) paid = e.trick.spin; if (e.t === 'fall') paid = 999; } s.events.length = 0; s.fresh.length = 0; }
+    if (off && paid !== 999) { slips++; assert.equal(paid, 0, `seed ${seed}`); }
+  }
+  assert.ok(slips > 0);
+});

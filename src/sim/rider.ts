@@ -88,7 +88,7 @@ export class Sim {
   mode: 'water' | 'air' | 'rail' | 'fall' = 'water';
   edge = 0; tension = 0; load = 0; loading = false;
   yaw = 0; yawV = 0; flip = 0; flipV = 0; switched = false;
-  airT = 0; airY0 = 0; airU0 = 0; airD0 = 0; airTop = 0; airRail = false; airRamp = false; airSpot = '';
+  airT = 0; airY0 = 0; airU0 = 0; airD0 = 0; airTop = 0; airRail = false; airRamp = false; airSpot = ''; /** he slipped off a rail: the turn on the way down is no trick */ airSlid = false;
   grab: GrabId | null = null; grabT = 0; grabs: { id: GrabId; t: number }[] = []; passes = 0; passCool = 0; passAnim = 0;
   sig: Signature | null = null; sigT = 0;
   surface: SurfaceId | null = null; surfaceT = 0; surfaceSpot = '';
@@ -285,6 +285,7 @@ export class Sim {
       const fix = steer === -this.wobbleDir;
       this.wobble += (fix ? -1.9 : steer === this.wobbleDir ? (this.t - this.knockT < 0.3 ? 0 /* the key that steered him into it is still down */ : 1.1) : 0.42) * dt;
       if (this.wobble <= 0) { this.wobble = 0; this.emit({ t: 'saved' }); }
+      else if (this.wobble >= 1 && this.shield && this.wobbleBy) { this.wobble = 0; this.shield = false; this.invuln = 1.5; this.emit({ t: 'shield' }); } // a knock that would have thrown him is a hit too
       else if (this.wobble >= 1) { this.fall('wobble', this.wobbleBy); return; }
     }
 
@@ -397,7 +398,7 @@ export class Sim {
     this.launchRaw = raw;
     if (v < 1.2 && !drop) { this.popBuf = 0; this.load = 0; return; }
     this.vy = v; this.mode = 'air'; this.airT = 0; this.airY0 = this.y; this.airTop = this.y; this.airU0 = this.u; this.airD0 = this.d;
-    this.airRail = false; this.airRamp = ramp; this.airSpot = spot;
+    this.airRail = this.airSlid = false; this.airRamp = ramp; this.airSpot = spot;
     this.spinBack = false; this.carried = 0; this.latePop = pop > 0 ? 0 : 0.14; this.popBuf = 0;
     this.yaw = 0; this.yawV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabs = []; this.passes = 0; this.sig = null; this.sigT = 0;
     this.spunAt = 0;
@@ -502,13 +503,13 @@ export class Sim {
     this.landImpact = clamp(-this.vy / 12, 0, 1);
     if ((err > limit || sigShort) && canFall && this.airT > 0.25) { this.y = surf; this.fall(sigShort ? 'signature' : 'landing', ''); return; }
     // Perfect has to be earned: finish the turn late, or land on the back slope of the wake like a real transition.
-    const timed = (ny !== 0 || nf !== 0) && this.airT - this.spunAt < 0.32;
+    const timed = !this.airSlid && (ny !== 0 || nf !== 0) && this.airT - this.spunAt < 0.32;
     const over = Math.abs(this.u) - wakeWall(this.r);
     const slope = over > -0.3 && over < 1.9 && this.vu * this.u > 0;
     let grade: Grade = err < 9 * DEG && (timed || slope) ? 'perfect' : err < T.landClean ? 'clean' : 'sketchy';
     let held = false; if (this.grab && grade !== 'sketchy' && this.grabT > 0.1 && this.airT > 0.5) { held = grade === 'clean'; grade = held ? 'sketchy' : 'clean'; }
     const trick: AirTrick = {
-      spin: ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: sigShort ? null : this.sig,
+      spin: this.airSlid && !nf && Math.abs(ny) === 1 ? 0 : ny * 180, flip: nf, grabs: this.grabs.slice(), passes: this.passes, sig: sigShort ? null : this.sig,
       air: this.airT, height: this.airTop - Math.min(this.airY0, surf), switched: this.switched, grade, held,
       wakeToWake: Math.sign(this.airU0) !== Math.sign(this.u) && Math.abs(this.airU0) > 2 && Math.abs(this.u) > 2, fromRail: this.airRail, fromRamp: this.airRamp, spot: this.airSpot, dist: this.d - this.airD0,
     };
@@ -557,7 +558,7 @@ export class Sim {
       this.emit({ t: 'railoff', time: this.railT, fell, spot: f.spot });
       if (!fell) this.addFlow(0.06 + 0.04 * this.railT);
       this.rail = null; this.mode = 'water'; this.surfV = 0; this.popBuf = 0;
-      this.launch(0, Math.max(pop, 1.3), false, f.spot); this.airRail = !fell;
+      this.launch(0, Math.max(pop, 1.3), false, f.spot); this.airRail = !fell; this.airSlid = fell;
       if (fell) { this.vu = Math.sign(this.railB) * 3; this.railSkip = f; }
       this.latePop = 0;
     }
