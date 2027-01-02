@@ -81,7 +81,7 @@ Numbered on their own, because other work adds to the list above at the same tim
 - **W21. What stands right before the lens is left out of the water's mirror.** The own rider, bent by the wake, became a dark blotch with torn edges.
 - **W22. Removing a friend and blocking ask first.** One wrong press lost a friend in the test.
 - **W23. Leaving a running ride and pressing Watch leads back to the own place,** since it is kept until the ride ends.
-- **W24. Bots in a one-minute trick battle for newcomers start slowly and rest long:** middle score about 590 points, nearly always nothing in the first ten seconds. Before it was 800 to 1,500, which nobody on a first ride could beat.
+- **W24. Bots in trick battles for newcomers start slowly, rest long, and only do plain jumps with a rare half turn.** The better of two scores about 300 points in a minute, so two or three good jumps win. Before it was 800 to 1,500 points, which nobody on a first ride could beat.
 - **W25. A draw counts as a win for everybody in it who really rode.** Somebody who only stood by gets nothing.
 - **W26. Names that sound like staff are refused** (Admin, Support, Moderator, Tow Masters and the like), also when dressed up with other letters.
 - **W27. Space never presses a button on the results pages.** It is the jump key, and the last jump used to skip the page. Enter does it.
@@ -89,3 +89,7 @@ Numbered on their own, because other work adds to the list above at the same tim
 - **W29. Nobody is told that a friend request was refused;** it stays "Asked".
 - **W30. Haze keeps its own light in the shade.** Shadows cut into the haze looked like dark holes wandering over the city.
 - **W31. The light over a hidden area is only a hint,** and its pool on the water ends before the wake.
+- **W32. Bots start to either side,** chosen by the ride's number, so two of them never ride as if tied together. Autopilot tests keep the old start.
+- **W33. The replay of the best trick is lit more at dusk and night** than the ride was, because it is there to be seen.
+- **W34. Figures in the garage no longer fold their hands in front:** the arms went through the hips.
+- **W35. Left as it is:** names of riders may cover each other for a moment; a pink note may pass over a rider far to the side; a weather ride grows from calm to full within its first minutes.

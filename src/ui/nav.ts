@@ -11,7 +11,9 @@ export class Nav {
   wake: () => void = () => {};
   /** A key no page wanted, such as the ones for the music. */
   extra: (code: string) => void = () => {};
+  /** Where the highlight was last. A click on an empty place must not lose it. */ private at: HTMLElement | null = null;
   constructor() {
+    window.addEventListener('focusin', (e) => { this.at = e.target as HTMLElement; }); window.addEventListener('pointerup', () => setTimeout(() => { const s = this.screen; if (!s || (document.activeElement && document.activeElement !== document.body)) return; if (this.at?.isConnected && s.el.contains(this.at) && this.at.offsetParent) this.at.focus({ preventScroll: true }); else this.refocus(); }));
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
     window.addEventListener('pointerdown', (e) => { if (!this.mouse && this.screen) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // switched off means off: no click, no slider

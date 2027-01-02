@@ -4,7 +4,7 @@ import { noInput, type Input, type Sim } from './rider.ts';
 import { World } from './world.ts';
 import { wakeWall } from './wake.ts';
 
-export interface Skill { name: string; react: number; timing: number; ambition: number; miss: number; greed: number; dodge: number; /** seconds of just riding along after each jump */ lazy?: number }
+export interface Skill { name: string; react: number; timing: number; ambition: number; miss: number; greed: number; dodge: number; /** seconds of just riding along after each jump */ lazy?: number; /** straight jumps, a half turn now and then, no grabs */ plain?: boolean }
 export const SKILLS: Record<'weak' | 'average' | 'strong', Skill> = {
   weak: { name: 'weak', react: 0.42, timing: 0.17, ambition: 0.2, miss: 0.13, greed: 0.17, dodge: 1.0 },
   average: { name: 'average', react: 0.28, timing: 0.095, ambition: 0.52, miss: 0.045, greed: 0.085, dodge: 1.5 },
@@ -17,7 +17,8 @@ export class Bot {
   private r: Rng; private inp: Input = noInput(); private side = 1; private phase: 'out' | 'in' | 'rest' = 'out'; private outU = 9;
   private plan = { yaw: 0, flip: 0, grab: 0, late: 0, pass: false, sig: false, set: false }; private next = 0; private rest = 0; private popAt = 0; private ignored = new Set<number>(); private seen = new Set<number>(); private popU = 0; private wobbleSeen = 0; private surf = 0; private target: number | null = null;
   readonly k: Skill;
-  constructor(k: Skill, seed: number) { this.k = k; this.r = mulberry32(seed * 31 + 7); if (k.lazy) { this.phase = 'rest'; this.rest = k.lazy * (0.5 + this.r() * 0.6); } /* finds its feet first */ }
+  /** mix: half of them start to the left, so that several never ride as if tied together */
+  constructor(k: Skill, seed: number, mix = false) { this.k = k; this.r = mulberry32(seed * 31 + 7); if (mix && this.r() < 0.5) this.side = -1; if (k.lazy) { this.phase = 'rest'; this.rest = k.lazy * (0.5 + this.r() * 0.6); } /* finds its feet first */ }
   private gauss() { return (this.r() + this.r() + this.r() - 1.5) / 0.75; }
 
   step(s: Sim): Input {
@@ -118,6 +119,7 @@ export class Bot {
       if (roll < k.ambition * 0.35 && maxFlip > 0) { p.flip = (this.r() < 0.5 ? -1 : 1) * Math.max(1, Math.min(maxFlip, 1 + Math.floor(this.r() * 2.2))); if (this.r() < k.ambition * 0.6) p.yaw = (this.r() < 0.5 ? -1 : 1) * Math.min(maxSpin, 2); }
       else if (roll < 0.2 + k.ambition * 0.8) p.yaw = (this.r() < 0.5 ? -1 : 1) * Math.max(0, Math.min(maxSpin, 1 + Math.floor(this.r() * maxSpin * 1.2)));
       if (this.r() < 0.3 + k.ambition * 0.5) p.grab = 1 + Math.floor(this.r() * 4);
+      if (k.plain) { p.flip = p.grab = 0; p.yaw = roll < 0.05 ? Math.sign(p.yaw || 1) : 0; }
       p.pass = Math.abs(p.yaw) >= 2 && this.r() < k.ambition * 0.5; p.late = this.gauss() * k.timing;
     }
     if (p.sig && s.airT > 0.08) { i.sig = true; p.sig = false; p.yaw = 0; p.flip = 0; p.grab = 0; }

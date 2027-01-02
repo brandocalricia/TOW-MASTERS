@@ -1,7 +1,7 @@
 // Volumetric clouds. A dome picture is marched one strip per frame; two finished domes cross-fade while the third is drawn, so
 // the cost is small and even, and nothing pops. A dome stores light amounts, not colours, so dusk colours stay live.
 import * as THREE from 'three/webgpu';
-import { Break, Fn, If, Loop, atan, cos, exp, float, fract, interleavedGradientNoise, max, mix, normalize, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Break, Fn, If, Loop, atan, cos, exp, float, fract, max, mix, normalize, screenCoordinate, sin, smoothstep, sqrt, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { G, fixedTarget } from './shared.ts';
 import type { DayNight } from './daynight.ts';
 import { fsq } from './sky.ts';
@@ -67,7 +67,7 @@ export class Clouds {
     return Fn(() => {
       const p = uv(), az = p.x.sub(0.5).mul(Math.PI * 2), el = p.y.mul(p.y).mul(Math.PI / 2), dir = vec3(cos(az).mul(cos(el)), sin(el), sin(az).mul(cos(el))).toVar();
       const t0 = this.reach(dir.y, this.base).toVar(), t1 = this.reach(dir.y, this.base.add(this.thick)).min(t0.add(26)), dt = t1.sub(t0).div(steps * 0.75).toVar();
-      const T = float(1).toVar(), sun = float(0).toVar(), amb = float(0).toVar(), far = float(0).toVar(), wsum = float(0).toVar(), t = t0.add(dt.mul(fract(interleavedGradientNoise(screenCoordinate).add(this.seed)))).toVar();
+      const T = float(1).toVar(), sun = float(0).toVar(), amb = float(0).toVar(), far = float(0).toVar(), wsum = float(0).toVar(), px: N = (screenCoordinate as N).xy.floor(), ninth = px.x.add(px.y).mod(3).mul(3).add(px.x.add(px.y.mul(2)).mod(3)).add(0.5).div(9), t = t0.add(dt.mul(fract(ninth.add(this.seed)))).toVar(); // every three by three points hold each ninth of a step once, so the average in seen() leaves no grain
       const c = dir.dot(this.dir), hg = (g: number) => float((1 - g * g) / (4 * Math.PI)).div(float(1 + g * g).sub(c.mul(2 * g)).pow(1.5));
       const ph0 = hg(0.82).mul(0.55).add(hg(-0.2).mul(0.45)).toVar(), ph1 = hg(0.45).mul(0.6).add(hg(-0.1).mul(0.4)).toVar(), ph2 = float(1 / (4 * Math.PI));
       const near = float(0).toVar(), small = dt.mul(0.28).min(0.09).max(dt.mul(0.12)).toVar(); // long strides through clear air, short ones inside a cloud
@@ -124,7 +124,7 @@ export class Clouds {
     });
     const d: N = this.seen(dir, true).toVar(), al = d.a.toVar();
     // finer edges than the dome picture holds
-    If(crisp.greaterThan(0.5).and(al.greaterThan(0.01)).and(al.lessThan(0.99)), () => { const q = vec3(this.live).add(dir.mul(d.b)).toVar(), e = this.n3(q.mul(vec3(3.1, 3.6, 3.1))).g.mul(0.6).add(this.n3(q.mul(vec3(8.3, 9.1, 8.3))).g.mul(0.4)); al.assign(al.sub(e.oneMinus().sub(0.35).mul(al.mul(al.oneMinus())).mul(1.9)).clamp(0, 1)); });
+    If(crisp.greaterThan(0.5).and(al.greaterThan(0.01)).and(al.lessThan(0.99)), () => { const q = vec3(this.live).add(dir.mul(d.b)).toVar(), e = this.n3(q.mul(vec3(3.1, 3.6, 3.1))).g.mul(0.6).add(this.n3(q.mul(vec3(8.3, 9.1, 8.3))).g.mul(0.4)); al.assign(al.sub(e.oneMinus().sub(0.35).mul(al.mul(al.oneMinus())).mul(1.9).mul(smoothstep(16, 5, d.b))).clamp(0, 1)); }); // far off this detail is finer than a dot of the screen and wove the clouds like cloth
     const c = vec3(this.light as N).mul(d.r).add(vec3(amb).mul(d.g.mul(0.8).add(0.08))), fade = exp(d.b.mul(-0.045));
     col.assign(mix(col, mix(vec3(haze), c, fade), al.mul(smoothstep(0, 0.02, y))));
     return vec4(col, al);

@@ -59,7 +59,7 @@ export function online(a: App): Screen {
     if (a.top?.el === el && !el.contains(document.activeElement)) ((body.querySelector('.go:not([disabled])') ?? body.querySelector('button:not([disabled])')) as HTMLElement | null)?.focus({ preventScroll: true });
   });
   const tick = () => { if (n.searching) clock.textContent = minutes((Date.now() - n.since) / 1000); }, t = window.setInterval(tick, 500); tick();
-  const el = h('div', { class: 'page online scrim' }, h('header', null, title, tools), pal.el, body, feet); draw(true); n.open(); n.geared();
+  const el = h('div', { class: 'page online scrim' }, h('header', null, title, tools), pal.el, body, feet); draw(true); n.open(); n.geared(); requestAnimationFrame(() => talk.to(1e9)); /* only once it stands on the page can it be scrolled to the newest line */
   const off = n.listen({ change: () => { draw(); }, chat: () => { if (mode() === 'party') talk.show('party', ''); } });
   return { el, name: 'online', first: (body.querySelector('.go') ?? body.querySelector('button')) as HTMLElement, back: () => a.back(), closed: () => { off(); pal.off(); clearInterval(t); } };
 }

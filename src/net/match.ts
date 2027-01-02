@@ -30,7 +30,7 @@ export const rideOptions = (c: Course, g: Gear) => ({ map: MAPS[c.map], seed: c.
 export class Runner {
   readonly e: Entry; readonly sim: Sim; readonly score: Scorer; private readonly bot: Bot | null; private readonly inp: Input = noInput(); private mask = 0; private changes: Change[] = [];
   /** steps ridden so far, and up to where the keys are known */ n = 0; known = 0; here = true; out = false; outAt = 0; /** the last message that came too late, for the tests */ tooLate = 0; private last = 0;
-  constructor(c: Course, e: Entry) { this.e = e; this.sim = new Sim(rideOptions(c, e.gear)); this.score = new Scorer(e.gear.bonus); this.bot = e.bot ? new Bot(e.bot === 'first' && c.mode === 'trick' && c.seconds <= 60 ? { ...COMPANY.first, lazy: 16 } : COMPANY[e.bot], c.seed + e.slot * 131) : null; }
+  constructor(c: Course, e: Entry) { this.e = e; this.sim = new Sim(rideOptions(c, e.gear)); this.score = new Scorer(e.gear.bonus); this.bot = e.bot ? new Bot(e.bot === 'first' && c.mode === 'trick' ? { ...COMPANY.first, plain: true, lazy: 28 } : COMPANY[e.bot], c.seed + e.slot * 131, true) : null; }
   get slot() { return this.e.slot; }
   /** Keys from the player. False: a message no proper page sends. */
   press(upto: number, list: readonly Change[], now: number): boolean {

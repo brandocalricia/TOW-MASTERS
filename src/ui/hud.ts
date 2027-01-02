@@ -61,11 +61,12 @@ export class Hud {
   /** Points for passing something closely: said only when no trick name is standing there. */
   near(pts: number) { if (this.trick.left < 0.3) this.pop('Close call', 'none', `+${pts}`); }
   /** Whom a dare is against and how many points that takes. Empty: nobody. */
-  private readonly rival = h('div', { class: 'o rival' }); beat(text: string) { this.rival.textContent = text; }
+  private readonly rival = h('div', { class: 'o rival' }); private rivalPts = Infinity; private whom = ''; beat(text: string, pts = Infinity, who = '') { this.rival.textContent = text; this.rivalPts = pts; this.whom = who; }
   message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }
   goal(g: Goal) { this.message(`Goal: ${g.name}`, `+${num(g.pay)} Tow Bucks`); }
   teach(...k: Kid[]) { this.teachEl.style.display = k.length ? '' : 'none'; fill(this.teachEl, ...k); }
   tick(v: { dt: number }, sc: Scorer, sim: Sim, live: boolean) {
+    if (sc.s.score > this.rivalPts) { this.rivalPts = Infinity; this.rival.textContent = `You beat ${this.whom}!`; }
     const dt = v.dt; this.target = sc.s.score;
     if (this.on.score) { if (this.shown !== this.target) { const gap = this.target - this.shown; this.shown = Math.abs(gap) < 4 ? this.target : this.shown + gap * Math.min(1, dt * 11); this.bumpT = 1; } this.score.set(num(this.shown)); }
     // tricks
@@ -118,6 +119,6 @@ export class Hud {
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */
-  sample(units = 'kmh') { const t = new Table(); t.sample(); this.p.live.replaceChildren(t.el); this.p.live.classList.add('on'); this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set(POWER.boost[0]); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; this.hints('water'); this.tipWord.set('Wobble! Hold ' + keyLabel(this.bind.left)); this.sides(-1, false); this.tipAt.style.transform = 'translateX(3.5rem)'; this.p.balance.style.opacity = '1'; this.root.classList.add('tipping'); }
+  sample(units = 'kmh') { const t = new Table(); t.sample(); this.p.live.replaceChildren(t.el); this.p.live.classList.add('on'); this.score.set('48,250'); this.pts.set('3,400'); this.mult.set('x5'); this.p.combo.style.opacity = '1'; this.pop('Backside 540 Indy', 'perfect', '+1,240'); this.trick.el.style.opacity = '1'; this.trick.el.style.transform = ''; this.flowBar.style.transform = 'scaleX(.6)'; this.flowLab.set('Flow'); this.spd.set(units === 'mph' ? '39' : units === 'kn' ? '33' : '62'); this.unit.set(units === 'mph' ? 'mph' : units === 'kn' ? 'kn' : 'km/h'); this.power.set(POWER.boost[0]); this.powBar.style.transform = 'scaleX(.7)'; this.pow.style.opacity = '1'; fill(this.toast.el, h('div', { class: 'tm-panel yellow' }, h('b', null, 'Goal: Busy beaver'), '+120 Tow Bucks')); this.toast.el.style.opacity = '1'; this.nowPlaying('Song title', 'Artist'); this.song.el.style.opacity = '1'; this.say('Earl', 'This is where I talk.', 3); this.subs.el.style.opacity = '1'; fill(this.p.ahead, h('div', { class: 'tm-panel ink list' }, h('p', null, h('b', null, 'Busy beaver'), h('span', null, 'Ride 3 rails')))); this.p.ahead.style.opacity = '1'; this.hints('water'); this.tipWord.set('Wobble! Hold ' + keyLabel(this.bind.left)); this.sides(-1, false); this.tipAt.style.transform = 'translateX(3.5rem)'; this.p.balance.style.opacity = '1'; this.root.classList.add('tipping'); }
   part(id: string) { return this.p[id]; }
 }

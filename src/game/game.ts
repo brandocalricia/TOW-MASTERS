@@ -78,7 +78,7 @@ export class Game {
   /** Joins an online match with the ride that was just loaded, or leaves it (null). */
   join(n: NetRide | null, ghosts: Ghost[] = []) { this.net = n; this.follow = -1; this.ghosts = ghosts; this.ctx.ghosts = ghosts; this.ctx.together = !!n; }
   /** Same map again: new run without rebuilding the scene. Modules see ctx.sim change. */
-  restart(o: RunOptions) { this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
+  restart(o: RunOptions) { this.ctx.reel = false; this.newSim(o); this.ctx.sim = this.sim; this.ctx.seed = o.seed; this.fillView(1, 0); for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(this.sim.world.features); }
   /** Sets the present run aside, so that another one can play in the same world. The result brings it back exactly as it was. */
   park(): () => void {
     const v = this.view, k = { opts: this.opts, sim: this.sim, score: this.score, bot: this.bot, fallWhy: this.fallWhy, recorder: this.recorder, hour: this.hour, paused: this.paused, timeScale: this.timeScale, freeCam: this.freeCam, acc: this.acc, a: this.a, b: this.b }, weather = v.weather;
@@ -91,10 +91,10 @@ export class Game {
   /** Plays the best trick of the finished run. Returns false if there is none worth showing. */
   startReplay(): boolean {
     this.recorder.flush(this.sim); const c = this.recorder.best; if (!c || c.pts < 200) return false;
-    this.replay = new ReplayPlayer(c); this.fallWhy = null; this.sim.world.features = c.features; this.replay.apply(this.sim, 0); this.take(this.a); this.take(this.b); this.fillView(1, 0);
+    this.replay = new ReplayPlayer(c); this.ctx.reel = true; this.fallWhy = null; this.sim.world.features = c.features; this.replay.apply(this.sim, 0); this.take(this.a); this.take(this.b); this.fillView(1, 0);
     for (const { m } of this.modules) (m as any).reset?.(this.ctx); this.pushFeatures(c.features); return true;
   }
-  stopReplay() { if (this.replay) { this.replay = null; this.onReplayEnd(); } }
+  stopReplay() { if (this.replay) { this.replay = null; this.ctx.reel = false; this.onReplayEnd(); } }
   private pushFeatures(f: readonly any[]) { if (f.length) for (const { m } of this.modules) m.onFeatures?.(f, this.ctx); this.sim.fresh.length = 0; }
 
   waterY(x: number, z: number): number {

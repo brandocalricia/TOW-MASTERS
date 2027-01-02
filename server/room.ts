@@ -38,6 +38,8 @@ export class Room extends DurableObject<Env> {
   /** Somebody here blocked a player or let them back in: counts at once, also for the party chat. */
   async avoid(id: string, blocked: string[]): Promise<void> { const m = this.s?.members.find((x) => x.id === id); if (!m) return; m.blocked = blocked; this.soon(); this.eyes(blocked); this.show(); }
   /** Somebody changed "nobody may watch me". */
+  /** Somebody in here has a new name. */
+  async named(id: string, name: string, tag: string): Promise<void> { for (const w of this.ctx.getWebSockets()) { const t = this.tagOf(w); if (t?.id === id) w.serializeAttachment({ ...t, name, tag }); } const m = this.s?.members.find((x) => x.id === id); if (!m || (m.name === name && m.tag === tag)) return; m.name = name; m.tag = tag; this.soon(); this.show(); }
   async shy(id: string, on: boolean): Promise<void> { const m = this.s?.members.find((x) => x.id === id); if (!m || m.shy === on) return; m.shy = on; this.soon(); this.eyes(); this.show(); }
   /** Sends watchers away once somebody here does not want to be watched, or not by them. */
   private eyes(by: string[] = []) { const no = !this.watchable(); for (const w of this.ctx.getWebSockets()) { const t = this.tagOf(w); if (t?.watch && (no || by.includes(t.id))) { this.to(w, { t: 'no', what: 'join', why: 'gone', text: 'This ride cannot be watched any more.' }); w.serializeAttachment(null); try { w.close(1000, 'bye'); } catch { /* closed already */ } } } }

@@ -40,6 +40,7 @@ export interface Ghost {
 }
 
 export interface Ctx {
+  /** The best trick is being shown again: dusk and night are lit a little more. */ reel?: boolean;
   /** Riding with others: everyone's world must stay the same, so nothing may change the simulation from outside. */ together?: boolean;
   /** The others. Empty when riding alone. */ ghosts?: readonly Ghost[];
   /** How the others look, a setting. Missing: ghost. */ others?: 'ghost' | 'outline' | 'solid' | 'hidden';

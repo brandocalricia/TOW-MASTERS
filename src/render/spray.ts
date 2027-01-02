@@ -35,17 +35,17 @@ export class Spray {
   private p = new Float32Array(MAX * 3); private vel = new Float32Array(MAX * 3); private life = new Float32Array(MAX); private age = new Float32Array(MAX).fill(1); private s0 = new Float32Array(MAX); private s1 = new Float32Array(MAX); private al = new Float32Array(MAX); private kind = new Uint8Array(MAX); private drag = new Float32Array(MAX); private wy = new Float32Array(MAX); private seed = new Float32Array(MAX); private crowned = new Uint8Array(MAX);
   private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute; private C: THREE.InstancedBufferAttribute; private carry = new Float32Array(10); private skip = 0; private pouring = false; private cr = { t: 0, k: 0, y: 0, f: 0 };
 
-  constructor(ctx: Ctx, foam: FoamMap, _pattern: N) {
+  constructor(ctx: Ctx, foam: FoamMap, _pattern: N, /** in the garage: lit by lamps, whatever hour it is outside */ lamps = false) {
     this.foam = foam; const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const at = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); return a; };
     g.setAttribute('sA', this.A = at()); g.setAttribute('sB', this.B = at()); g.setAttribute('sC', this.C = at()); g.instanceCount = 0;
-    this.mat = this.build(); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
+    this.mat = this.build(lamps); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.name = 'spray'; this.setQuality(ctx.quality, foam);
   }
   setQuality(q: Quality, foam: FoamMap) { this.foam = foam; this.amount = q.particles; this.cap = Math.min(MAX, Math.round(4000 * q.particles)); this.clear(); }
   clear() { this.age.fill(1); this.life.fill(0); this.carry.fill(0); this.geo.instanceCount = 0; this.head = 0; this.cr.t = 0; }
 
-  private build() {
+  private build(lamps: boolean) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }); m.toneMapped = false; m.forceSinglePass = true;
     const q = (attribute('position', 'vec3') as N).xy, A = attribute('sA', 'vec4') as N, B = attribute('sB', 'vec4') as N, C = attribute('sC', 'vec4') as N; // A: offset from camera, size. B: velocity, alpha. C: kind, turn, height above water, stretch
     const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
@@ -58,8 +58,8 @@ export class Spray {
       const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar(), rim = vuv.mul(2).sub(1).abs().toVar(); a.mulAssign(smoothstep(1, 0.62, rim.x).mul(smoothstep(1, 0.62, rim.y))); // no drop may end at the sprite's straight edge
       const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(vs.mul(-0.25).sub(0.1), vs.mul(0.45).add(0.1), vh), near = smoothstep(1.2, 4.2, vz);
       const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(0.75).add(pow(max(dot(L, V.negate()), 0), 40).mul(0.9)) /* more than this and a splash against a low sun burns like a fireball */, n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
-      const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
-      return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
+      const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = lamps ? vec3(1.15) : sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
+      return vec4(lamps ? c : (aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
     })().toVar();
     m.colorNode = col.rgb; m.opacityNode = col.a; const [vn, vp] = motionOf(A.xyz, B.xyz), now = varying(vn) as N, old = varying(vp) as N; (m as N).mrtNode = mrt({ velocity: vec4(now.xy.div(now.w).sub(old.xy.div(old.w)), 0, col.a) }); return m;
   }
@@ -98,10 +98,10 @@ export class Spray {
     if (dt > 0) {
       const wy = r.waterY, bx = v.boat.stern.x, bz = v.boat.stern.z, by = v.boat.pos.y, size = G.wakeH.value as number, run = Math.max(0, Math.min(1, (sp - 4) / 10));
       if (r.mode === 'water' && sim.cls !== 'hover') {
-        const cut = Math.min(1, Math.abs(r.vu) / 9) * Math.min(1, Math.abs(r.edge) * 1.3 + 0.12), side = -Math.sign(r.vu || 1), foil = sim.foil ? 0.35 : 1, n = this.rate(0, (30 + 620 * cut) * run * foil, dt);
+        const bare = sim.cls === 'foot', low = bare ? 0.3 : sim.cls === 'foil' ? 0.1 : sim.cls === 'heavy' ? 0.17 : 0, turn = Math.min(1, Math.abs(r.vu) / 9) * Math.min(1, Math.abs(r.edge) * 1.3 + 0.12), cut = Math.max(low, turn) /* bare heels plough a plume also straight ahead, a mast a small one */, lean = -Math.sign(r.vu || 1), foil = sim.foil ? 0.35 : 1, n = this.rate(0, (30 + 620 * cut) * run * foil, dt);
         // The board throws its sheet away from the turn, off the loaded edge, low and long.
-        for (let i = 0; i < n; i++) { const q = R(), along = (R() - 0.35) * 1.25, up = (0.5 + 4.4 * cut * q) * (0.7 + 0.3 * run), out = side * (0.8 + 5.4 * cut * (0.4 + 0.6 * R())); const kd = q < 0.5 ? SHEET : q < 0.9 ? DROPS : BEADS; this.put(kd, r.pos.x + side * 0.16, wy + 0.03, r.pos.z + along, out + r.vu * 0.35, up, -sp * (0.42 + 0.3 * R()), 0.35 + R() * 0.45 + cut * 0.22, 0.05 + R() * 0.08 + cut * 0.05, 0.2 + cut * 0.55 * R(), 0.3 + 0.32 * cut, 1.3, wy); }
-        const m = this.rate(1, 80 * cut * run * foil, dt); for (let i = 0; i < m; i++) this.put(MIST, r.pos.x + side * (0.5 + R()), wy + 0.25 + R() * 0.4, r.pos.z + 0.5 + R(), side * (1 + 2 * R()), 0.5 + R() * cut * 1.5, -sp * 0.35, 0.5 + R() * 0.4, 0.25, 1.1, 0.045, 1.8, wy);
+        for (let i = 0; i < n; i++) { const side = turn < low && R() < 0.5 ? -lean : lean, q = R(), along = (R() - 0.35) * (bare ? 0.5 : 1.25), up = (0.5 + 4.4 * cut * q) * (0.7 + 0.3 * run), out = side * (0.8 + 5.4 * cut * (0.4 + 0.6 * R())); const kd = q < 0.5 ? SHEET : q < 0.9 ? DROPS : BEADS; this.put(kd, r.pos.x + side * 0.16, wy + 0.03, r.pos.z + along, out + r.vu * 0.35, up, -sp * (0.42 + 0.3 * R()), 0.35 + R() * 0.45 + cut * 0.22, 0.05 + R() * 0.08 + cut * 0.05, 0.2 + cut * 0.55 * R(), 0.3 + 0.32 * cut, 1.3, wy); }
+        const m = this.rate(1, 80 * cut * run * foil, dt); for (let i = 0; i < m; i++) this.put(MIST, r.pos.x + lean * (0.5 + R()), wy + 0.25 + R() * 0.4, r.pos.z + 0.5 + R(), lean * (1 + 2 * R()), 0.5 + R() * cut * 1.5, -sp * 0.35, 0.5 + R() * 0.4, 0.25, 1.1, 0.045, 1.8, wy);
       }
       if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
       if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }

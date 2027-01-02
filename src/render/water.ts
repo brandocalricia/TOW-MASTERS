@@ -123,10 +123,10 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
       const a = get(vP.sub(fl.o1).add(fl.j1)), b = get(vP.sub(fl.o2).add(fl.j2)); return vec3(a.xy.mul(fl.w1).add(b.xy.mul(fl.w2)).mul(fl.gain), a.z.mul(fl.w1).add(b.z.mul(fl.w2)));
     };
     const fA = vec3(0, 0, 1).toVar(); If(foot.lessThan(3), () => { fA.assign(field(nBig, TILE[0].size, U.offA, false)); }); const kA = amp.mul(U.ripple.x).toVar();
-    slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.0005).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.mul(kA).mul(kA)).toVar();
+    const fine = fA.xy.mul(U.ripple.x).mul(gust).toVar(); slope.addAssign(fA.xy.mul(kA)); const rough2 = float(0.0005).add(s.lost).add(c.lost.mul(ck).mul(ck)).add(fA.z.mul(kA).mul(kA)).toVar();
     if (level > 0) {
       const fB = vec3(0, 0, 1).toVar(); If(foot.lessThan(0.4), () => { fB.assign(field(nSmall, TILE[1].size, U.offB, true)); }); // farther out they are pure roughness
-      const kB = amp.mul(U.ripple.y).toVar(), b = fB.xy;
+      const kB = amp.mul(U.ripple.y).toVar(), b = fB.xy; fine.addAssign(vec2(b.x.mul(ROT[0]).add(b.y.mul(ROT[1])), b.y.mul(ROT[0]).sub(b.x.mul(ROT[1]))).mul(U.ripple.y).mul(gust));
       slope.addAssign(vec2(b.x.mul(ROT[0]).add(b.y.mul(ROT[1])), b.y.mul(ROT[0]).sub(b.x.mul(ROT[1]))).mul(kB)); rough2.addAssign(fB.z.mul(kB).mul(kB));
       // Fine feathered wavelets fan off the outside of the wake, as behind any real hull
       const fe = e.sub(1.3).max(0), fk = float(4.6).div(fe.mul(0.05).add(1)), th = fe.mul(fk).sub(r.mul(0.9)).add(pat2.r.mul(3)), fr = smoothstep(0, 0.8, fe).mul(exp(fe.mul(-0.34))).mul(behind).mul(exp(r.max(0).div(-40))).mul(G.wakeH).mul(0.16).mul(keep(float(1.4))), dv = th.cos().mul(fr).toVar();
@@ -168,8 +168,9 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
     // what stands on the water and the shore, bent by the waves; steep or rough water keeps only the sky
     if (ssr) If(F.greaterThan(0.024).and(alpha.lessThan(0.5)), () => { const h = (mirrored as N)(vRel, R).toVar(); refl.assign(mix(refl, h.rgb, h.a.mul(float(1).sub(smoothstep(0.2, 0.5, alpha))).mul(smoothstep(0.75, 0.35, slope.length())).mul(smoothstep(0.3, 0.06, abs(vH.y))))); });
     // sun or moon glitter
-    const H = normalize(L.add(V)), nh = max(dot(Nf, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
-    const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(28));
+    // The wake is smooth as glass: without fine ripples of their own its slopes threw the sun back as one white blot, like a lamp behind milk
+    const sm = slope.add(fine.mul(lane.mul(1.7))), Ng = normalize(mix(Nf, normalize(vec3(sm.x.negate(), 1, sm.y.negate())), smoothstep(0.05, 0.3, lane))), H = normalize(L.add(V)), nh = max(dot(Ng, H), 0), a2 = rough2.mul(2).add(0.00045).min(0.4), dd = nh.mul(nh).mul(a2.sub(1)).add(1), D = a2.div(dd.mul(dd).mul(3.1416)), nl = max(dot(Nf, L), 0), vis = float(0.25).div(max(ndv.mul(nl.mul(0.5).add(0.5)), 0.08)), Fh = float(0.02).add(pow(float(1).sub(max(dot(H, V), 0)), 5).mul(0.98));
+    const spec = sun.mul(D.mul(vis).mul(Fh).mul(nl).min(mix(float(28), float(5), lane)));
     const col = mix(below, refl, F).add(spec).toVar();
     // ---- foam on top. Shallow edges get their own lapping line. The pattern is only read where there is foam to show.
     const lA = float(0.5).toVar(), lB = float(0.5).toVar(), lC = pat2.b, lit0 = float(0.5).toVar(), sunny = L.xz.mul(0.05);

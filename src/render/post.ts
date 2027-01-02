@@ -127,9 +127,10 @@ export class Post {
     })();
     this.pipeline.needsUpdate = true; this.snap = 12;
   }
+  private reel = 1;
   render(ctx: Ctx, sky: Sky, dt: number) {
     const d = sky.dn; this.rays?.update(ctx, sky); if (this.dropNode) this.dropNode.autoUpdate = this.snap > 0 || G.lensWet.value > 0.01;
-    const r = ctx.renderer; this.key.value = d.key; this.lo.value = d.evMin; this.hi.value = d.evMax; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
+    const r = ctx.renderer, reel = ctx.reel ? 1 + 1.3 * Math.min(1, Math.max(d.night, 1 - G.sunDir.value.y / 0.3)) : 1; if (reel !== this.reel) { this.reel = reel; this.snap = Math.max(this.snap, 12); } this.key.value = d.key * reel; this.lo.value = d.evMin; this.hi.value = d.evMax * reel; this.gain.value.copy(d.gain); this.lift.value.copy(d.lift); this.sat.value = d.sat; this.con.value = d.con; this.aspect.value = ctx.camera.aspect; this.shutter.value = dt > 0 ? Math.min(1, 0.5 * (1 / 60 / dt)) : 0;
     if (this.bloomNode) this.bloomNode.strength.value = 0.045 + 0.155 * d.night; /* lamps and neon glow at night; a bright day sky must not lay a veil over the rider */ this.meterNow.value = this.meter[this.flip].texture; this.pipeline.render();
     this.rate.value = this.snap > 0 ? 1 : 1 - Math.exp(-dt * (d.fading > 0 ? 30 : 1.6)); if (this.snap > 0) this.snap--;
     this.meterIn.value = this.taa ? this.taa._resolveRenderTarget.texture : this.litNode.renderTarget.texture; this.meterOld.value = this.meter[this.flip].texture; this.flip ^= 1;
