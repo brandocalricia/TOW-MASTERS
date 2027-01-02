@@ -1,11 +1,12 @@
 // The rider in the game: body, ride, rope and handle, poses, wipeouts, swinging hair. Three to four draws for the person plus the ride, handle and rope.
 import * as THREE from 'three/webgpu';
-import { attribute, cross, float, length, max, mix, normalize, positionLocal, sin, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl';
+import { attribute, cross, float, length, max, mix, normalize, normalView, positionLocal, sin, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { ride as rideDef, type RideDef, type RideId } from '../../data/gear.ts';
 import { NEUTRAL, type RiderLook } from '../../data/look.ts';
 import type { SimEvent } from '../../sim/rider.ts';
 import { damp } from '../../core/rng.ts';
 import type { Ctx, RenderModule, View } from '../types.ts';
+import { G, adds } from '../shared.ts';
 import { loadRide } from '../rides.ts';
 import { BOARD_GRAPHICS } from '../rides.ts';
 import { buildRider, type RiderParts } from './create.ts';
@@ -64,7 +65,14 @@ export class Rope {
   set(time: number) { this.t.value = time; }
 }
 
+/** The Shield power-up: a soap bubble round the rider. Always in the scene, only tiny while there is none, so nothing is built in the middle of a ride. */
+function bubbleMesh() {
+  const m = adds(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })) as any, rim = float(1).sub(normalView.z.abs()).clamp(0, 1) as any, w = sin(positionLocal.y.mul(5).add(positionLocal.x.mul(3)).add((G.time as any).mul(1.6))).mul(0.5).add(0.5) as any;
+  m.colorNode = mix(vec3(0.25, 0.75, 1), vec3(0.95, 0.5, 0.95), w).mul(rim.pow(2.2).mul(1.5).add(0.06)); m.opacityNode = float(1);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), m); b.scale.setScalar(0.001); b.castShadow = b.receiveShadow = false; b.frustumCulled = false; b.renderOrder = 20; return b;
+}
 export class Rider implements RenderModule {
+  private bubble = bubbleMesh(); private puff = 0;
   parts!: RiderParts; rig!: Rig; anim!: Animator; def!: RideDef; readonly opts: RiderOptions; ride!: THREE.Group; private board!: THREE.Group; private handle!: THREE.Mesh; private rope!: Rope; private doll = new Ragdoll(); private falling = false; private bumpers = new Bumpers(); private fly = new Flyer(); private hatFly = new Flyer(); private hat: THREE.Mesh | null = null; private hatC = new THREE.Vector3(); private chains: Chain[] = []; private wet = 0.35;
   private st!: AnimState; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private c = new THREE.Vector3(); private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private s = new THREE.Vector3(1, 1, 1); private hq = new THREE.Quaternion(); private look: RiderLook; private seed = 1; private shift = 0; private extra: ((v: View, r: Rider) => void) | null = null;
   /** World position of the body, also during a wipeout. The camera and the driver can follow it. */ readonly where = new THREE.Vector3();
@@ -74,7 +82,7 @@ export class Rider implements RenderModule {
     const cls: Partial<Record<string, RideId>> = { ski: 'woodskis', board: 'proboard', knee: 'kneeboard', skate: 'wakeskate', foot: 'barefoot', foil: 'hydrofoil', hover: 'hoverboard', heavy: 'couch', shark: 'shark' }, id = this.opts.ride ?? LOADOUT?.ride ?? cls[ctx.sim.cls] ?? 'proboard', rope = this.opts.rope ?? LOADOUT?.rope ?? { color: 0xffe14a, color2: 0x222222 }; this.def = rideDef(id); this.seed = ctx.seed;
     const [parts, ride] = await Promise.all([buildRider(this.look, { hash: ctx.quality.taa, run: true }), loadRide(id, { graphic: this.opts.graphic ?? (URLP.get('graphic') ?? undefined) ?? (LOADOUT?.graphic ? BOARD_GRAPHICS[LOADOUT.graphic]?.id : undefined), bare: hasBoots(id) })]);
     this.parts = parts; this.rig = new Rig(parts); this.anim = new Animator(this.rig, this.def, this.look.goofy, this.look.celebration); this.anim.seed = ctx.seed; this.ride = ride; Object.assign(this.anim.dim, rideDims(ride)); if (ride.userData.displayOnly) ride.visible = false;
-    this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2, rope.style); this.rope = new Rope(rope.color, rope.color2, rope.style); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh);
+    this.board = new THREE.Group(); this.board.matrixAutoUpdate = false; this.board.add(ride); this.handle = handleMesh(rope.color, rope.color2, rope.style); this.rope = new Rope(rope.color, rope.color2, rope.style); ctx.scene.add(parts.group, this.board, this.handle, this.rope.mesh, this.bubble);
     const R = this.rig, h1 = R.id.hair1, h2 = R.id.hair2, d1 = R.id.dyn1; this.chains = [new Chain(R, [h1, h2], R.rest[h2].clone().add(this.a.set(0, -0.16, 0.05)), 130, 0.35, looseHair(this.look.hair.id))]; if (parts.swings.cape) { const k = R.id.cape1; this.chains.push(new Chain(R, [k, k + 1, k + 2], R.rest[k + 2].clone().multiplyScalar(2).sub(R.rest[k + 1]), 70, 0.4, 0.45)); } if (parts.swings.tail) this.chains.push(new Chain(R, [d1, d1 + 1, d1 + 2], R.rest[d1 + 2].clone().multiplyScalar(2).sub(R.rest[d1 + 1]), 190, 0.3));
     this.boots = hasBoots(id) ? await Boots.make(parts, R, this.def, this.look.goofy) : null; if (this.boots) this.board.add(this.boots.mesh); if (id === 'woodskis' || id === 'trickskis') this.skis = new Skis(this.board); this.swap = new FarSwap(parts, ctx.camera); this.extra = (parts as any).tick ?? null;
     if (parts.gear && parts.loose) { this.hat = new THREE.Mesh(parts.gear.geometry, parts.gear.material); this.hat.matrixAutoUpdate = false; this.hat.matrix.makeScale(0, 0, 0); this.hat.frustumCulled = false; this.hatC.copy(R.rest[R.id.head]).add(this.a.set(0, 0.12, 0)); ctx.scene.add(this.hat); }
@@ -95,7 +103,7 @@ export class Rider implements RenderModule {
   private faces: THREE.SkinnedMesh[] = [];
   private face(x: readonly number[]) { if (!this.faces.length) this.faces.push(this.parts.body, this.parts.hair); for (const o of this.faces) { const m = o.morphTargetInfluences; if (m) for (let i = 0; i < 5; i++) m[i] = x[i]; } }
   update(v: View, ctx: Ctx) {
-    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { speed: v.speed, popIn: 9, r, dt, time: 0, boatTow: v.boat.tow }; this.st.dt = dt; this.st.speed = v.speed; this.st.popIn = r.mode === 'water' ? takeoffIn(r.u, r.vu, r.d, v.boat.d - 3.2 - r.d, v.speed, r.load > 0.15, ctx.sim.world.features) : 9; this.st.time = v.time;
+    const r = v.rider, P = this.parts, g = P.group, A = this.anim, dt = v.dt; if (!this.st) this.st = { speed: v.speed, popIn: 9, r, dt, time: 0, boatTow: v.boat.tow }; this.puff = damp(this.puff, r.shield && !this.falling ? 1 : 0, 9, dt); this.bubble.position.copy(this.where); this.bubble.scale.setScalar(Math.max(0.001, this.puff * (1.28 + 0.03 * Math.sin(v.time * 3)))); this.st.dt = dt; this.st.speed = v.speed; this.st.popIn = r.mode === 'water' ? takeoffIn(r.u, r.vu, r.d, v.boat.d - 3.2 - r.d, v.speed, r.load > 0.15, ctx.sim.world.features) : 9; this.st.time = v.time;
     if (this.falling) {
       this.doll.boat.copy(v.boat.pos); this.doll.step(dt, ctx.waterY); this.doll.apply(this.rig, g); this.fly.step(dt, ctx.waterY, 0.02); this.hatFly.step(dt, ctx.waterY, 0.02); if (this.fly.on) { this.board.matrix.compose(this.fly.p, this.fly.q, this.s); this.skis?.part(dt); } if (this.hat && this.hatFly.on) { this.hat.matrix.compose(this.hatFly.p, this.hatFly.q, this.s).multiply(this.m.makeTranslation(-this.hatC.x, -this.hatC.y, -this.hatC.z)); }
       const x = A.expr, calm = Math.min(1, this.doll.settled); x[0] = damp(x[0], 0, 9, dt); x[1] = damp(x[1], 0, 9, dt); x[3] = damp(x[3], 1 - calm, 12, dt); x[2] = damp(x[2], calm * 0.8, 6, dt); x[4] = 0; this.face(x);
@@ -109,5 +117,5 @@ export class Rider implements RenderModule {
     this.a.set(0, 0, -0.37).applyQuaternion(this.handle.quaternion).add(this.handle.position); this.rope.mesh.position.copy(this.a); (this.rope.to.value as THREE.Vector3).copy(v.boat.tow).sub(this.a); const slack = this.falling ? 0.55 : r.mode === 'air' ? 0.22 : 0.3 * (1 - r.tension) + 0.04; this.rope.sag.value = damp(this.rope.sag.value, slack, 5, dt || 0.001); this.rope.wave.value = damp(this.rope.wave.value, r.mode === 'air' ? 0.05 : 0.02 + 0.05 * r.landImpact, 6, dt || 0.001); this.rope.set(v.time); { const cam = ctx.camera as THREE.PerspectiveCamera; (this.rope.eye.value as THREE.Vector3).copy(cam.position).sub(this.a); this.rope.px.value = (1.1 * Math.tan((cam.fov * Math.PI) / 360) * 2) / Math.max(360, innerHeight); }
     this.wet = damp(this.wet, this.falling ? 1 : 0.42 + 0.2 * Math.abs(r.edge), this.falling ? 6 : 0.25, dt); P.uni.wet.value = this.wet; this.swap?.at(this.hatFly.on ? 0 : lensDistance(ctx.camera as THREE.PerspectiveCamera, g.position));
   }
-  dispose() { this.swap?.dispose(); this.skis?.dispose(); this.boots?.dispose(); this.parts.dispose(); this.parts.atlas.dispose(); this.ride.userData.dispose?.(); for (const o of [this.board, this.handle, this.rope.mesh, this.hat]) o?.removeFromParent(); this.handle.geometry.dispose(); (this.handle.material as THREE.Material).dispose(); this.rope.mesh.geometry.dispose(); (this.rope.mesh.material as THREE.Material).dispose(); }
+  dispose() { this.swap?.dispose(); this.skis?.dispose(); this.boots?.dispose(); this.parts.dispose(); this.parts.atlas.dispose(); this.ride.userData.dispose?.(); for (const o of [this.board, this.handle, this.rope.mesh, this.hat, this.bubble]) o?.removeFromParent(); this.bubble.geometry.dispose(); this.bubble.material.dispose(); this.handle.geometry.dispose(); (this.handle.material as THREE.Material).dispose(); this.rope.mesh.geometry.dispose(); (this.rope.mesh.material as THREE.Material).dispose(); }
 }
