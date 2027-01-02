@@ -93,3 +93,6 @@ Numbered on their own, because other work adds to the list above at the same tim
 - **W33. The replay of the best trick is lit more at dusk and night** than the ride was, because it is there to be seen.
 - **W34. Figures in the garage no longer fold their hands in front:** the arms went through the hips.
 - **W35. Left as it is:** names of riders may cover each other for a moment; a pink note may pass over a rider far to the side; a weather ride grows from calm to full within its first minutes.
+- **W36** Power-ups come every 300 m from 250 m on, at most 5.5 m from the middle; the magnet reaches 6.5 m. A player met none in 20 paid rides: the first came at 750 m and up to 9 m out. The price simulation still passes.
+- **W37** Bots get no points for hidden areas. They only ride through them by chance, and 2,500 points decided a beginner battle.
+- **W38** The payslip ignores Enter for its first 0.6 s, and Esc in the map vote asks first. One press too many skipped the results, or left the others without a word.

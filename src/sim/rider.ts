@@ -569,7 +569,7 @@ export class Sim {
   }
 
   private collide() {
-    const magnet = this.power === 'magnet' ? 4.2 : 0;
+    const magnet = this.power === 'magnet' ? 6.5 : 0;
     const midY = this.y + 0.8;
     for (const f of this.world.features) {
       if (f.d - 12 > this.d) break;

@@ -27,8 +27,9 @@ export function openOnline(a: App) { if (a.state === 'run' || a.state === 'loadi
 /** Joins a party by its code. If they are riding right now, this player watches until they are done. */
 export function join(a: App, code: string) {
   gate(a, () => { void (async () => {
-    const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { a.notices.say('A party code has five letters.', true); return; } if (a.net.on.party?.code === c) { openOnline(a); return; } if (a.net.on.match) { a.notices.say('You are in a ride with others. Leave it first, then you can join.', true); return; }
+    const c = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { a.notices.say('A party code has five letters.', true); return; } if (a.net.on.party?.code === c) { openOnline(a); return; } if (a.net.on.match && a.net.on.match.phase !== 'end') { a.notices.say('You are in a ride with others. Leave it first, then you can join.', true); return; }
     const r = await a.net.on.look(c); if (!r.ok) { a.notices.say(r.text!, true); return; } const busy = r.ok.phase === 'ride' || r.ok.phase === 'load' || r.ok.phase === 'vote'; if (busy && !r.ok.watch) { a.notices.say('They are riding, and this ride cannot be watched. Try again when it is over.', true); return; }
+    if (a.net.on.match) { if (a.net.on.match.code === c) { a.notices.say('You are both in this ride already.', false); return; } a.net.alone = false; a.net.on.leave('match'); } /* from the results of a public ride straight to the friend */
     a.net.on.join(c, busy); if (busy) a.notices.say('They are riding right now. You watch until it is over.', false); openOnline(a);
   })(); });
 }
@@ -98,7 +99,7 @@ export function panel(a: App): Screen {
   const again = btn('Try again', () => on.connect(), 'small', { 'data-go': 'again' }), acc = on.account, mine = () => `${(on.account ?? acc)?.name}#${(on.account ?? acc)?.tag}`, off = n.listen({ change: () => { const b = el.querySelector('[data-go=mytag]'); if (b && b.textContent !== 'Copied') b.textContent = mine(); draw(); }, note: () => talk.draw(), history: () => talk.draw(), chat: () => draw() });
   const el = h('div', { class: 'dialog friends' }, h('div', { class: 'tm-panel sheet' }, h('header', null, h('h2', null, 'Friends'), acc && copyBtn(`${acc.name}#${acc.tag}`, () => `${(on.account ?? acc).name}#${(on.account ?? acc).tag}`, 'small me', { title: 'Copy your name for a friend', 'data-go': 'mytag' }, mine), acc && copyBtn('Copy friend link', () => n.friendLink(), 'small', { title: 'Whoever opens it can ask to be your friend', 'data-go': 'friendlink' }), h('span', { class: 'grow' }), msg, again, btn('Your account', () => a.over(account), 'small', { 'data-go': 'account' }), btn('Close', () => a.back(), 'small', { 'data-go': 'close' })), h('div', { class: 'cols' }, h('div', { class: 'col' }, left, h('div', { class: 'write' }, add, btn('Add', plus, 'small', { 'data-go': 'add' }))), right)));
   el.addEventListener('pointerdown', (e) => { if (e.target === el) a.back(); }); on.connect(); a.notices.quiet(); draw(true); requestAnimationFrame(() => { talk.log.scrollTop = talk.log.scrollHeight; });
-  return { el, name: 'friends', first: (left.querySelector('.news .yes') ?? left.querySelector('.frow .one') ?? left.querySelector('[data-go=party]')) as HTMLElement, back: () => a.back(), closed: off };
+  return { el, name: 'friends', first: (left.querySelector('.news .yes') ?? (a.net.on.party ? left.querySelector('.frow [data-go^="i"]') : null) ?? left.querySelector('.frow .one') ?? left.querySelector('[data-go=party]')) as HTMLElement, back: () => a.back(), closed: off };
 }
 
 /** Deletes the account on the server, and forgets it here only once the server has answered by ending the line. */

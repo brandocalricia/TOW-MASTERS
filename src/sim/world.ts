@@ -175,7 +175,7 @@ export class World {
         for (let i = 0; i < n; i++) out.push(this.solid(r, d + r() * 44, (r() * 2 - 1) * 11.5));
       }
     }
-    if (ci % 5 === 2 && ci > 2) { const p = POWERS[Math.floor(r() * POWERS.length)]; out.push(this.f('power', this.together && p === 'slowmo' ? 'boost' : p, d0 + 48, (r() * 2 - 1) * 9, { y: 1.1, r: 1.1 })); }
+    if (ci % 3 === 2) { /* the first after 250 m, near enough to the middle to be worth a turn */ const p = POWERS[Math.floor(r() * POWERS.length)]; out.push(this.f('power', this.together && p === 'slowmo' ? 'boost' : p, d0 + 48, (r() * 2 - 1) * 5.5, { y: 1.1, r: 1.1 })); }
     if (ci % 4 === 1 && ci > 3) out.push(this.f('item', 'item', d0 + 92, (r() < 0.5 ? -1 : 1) * (10 + r() * 2.5), { y: 1.1, r: 1.1, variant: Math.floor(ci / 4) % 5 }));
     // Hidden areas: a marker far out past two obstacles, needing a late, hard cut.
     if (ci % 13 === (showEvery % 1300 === 0 ? 5 : 9)) { // never the chunk the showpiece takes

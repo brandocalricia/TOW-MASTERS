@@ -44,7 +44,7 @@ export class Runner {
       while (this.changes.length && this.changes[0].at <= this.n) this.mask = this.changes.shift()!.mask;
       if (this.out && this.n > this.outAt + HZ * 3) { this.n = to; break; } // lies in the water, nothing more to work out
       const s = this.sim; s.step(this.bot ? this.bot.step(s) : keysOf(this.here ? this.mask : 0, this.inp)); this.score.tick(s, 1 / HZ); this.n++;
-      for (const e of s.events) { const was = this.score.done.length; this.score.handle(e, s); if (this.score.done.length > was) { const d = this.score.done[was]; if (d.pts >= 600) notes.push({ t: 'trick', slot: this.slot, name: e.t === 'land' ? trickName(e.trick) : d.name, pts: d.pts }); } if (e.t === 'fall') { notes.push({ t: 'fall', slot: this.slot }); if (!s.free && !this.out) { this.out = true; this.outAt = this.n; } } }
+      for (const e of s.events) { if (this.bot && e.t === 'secret') continue; /* a bot finds a hidden area only by chance: no points for that */ const was = this.score.done.length; this.score.handle(e, s); if (this.score.done.length > was) { const d = this.score.done[was]; if (d.pts >= 600) notes.push({ t: 'trick', slot: this.slot, name: e.t === 'land' ? trickName(e.trick) : d.name, pts: d.pts }); } if (e.t === 'fall') { notes.push({ t: 'fall', slot: this.slot }); if (!s.free && !this.out) { this.out = true; this.outAt = this.n; } } }
       s.events.length = 0; s.fresh.length = 0; if (this.score.done.length > 40) this.score.done.splice(0, 20);
     }
   }

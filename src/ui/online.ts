@@ -14,7 +14,7 @@ import { friends, friendsBtn, join, openOnline } from './online-friends.ts';
 import { online, seatSide } from './online-play.ts';
 import { music } from './music.ts';
 import { settings } from './settings.ts';
-import { voiceRows } from './screens.ts';
+import { ask, voiceRows } from './screens.ts';
 import { garage } from './garage.ts';
 export { online };
 
@@ -34,7 +34,7 @@ export function vote(a: App): Screen {
   let mine = -1; const row = h('div', { class: 'choices' }), left = h('b', { class: 'secs' }), sum = () => a.net.room?.vote, cards: { el: HTMLElement; n: HTMLElement }[] = [], maps = sum()?.maps ?? [];
   maps.forEach((m, i) => { const n = h('span', { class: 'votes' }), el = h('button', { class: 'choice tm-panel', 'data-go': 'vote' + i, 'aria-pressed': 'false', onclick: () => { if (a.net.slot < 0) { a.sound('deny'); return; } mine = i; a.net.on.act({ t: 'vote', map: i }); a.sound('stamp'); draw(); } }, poster(m, 560, 350), h('h2', null, MAPS[m].name), h('p', null, MAPS[m].tagline), n); cards.push({ el, n }); row.append(el); });
   const draw = () => { const v = sum(); if (v) cards.forEach((c, i) => { c.el.setAttribute('aria-pressed', String(i === mine)); const k = v.count[i] ?? 0; c.n.textContent = k ? `${k} ${k === 1 ? 'vote' : 'votes'}` : ''; }); }, tick = () => { const r = a.net.room; if (r?.until) left.textContent = `${until(a, r.until)} s`; }, t = window.setInterval(tick, 250), off = a.net.listen({ change: draw }); draw(); tick();
-  return { el: h('div', { class: 'page vote scrim' }, h('header', null, h('h1', null, a.net.slot < 0 ? 'They pick the map' : 'Pick the map'), left), row, h('p', { class: 'under' }, a.net.slot < 0 ? 'You watch this one.' : 'Most votes win. You can change your mind until the time is up.'), foot(['← →', 'Look'], ...(a.net.slot < 0 ? [] : [['Enter', 'Vote'] as [string, string]]), ['Esc', 'Leave'])), name: 'vote', first: cards[0]?.el, back: () => a.net.leave(), closed: () => { off(); clearInterval(t); } };
+  return { el: h('div', { class: 'page vote scrim' }, h('header', null, h('h1', null, a.net.slot < 0 ? 'They pick the map' : 'Pick the map'), left), row, h('p', { class: 'under' }, a.net.slot < 0 ? 'You watch this one.' : 'Most votes win. You can change your mind until the time is up.'), foot(['← →', 'Look'], ...(a.net.slot < 0 ? [] : [['Enter', 'Vote'] as [string, string]]), ['Esc', 'Leave'])), name: 'vote', first: cards[0]?.el, back: () => a.over(ask('Leave this ride?', 'The others ride without you.', 'Leave', () => a.net.leave())), closed: () => { off(); clearInterval(t); } };
 }
 
 /** Six short things to say with one press, during a ride also with the keys 1 to 6. */
