@@ -28,9 +28,14 @@ Things that do not meet the bar yet, each with its numbers, what was tried and w
 - **Next:** a few more prizes for time early in a career.
 
 ## Small stops in the menus on the Windows laptop [response]
-- **Measured:** every menu answers within 4 to 50 ms (middle value), but the page stands still for 51 to 83 ms (goal 50) when the next piece or boat shows in the garage, a piece is put on, and the Character page, the Trick Book or its next trick opens. The first boat once took 710 ms.
+- **Measured:** every menu answers within 4 to 50 ms (middle value), but the page stands still for 51 to about 100 ms (goal 50) when the next piece or boat shows in the garage, a piece is put on, and the Character page, the Trick Book or its next trick opens. The first boat once took 710 ms.
 - **Tried:** nothing yet; no such stop was noted on the Mac.
 - **Next:** build those models in smaller parts, or before the page opens.
+
+## Rare short stops on the RTX
+- **Measured:** in 45 seconds on Extreme one to three waits of 60 to 90 ms. In a three-minute ride on Pine two of about 70 ms, both in the first 15 seconds, then single pictures 24 to 43 ms after the one before.
+- **Tried:** a log of everything built on the chip (nothing new at those moments) and a trace of the browser: its graphics process stands still, the game's own work takes about 10 ms.
+- **Next:** the same in a visible window, and with another driver version.
 
 ## Small things in the picture
 Seen by eye, so without a number where none is given.

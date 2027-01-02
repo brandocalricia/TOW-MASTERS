@@ -16,6 +16,7 @@ Lenovo with an AMD Ryzen AI 7 450, NVIDIA GeForce RTX 5060 Laptop (8 GB) and a s
 - **Extreme, limit 60, the heaviest scenes, full gear:** 60.0 a second on Pine in mist (3 of 599 late) and on Storm in a storm (0 of 599).
 - **Full gaming (Automatic, no limit), full size:** about 78 a second on Pine, 92 on Neon and 100 on Storm, with 0 to 5 late pictures a ride and no stop over 42 ms. The hidden browser calls unevenly, so a real screen may differ.
 - **Ten minutes on Pine, Automatic, limit 60, full size:** 59.9 a second, always on Extreme, 24 of 35462 pictures late, the chip at most 72 degrees when read once a minute. One single stop of 407 ms, cause not looked into. The other six maps were not ridden for ten minutes here.
+- **1 January 2027, the version of that evening, 45 seconds a map, Automatic, limit 60, full size:** on the RTX (Extreme) 59.7 to 60.0 a second on all seven maps, 4 to 8 late pictures of about 2,690, the longest wait 88 ms. On the Radeon (High) 59.5 to 59.9 a second, 5 to 19 late, the longest wait 92 ms.
 - **The limit** used to give 53 instead of 60 on fast screens, see DECISIONS.md W7.
 - **Two chips:** Windows gives Edge and Chrome the Radeon, whatever the page asks for. `Play Tow Masters.cmd` starts the game on the RTX. On the Radeon, Automatic drew 56 a second on Pine in a 20-second ride, with 68 of 1119 pictures late, so the public link in a normal browser window is less smooth on this laptop than the starter.
 
