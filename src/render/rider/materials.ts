@@ -56,7 +56,7 @@ export function hairMaterial(tex: THREE.Texture, u: RiderUniforms, hash: boolean
   const streak: N = mix(card.r, mix(t.r, t.a.mul(0.5).add(0.38), fur), solid), base: N = c.rgb.mul(mix(float(0.4), float(1.16), streak)).mul(mix(float(1), float(0.62), u.wet));
   m.colorNode = base; m.opacityNode = mix(card.a.mul(1.25).min(1), mix(t.b.sub(cutBy).mul(4).add(0.52), t.a.sub(cutBy).mul(5).add(0.5), fur).clamp(0, 1), solid); m.alphaTest = 0.45; m.alphaToCoverage = !hash;
   const T: N = normalize(tangentView), nv: N = normalize(normalView), B: N = normalize(cross(nv, T)), slope: N = t.g.mul(2).sub(1).mul(solid).mul(float(1).sub(fur)).mul(0.9); m.normalNode = normalize(nv.add(B.mul(slope)));
-  m.roughnessNode = mix(float(0.58), float(0.36), u.wet); m.metalness = 0; m.specularIntensityNode = float(0.35).mul(c.a);
+  m.roughnessNode = mix(float(0.58), float(0.36), u.wet); m.metalness = 0; m.specularIntensityNode = float(0.35).mul(c.a).mul(float(1).sub(fur.mul(0.75))); /* stubble has no surface that could mirror the sky: with it a moustache was grey over a brown beard */
   m.emissiveNode = Fn(() => {
     const p: N = positionWorld, Tn: N = normalize(tangentWorld), L: N = normalize(G.sunDir), V: N = normalize((cameraPosition as N).sub(p)), H: N = normalize(L.add(V)), n: N = normalWorld, lift: N = normalize(L.add(vec3(0, 0.5, 0)));
     const lobe = (shift: N, e: number) => { const T2: N = normalize(Tn.add(n.mul(shift))), th: N = dot(T2, H); return pow(max(float(1).sub(th.mul(th)), 0).sqrt(), e); };

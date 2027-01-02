@@ -38,7 +38,7 @@ export interface Drift { o1: N; o2: N; w1: N; w2: N; j1: N; j2: N; gain: N; turb
 
 export class FlowMap {
   private rt: THREE.RenderTarget[]; private quad: THREE.QuadMesh; private mat: THREE.NodeMaterial; private flip = 0; private prev: N; readonly vel: N; readonly off: N;
-  readonly origin = uniform(new THREE.Vector2()) as N; private world = uniform(new THREE.Vector2()) as N; private shift = uniform(new THREE.Vector2()) as N; private dt = uniform(0) as N; private keep = uniform(0) as N;
+  readonly origin = uniform(new THREE.Vector2()) as N; private world = uniform(new THREE.Vector2()) as N; private shift = uniform(new THREE.Vector2()) as N; private dt = uniform(0) as N; private keep = uniform(0) as N; /** seconds the cycle clock went on since the last time: more than dt after a slow frame */ private gone = uniform(0) as N; private last = 0;
   /** x, z from the window centre, radius, strength */ readonly rocks = uniformArray(Array.from({ length: ROCKS }, () => new THREE.Vector4()), 'vec4') as N;
   private pushes: N; private size: number;
 
@@ -76,15 +76,16 @@ export class FlowMap {
     // landings shove it aside for a moment
     for (let i = 0; i < PUSHES; i++) { const s = this.pushes.element(i), p = L.sub(s.xy).toVar(), l = length(p).max(0.05).toVar(); v.addAssign(p.div(l).mul(exp(l.sub(s.z.mul(0.7)).div(s.z.mul(0.55).add(0.1)).pow(2).negate())).mul(s.w).mul(3)); }
     // carry both pattern copies; new water at the front edge starts where the plain current would have put it
-    const old = q.add(this.shift).toVar(), known = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1)).mul(this.keep).toVar(), was = this.prev.sample(old).toVar(), a = phaseAt(W, FLOW.time).toVar(), b = phaseAt(W, FLOW.time.sub(this.dt)).toVar();
+    const old = q.add(this.shift).toVar(), known = step(0, old.x).mul(step(old.x, 1)).mul(step(0, old.y)).mul(step(old.y, 1)).mul(this.keep).toVar(), was = this.prev.sample(old).toVar(), a = phaseAt(W, FLOW.time).toVar(), b = phaseAt(W, FLOW.time.sub(this.gone)).toVar();
     // The pattern goes only part of the way with jets and eddies: carried all the way it was folded into zigzags and fingerprints.
-    const go = base.add(steady.sub(base).mul(0.4)).toVar(), copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = go.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(go.mul(this.dt)), known.mul(float(1).sub(born))); };
+    // Where the flow changes too much from one place to the next (right at a big rock), it goes with the plain current instead.
+    const more = steady.sub(base).mul(0.4).toVar(), far = float(this.size / FLOW_RES), bendy = max(length(more.dFdx()), length(more.dFdy())).div(far).mul(CYCLE / 2).toVar(), go = base.add(more.mul(float(0.3).div(bendy.max(0.3)))).toVar(), copy = (o: N, h: number): N => { const now = a.add(h), born = floor(now).notEqual(floor(b.add(h))).select(1, 0), start = go.mul(fract(now).sub(0.5).mul(CYCLE)); return mix(start, o.add(go.mul(this.dt)), known.mul(float(1).sub(born))); };
     carried.assign(vec4(copy(was.xy, 0), copy(was.zw, 0.5))); return vec4(v, min(turb, 1), calm);
   }
 
   /** x, z: window centre in the world; sx, sz: how far it moved, in map widths. */
   update(R: THREE.WebGPURenderer, x: number, z: number, ox: number, oz: number, sx: number, sz: number, dt: number, keep: boolean) {
-    this.origin.value.set(x - ox, z - oz); this.world.value.set(x, z); this.shift.value.set(sx, sz); this.dt.value = dt; this.keep.value = keep ? 1 : 0;
+    this.origin.value.set(x - ox, z - oz); this.world.value.set(x, z); this.shift.value.set(sx, sz); const now = FLOW.time.value as number, gone = now - this.last; this.last = now; this.gone.value = gone > 0 && gone < CYCLE * 0.9 ? gone : dt; this.dt.value = dt; this.keep.value = keep && gone < CYCLE * 0.9 ? 1 : 0;
     this.flip ^= 1; const t = this.rt[this.flip]; this.prev.value = this.rt[this.flip ^ 1].textures[1]; R.setRenderTarget(t); this.quad.render(R); this.vel.value = t.textures[0]; this.off.value = t.textures[1];
   }
   dispose() { this.rt[0].dispose(); this.rt[1].dispose(); this.mat.dispose(); }

@@ -39,6 +39,12 @@ class Batch {
   end(warm: boolean) { this.fin(this.near, this.n, warm); this.fin(this.far, this.f, warm); }
   private fin(m: THREE.InstancedMesh, n: number, warm: boolean) { if (warm && !n) { m.instanceMatrix.array.fill(0, 0, 16); n = 1; } m.visible = n > 0; m.count = Math.max(n, 1); if (n) m.instanceMatrix.needsUpdate = true; }
 }
+/** The rocks are modelled as posts that go down to the bed. Under water they widen and get lumps, so that in clear water they look like the top of a boulder. What sticks out, and with it what a rider can hit, stays as it is. */
+function widen(g: THREE.BufferGeometry) {
+  if (g.userData.wide) return; g.userData.wide = true; const P = g.attributes.position, N = g.attributes.normal;
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i), deep = -0.45 - y; if (deep <= 0) continue; const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), lump = 1 + 0.16 * Math.sin(a * 3 + y * 1.1) + 0.1 * Math.sin(a * 5 - y * 2.3 + 1.7), k = 1 + 0.62 * Math.pow(deep, 0.85) * lump; P.setX(i, x * k); P.setZ(i, z * k); const nx = N.getX(i), nz = N.getZ(i), ny = N.getY(i) + 0.75 * Math.min(1, deep * 2) * Math.hypot(nx, nz), q = 1 / Math.hypot(nx, ny, nz); N.setXYZ(i, nx * q, ny * q, nz * q); }
+  P.needsUpdate = N.needsUpdate = true; g.computeBoundingSphere();
+}
 interface Item { f: Feature | null; b: Batch | null; x: number; z: number; yaw: number; tilt: number; y: number; sx: number; sz: number; kind: number; gone: number; ph: number; mark: number; h: number; pitch: number; roll: number; seen: boolean; mx: number; my: number }
 const K = { solid: 0, ramp: 1, rail: 2, coin: 3, pick: 4, secret: 5 };
 
@@ -65,7 +71,7 @@ export class Props implements RenderModule {
     this.marks = ctx.map.sea.swell > ROUGH ? new Signs(ctx.map.sea.swell) : new Markers(); this.glow = new Glow(); this.group.add(this.marks.mesh, this.glow.mesh); ctx.scene.add(this.group);
   }
   private make(pack: string, name: string, cap: number, rim: THREE.Color, shadow: boolean, tint?: [number, number, number]) {
-    let m = this.packs.get(pack)?.get(name); if (!m) return; if (pack === 'pickups') m = { ...m, lods: pickupLods(this.map, name, m.lods, layerBank().names.indexOf('plain')) }; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (rim === RIM.solid) x.userData.stand = 1.3; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
+    let m = this.packs.get(pack)?.get(name); if (!m) return; if (/^solid_rock_/.test(name) && pack === 'pine') m.lods.forEach(widen); if (pack === 'pickups') m = { ...m, lods: pickupLods(this.map, name, m.lods, layerBank().names.indexOf('plain')) }; const b = new Batch(m, m.tri ? this.triMat : this.uvMat, cap, rim, this.group, shadow); const fill = rim === RIM.solid ? FILL.solid : rim === RIM.ride ? FILL.ride : FILL.pick, c = GUIDE[this.map], guide = rim === RIM.ride && c ? [...c, name.startsWith('rail') ? -1 : /_x\d$/.test(name) ? 3 : 2.2] : null; for (const x of [b.near, b.far]) { x.userData.fill = fill; if (rim === RIM.solid) x.userData.stand = 1.3; if (guide) x.userData.guide = guide; } if (tint) b.near.userData.tint = b.far.userData.tint = new THREE.Color().setRGB(...tint); this.bat.set(name, b);
   }
   reset() { for (let i = 0; i < this.n; i++) this.items[i].f = null; this.n = 0; }
   setHazardMarkers(v: HazardMarkers) { this.markers = v; }

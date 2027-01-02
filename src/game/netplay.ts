@@ -1,7 +1,7 @@
 // Riding online, seen from the game: the account on this computer, what the party is doing, and starting and ending shared rides.
 // The menus read from here and call it; it never draws anything itself.
 import { Online, type Account, type Answer, type Hooks } from '../net/client.ts';
-import { NO_ACCOUNT } from '../net/lobby.ts'; import type { Card, Kit, Note, Notice, RoomState, Seat } from '../net/lobby.ts';
+import { NO_ACCOUNT, WHY } from '../net/lobby.ts'; import type { Card, Kit, Note, Notice, RoomState, Seat } from '../net/lobby.ts';
 import type { Mode, Place } from '../net/match.ts';
 import { NetRide } from '../net/ride.ts';
 import { gearOf } from '../net/kit.ts';
@@ -41,7 +41,7 @@ export class NetPlay {
     const pal = /^(.{3,16})-(\d{4,6})$/u.exec(new URLSearchParams(link.search).get('friend')?.trim() ?? ''); if (pal) this.wantedFriend = `${pal[1]}#${pal[2]}`;
     this.on = new Online(serverOf(link), acc && acc.id && acc.key ? acc : null, () => this.kit());
     const hooks: Hooks & { card(id: string, c: Card | null): void } = {
-      change: () => { this.homecoming(); this.partyFirst(); this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => { if (this.erasing) return; this.tell((e) => e.say?.(t, bad)); if (t === NO_ACCOUNT) setTimeout(() => { if (this.on.account) this.signOut(); }, 0); /* deleted elsewhere: a new one can be made at once */ }, notice: (n) => this.tell((e) => e.notice?.(n)), go: (join) => { const away = this.stage === 'riding'; this.going = true; join(); this.going = false; if (away) this.tell((e) => e.say?.('Riders were found. Your match is starting.', false)); }, emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
+      change: () => { const me = this.on.me, acc = this.on.account; if (me && acc && (me.name !== acc.name || me.tag !== acc.tag)) { this.on.account = { ...acc, name: me.name, tag: me.tag }; this.keep(); } /* a new name: what is kept here, the friend link and the recovery text go by it */ this.homecoming(); this.partyFirst(); this.hunt(); this.tidy(); this.sync(); if (this.on.me) this.app.onlineWins(this.on.me.wins); this.tell((e) => e.change?.()); }, say: (t, bad) => { if (this.erasing) return; this.tell((e) => e.say?.(t, bad)); if (t === WHY.key) { this.locked = true; this.tell((e) => e.change?.()); } if (t === NO_ACCOUNT) setTimeout(() => { if (this.on.account) this.signOut(); }, 0); /* deleted elsewhere: a new one can be made at once */ }, notice: (n) => this.tell((e) => e.notice?.(n)), go: (join) => { const away = this.stage === 'riding'; this.going = true; join(); this.going = false; if (away) this.tell((e) => e.say?.('Riders were found. Your match is starting.', false)); }, emote: (s, n) => this.tell((e) => e.emote?.(s, n)),
       note: (from, n) => { this.thread(from).push(n); this.tell((e) => e.note?.(from, n)); },
       history: (who, l, more) => { if (l.length) { const t = this.thread(who), have = new Set(t.map((x) => x.n)); t.push(...l.filter((x) => !have.has(x.n))); t.sort((a, b) => a.n - b.n); this.older.set(who, more); } else for (const x of this.thread(who)) if (x.mine) x.seen = true; this.tell((e) => e.history?.(who, more)); },
       chat: (m) => { const l: Line = { from: m.from.name, id: m.from.id, text: m.text, at: m.at, mine: m.from.id === this.on.account?.id }; this.chat.push(l); if (this.chat.length > 100) this.chat.shift(); if (!l.mine) this.unreadChat++; this.tell((e) => e.chat?.(l)); },
@@ -58,13 +58,14 @@ export class NetPlay {
   thread(id: string): Note[] { let t = this.notes.get(id); if (!t) this.notes.set(id, (t = [])); return t; }
 
   // ---------- account
-  get known() { return !!this.on.account; }
+  get known() { return !!this.on.account && !this.locked; }
+  /** The account was opened elsewhere since: the key kept here is dead, and the next thing that needs it asks for the recovery code. */ locked = false;
   private keep() { try { this.store.setItem(KEY, JSON.stringify(this.on.account)); } catch { this.tell((e) => e.say?.('This browser cannot keep your account. Write down the recovery code.', true)); } }
-  async signUp(name: string): Promise<Answer<Account>> { const r = await this.on.create(name, true); if (r.ok) { this.keep(); this.on.connect(); } return r; }
-  async signBack(who: string, code: string): Promise<Answer<Account>> { const r = await this.on.recover(who, code); if (r.ok) { this.keep(); this.on.connect(); } return r; }
+  async signUp(name: string): Promise<Answer<Account>> { const r = await this.on.create(name, true); if (r.ok) { this.locked = false; this.keep(); this.on.connect(); } return r; }
+  async signBack(who: string, code: string): Promise<Answer<Account>> { const r = await this.on.recover(who, code); if (r.ok) { this.locked = false; this.keep(); this.on.connect(); } return r; }
   /** Takes the account off this computer. It lives on: the recovery code brings it back anywhere. */
   /** The account is being deleted: the server's goodbye is expected and needs no words. */ erasing = false;
-  signOut() { this.erasing = false; this.quick = null; this.alone = false; this.on.close(); this.on.account = null; this.notes.clear(); this.older.clear(); this.cards.clear(); this.chat.length = 0; try { this.store.removeItem(KEY); this.store.removeItem(RECENT); } catch { /* nothing was kept */ } this.tell((e) => e.change?.()); }
+  signOut() { this.erasing = false; this.locked = false; this.quick = null; this.alone = false; this.on.close(); this.on.account = null; this.notes.clear(); this.older.clear(); this.cards.clear(); this.chat.length = 0; try { this.store.removeItem(KEY); this.store.removeItem(RECENT); } catch { /* nothing was kept */ } this.tell((e) => e.change?.()); }
   /** Opens the line to the server. Nothing online is ever contacted before the player has an account or asks for one. */
   open() { if (this.known) this.on.connect(); }
   /** What this player rides with, as the others and the server see it. */
@@ -112,7 +113,7 @@ export class NetPlay {
     const k = m && o.matchSlot >= 0 ? 'match' : p && o.partySlot >= 0 ? 'party' : ''; try {
       if (k) { const r = (m ?? p)!; if (r.code !== this.kept.code || Date.now() - this.kept.at > 20_000) { this.kept = { code: r.code, at: Date.now() }; this.store.setItem(ROOM, JSON.stringify({ ...this.kept, k })); } this.asked = true; }
       else if (!o.code.party && !o.code.match && this.kept.code) { this.kept = { code: '', at: 0 }; this.store.removeItem(ROOM); }
-      if (!this.asked && o.me && !this.wanted) { this.asked = true; const was = JSON.parse(this.store.getItem(ROOM) ?? 'null') as { code: string; at: number; k: 'party' | 'match' } | null; if (was && Date.now() - was.at < 6 * 60_000) void o.look(was.code).then((r) => { if (r.ok && r.ok.people > 0 && !o.party && !o.match) this.app.netBack(() => o.join(was.code, false, was.k)); }); }
+      if (!this.asked && o.me && !this.wanted) { this.asked = true; const was = JSON.parse(this.store.getItem(ROOM) ?? 'null') as { code: string; at: number; k: 'party' | 'match' } | null; if (was && Date.now() - was.at < 6 * 60_000) void o.look(was.code).then((r) => { if (r.ok && r.ok.people > 0 && !o.party && !o.match) this.app.netBack(() => { o.join(was.code, false, was.k); if (was.k === 'party') this.app.netPage(); }); }); }
     } catch { /* only a convenience */ }
   } private asked = false; private kept = { code: '', at: 0 };
   private keyOf(r: RoomState) { return r.course ? `${r.code} ${r.course.seed}` : ''; }
@@ -145,7 +146,8 @@ export class NetPlay {
   /** Every frame of a shared ride. */
   tick() {
     if (!this.ride) return; this.app.game.ctx.others = this.countdown > 0 ? 'solid' : this.app.v.others as OthersMode; // at the start line everybody sees everybody
-    const now = performance.now(); if (this.outAt && this.follow < 0 && now - this.outAt > 3400 && this.mode === 'last') { this.outAt = 0; const x = this.board().find((q) => !q.out && !q.me); if (x) { this.outAt = 1; void this.watch(x.slot); } }
+    const now = performance.now(); const gone = !!this.ride.latest.get(this.slot)?.out; if (this.outAt && this.follow < 0 && !gone && this.app.game.sim.mode !== 'fall') this.outAt = 0; /* the server took the fall back: ride on */
+    if (this.outAt && gone && this.follow < 0 && now - this.outAt > 3400 && this.mode === 'last') { /* only the server says who is out: leaving the own rider before that would lock somebody out of a ride that goes on */ this.outAt = 0; const x = this.board().find((q) => !q.out && !q.me); if (x) { this.outAt = 1; void this.watch(x.slot); } }
     else if (this.follow >= 0 && this.mode === 'last' && this.ride.latest.get(this.follow)?.out && !this.lost) { this.lost = now; } if (this.lost && now - this.lost > 3000) { this.lost = 0; if (this.ride.latest.get(this.follow)?.out) this.other(1); }
   }
   private lost = 0;

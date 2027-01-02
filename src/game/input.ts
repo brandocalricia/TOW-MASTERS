@@ -27,5 +27,7 @@ export class Keys {
   /** A tap can start and end between two pictures. The key stays down until the ride has seen it once. */
   private fresh = new Set<Action>(); private late = new Set<Action>();
   seen() { if (!this.fresh.size) return; for (const a of this.late) this.set(a, false); this.late.clear(); this.fresh.clear(); }
+  /** A fall ends a grab that was switched on with one press; otherwise it would still be there after the rider is back up. */
+  letGo() { if (this.toggleGrabs) this.state.gUp = this.state.gDown = this.state.gLeft = this.state.gRight = false; }
   clear() { this.down.clear(); this.fresh.clear(); this.late.clear(); for (const k of HELD) this.state[k] = false; }
 }

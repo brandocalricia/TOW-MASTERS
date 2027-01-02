@@ -47,8 +47,8 @@ class FishShadows {
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); const b = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('ia', this.a); g.setAttribute('ib', b); this.p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { b.setXY(i, 0.55 + hash(i * 7) * 0.9 + (i % 9 === 0 ? 1.2 : 0), i); this.p[i * 3 + 1] = -1e6; }
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), ia = attribute('ia', 'vec4') as N, ib = attribute('ib', 'vec2') as N, u = uv() as N;
     m.positionNode = still(() => { const p = positionGeometry as N, c = (sin as N)(ia.w.add(1.5708)), s = (sin as N)(ia.w), wag = (sin as N)((G.time as N).mul(7).add(ib.y.mul(3)).sub(p.x.mul(5))).mul(float(0.5).sub(p.x)).mul(0.13), x = p.x.mul(ib.x), z = p.z.mul(0.42).add(wag).mul(ib.x); return ia.xyz.add(vec3(x.mul(c).add(z.mul(s)), 0, z.mul(c).sub(x.mul(s)))); });
-    const x = u.x, y = u.y.sub(0.5).abs().mul(2), body = (sin as N)(x.sub(0.16).div(0.84).clamp(0, 1).mul(3.14)).pow(0.7).mul(0.52), tail = smoothstep(0.22, 0, x).mul(0.62), d = float(1).sub(smoothstep(body.max(tail).mul(0.6), body.max(tail).add(0.06), y));
-    m.opacityNode = d.mul(0.42).mul(float(1).sub((G.night as N).mul(0.75))) as N; m.colorNode = vec3(0.004, 0.014, 0.018) as N; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+    const x = u.x, y = u.y.sub(0.5).abs().mul(2), body = (sin as N)(x.sub(0.16).div(0.84).clamp(0, 1).mul(3.14)).pow(0.8).mul(0.36), tail = smoothstep(0.2, 0.02, x).mul(smoothstep(-0.02, 0.05, x)).mul(0.34), d = float(1).sub(smoothstep(body.max(tail).mul(0.25), body.max(tail).add(0.1), y));
+    m.opacityNode = d.mul(0.34).mul(float(1).sub((G.night as N).mul(0.75))) as N; m.colorNode = vec3(0.004, 0.014, 0.018) as N; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
   }
   update(v: View, ctx: Ctx, river: River) {
     const p = this.p, dt = v.dt; for (let i = 0; i < this.n; i++) {

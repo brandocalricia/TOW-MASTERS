@@ -98,8 +98,10 @@ export class Clouds {
   private seen(dir: N, fine: boolean): N {
     const y = dir.y.max(0.0), look = (tex: N, move: N): N => {
       const v: N = (normalize as N)(dir.mul(this.base.add(0.3).div(y.max(0.05))).add(move)), el = v.y.clamp(0, 1).asin(), at = vec2((atan as N)(v.z, v.x).div(Math.PI * 2).add(0.5), sqrt(el.div(Math.PI / 2))).toVar(); if (!fine) return tex.sample(at).level(0);
-      // what the eye sees takes four soft reads: one point of this picture covers several screen points, and its grain showed as a grid
-      const px = vec2(1).div(vec2(tex.size())).toVar(), one = (x: number, z: number): N => tex.sample(at.add(px.mul(vec2(x, z)))).level(0); return one(0.35, 0.8).add(one(-0.8, 0.35)).add(one(-0.35, -0.8)).add(one(0.8, -0.35)).mul(0.25);
+      // what the eye sees takes four soft reads: one point of this picture covers several screen points, and its grain showed as a grid and as a comb
+      // The grain of the march evens out over every three by three points, so exactly that square is averaged, smoothly between points: two reads each way, placed so that each covers two points in the right shares.
+      const size = vec2(tex.size()).toVar(), g = at.mul(size).sub(0.5).toVar(), c = g.floor().toVar(), f = g.sub(c).toVar(), w0 = float(2).sub(f).div(3).toVar(), w1 = f.add(1).div(3).toVar(), a = c.sub(0.5).add(float(1).div(float(2).sub(f))).div(size).toVar(), b = c.add(1.5).add(f.div(f.add(1))).div(size).toVar(), one = (x: N, z: N): N => tex.sample(vec2(x, z)).level(0);
+      return one(a.x, a.y).mul(w0.x).add(one(b.x, a.y).mul(w1.x)).mul(w0.y).add(one(a.x, b.y).mul(w0.x).add(one(b.x, b.y).mul(w1.x)).mul(w1.y));
     };
     return (mix as N)(look(this.texA, this.moveA), look(this.texB, this.moveB), this.k);
   }

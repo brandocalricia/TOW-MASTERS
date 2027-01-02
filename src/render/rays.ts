@@ -32,13 +32,14 @@ export class GodRays {
         Loop(n, ({ i }: N) => {
           const f1 = float(i).add(1).div(n), t = end.mul(f1.mul(f1).mul(0.7).add(f1.mul(0.3))).toVar(), w = t.sub(prevN).toVar(), p = this.cam.add(dir.mul(prevN.add(w.mul(j)))).toVar(), s = this.toMap.mul(vec4(p, 1)).xyz.toVar(), q = vec2(s.x, s.y.oneMinus()), inside = this.has.greaterThan(0.5).and(s.x.sub(0.5).abs().max(s.y.sub(0.5).abs()).lessThan(0.495).and(s.z.lessThan(1))), clear = float(1).toVar();
           If(inside, () => { clear.assign(this.map.sample(q).level(0).compare(s.z).r); });
-          if (fog) { const d = bank(p).mul(w).toVar(); lit.addAssign(d.mul(clear).mul(exp(tau.add(d.mul(0.5)).negate()))); tau.addAssign(d); }
+          if (fog) { const d = bank(p).mul(w).toVar(); lit.addAssign(d.mul(clear.mul(0.25).add(0.75)).mul(exp(tau.add(d.mul(0.5)).negate()))); tau.addAssign(d); }
           sum.addAssign(clear.sub(0.9).mul(air(p.y)).mul(w).mul(smoothstep(260, 110, t))); prevN.assign(t); // the haze already holds the average light, so shaded air takes some away
         });
         if (shafts) out.addAssign(sum.mul(5));
       }
       out.assign(out.mul(phase)); out.divAssign(out.abs().mul(7).add(1)); // near shadows shape the air, they never black it out
-      if (fog) out.addAssign(lit.mul(phase.min(0.32).mul(0.9).add(0.035))); // sunlight caught by the banks, with the shadows of trees and walls cut into it
+      if (fog) out.assign(out.max(0).add(out.min(0).mul(exp(tau.mul(-8))))); // in thick haze the shade must not also eat the glow of the banks: that left dark holes over the quays
+      if (fog) out.addAssign(lit.mul(phase.min(0.32).mul(0.9).add(0.035))); // sunlight caught by the banks, with the shadows of trees and walls cut into it. Light scattered around a corner keeps those from being holes in the haze
       if (!shafts) return vec4(out, dist.min(20000), 0, exp(tau.negate()));
       // far: walk from here to the light across the sky. Real clouds and, where they are in the picture, real outlines block it.
       const k = 10, way = vec3(L).sub(dir).toVar(), sum2 = float(0).toVar(), wsum = float(0).toVar();

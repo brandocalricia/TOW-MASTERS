@@ -13,7 +13,7 @@ export class LiveBoard {
   private t = 0; private off: (() => void) | null = null; private sec = -1; private note = 0; /** places of those who are out */ private readonly outs = new Map<number, number>(); private follows = -2;
   constructor(a: App) {
     this.a = a; this.table = new Table((s) => { if (a.net.watching) void a.net.watch(s); }); this.spot = a.hud.part('live'); this.spot.replaceChildren(this.table.el, this.news);
-    this.look.append('Watching ', this.lookAt.el, h('span', { class: 'key' }, '←'), h('span', { class: 'key' }, '→'), h('small', null, 'somebody else')); this.root.append(this.big.el, this.under.el, this.look, this.line.el);
+    this.look.append('Watching ', this.lookAt.el, this.others); this.root.append(this.big.el, this.under.el, this.look, this.line.el);
   }
   private name(s: number) { const x = this.a.net.room?.seats.find((q) => q.slot === s); return x ? called(x) : 'Somebody'; }
   private say(t: string, slot: number) { const e = h('div', null, h('i', { style: `background:${this.a.net.board().find((x) => x.slot === slot)?.colour ?? '#fff'}` }), h('span', null, t)); this.news.append(e); while (this.news.children.length > 3) this.news.firstChild!.remove(); setTimeout(() => e.remove(), 3500); }
@@ -28,16 +28,18 @@ export class LiveBoard {
     const s = c > 0 ? Math.ceil(c) : 0; if (s !== this.sec) { const was = this.sec; this.sec = s; if (s > 3) { this.big.set('Get ready'); this.under.set(this.a.net.mode === 'trick' ? 'Most points win' : this.a.net.mode === 'last' ? 'Do not fall' : ''); } else if (s > 0) { this.big.set(String(s)); this.under.set(''); audio.cue('countdown'); } else if (was > 0 && was < 3) /* not for somebody who comes to watch a ride under way */ { this.shout('Go', '', 0.9); audio.cue('go'); } else { this.big.set(''); this.under.set(''); } /* the page stood still over the count: its words must not stay */ }
     if (s === 0 && this.note > 0 && (this.note -= dt) <= 0) { this.big.set(''); this.under.set(''); }
   }
+  private readonly others = h('span', null, h('span', { class: 'key' }, '←'), h('span', { class: 'key' }, '→'), h('small', null, 'somebody else'));
   tick(dt: number) {
     const n = this.a.net; this.count(n.countdown, dt); if ((this.t -= dt) > 0) return; this.t = 0.2;
     const cut = n.broken; this.line.set(cut > 700 ? `Connection lost. Your place is kept for ${Math.max(0, Math.ceil(30 - cut / 1000))} seconds.` : '');
-    const w = n.watching, f = n.followed; if (f !== this.follows) { this.follows = f; this.lookAt.set(f >= 0 ? this.name(f) : ''); this.look.classList.toggle('on', w && f >= 0); this.spot.classList.toggle('pick', w); this.a.hud.root.classList.toggle('watching', w); }
+    const w = n.watching, f = n.followed; if (w) this.others.style.display = n.board().length > 1 ? '' : 'none'; if (f !== this.follows) { this.follows = f; this.lookAt.set(f >= 0 ? this.name(f) : ''); this.look.classList.toggle('on', w && f >= 0); this.spot.classList.toggle('pick', w); this.a.hud.root.classList.toggle('watching', w); }
     if (n.mode === 'free') return; const l = n.board(), last = n.mode === 'last', left = n.left, sec = left === null ? 0 : Math.ceil(left);
-    if (last) { l.sort((a, b) => Number(a.out) - Number(b.out) || (this.outs.get(a.slot) ?? 9) - (this.outs.get(b.slot) ?? 9) || a.slot - b.slot); /* who still rides keeps the same line */ const up = l.filter((x) => !x.out).length; this.table.set(up === 1 ? 'One still riding' : `${up} still riding`, l.map((x) => this.row(x, x.out ? '' : '', x.out ? (this.outs.has(x.slot) ? nth(this.outs.get(x.slot)!) : 'Out') : 'Riding')), ''); return; }
+    if (last) { l.sort((a, b) => Number(a.out) - Number(b.out) || (this.outs.get(a.slot) ?? 9) - (this.outs.get(b.slot) ?? 9) || a.slot - b.slot); /* who still rides keeps the same line */ const up = l.filter((x) => !x.out).length; this.table.set(up === 1 ? 'One still riding' : `${up} still riding`, l.map((x) => this.row(x, x.out ? '' : '', x.out ? (this.outs.has(x.slot) ? nth(this.outs.get(x.slot)!) : 'Out') : 'Riding', this.withMe(x, l))), ''); return; }
     const me = l.find((x) => x.me), teams = !!n.room?.course?.teams, close = sec > 0 && sec <= 30 && me; let gap = '';
     if (teams) { const s = [0, 0]; for (const x of l) s[x.team] += x.score; const own = me?.team ?? 0; gap = close || !me ? (s[own] === s[1 - own] ? 'Both sides level' : me ? `Your side is ${num(Math.abs(s[own] - s[1 - own]))} ${s[own] > s[1 - own] ? 'ahead' : 'behind'}` : `${num(s[0])} against ${num(s[1])}`) : `${num(s[own])} against ${num(s[1 - own])}`; }
     else if (close && l.length > 1) { const other = l[0] === me ? l[1] : l[0], d = me.score - other.score; gap = d === 0 ? 'Level' : `${num(Math.abs(d))} ${d > 0 ? 'ahead' : 'behind'}`; }
-    this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score), teams && !!me && !x.me && x.team === me.team)), gap); this.spot.classList.toggle('late', !!close);
+    this.table.set(mmss(sec), l.map((x) => this.row(x, String(x.place), num(x.score), this.withMe(x, l))), gap); this.spot.classList.toggle('late', !!close);
   }
-  private row(x: Row, place: string, score: string, mate = false) { return { slot: x.slot, place, name: x.me ? 'You' : x.name, mark: x.me ? '' : mate ? 'with you' : x.bot ? 'bot' : x.here ? '' : 'gone', colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
+  private withMe(x: Row, l: Row[]): boolean { const me = l.find((y) => y.me); return !!this.a.net.room?.course?.teams && !!me && !x.me && x.team === me.team; }
+  private row(x: Row, place: string, score: string, mate = false) { return { slot: x.slot, place, name: x.me ? 'You' : x.name, mark: x.me ? '' : !x.bot && !x.here ? 'gone' : mate ? (x.plus && !x.out ? '' : 'with you') /* room for the name */ : x.bot ? 'bot' : '', colour: x.colour, score, plus: x.plus && !x.out ? `+${num(x.plus)}` : '', me: x.me, out: x.out, on: this.follows === x.slot }; }
 }

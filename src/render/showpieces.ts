@@ -72,10 +72,20 @@ class Dolphins implements Piece {
   }
   dispose() { this.mat.dispose(); this.spray.dispose(); }
 }
+/** The three stones high up in the slot: first and last point, and how far the walls are from the middle there. The model has them too small to touch both walls, so they hung in the air. */
+const STONES = [[41301, 45419, -6.8, 10.5], [45420, 49649, -6.9, 5], [49650, 53756, -9.4, 7]] as const, STONED = new WeakSet<THREE.BufferGeometry>();
+function wedge(g: THREE.BufferGeometry) {
+  const p = g.attributes.position, a = p.array as Float32Array; if (STONED.has(g) || p.count !== 54566) return; STONED.add(g); // another model: leave it alone
+  for (const [from, to, l, r] of STONES) {
+    let lo = 1e9, hi = -1e9, y = 0, z = 0; for (let i = from; i <= to; i++) { lo = Math.min(lo, a[i * 3]); hi = Math.max(hi, a[i * 3]); y += a[i * 3 + 1]; z += a[i * 3 + 2]; } y /= to - from + 1; z /= to - from + 1; const k = (r - l + 3.2) / (hi - lo);
+    for (let i = from; i <= to; i++) { a[i * 3] = l - 1.6 + (a[i * 3] - lo) * k; a[i * 3 + 1] = y + (a[i * 3 + 1] - y) * 1.2; a[i * 3 + 2] = z + (a[i * 3 + 2] - z) * 1.3; }
+  }
+  p.needsUpdate = true;
+}
 class Slot implements Piece {
   s: Set3; dust = new Puffs(30, { tint: 0xe8b080, density: 0.22 }); private t = 0; private d = 0;
   constructor(g: THREE.Group, m: Map<string, any>) {
-    const s = this.s = new Set3(g); s.add(bendable(m.get('slot'), s.mat(makePropMaterial({ tri: true })))); const l = []; for (let k = 0; k < 6; k++) l.push({ a: [-2 + hash(k) * 4, 37, 44 - k * 17] as [number, number, number], b: [-7 + hash(k + 4) * 5, 0, 36 - k * 17] as [number, number, number], w: 3.5 + hash(k + 8) * 2 });
+    const s = this.s = new Set3(g); wedge(m.get('slot').lods[0]); s.add(bendable(m.get('slot'), s.mat(makePropMaterial({ tri: true })))); const l = []; for (let k = 0; k < 6; k++) l.push({ a: [-2 + hash(k) * 4, 37, 44 - k * 17] as [number, number, number], b: [-7 + hash(k + 4) * 5, 0, 36 - k * 17] as [number, number, number], w: 3.5 + hash(k + 8) * 2 });
     s.geo(shaftGeometry(l), s.mat(shaftMaterial(0xffc890, 1.1)), 11); g.add(this.dust.mesh);
   }
   place(d: number, ctx: Ctx) { this.d = d; this.s.place(d, ctx); }

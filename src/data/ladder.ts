@@ -57,7 +57,8 @@ export class LadderSearch {
 
 /** Plain-English verdict for the results screen. */
 export function verdict(r: { rung: number; ms: number; ok: boolean }): string {
-  if (!r.ok) return 'This computer is below what the game needs. The lightest settings are on, and it may still stutter.';
+  if (!r.ok && r.ms <= 1000 / 60) return `${LADDER[r.rung].name} holds 60 frames per second on this computer, with little to spare. Busy moments may stutter.`;
+  if (!r.ok) return 'This computer is below what the game needs. The lightest settings suit it best, and it may still stutter.';
   const fps = Math.round(1000 / r.ms); if (r.rung === 0) return `Best picture, no limits: about ${fps} frames per second possible.`;
   return `Runs smoothly on ${LADDER[r.rung].name}: about ${fps} frames per second possible.`;
 }

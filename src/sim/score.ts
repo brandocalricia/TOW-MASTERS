@@ -37,7 +37,7 @@ export interface RunStats {
 export interface TrickDone { name: string; key: string; pts: number; grade: string; air: AirTrick | null; spot: string; extra: string }
 
 export class Scorer {
-  combo = 0; mult = 0; hold = 0; last = ''; lastPts = 0; lastGrade = ''; /** what to do better, when the reason is known */ lastWhy = ''; lastT = 0; comboNames: string[] = [];
+  combo = 0; mult = 0; hold = 0; last = ''; lastPts = 0; lastGrade = ''; /** what to do better, when the reason is known */ lastWhy = ''; lastT = 0; /** when a landing last went wrong over a held grab, and what it cost */ heldT = -99; heldLost = 0; comboNames: string[] = [];
   counts = new Map<string, number>();
   itemSet = new Set<number>();
   done: TrickDone[] = [];
@@ -75,7 +75,7 @@ export class Scorer {
     switch (e.t) {
       case 'land': {
         const a = e.trick; s.longestAir = Math.max(s.longestAir, a.air); s.longestJump = Math.max(s.longestJump, a.dist);
-        if (a.grade === 'sketchy') { this.lost = Math.round(this.worth * this.mult); this.clear(); this.lastGrade = 'sketchy'; this.lastWhy = a.held ? 'Let go of the arrow before you land' : ''; this.lastT = s.time; return; }
+        if (a.grade === 'sketchy') { this.lost = Math.round(this.worth * this.mult); this.clear(); this.lastGrade = 'sketchy'; this.lastWhy = a.held ? 'Let go of the arrow before you land' : ''; if (a.held) { this.heldT = s.time; this.heldLost = this.lost; } this.lastT = s.time; return; }
         if (a.grade === 'perfect') s.perfects++;
         const name = trickName(a);
         if (!name) return;

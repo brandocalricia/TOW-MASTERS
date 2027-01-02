@@ -32,7 +32,7 @@ export class Hud {
   private bind!: Bindings; private units = 'kmh'; private size = 1; private calm = false; private pinIds: string[] = []; private pinEls: HTMLElement[] = []; signature = SIGNATURES[0];
   constructor() {
     const part = (id: string, ...k: Kid[]) => { const e = h('div', { class: id, 'data-part': id }, ...k); this.p[id] = e; this.root.append(e); return e; }, t = (tag: 'span' | 'div' | 'small', c = '') => new Txt(h(tag, { class: c }));
-    this.score = t('span', 'o'); part('score', this.score.el);
+    this.score = t('span', 'o'); part('score', this.score.el, this.rival);
     this.pts = t('span', 'pts o'); this.mult = t('span', 'mult'); this.bar = h('i'); part('combo', this.dbl, this.pts.el, this.mult.el, h('div', { class: 'meter' }, this.bar));
     this.flowBar = h('i'); this.flowLab = t('div', 'lab o'); part('flow', this.flowLab.el, h('div', { class: 'meter' }, this.flowBar));
     this.spd = t('span', 'o'); this.unit = t('small', 'o'); part('speed', this.spd.el, this.unit.el);
@@ -60,6 +60,8 @@ export class Hud {
   nowPlaying(title: string, artist: string, art = '') { fill(this.song.el, art ? h('img', { src: art, alt: '' }) : h('span', { html: ICON.note }), h('span', null, title, h('br'), h('span', { style: 'font-weight:600' }, artist))); this.song.left = this.song.len; }
   /** Points for passing something closely: said only when no trick name is standing there. */
   near(pts: number) { if (this.trick.left < 0.3) this.pop('Close call', 'none', `+${pts}`); }
+  /** Whom a dare is against and how many points that takes. Empty: nobody. */
+  private readonly rival = h('div', { class: 'o rival' }); beat(text: string) { this.rival.textContent = text; }
   message(head: string, text: string, kind = 'yellow') { this.queue.push([h('div', { class: 'tm-panel ' + kind }, h('b', null, head), text)]); }
   goal(g: Goal) { this.message(`Goal: ${g.name}`, `+${num(g.pay)} Tow Bucks`); }
   teach(...k: Kid[]) { this.teachEl.style.display = k.length ? '' : 'none'; fill(this.teachEl, ...k); }
@@ -83,7 +85,7 @@ export class Hud {
     if (this.on.flow) { const f = Math.round(sim.flow * 200) / 200; if (f !== this.lastFlow) { this.lastFlow = f; this.flowBar.style.transform = `scaleX(${f})`; const full = f >= 1; this.p.flow.classList.toggle('full', full); this.flowLab.set(full ? `${keyLabel(this.bind.sig)} in the air for a signature trick` : this.flowNo > 0 ? 'Flow not full yet' : 'Flow'); } }
     if (this.on.speed) { const [n, u] = speed(sim.speed, this.units); this.spd.set(n); this.unit.set(u); }
     if (this.on.power) { const w = sim.power ? POWER[sim.power] : null; this.pow.style.opacity = w || sim.shield ? '1' : '0'; if (w) { this.power.set(sim.shield ? `${w[0]} and shield` : w[0]); this.powBar.style.transform = `scaleX(${(sim.powerT / w[1]).toFixed(3)})`; } else if (sim.shield) { this.power.set('Shield: one free hit'); this.powBar.style.transform = 'scaleX(1)'; } }
-    if (this.on.hints) this.hints(live ? sim.mode + (sim.wobble > 0 ? 'w' : '') : 'none');
+    if (this.on.hints) this.hints(live ? (sim.mode === 'fall' && sim.free ? 'fallfree' : sim.mode + (sim.wobble > 0 ? 'w' : '')) : 'none');
     if (this.on.balance) this.balance(sim, live, dt);
     const hide = this.tight && this.trick.left > 0; if (hide !== this.hid) { this.hid = hide; this.p.ahead.classList.toggle('room', hide); }
     if (!this.toast.left && this.queue.length) { fill(this.toast.el, this.queue.shift()!); this.toast.left = this.toast.len; }
@@ -112,7 +114,7 @@ export class Hud {
     const s: Record<string, () => Kid[]> = {
       water: () => [line(K('left', 'right'), 'Cut left and right'), line(K('jump'), 'Hold, then let go to jump'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Surface tricks')],
       waterw: () => [line(K('left', 'right'), 'Steer against the wobble')], airw: () => [], air: () => [line(K('left', 'right'), 'Spin'), line(K('fwd', 'back'), 'Flip'), line(K('gUp', 'gDown', 'gLeft', 'gRight'), 'Grab')],
-      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
+      rail: () => [line(K('left', 'right'), 'Balance'), line(K('jump'), 'Jump off')], fallfree: () => (this.root.classList.contains('online') ? [] : [line(K('restart'), 'Start again')]), fall: () => this.root.classList.contains('online') ? [] : [line(keyEl('Enter'), 'Skip'), line(K('restart'), 'Ride again')],
     }; fill(this.p.hints, s[k]?.() ?? []);
   }
   /** Shows sample values so the editor has something to move. */

@@ -56,7 +56,7 @@ export class Spray {
     const col = Fn(() => {
       const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar(), rim = vuv.mul(2).sub(1).abs().toVar(); a.mulAssign(smoothstep(1, 0.62, rim.x).mul(smoothstep(1, 0.62, rim.y))); // no drop may end at the sprite's straight edge
       const behind = perspectiveDepthToViewZ(behindDepth.sample(screenUV).r, cameraNear, cameraFar).negate().sub(vz), soft = smoothstep(0, vs.mul(0.6).add(0.05), behind), low = smoothstep(vs.mul(-0.25).sub(0.1), vs.mul(0.45).add(0.1), vh), near = smoothstep(1.2, 4.2, vz);
-      const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(1.9).add(pow(max(dot(L, V.negate()), 0), 40).mul(4)), n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
+      const V = normalize(vo).negate(), L = G.sunDir as N, glow = pow(max(dot(L, V.negate()), 0), 6).mul(0.75).add(pow(max(dot(L, V.negate()), 0), 40).mul(0.9)) /* more than this and a splash against a low sun burns like a fireball */, n = normalize((cameraViewMatrix as N).transpose().mul(vec4(vside, 0)).xyz), wrap = dot(n, L).mul(0.4).add(0.6).max(0.1);
       const sky = (skyIrradiance as N)(vec3(0, 1, 0)), light = sky.mul(1.0).add((G.sunColor as N).mul(0.318).mul(wrap.add(glow))), c = light.mul(this.tint).mul(0.86);
       return vec4((aerial as N)(c, vo.add(cameraPosition)), a.mul(va).mul(soft).mul(low).mul(near).clamp(0, 1));
     })().toVar();

@@ -2,8 +2,8 @@
 import type { Refusal } from '../src/net/lobby.ts';
 
 export const str = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : '');
-/** One line of plain text: no control characters, no invisible direction tricks, no endless piles of accents. */
-export const line = (x: unknown, max: number) => str(x, max * 4).normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Co}]+/gu, ' ').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim().slice(0, max);
+/** One line of plain text: no control characters, no invisible direction tricks, no endless piles of accents. What joins the parts of one emoji stays. */
+export const line = (x: unknown, max: number) => str(x, max * 4).normalize('NFC').replace(/(?<=\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]?)(\u200D)(?=\p{Extended_Pictographic})|[\p{Cc}\p{Cf}\p{Cs}\p{Co}]+/gu, (_, join?: string) => join ?? ' ').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** What an error of the platform means for a player. Only the limits of a day last until midnight; a single request that ran out of time or memory does not. */
 export const reason = (e: unknown): Refusal => (/exceeded allowed|free tier|daily|exceeded.*allowance/i.test(String((e as Error)?.message ?? e)) ? 'today' : 'busy');
@@ -39,5 +39,7 @@ function ugly(n: string): boolean {
   }
   return false;
 }
+/** Names that would pass for somebody in charge of the game. */
+const OFFICE = /^(the)?(admin|moderator|support|official|staff|system|towmasters(team)?)(istrator|team)?[il]*$/;
 /** A name as it may be shown to strangers, or null. */
-export function goodName(raw: unknown): string | null { const n = line(raw, 16); return n.length < 3 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(n) || !/\p{L}/u.test(n) || ugly(n) ? null : n; }
+export function goodName(raw: unknown): string | null { const n = line(raw, 16); return n.length < 3 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(n) || !/\p{L}/u.test(n) || ugly(n) || OFFICE.test(latin(n, {})) ? null : n; }

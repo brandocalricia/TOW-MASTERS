@@ -77,7 +77,10 @@ export class Stage {
   async warm() { this.init(); const was = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; try { await this.r.compileAsync(this.scene, this.cam); } catch { /* then it is built when it shows */ } this.r.toneMapping = was; }
   open() { if (this.active) return; this.active = true; this.init(); this.tone = this.r.toneMapping; this.r.toneMapping = THREE.AgXToneMapping; }
   close() { if (!this.active) return; this.active = false; this.r.toneMapping = this.tone; }
-  drags(on: boolean, dx = 0, dy = 0) { this.drag = on; if (on) { this.vel = 0; this.spin -= dx * 0.008; this.pitch = Math.max(-0.05, Math.min(0.9, this.pitch + dy * 0.005)); } }
+  /** Things on the back are looked at from behind. */
+  turn(back: boolean) { if (back === this.behind) return; this.behind = back; this.face = back ? 0.45 : Math.PI + 0.32; }
+  private behind = false; private face: number | null = null;
+  drags(on: boolean, dx = 0, dy = 0) { this.drag = on; if (on) { this.face = null; this.vel = 0; this.spin -= dx * 0.008; this.pitch = Math.max(-0.05, Math.min(0.9, this.pitch + dy * 0.005)); } }
   async show(w: Showing) {
     const key = JSON.stringify(w); if (key === this.key) return; this.key = key; const t = ++this.ticket; if (w && w.kind !== 'trick' && this.has(w)) { await new Promise<void>((f) => requestAnimationFrame(() => setTimeout(f, 0))); /* the page itself is drawn first */ if (t !== this.ticket) return; if (this.has(w)) { this.put(w); return; } } if (w && !this.holder.children.length && !this.demoOn) this.waits(true); if (!w) { this.demoOn = false; this.clip = null; this.clear(); return; }
     // The page and its highlight come first. While someone runs down a list, only the place where they stop is built.
@@ -95,9 +98,9 @@ export class Stage {
   private stand(w: Item, o: Made, key: string) {
       this.waits(false); this.clear(); this.on = { key, ...o }; this.dispose = o.done; this.kind = w.kind; this.shade(o.g); this.holder.add(o.g); if (w.kind === 'ride' && ['ski', 'board', 'skate', 'knee', 'foil', 'foot'].includes(rideDef(w.id).cls)) { o.g.rotation.set(rideDef(w.id).cls === 'foil' ? 0.55 : 1.12, 0, 0, 'YXZ'); } const b = new THREE.Box3(); o.g.updateMatrixWorld(true); o.g.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.visible && !(m.material as THREE.Material).transparent) b.expandByObject(m); }); const size = b.getSize(new THREE.Vector3()); o.g.position.y -= b.min.y; const R = w.kind === 'boat' ? boatDef(w.id).len : Math.max(size.x, size.y * 1.3, size.z);
       const k = Math.max(0.35, R / 5.4); this.light(k); if (w.kind === 'boat') { const c = b.getCenter(new THREE.Vector3()); o.g.position.x -= c.x; o.g.position.z -= c.z; }
-      // far enough that the whole boat stays between the two panels, also side-on
+      // far enough that the whole boat or ride stays between the two panels, also side-on
       const gap = [...document.querySelectorAll<HTMLElement>('.tm-screen .gap')].at(-1)?.getBoundingClientRect().width ?? 0, room = Math.max(0.2, Math.min(0.6, (gap || innerWidth * 0.38) / innerWidth)) * 0.95, whole = (Math.hypot(size.x * 0.6, size.z) * 0.85) / (room * 2 * Math.tan((this.cam.fov * Math.PI) / 360) * (innerWidth / innerHeight)) + size.x / 2;
-      this.want = w.kind === 'boat' ? Math.max(R * 2.95 + 1, whole) : R * 2.5 + 0.7; this.ty = w.kind === 'boat' ? 1 : size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
+      this.want = w.kind === 'boat' ? Math.max(R * 2.95 + 1, whole) : Math.max(R * 2.5 + 0.7, whole); this.ty = w.kind === 'boat' ? 1 : size.y * 0.5; this.pitch = 0.13; this.dist = this.want * 1.25; this.spin = 0.75;
   }
   // What a page shows first is made while the menu waits or the rider falls, so it stands there together with the page.
   private spare = new Map<string, Made>(); private on: (Made & { key: string }) | null = null; private wanted = new Set<string>(); private resting: Body | null = null;
@@ -138,7 +141,7 @@ export class Stage {
   private show1(b: Body) { this.holder.clear(); this.body = b; this.holder.add(b.parts.group); }
   private appear(b: Body, cheer: number, first: boolean) {
     this.waits(false); if (!this.body) this.clear(); this.show1(b); if (first) this.shade(b.parts.group); this.act = cheer; this.light(0.36, -1);
-    this.want = 4.7; this.ty = 0.93; if (first) { this.dist = 5.6; this.target = 0.93; this.spin = Math.PI + 0.32; this.pitch = 0.05; this.vel = 0; }
+    this.want = 4.7; this.ty = 0.93; if (first) { this.dist = 5.6; this.target = 0.93; this.spin = this.behind ? 0.45 : Math.PI + 0.32; this.face = null; this.pitch = 0.05; this.vel = 0; }
   }
   /** Shadows of a new item come in one material per frame, so its first pictures do not hold up the page. */
   private kind = ''; private casters: THREE.Object3D[][] = [];
@@ -173,7 +176,7 @@ export class Stage {
       const c = g.ctx.camera, r = g.view.rider, back = this.roped ? 2.9 : 6.4, x = r.pos.x + this.side * 0.7, y = Math.max(r.waterY + 1.2, r.pos.y * (this.roped ? 0.95 : 0.7) + (this.roped ? 1.75 : 2.1)); if (this.demoCam.lengthSq() === 0) this.demoCam.set(x, y, 0);
       this.demoCam.set(damp(this.demoCam.x, x, 5, dt), damp(this.demoCam.y, y, 4, dt), r.pos.z + back); c.position.copy(this.demoCam); c.fov = 46; view(c); c.up.set(0, 1, 0); c.lookAt(r.pos.x, r.pos.y + (this.roped ? 1.15 : 0.75), r.pos.z - (this.roped ? 3 : 0)); c.updateMatrixWorld(); this.r.render(g.ctx.scene, c); return;
     }
-    if (!this.drag && !this.body) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } if (this.body) { this.clockT += dt; this.act = Math.max(0, this.act - dt); this.body.idle(this.body.rig, this.body.parts, this.body.look, this.clockT, this.act); } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);
+    if (!this.drag && !this.body) { this.vel = damp(this.vel, loadout.calm ? 0 : 0.35, 2, dt); this.spin += this.vel * dt; } if (this.body && this.face !== null) { this.spin = damp(this.spin, this.face, 5, dt); if (Math.abs(this.spin - this.face) < 0.01) this.face = null; } if (this.body) { this.clockT += dt; this.act = Math.max(0, this.act - dt); this.body.idle(this.body.rig, this.body.parts, this.body.look, this.clockT, this.act); } this.dist = damp(this.dist, this.want, 6, dt); this.target = damp(this.target, this.ty, 8, dt);
     const c = this.cam, cp = Math.cos(this.pitch); c.position.set(Math.sin(this.spin) * cp * this.dist, this.target + Math.sin(this.pitch) * this.dist + 0.15, Math.cos(this.spin) * cp * this.dist); c.position.y = Math.max(0.12, c.position.y); c.lookAt(0, this.target, 0); view(c); const sd = this.sd.copy(G.sunDir.value), sc = this.sc.copy(G.sunColor.value); G.sunDir.value.set(-0.45, 0.6, -0.66); G.sunColor.value.setRGB(4.2, 3.8, 3.3); this.r.render(this.scene, c); G.sunDir.value.copy(sd); G.sunColor.value.copy(sc); // skin reads the shared sun, so lend it the lamp
   }
 }

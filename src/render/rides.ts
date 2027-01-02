@@ -88,6 +88,11 @@ const WRAPS: Partial<Record<RideId, [number, Surface[], number?]>> = { woodskis:
 const prints = new Map<string, { t: THREE.CanvasTexture; used: number }>();
 /** Keeps the last few unused pictures: looking through the whole shop must not fill the graphics memory. */
 function letGo(t?: THREE.Texture) { for (const v of prints.values()) if (v.t === t) v.used--; const idle = [...prints].filter(([, v]) => v.used <= 0); for (const [k, v] of idle.slice(0, Math.max(0, idle.length - 6))) { v.t.dispose(); prints.delete(k); } }
+const chips = new Map<number, string>();
+/** A small picture of a design for the list in the shop. */
+export function graphicChip(i: number): string {
+  const g = BOARD_GRAPHICS[i]; if (!g) return ''; const old = chips.get(i); if (old) return old; const t = graphicTexture(g.id), cv = document.createElement('canvas'); cv.width = cv.height = 64; cv.getContext('2d')!.drawImage(t.image as HTMLCanvasElement, 300, 0, 320, 320, 0, 0, 64, 64); letGo(t); const u = `url(${cv.toDataURL()})`; chips.set(i, u); return u;
+}
 /** Printed top (upper half) and base (lower half). Cached per design, colour and shape. */
 export function graphicTexture(id: string, color?: string, aspect = 3.3): THREE.CanvasTexture {
   const g = BOARD_GRAPHICS.find((x) => x.id === id) ?? BOARD_GRAPHICS[0], a = color ?? g.color, key = `${g.id}|${a}|${aspect}`, old = prints.get(key); if (old) { old.used++; prints.delete(key); prints.set(key, old); return old.t; }

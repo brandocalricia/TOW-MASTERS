@@ -52,7 +52,7 @@ export class Course {
   bring(k: 'rail' | 'solid', s: Sim) {
     if (s.mode === 'rail' || s.d < this.last + 2) return; if (this.last > 0) this.passed++;
     const d = s.bd + (k === 'rail' ? 46 : 40), side = s.u >= 0 ? 1 : -1, line = side * Math.min(7, Math.max(4.5, Math.abs(s.u))), f = (kind: Feature['kind'], skin: string, o: Partial<Feature>): Feature => ({ id: 900000 + this.n++, kind, skin, d, u: side * 6, y: 0, len: 0, w: 0, h: 0, r: 0, rate: 0, variant: 1, spot: '', done: false, ...o });
-    const add: Feature[] = k === 'rail' ? [f('rail', s.map.rail, { u: line, len: 48, w: 0.9, h: 0.55 }), ...[0, 1, 2, 3, 4].map((i) => f('coin', 'coin', { u: line, d: d - 24 - 20 + i * 3.6, y: i > 2 ? 0.9 + (i - 2) * 0.6 : 0.9, r: 0.9 }))] : [0, 1, 2].map((i) => f('solid', 'buoy', { d: d + i * 26, u: (i % 2 ? -side : side) * 4, r: 0.55, h: 1.5 }));
+    const add: Feature[] = k === 'rail' ? [f('rail', s.map.rail, { u: line, len: 48, w: 0.9, h: 0.55 }), ...[0, 1, 2, 3, 4].map((i) => f('coin', 'coin', { u: line, d: d - 24 - 20 + i * 3.6, y: i > 2 ? 0.9 + (i - 2) * 0.6 : 0.9, r: 0.9 }))] : [0, 1, 2].map((i) => f('solid', 'buoy', { d: d + i * 26, u: [s.u, s.u + (s.u > 0 ? -2.6 : 2.6), s.u][i], r: 0.55, h: 1.5 }));
     const lo = Math.min(...add.map((x) => x.d - x.len / 2)) - 12, hi = Math.max(...add.map((x) => x.d + x.len / 2)) + 30, keep: Feature[] = [];
     for (const x of s.world.features) { if (x.d + x.len / 2 < lo || x.d - x.len / 2 > hi) keep.push(x); else if (x.d > s.d - 5) x.hidden = true; }
     s.world.features = keep.concat(add).sort((a, b) => a.d - b.d); for (const x of add) s.fresh.push(x); this.mine = add; this.last = add.reduce((m, x) => Math.max(m, x.d + x.len / 2), 0);

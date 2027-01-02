@@ -14,7 +14,8 @@ export class Nav {
   constructor() {
     window.addEventListener('keydown', (e) => { this.wake(); this.key(e); }, true);
     window.addEventListener('pointermove', (e) => { const xy = `${e.clientX},${e.clientY}`; if (!this.mouse || !this.screen || xy === this.lastXY || e.buttons || typingIn(document.activeElement)) return; this.lastXY = xy; const t = (e.target as HTMLElement).closest?.(FOCUS) as HTMLElement | null; if (t && this.screen.el.contains(t) && t !== document.activeElement && t.dataset.hover !== 'no') { t.focus({ preventScroll: true }); this.onMove(); } });
-    window.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - this.since < 350) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* the second half of a double-click belongs to the page before */ const b = this.screen && ((e.target as HTMLElement).closest?.('button') as HTMLElement | null); if (b) this.onOk(b.getAttribute('role') === 'tab' || !!b.dataset.sec); }, true);
+    window.addEventListener('pointerdown', (e) => { if (!this.mouse && this.screen) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // switched off means off: no click, no slider
+    window.addEventListener('click', (e) => { if (!this.mouse && this.screen && e.detail > 0) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (e.detail > 1 && performance.now() - this.since < 350) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* the second half of a double-click belongs to the page before */ const b = this.screen && ((e.target as HTMLElement).closest?.('button') as HTMLElement | null); if (b) this.onOk(b.getAttribute('role') === 'tab' || !!b.dataset.sec); }, true);
   }
   list(): HTMLElement[] { return this.screen ? [...this.screen.el.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.offsetParent !== null && !x.closest('[inert]')) : []; }
   private since = 0;
@@ -40,7 +41,7 @@ export class Nav {
       this.move(dir); return;
     }
     if ((code === 'KeyQ' || code === 'KeyE') && !typing && !e.repeat && this.tab(code === 'KeyE' ? 1 : -1)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (code === 'Space' && (s.name === 'results' || s.name === 'netresults') && performance.now() - this.since < 1500) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* still jumping when the run ended: the payslip must not be skipped by that */
+    if (code === 'Space' && (s.name === 'results' || s.name === 'netresults')) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* still jumping when the run ended: the payslip must not be skipped by that, so only Enter presses a button there */
     if (code === 'Enter' || (code === 'Space' && !typing)) { const cur = document.activeElement as HTMLElement; if (cur?.tagName === 'TEXTAREA') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && cur && s.el.contains(cur)) { if (cur.tagName === 'INPUT') cur.dispatchEvent(new Event('commit')); else cur.click(); } return; }
     if (code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); const l = this.list(), i = l.indexOf(document.activeElement as HTMLElement); this.focus(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); return; }
     if (!typing) { if (!e.repeat) this.extra(e.code); e.stopImmediatePropagation(); }
@@ -61,9 +62,11 @@ export class Nav {
       const main = v ? (b.top + b.bottom - a.top - a.bottom) / 2 : (b.left + b.right - a.left - a.right) / 2;
       const gap = v ? Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)) : Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
       const off = v ? Math.abs(b.left - a.left) : Math.abs(b.top + b.bottom - a.top - a.bottom) / 2;
+      if (!v && gap > 0 && (sg > 0 ? b.left < a.right - 4 : b.right > a.left + 4)) continue; // above or below, not beside
       if (main * sg > 4) { const d = Math.abs(main) + gap * (v ? 2.5 : 6) + (!v && gap > 0 ? 600 : 0) + off * 0.15; if (d < bd) { bd = d; best = x; } }
       else if (v && gap === 0 && main * sg < -4) { const d = -Math.abs(main) + off * 0.15; if (d < wd) { wd = d; wrap = x; } }
     }
+    if (best && dir === 'down' && !best.classList.contains('primary') && best.parentElement && !best.parentElement.contains(cur)) best = [...best.parentElement.children].find((x) => x.matches('.tm-btn.primary:not([disabled])') && l.includes(x as HTMLElement)) as HTMLElement | undefined ?? best; // down into a row of buttons: its main one, never Cancel first
     this.focus(best ?? wrap);
   }
 }
