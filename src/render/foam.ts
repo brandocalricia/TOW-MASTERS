@@ -109,7 +109,7 @@ export class FoamMap {
     const px = r.pos.x - this.cx, pz = r.pos.z - this.cz, on = r.mode === 'water' && sim.cls !== 'hover', cut = Math.min(1, Math.abs(r.edge) * 0.8 + Math.abs(r.vu) * 0.05);
     if (!on || Number.isNaN(this.tx)) { this.trailW.value.set(0.1, 0, 0, 0); if (r.mode === 'fall') this.trailW.value.set(0.7, 0.5, 0.8 * Math.max(0, 1 - r.fallT), 0); }
     else this.trailW.value.set((sim.foil ? 0.1 : 0.2) + cut * 0.38, sim.foil ? 0.25 : 0.34 + cut * 0.4, sim.foil ? 0.15 : 0.3 + cut * 0.7, 0);
-    if (!Number.isNaN(this.tx) && Math.abs(this.tx - r.pos.x) + Math.abs(this.tz - r.pos.z) < 4) this.trail.value.set(this.tx - this.cx, this.tz - this.cz, px, pz); else this.trail.value.set(px, pz, px, pz);
+    if (!Number.isNaN(this.tx) && Math.abs(this.tx - r.pos.x) + Math.abs(this.tz - r.pos.z) < 14) this.trail.value.set(this.tx - this.cx, this.tz - this.cz, px, pz); else this.trail.value.set(px, pz, px, pz);
     this.tx = r.pos.x; this.tz = r.pos.z;
     for (let i = 0; i < SPLATS; i++) { const s = this.splat[i]; s.age += dt; const k = Math.max(0, 1 - s.age / 0.4); this.splats.array[i].set(s.x - this.cx, s.z - this.cz, s.r * (0.45 + 0.55 * Math.min(1, s.age / 0.35)) + 0.01, s.s * k); }
     let n = 0, m = 0; const fs = sim.world.features, fall = ctx.map.id === 'pine' ? fs.find(WATERFALL) : undefined; // the veil of the falls beats the water white

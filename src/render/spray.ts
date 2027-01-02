@@ -51,7 +51,8 @@ export class Spray {
     const vc = (cameraViewMatrix as N).mul(vec4(A.xyz, 0)).xyz.toVar(), vv = (cameraViewMatrix as N).mul(vec4(B.xyz, 0)).xyz.toVar(), sp = length(vv.xy).max(1e-3), along = vv.xy.div(sp), ca = C.y.cos(), sa = C.y.sin();
     // Sheets and beads point where they fly; mist tumbles freely.
     const f = smoothstep(0.3, 2, sp).mul(C.w.min(1)), ax = normalize(mix(vec2(sa, ca), along, f)), side = vec2(ax.y, ax.x.negate()), off = side.mul(q.x).add(ax.mul(q.y).mul(C.w.add(1))).mul(A.w);
-    m.vertexNode = cameraProjectionMatrix.mul(vec4(vc.add(vec3(off, 0)), 1));
+    // Tested against the water as if it stood a little nearer, or a wave cuts the drops that lie on it in a straight line.
+    const clip = cameraProjectionMatrix.mul(vec4(vc.add(vec3(off, 0)), 1)).toVar(), nearer = cameraProjectionMatrix.mul(vec4(0, 0, vc.z.add(A.w.mul(0.9).min(vc.z.negate().mul(0.3))), 1)).toVar(); m.vertexNode = vec4(clip.xy, nearer.z.div(nearer.w).mul(clip.w), clip.w);
     const vuv = varying(uv()) as N, vk = varying(C.x) as N, va = varying(B.w) as N, vz = varying(vc.z.negate()) as N, vh = varying(C.z.add(off.y)) as N, vs = varying(A.w) as N, vo = varying(A.xyz) as N, vside = varying(vec3(off.div(A.w.max(1e-3)), 0.6)) as N;
     const col = Fn(() => {
       const k = vk.add(0.5).floor(), cell = vec2(k.mod(2), k.div(2).floor()), a = texture(this.tex).sample(vuv.mul(0.98).add(0.01).add(cell).mul(0.5)).a.toVar(), rim = vuv.mul(2).sub(1).abs().toVar(); a.mulAssign(smoothstep(1, 0.62, rim.x).mul(smoothstep(1, 0.62, rim.y))); // no drop may end at the sprite's straight edge
@@ -89,7 +90,7 @@ export class Spray {
       const s = R() < 0.5 ? -1 : 1, a = Math.sqrt(R()), q = R(), j = R(), up = (0.9 + 5.4 * k * (0.2 + 0.8 * q * q)) * (0.4 + 0.6 * a) * (1 - 0.35 * late), out = s * a * (1.1 + 4.6 * k) * (0.45 + 0.75 * j), kind = q < 0.3 ? SHEET : q < 0.84 ? DROPS : BEADS;
       this.put(kind, x + s * (0.12 + a * 0.5 * (0.4 + k)), y + 0.02 + R() * 0.12, z + (R() - 0.4) * 1.5, out + (R() - 0.5), up, c.f * (0.3 + 0.5 * R()) + (R() - 0.35) * 1.8, 0.4 + R() * 0.55 + k * 0.3 * q, 0.09 + R() * 0.12, kind === BEADS ? 0.32 : 0.36 + k * 0.55 * R(), kind === SHEET ? 0.5 : 0.62, kind === BEADS ? 0.3 : 0.8 + R() * 1.1, y);
     }
-    if (R() < 0.7 * k + 0.1) this.put(MIST, x + (R() - 0.5) * 2.4, y + 0.2 + R() * 0.5, z + R() * 1.6, (R() - 0.5) * 3, 0.5 + R() * 1.2, c.f * 0.22, 0.8 + R() * 0.8, 0.4, 1.2 + k * 0.8, 0.1, 1.7, y);
+    for (let q = 0; q < 2; q++) if (R() < 0.7 * k + 0.1) this.put(MIST, x + (R() - 0.5) * 2.4, y + 0.2 + R() * 0.5, z + R() * 1.6, (R() - 0.5) * 3, 0.5 + R() * 1.2, c.f * 0.22, 0.8 + R() * 0.8, 0.4, 1.2 + k * 0.8, 0.05, 1.7, y); /* many faint puffs melt together; few strong ones hung in the air as balls */
   }
 
   update(v: View, ctx: Ctx) {
@@ -100,7 +101,7 @@ export class Spray {
         const cut = Math.min(1, Math.abs(r.vu) / 9) * Math.min(1, Math.abs(r.edge) * 1.3 + 0.12), side = -Math.sign(r.vu || 1), foil = sim.foil ? 0.35 : 1, n = this.rate(0, (30 + 620 * cut) * run * foil, dt);
         // The board throws its sheet away from the turn, off the loaded edge, low and long.
         for (let i = 0; i < n; i++) { const q = R(), along = (R() - 0.35) * 1.25, up = (0.5 + 4.4 * cut * q) * (0.7 + 0.3 * run), out = side * (0.8 + 5.4 * cut * (0.4 + 0.6 * R())); const kd = q < 0.5 ? SHEET : q < 0.9 ? DROPS : BEADS; this.put(kd, r.pos.x + side * 0.16, wy + 0.03, r.pos.z + along, out + r.vu * 0.35, up, -sp * (0.42 + 0.3 * R()), 0.35 + R() * 0.45 + cut * 0.22, 0.05 + R() * 0.08 + cut * 0.05, 0.2 + cut * 0.55 * R(), 0.3 + 0.32 * cut, 1.3, wy); }
-        const m = this.rate(1, 34 * cut * run * foil, dt); for (let i = 0; i < m; i++) this.put(MIST, r.pos.x + side * (0.5 + R()), wy + 0.25 + R() * 0.4, r.pos.z + 0.5 + R(), side * (1 + 2 * R()), 0.5 + R() * cut * 1.5, -sp * 0.35, 0.7 + R() * 0.6, 0.25, 1.1, 0.1, 1.8, wy);
+        const m = this.rate(1, 80 * cut * run * foil, dt); for (let i = 0; i < m; i++) this.put(MIST, r.pos.x + side * (0.5 + R()), wy + 0.25 + R() * 0.4, r.pos.z + 0.5 + R(), side * (1 + 2 * R()), 0.5 + R() * cut * 1.5, -sp * 0.35, 0.5 + R() * 0.4, 0.25, 1.1, 0.045, 1.8, wy);
       }
       if (r.mode === 'fall' && r.fallT < 0.9) { this.skip -= dt; if (this.skip <= 0) { this.skip = 0.17 + R() * 0.12; this.crown(r.pos.x, ctx.waterY(r.pos.x, r.pos.z), r.pos.z, Math.max(0.12, 0.6 - r.fallT * 0.6), -sp * 0.7, 0); } }
       if (r.mode === 'air' && r.airT < 1.1) { const n = this.rate(2, 60 * (1.1 - r.airT), dt); for (let i = 0; i < n; i++) this.put(BEADS, r.pos.x + (R() - 0.5) * 0.5, r.pos.y - 0.05, r.pos.z + (R() - 0.5) * 1.1, r.vu * 0.8 + (R() - 0.5), Math.min(0, r.vy * 0.5) - 0.3, -sp * 0.8, 0.7, 0.05, 0.12, 0.6, 0.4, r.waterY); }

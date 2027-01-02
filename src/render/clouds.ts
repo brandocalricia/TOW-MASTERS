@@ -52,7 +52,7 @@ export class Clouds {
       const big = this.n3(vec3(p.x.div(31), 0.37, p.z.div(31))).r.toVar(), mid = this.n3(vec3(p.x.div(11.3).add(big.mul(0.12)), 0.71, p.z.div(11.3))).r;
       const local = this.cover.add(big.mul(0.62).add(mid.mul(0.38)).sub(0.5).mul(float(1).sub(this.cover).min(this.cover.add(0.1)).mul(2.1))).clamp(0, 1).toVar(); // some parts of the sky are busier than others
       const top = mix(float(0.35), float(1), mid.mul(local.add(0.35)).clamp(0, 1)), prof = smoothstep(0, 0.1, h).mul(smoothstep(top, top.mul(0.45), h));
-      const s = this.n3(vec3(p.x.div(4.3).add(mid.mul(0.12)), p.y.div(3.7), p.z.div(4.3).add(big.mul(0.15)))).r.mul(0.8).add(this.n3(vec3(p.x.div(1.9).add(0.3), p.y.div(1.7), p.z.div(1.9))).r.mul(0.2));
+      const s = this.n3(vec3(p.x.div(4.3).add(mid.mul(0.12)).add(p.y.mul(0.17)), p.y.div(3.7), p.z.div(4.3).add(big.mul(0.15)).sub(p.y.mul(0.12)))).r.mul(0.8).add(this.n3(vec3(p.x.div(1.9).add(0.3).sub(p.y.mul(0.28)), p.y.div(1.7), p.z.div(1.9).add(p.y.mul(0.2)) /* leaning: upright cells made clouds with a wall as straight as a box */)).r.mul(0.2));
       const body = s.sub(float(1).sub(local.mul(prof))).toVar();
       If(body.greaterThan(0), () => {
         const d = body.div(local.mul(0.6).add(0.14)).clamp(0, 1).toVar();

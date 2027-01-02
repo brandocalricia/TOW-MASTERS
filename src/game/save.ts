@@ -11,6 +11,7 @@ import { comesWith } from '../data/outfits.ts';
 import { LADDER } from '../data/ladder.ts';
 import { TRICK_BOOK } from '../data/tricks.ts';
 import { newMusic, repairMusic, type MusicSave } from '../audio/playlist.ts';
+import { DEFAULT_KEYS } from './input.ts';
 
 export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'towmasters.save', BACKUP_KEY = 'towmasters.save.backup', BROKEN_KEY = 'towmasters.save.broken', /** which tab writes, see keeper.ts */ TAB_KEY = 'towmasters.tab';
@@ -125,7 +126,7 @@ export function repair(raw: any): Save {
   if (Array.isArray(s.recent)) n.recent = s.recent.filter((r: any) => isObj(r) && mapOk(r.map) && rideOk(r.ride)).slice(0, 6);
   n.clock = num(s.clock, n.clock, 24); n.look = s.look ?? null; n.slots = Array.isArray(s.slots) ? s.slots.slice(0, 12).map(slotOf) : [];
   if (isObj(s.settings)) n.settings = s.settings;
-  if (isObj(s.binds)) for (const k in s.binds) if (typeof s.binds[k] === 'string') n.binds[k] = s.binds[k];
+  if (isObj(s.binds)) for (const k in s.binds) if (k in DEFAULT_KEYS && typeof s.binds[k] === 'string' && s.binds[k]) n.binds[k] = s.binds[k];
   if (isObj(s.hud)) for (const k in s.hud) { const v = s.hud[k]; if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) n.hud[k] = [Math.max(-100, Math.min(100, v[0])), Math.max(-100, Math.min(100, v[1]))]; }
   n.music = repairMusic(s.music); n.voice = num(s.voice, 0.95, 1) || 0.95; n.sponsor = Math.floor(num(s.sponsor, 0, 99)); n.wins = Math.floor(num(s.wins, 0, 99999)); n.owed = strs(s.owed, (x) => n.areas.includes(x)); n.fresh = strs(s.fresh, (x) => n.cosmetics.includes(x));
   if (Array.isArray(s.mixes)) n.mixes = s.mixes.filter((m: any) => isObj(m) && isObj(m.outfit)).slice(0, MIX_MAX).map((m: any, i: number) => ({ name: (typeof m.name === 'string' && m.name.trim().slice(0, 24)) || `Mix ${i + 1}`, outfit: cleanLook({ ...NEUTRAL, outfit: m.outfit }).outfit }));

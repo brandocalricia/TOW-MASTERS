@@ -27,13 +27,14 @@ export function waveMaterial(): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), info = uv() as N, p = positionGeometry as N, t = G.time as N;
   // foam is drawn out along the slope and climbs it; wide patches first, then strings, then bubbles
   const n1 = mx_fractal_noise_float(vec3(p.x.mul(0.85), p.z.mul(0.3).add(t.mul(0.75)), t.mul(0.16)) as N, 4) as N, n2 = mx_fractal_noise_float(vec3(p.x.mul(4.4), p.z.mul(0.8).add(t.mul(2.1)), p.y.mul(1.6).add(t.mul(0.3))) as N, 4) as N;
-  const strings = smoothstep(0.1, 0.015, abs(n1.add(n2.mul(0.22)))).mul(smoothstep(0.04, 0.3, info.y)).mul(0.62), white = smoothstep(0.34, 0.78, info.x.mul(0.92).add(n1.mul(0.42)).add(n2.mul(0.5))), foam = white.max(strings).clamp(0, 1);
+  const strings = smoothstep(0.1, 0.015, abs(n1.add(n2.mul(0.22)))).mul(smoothstep(0.04, 0.3, info.y)).mul(0.62), white = smoothstep(0.34, 0.78, info.x.mul(0.92).mul(smoothstep(-0.1, 0.7, p.y).mul(0.45).add(0.55)).add(n1.mul(0.42)).add(n2.mul(0.5))), foam = white.max(strings).clamp(0, 1);
   const view = normalize((cameraPosition as N).sub(positionWorld)), back = dot(view, (G.sunDir as N).negate()).max(0).pow(2).add(0.35), thin = smoothstep(0.5, 1, info.y), glass = thin.mul(thin);
   m.colorNode = mix(mix(vec3(0.018, 0.075, 0.095), vec3(0.03, 0.17, 0.18), thin), mix(vec3(0.6, 0.72, 0.76), vec3(0.86, 0.91, 0.93), smoothstep(-0.2, 0.35, n2)), foam) as N; m.roughnessNode = mix(float(0.1), float(0.85), foam) as N; m.metalnessNode = float(0) as N;
   m.emissiveNode = vec3(0.045, 0.34, 0.33).mul(glass.mul(1.5).add(info.y.mul(0.25)).add(0.05)).mul((skyIrradiance(vec3(0, 1, 0)) as N).mul(0.5).add((G.sunColor as N).mul(back).mul(0.12))).mul(float(1).sub(foam.mul(0.92))) as N;
   m.normalNode = bumpMap(n1.mul(0.3).add(n2.mul(0.1)).add(foam.mul(0.07)) as N) as N;
-  m.emissiveNode = (m.emissiveNode as N).add((nightFill as N)(m.colorNode, normalWorld, positionWorld).mul(1.4)).add(vec3(0.05, 0.3, 0.32).mul(foam).mul(smoothstep(0.55, 1, info.y)).mul((G.night as N).smoothstep(0.05, 0.6)).mul(0.5)) as N; // after dark its crest glows a little
-  m.opacityNode = smoothstep(-0.3, 0.3, p.y).mul(1.1).add(n2.mul(0.7)).add(n1.mul(0.4)).add(0.02) as N; m.alphaTest = 0.5; // near the surface only shreds of foam are left, so there is no line where it meets the sea
+  m.emissiveNode = (m.emissiveNode as N).add((nightFill as N)(m.colorNode, normalWorld, positionWorld).mul(mix(float(1.1), float(0.45), foam))).add(vec3(0.05, 0.3, 0.32).mul(foam).mul(smoothstep(0.55, 1, info.y)).mul((G.night as N).smoothstep(0.05, 0.6)).mul(0.22)) as N; // after dark its crest glows a little, no brighter than the foam of the sea around it
+  const n3 = mx_fractal_noise_float(vec3(p.x.mul(3.1), p.z.mul(2.6).add(t.mul(0.9)), t.mul(0.5)) as N, 4) as N; // as fine along the slope as across it: drawn out like the foam above, the shreds lay on the sea like strips of paper
+  m.opacityNode = smoothstep(-0.02, 0.5, p.y).mul(1.15).add(n3.mul(0.75)).add(n1.mul(0.25)).add(0.1) as N; m.alphaTest = 0.5; // near the surface only shreds of foam are left, so there is no line where it meets the sea
   return m;
 }
 export function spoutModel(): PropModel {

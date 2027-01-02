@@ -32,7 +32,7 @@ export class Mirror {
   /** Same shape, colour and glow as the real material, lit by sun and sky without looking up any shadow or reflection. */
   private simple(src: THREE.Material): THREE.Material {
     let m = this.plain.get(src); if (m) return m; const s = src as N, b = new THREE.MeshBasicNodeMaterial({ side: src.side, vertexColors: src.vertexColors, alphaTest: src.alphaTest }) as N; b.name = 'mirrored ' + src.name; b.toneMapped = false;
-    for (const k of ['color', 'map', 'positionNode', 'opacityNode']) if (s[k] !== undefined && s[k] !== null) b[k] = s[k]; const dry = positionWorld.y.greaterThan(-0.06); b.maskNode = s.maskNode ? dry.and(s.maskNode) : dry;
+    for (const k of ['color', 'map', 'positionNode', 'opacityNode']) if (s[k] !== undefined && s[k] !== null) b[k] = s[k]; const dry = positionWorld.y.greaterThan(-0.06).and(positionWorld.sub(cameraPosition).length().greaterThan(10)); /* the own rider is not drawn at all, so the shore behind shows in that place and not a stripe of bright sky */ b.maskNode = s.maskNode ? dry.and(s.maskNode) : dry;
     const base: N = s.colorNode ? vec4(s.colorNode).rgb : (materialColor as N).rgb ?? materialColor, nl = (normalWorld as N).dot(G.sunDir).mul(0.75).add(0.25).max(0), light = (skyIrradiance as N)(normalWorld).add((G.sunColor as N).mul(nl).mul(0.318));
     let col: N = base.mul(light); if (s.emissiveNode) col = col.add(vec3(s.emissiveNode)); b.colorNode = col; b.outputNode = vec4((output as N).rgb.min(8), positionWorld.sub(cameraPosition).length()); this.plain.set(src, b); return b;
   }

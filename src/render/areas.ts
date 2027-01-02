@@ -42,8 +42,8 @@ export class Areas implements RenderModule {
       const root = new THREE.Group(), meshes: THREE.Mesh[] = []; let spin: THREE.Mesh | null = null;
       for (const nm of [`area${k}`, `area${k}_spin`]) { const m = w.get(nm); if (!m) continue; const mesh = new THREE.Mesh(m.lods[0], m.tri ? tri : uvm); mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData.lit = 0.3; root.add(mesh); meshes.push(mesh); if (m.lods[1]) { const f = new THREE.Mesh(m.lods[1], mesh.material); f.receiveShadow = true; f.userData.lit = 0.3; f.userData.far = true; root.add(f); meshes.push(f); } if (nm.endsWith('spin')) { spin = mesh; mesh.position.set(-1.45, 1.7, -1); } }
       const guides = new THREE.InstancedMesh(gm.lods[0], gm.tri ? tri : uvm, GUIDES); guides.castShadow = true; guides.frustumCulled = false; guides.userData.lit = 1;
-      const color = new THREE.Color(TINT[id][k]), bm = beamMaterial(color, this.beamK); this.mats.push(bm); const beam = new THREE.Mesh(shaftGeometry([{ a: [-1, 46, 6], b: [0, 0.5, 0], w: 13 }, { a: [4, 40, -5], b: [2, 0.5, -2], w: 8 }]), bm); beam.renderOrder = 11;
-      const pool = new THREE.Mesh(disc, pm); pool.scale.setScalar(44); pool.renderOrder = 7; pool.position.set(-7, 0.16, 0); root.add(beam, pool);
+      const color = new THREE.Color(TINT[id][k]), bm = beamMaterial(color.clone().lerp(new THREE.Color(1, 1, 1), 0.3), this.beamK); this.mats.push(bm); const beam = new THREE.Mesh(shaftGeometry([{ a: [-1, 32, 5], b: [0, 0.5, 0], w: 13 }, { a: [4, 27, -4], b: [2, 0.5, -2], w: 8 }]), bm); beam.renderOrder = 11;
+      const pool = new THREE.Mesh(disc, pm); pool.scale.setScalar(28); /* ends before the wake: a flat light cut off by a higher wave shows a hard line */ pool.renderOrder = 7; pool.position.set(-4, 0.16, 0); root.add(beam, pool);
       root.visible = guides.visible = false; this.g.add(root, guides); this.spots.push({ root, f: null, lit: 0.3, on: -1, meshes, spin, guides, beam, pool, color, up: -1 });
     }
     this.motes = new Puffs(80, { tint: TINT[id][0], density: 0.55, glow: 0.7 }); this.birds = new Flock(wild.get(BIRD[id])!, BIRDS); this.g.add(this.motes.mesh, this.birds.mesh); ctx.scene.add(this.g); this.reset(ctx);
@@ -72,8 +72,8 @@ export class Areas implements RenderModule {
     }
     this.birds.end();
     if (best) {
-      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); const cave = ctx.map.id === 'redrock' && s === this.spots[0]; areaLight.at.value.set(p.x, cave ? 3 : 5, p.z, cave ? 24 : 32); const L = areaLight.color.value, tgt = flash * (0.5 + 0.95 * night); L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
-      this.beamK.value = e * flash * (0.3 - 0.19 * night); this.poolK.value = e * flash * (0.12 + 0.42 * night); this.poolC.value.copy(s.color); areaCue.id = ctx.map.areas[s.f!.variant % 2]; areaCue.x = p.x; areaCue.z = p.z; areaCue.level = ss(130, 15, bd); areaCue.awake = awake;
+      const s = best, p = s.root.position, awake = s.on >= 0, flash = awake ? 1 + 1.6 * Math.exp(-s.on * 1.3) : 0.55, e = ss(200, 90, bd); const cave = ctx.map.id === 'redrock' && s === this.spots[0]; areaLight.at.value.set(p.x, cave ? 3 : 5, p.z, cave ? 24 : 32); const L = areaLight.color.value, tgt = flash * (0.3 + 1.15 * night); L.r += (s.color.r * tgt - L.r) * k0; L.g += (s.color.g * tgt - L.g) * k0; L.b += (s.color.b * tgt - L.b) * k0;
+      this.beamK.value = e * flash * (0.1 - 0.045 * night) /* a hint of light in the air, not a column of fire and no stain on the cliff by day */; this.poolK.value = e * flash * (0.12 + 0.42 * night); this.poolC.value.copy(s.color); areaCue.id = ctx.map.areas[s.f!.variant % 2]; areaCue.x = p.x; areaCue.z = p.z; areaCue.level = ss(130, 15, bd); areaCue.awake = awake;
     } else { areaCue.id = ''; areaCue.level = 0; }
     this.motes.update(v.dt, 0, 0.2);
   }

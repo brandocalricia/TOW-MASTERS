@@ -5,13 +5,13 @@ import { Fn, attribute, cameraPosition, cross, float, floor, fract, mix, normali
 import { areaGlow } from './areaLight.ts';
 import type { Ctx, Quality, RenderModule, View } from './types.ts'; import { G, skyIrradiance } from './shared.ts'; import type { LandHost, PlantMsg } from './terrain.ts'; import { growRock, growTree, growTuft, growWeed, withShadowShape, type TreeShape } from './landTrees.ts'; import { soft } from './landMaterial.ts'; import { treeLod, weedReach } from '../data/viewdist.ts'; import { VIEW } from './viewDist.ts'; import means from '../data/land-means.json'; import type { WeedKind } from '../data/biomes.ts';
 type N = any; const normalize = normalize_ as N, varying = varying_ as N, vec2 = vec2_ as N, screenAt = (screenCoordinate as N).xy, S = texture as N, at = attribute as N, sst = soft;
-const LOD = { near: uniform(46), mid: uniform(118), small: uniform(105), far: uniform(1e9), weed: uniform(52) }, BAND = 0.16;
+const LOD = { near: uniform(46), mid: uniform(118), small: uniform(105), far: uniform(1e9), weed: uniform(52) }, BAND = 0.08; /* half of this band a crown shows as dots while the picture turns, so it is short */
 const url = (f: string) => new URL(`./textures/land/${f}`, document.baseURI).href;
 export async function loadTexture(file: string, srgb: boolean, aniso = 4): Promise<THREE.Texture> {
   const im = await createImageBitmap(await (await fetch(url(file))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(im as any); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
 /** Per-pixel threshold 0..1 for the cross-fades. */
-export const still: N = Fn(() => fract((fract as N)(screenAt.add(floor(fract(G.time.mul(3.7)).mul(16)).mul(5.588238)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
+export const still: N = Fn(() => fract((fract as N)(screenAt.add(floor(fract(G.time.mul(13.7)).mul(16)).mul(5.588238)).dot(vec2(0.06711056, 0.00583715))).mul(52.9829189)))();
 const fadeOut = (d: N, r: N): N => sst(r.mul(1 + BAND), r.mul(1 - BAND), d);
 
 /** Bends a plant in the wind. h = height above its root, flex = how loose this part is. */

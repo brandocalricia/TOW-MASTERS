@@ -188,7 +188,7 @@ function buildMaterial(level: 0 | 1 | 2, ssr: boolean, beams: boolean, foam: Foa
     col.assign(mix(col, foamCol, fa2));
     if (level > 0) If((G.rain as N).greaterThan(0.01), () => { col.addAssign(light.mul(rainDots(pw.mul(4.6), foot)).mul((G.rain as N).min(1)).mul(0.55)); });
     // plankton lights up where the water is stirred
-    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(pow(churn, 1.4).mul(1.2), dens.mul(dens).mul(0.7)).mul(lB.mul(lB).mul(1.5).add(0.15))).mul(0.55));
+    col.addAssign((U.glow as N).mul(U.plankton).mul(G.night).mul(max(pow(churn, 1.5).mul(1.2), dens.mul(dens).mul(lacy).mul(0.7)).mul(lA.mul(lA).mul(1.1).add(lB.mul(0.25)).add(0.1))).mul((U.whitecaps as N).mul(-0.28).add(0.55))); // only where foam can be seen, and less on a sea that is white all over: there the whole water shone like knitted cloth
     return (aerial as N)(col, wpos);
   })();
   return m;

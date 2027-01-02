@@ -126,7 +126,7 @@ export const DEFAULTS: Values = Object.fromEntries(SETTINGS.map((s) => [s.id, s.
 export function readSettings(raw: Record<string, unknown>): Values {
   const out = { ...DEFAULTS };
   // Older saves: a driver who was switched off is a driver at volume 0, and the engine and the coins used to be part of the effects.
-  raw = { ...raw }; if (typeof raw.speed === 'string') raw.speed = Number(raw.speed); if (typeof raw.fpsLimit === 'string') raw.fpsLimit = Number(raw.fpsLimit) || NO_LIMIT; /* it was a choice of four, with 0 for none */ if (raw.driverOn === false) raw['v.driver'] = 0; if (typeof raw['v.effects'] === 'number') { raw['v.engine'] ??= raw['v.effects']; raw['v.reward'] ??= raw['v.effects']; }
+  raw = { ...raw }; if (typeof raw.speed === 'string') raw.speed = Number(raw.speed); if (typeof raw.fpsLimit === 'string') { const n = Number(raw.fpsLimit); if (Number.isFinite(n)) raw.fpsLimit = n || NO_LIMIT; else delete raw.fpsLimit; } /* it was a choice of four, with 0 for none */ if (raw.driverOn === false) raw['v.driver'] = 0; if (typeof raw['v.effects'] === 'number') { raw['v.engine'] ??= raw['v.effects']; raw['v.reward'] ??= raw['v.effects']; }
   for (const s of SETTINGS) {
     const v = raw[s.id];
     if (s.type === 'toggle' && typeof v === 'boolean') out[s.id] = v;

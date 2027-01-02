@@ -52,7 +52,7 @@ export function online(a: App): Screen {
   };
   const chat = h('div', { class: 'tm-panel chat' }, h('h3', null, 'Party chat'), talk.el);
   const mode = () => (n.searching ? 'search' : on.party && !(n.alone && on.party.seats.length < 2) ? 'party' : n.alone ? 'search' : 'start');
-  const draw = painter(body, () => [mode(), last, on.party && { ...on.party, watchers: 0 }, on.partySlot, n.known, on.lines.party.link], () => {
+  const draw = painter(body, () => [mode(), last, on.account?.name, on.party && { ...on.party, watchers: 0 }, on.partySlot, n.known, on.lines.party.link], () => {
     const m = mode(), r = on.party; title.textContent = m === 'party' ? 'Your party' : 'Ride online'; body.className = 'body ' + m;
     fill(tools, m === 'party' && r && [h('span', { class: 'codetag', title: 'The party code' }, r.code), copyBtn('Copy link', () => n.link(r.code), 'small', { 'data-go': 'copylink' }), on.lines.party.link !== 'open' && h('span', { class: 'stamp' }, 'Connecting...')]);
     const was = talk.place(); fill(body, m === 'search' ? search() : m === 'party' && r ? party(r) : start()); if (m === 'party') { body.append(chat); talk.show('party', ''); talk.to(was); }

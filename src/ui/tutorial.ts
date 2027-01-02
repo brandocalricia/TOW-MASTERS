@@ -51,11 +51,15 @@ export class Tutorial {
     this.sim = s; const st = STEPS[this.i]; if (!st) return; steady(s, false); catchFall(s, dt); if (st.flow && s.mode === 'water' && !this.wait) s.flow = Math.max(s.flow, st.flow);
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next(); return; }
     this.t += dt; this.all += dt; if (!this.hinted && this.t > 9) { this.hinted = true; this.draw(); }
-    if (st.bring) { const had = this.course.mine; this.course.bring(st.bring, s); this.course.guide(s, dt); if (had !== this.course.mine && st.bring === 'solid') this.boxes = [...this.course.mine]; }
+    if (st.bring === 'solid' && !this.course.mine.length && Math.abs(s.vu) > 0.6 && this.all < 4) return; // still drifting in from the rail: buoys set now would be passed without a key
+    if (Math.abs(s.edge) > 0.4) this.steered += dt;
+    if (st.bring) { const had = this.course.mine; this.course.bring(st.bring, s); this.course.guide(s, dt); if (had !== this.course.mine && st.bring === 'solid') { this.boxes = [...this.course.mine]; this.steered = 0; } }
     if (!this.stuck && (this.course.passed >= 2 || this.all > 40)) { this.stuck = true; this.draw(); }
     if (st.bring === 'rail') { const w = this.course.where(s); if (w !== this.said) { this.said = w; this.draw(); } }
     this.got(st.tick?.(s, dt, this) ?? 0);
   }
   /** Buoys now behind the rider. */
-  clear(s: Sim): number { let n = 0; for (let i = this.boxes.length - 1; i >= 0; i--) if (this.boxes[i].d < s.d - 1.2) { this.boxes.splice(i, 1); if (s.mode !== 'fall') n++; } return n; }
+  clear(s: Sim): number { let n = 0; for (let i = this.boxes.length - 1; i >= 0; i--) if (this.boxes[i].d < s.d - 1.2) { this.boxes.splice(i, 1); if (s.mode === 'fall') continue; if (this.steered > 0.15) n++; else if (!this.hinted) { this.hinted = true; this.draw(); } } return n; }
+  /** Seconds a steering key was held since the buoys came. */
+  private steered = 0;
 }

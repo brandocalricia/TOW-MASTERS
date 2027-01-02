@@ -285,3 +285,4 @@ body { background: var(--ink); }
 /* a shade at the lower edge while there is more to scroll to */
 .account .scroll { background: linear-gradient(var(--paper) 30%, transparent) 0 0 / 100% 2.4rem local no-repeat, linear-gradient(transparent, var(--paper) 70%) 0 100% / 100% 2.4rem local no-repeat, linear-gradient(transparent, rgba(21, 25, 61, .28)) 0 100% / 100% 1rem scroll no-repeat; }
 .netres td .tm-btn { white-space: nowrap; }
+.sets.plain .foot > :nth-child(2), .sets.plain .foot > :nth-child(n + 4):nth-child(-n + 6) { display: none; } /* no rows on the page with the save code */
