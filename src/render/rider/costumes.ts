@@ -13,12 +13,12 @@ export const PIECES: Record<string, Make> = {
     const rows = 22; for (let i = 0; i < rows; i++) { const a = -2.05 + (i / (rows - 1)) * 4.1, d = (t: number): P3 => { const e: P3 = [S(a) * S(t), K(a) * S(t) + 0.08 * K(t), K(t)], r = headRadius(c.base, ...e), q = 1 / Math.sqrt((e[0] / 0.93) ** 2 + (e[1] / 1.12) ** 2 + (e[2] / 1.08) ** 2), R = Math.max(r * 0.4 + q * 0.6, q) + 0.1; return [e[0] * R, HEAD_C[1] + e[1] * R, HEAD_C[2] + e[2] * R]; }, o0 = 0.8 * (1 + 0.16 * Math.abs(K(a))), b1 = d(o0), b2 = d(o0 - 0.17); k.lathe(b1, sub(b2, b1), [[0.085, -0.03], [0.05, 0.12], [0.004, 0.24]], WHITE, GLOSS, 6); }
   },
   sharktop: (c, col) => {
-    const G = col[0], skin = SHARK; if (bare(c)) { const sp = spineKit(c, 'spine02', [0, 4.0, -0.45]); fin(sp, [0, 4.9, -0.75], [0, 5.0, -2.35], [0, 2.9, -0.65], 0.22, G, skin); }
+    const G = col[0], skin = SHARK; if (bare(c)) { const sp = spineKit(c, 'spine02', [0, 4.0, -0.45]); fin(sp, [0, 5.5, -0.7], [0, 5.7, -3.1], [0, 2.6, -0.65], 0.3, G, skin); }
     for (const s of SIDES) { const q = s === '.L' ? 1 : -1, a = new Kit(c, [q * 3.6, 3.1, 0.7], c.id['lowerarm01' + s], 0); fin(a, [q * 3.35, 3.55, 0.2], [q * 4.4, 3.9, -1.0], [q * 3.95, 3.0, 0.95], 0.1, G, skin); }
   },
   sharktail: (c, col) => {
     const G = col[0], B = col[1], skin = SHARK;
-    const T = tail(c, Array.from({ length: 10 }, (_, i) => { const t = i / 9; return [0, 0.75 - 0.35 * t, -0.8 - 3.0 * t] as P3; }), (t) => 0.62 * (1 - t) ** 0.8 + 0.13, (_t, u) => mixc(B, G, ss(-0.5, -0.2, S(u))), skin, 0.8); T.end(1); fin(T.kit, [0, 0.45, -3.4], [0, 1.95, -5.2], [0, 0.4, -4.15], 0.14, G, skin); fin(T.kit, [0, 0.45, -3.4], [0, -0.6, -4.6], [0, 0.45, -4.1], 0.14, G, skin);
+    const T = tail(c, Array.from({ length: 10 }, (_, i) => { const t = i / 9; return [0, 0.75 - 0.35 * t, -0.8 - 3.0 * t] as P3; }), (t) => 0.62 * (1 - t) ** 0.8 + 0.13, (_t, u) => mixc(B, G, ss(-0.5, -0.2, S(u))), skin, 0.8); T.end(1); fin(T.kit, [0, 0.45, -3.1], [0, 2.9, -5.5], [0, 0.4, -4.3], 0.18, G, skin); fin(T.kit, [0, 0.45, -3.1], [0, -1.0, -4.9], [0, 0.45, -4.2], 0.18, G, skin);
   },
   moonhelmet: (c, col) => {
     const shell: Mat = [0, 0.32, 0.8, 0], k = hood(c, (f, y, a) => (Math.abs(S(a)) < 0.09 && f < 0.55 ? col[1] : mul(col[0], 1)), shell, 0.98, 0.34, 5.9); void k;
